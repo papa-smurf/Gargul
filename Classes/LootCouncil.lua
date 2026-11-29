@@ -160,6 +160,7 @@ function LootCouncil:payloadForStart(itemLink)
         m = self:resolveMembers(),
         n = math.max(1, math.floor(tonumber(GL.Settings:get("LootCouncil.votesPerMember", 1)) or 1)),
         s = GL.Settings:get("LootCouncil.sortByVotes", true) and 1 or 0,
+        v = GL.Settings:get("LootCouncil.showVotesToMembers", true) and 1 or 0,
     };
 end
 
@@ -195,6 +196,7 @@ function LootCouncil:beginSession(Payload, Sender, itemLink)
 
     self.Session.votesPerMember = math.max(1, math.floor(tonumber(Payload.n) or 1));
     self.Session.sortByVotes = Payload.s == 1;
+    self.Session.showVotesToMembers = Payload.v ~= 0; -- Older senders don't send it, so default to shown
 
     GL.Events:fire("GL.LOOT_COUNCIL_VOTES_CHANGED");
 end
@@ -238,6 +240,18 @@ end
 ---@return boolean
 function LootCouncil:sortByVotes()
     return self.Session ~= nil and self.Session.sortByVotes == true;
+end
+
+--- Can the current user see vote counts? The loot master always can.
+---
+---@return boolean
+function LootCouncil:canSeeVotes()
+    if (not self.Session) then
+        return false;
+    end
+
+    return self.Session.showVotesToMembers ~= false
+        or self.Session.initiator == GL.User.id;
 end
 
 --- Players the current user voted for

@@ -166,6 +166,7 @@ GL.Data.DefaultSettings = {
         guildRunThreshold = 50,
         votesPerMember = 1,
         sortByVotes = true,
+        showVotesToMembers = true,
         showVotesOnAward = true,
     },
     SoftRes = {

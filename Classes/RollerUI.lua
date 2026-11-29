@@ -355,8 +355,10 @@ function RollerUI:showVoteTooltip(Button, description)
     GameTooltip:SetText(description);
     GameTooltip:AddLine((L["Votes left: %s of %s"]):format(LootCouncil:votesLeft(), LootCouncil:votesPerMember()), 1, 1, 1);
 
-    for _, Tally in ipairs(LootCouncil:tallies()) do
-        GameTooltip:AddLine(("%s - %s"):format(Tally.name, Tally.votes), .8, .8, .8);
+    if (LootCouncil:canSeeVotes()) then
+        for _, Tally in ipairs(LootCouncil:tallies()) do
+            GameTooltip:AddLine(("%s - %s"):format(Tally.name, Tally.votes), .8, .8, .8);
+        end
     end
 
     GameTooltip:Show();
@@ -422,7 +424,7 @@ function RollerUI:fillVoteWidgets(Row, Entry)
     local voted = LootCouncil:iVotedFor(player);
     local canVote = not voted and LootCouncil:votesLeft() > 0;
 
-    Row.VoteText:SetText((Entry.votes or 0) > 0 and tostring(Entry.votes) or "");
+    Row.VoteText:SetText(LootCouncil:canSeeVotes() and (Entry.votes or 0) > 0 and tostring(Entry.votes) or "");
     Row.VoteText:SetTextColor(1, 1, 1);
     Row.VoteText:Show();
 

@@ -241,6 +241,11 @@ function LootCouncil:draw(Parent)
             setting = "LootCouncil.sortByVotes",
         },
         {
+            label = "Show votes to council members",
+            description = "Council members can see how many votes each player has",
+            setting = "LootCouncil.showVotesToMembers",
+        },
+        {
             label = "Show vote details on award",
             description = "Add the number of votes to the award message in chat",
             setting = "LootCouncil.showVotesOnAward",
