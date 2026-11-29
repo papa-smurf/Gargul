@@ -452,6 +452,14 @@ function LootCouncil:receiveVotes(CommMessage)
         return;
     end
 
+    -- Ignore votes from members on an outdated version
+    local version = CommMessage.version;
+    if (type(version) ~= "string"
+        or not GL.Version:leftIsNewerThanOrEqualToRight(version, GL.Data.Constants.LootCouncil.minimumAppVersion)
+    ) then
+        return;
+    end
+
     local voterKey = nameKey(CommMessage.Sender.fqn);
     local Votes, count = {}, 0;
 

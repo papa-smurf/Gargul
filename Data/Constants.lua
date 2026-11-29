@@ -633,6 +633,10 @@ GL.Data.Constants = {
         [6] = "FF0078",
     },
 
+    LootCouncil = {
+        minimumAppVersion = "8.1.3", -- Votes from older versions are ignored
+    },
+
     --[[
         COMM
     ]]
