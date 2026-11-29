@@ -357,7 +357,7 @@ function User:groupMembers()
                 tinsert(Roster, {
                     name = realmLessName,
                     realm = realm,
-                    fqn = GL:addRealm(name, realm),
+                    fqn = GL:addRealm(name, realm, false), -- A group lookup calls groupMemberNames, which calls us again
                     rank = rank,
                     subgroup = subgroup,
                     level = level,
