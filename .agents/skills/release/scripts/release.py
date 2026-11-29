@@ -27,7 +27,10 @@ TOC = ROOT / "Gargul.toc"
 CONSTANTS = ROOT / "Data" / "Constants.lua"
 
 TOC_VERSION_RE = re.compile(r"^(## Version: )(\d+\.\d+\.\d+)[ \t]*$", re.MULTILINE)
-MIN_VERSION_RE = re.compile(r'^([ \t]*minimumAppVersion = ")(\d+\.\d+\.\d+)(",)', re.MULTILINE)
+MIN_VERSION_RE = re.compile(
+    r'(channel = "GargulComm2",\s*\n\s*minimumAppVersion = ")(\d+\.\d+\.\d+)(")',
+    re.MULTILINE,
+)
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 
 IDENTITY_NAME = "papa-smurf"
