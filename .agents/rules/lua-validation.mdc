@@ -23,7 +23,14 @@ Scripts\bin\lua5.1.exe Scripts\validate_lua.lua Classes\Player.lua Utils\Tables.
 Scripts\bin\lua5.1.exe Scripts\validate_lua.lua Classes
 ```
 
-Nothing to install: `Scripts/bin/lua5.1.exe` is committed, and WoW's Lua 5.1 parser is the one doing the checking. Exits non-zero when a file fails.
+```bash
+# macOS (universal binary, Apple Silicon + Intel)
+Scripts/bin/lua5.1 Scripts/validate_lua.lua
+Scripts/bin/lua5.1 Scripts/validate_lua.lua Classes/Player.lua Utils/Tables.lua
+Scripts/bin/lua5.1 Scripts/validate_lua.lua Classes
+```
+
+Nothing to install: `Scripts/bin/` has Lua 5.1.5 for Windows (`lua5.1.exe`, `luac5.1.exe`) and macOS (`lua5.1`, `luac5.1`), and WoW's Lua 5.1 parser is the one doing the checking. Exits non-zero when a file fails.
 
 **When to run:**
 - After bulk refactors (e.g. string.format → ():format)

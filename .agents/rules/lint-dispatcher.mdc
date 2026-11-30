@@ -16,4 +16,4 @@ alwaysApply: true
 
 **"Full lint check" / "pre-push check"** → Do BOTH:
 1. Apply lint-rules.mdc (style)
-2. Run `Scripts\bin\lua5.1.exe Scripts\validate_lua.lua` (syntax)
+2. Run `Scripts\bin\lua5.1.exe Scripts\validate_lua.lua` on Windows or `Scripts/bin/lua5.1 Scripts/validate_lua.lua` on macOS (syntax)

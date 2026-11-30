@@ -2,32 +2,40 @@
     Validate Lua 5.1 syntax for Gargul addon files, using the interpreter's own parser.
 
     Run it with the bundled interpreter (no install needed):
-      Scripts\bin\lua5.1.exe Scripts\validate_lua.lua                      -- every .lua file
-      Scripts\bin\lua5.1.exe Scripts\validate_lua.lua Classes\Player.lua   -- specific files
-      Scripts\bin\lua5.1.exe Scripts\validate_lua.lua Classes              -- a directory
+      Windows:
+        Scripts\bin\lua5.1.exe Scripts\validate_lua.lua                      -- every .lua file
+        Scripts\bin\lua5.1.exe Scripts\validate_lua.lua Classes\Player.lua   -- specific files
+        Scripts\bin\lua5.1.exe Scripts\validate_lua.lua Classes              -- a directory
+      macOS:
+        Scripts/bin/lua5.1 Scripts/validate_lua.lua
+        Scripts/bin/lua5.1 Scripts/validate_lua.lua Classes/Player.lua
+        Scripts/bin/lua5.1 Scripts/validate_lua.lua Classes
 ]]
 
 local SKIP_DIRS = { ".git", "Libs", "automations", "Data", "Scripts", };
 
+local isWindows = package.config:sub(1, 1) == "\\";
+local separator = isWindows and "\\" or "/";
+
 ---@return string
 local function currentDirectory()
-    local Pipe = io.popen("cd");
+    local Pipe = io.popen(isWindows and "cd" or "pwd");
     local path = Pipe:read("*l");
     Pipe:close();
 
     return path;
 end
 
---- Turn a path into a backslashed absolute-ish form with "." and ".." resolved.
+--- Turn a path into a forward-slashed form with "." and ".." resolved.
 ---@return string
 local function normalize(path)
-    path = path:gsub("/", "\\");
-    path = path:gsub("\\+$", "");
-    path = path:gsub("\\%.\\", "\\");
-    path = path:gsub("\\%.$", "");
+    path = path:gsub("\\", "/");
+    path = path:gsub("(.)/+$", "%1");
+    path = path:gsub("/%./", "/");
+    path = path:gsub("/%.$", "");
 
     while (true) do
-        local resolved, count = path:gsub("\\[^\\]+\\%.%.", "", 1);
+        local resolved, count = path:gsub("/[^/]+/%.%.", "", 1);
         if (count == 0) then
             break;
         end
@@ -41,19 +49,24 @@ end
 ---@return string
 local function absolute(path)
     path = normalize(path);
-    if (path:match("^%a:")) then
+    if (path:match("^%a:") or path:match("^/")) then
         return path;
     end
 
-    return normalize(currentDirectory() .. "\\" .. path);
+    return normalize(currentDirectory() .. "/" .. path);
+end
+
+---@return string
+local function native(path)
+    return (path:gsub("/", separator));
 end
 
 local scriptPath = normalize(arg[0]);
-local root = absolute((scriptPath:match("^(.*)\\[^\\]*$") or ".") .. "\\..");
+local root = absolute((scriptPath:match("^(.*)/[^/]*$") or ".") .. "/..");
 
 ---@return string
 local function relativePath(path)
-    if (path:sub(1, #root + 1):lower() == (root .. "\\"):lower()) then
+    if (path:sub(1, #root + 1):lower() == (root .. "/"):lower()) then
         return path:sub(#root + 2);
     end
 
@@ -62,9 +75,9 @@ end
 
 ---@return boolean
 local function skipped(name)
-    local padded = "\\" .. name .. "\\";
+    local padded = "/" .. name .. "/";
     for _, directory in ipairs(SKIP_DIRS) do
-        if (padded:find("\\" .. directory .. "\\", 1, true)) then
+        if (padded:find("/" .. directory .. "/", 1, true)) then
             return true;
         end
     end
@@ -85,13 +98,19 @@ local function addFile(path)
     end
 
     seen[name:lower()] = true;
-    Files[#Files + 1] = { path = path, name = name, };
+    Files[#Files + 1] = { path = path, name = native(name), };
 end
 
 --- Add every .lua file below a directory, minus the ones we never check.
 ---@return nil
 local function addDirectory(directory)
-    local Pipe = io.popen(("dir /b /s \"%s\\*.lua\" 2>nul"):format(normalize(directory)));
+    directory = absolute(directory);
+
+    local command = isWindows
+        and ("dir /b /s \"%s\\*.lua\" 2>nul"):format(native(directory))
+        or ("find \"%s\" -type f -name \"*.lua\" 2>/dev/null"):format(directory);
+
+    local Pipe = io.popen(command);
     for line in Pipe:lines() do
         local path = normalize(line);
         if (not skipped(relativePath(path))) then

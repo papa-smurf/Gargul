@@ -23,7 +23,7 @@ Run it with `required_permissions: ["all"]`. It needs repos.wowace.com, which is
 4. **Resolve conflicts.** Search `Libs/` for `<<<<<<< gargul`. Keep what Gargul's side was for (see "Forks"), port upstream's fixes into it, and remove every marker.
 5. **Verify**:
    - `git diff --stat -- Libs .agents/skills/update-libs/libs.json`
-   - Syntax-check every changed `.lua` file with a Lua 5.1 `luac -p`. On Windows that's `Scripts\bin\luac5.1.exe -p <file>`. `Scripts/validate_lua.lua` skips `Libs/`.
+   - Syntax-check every changed `.lua` file with a Lua 5.1 `luac -p`. On Windows that's `Scripts\bin\luac5.1.exe -p <file>`, on macOS `Scripts/bin/luac5.1 -p <file>`. `Scripts/validate_lua.lua` skips `Libs/`.
    - Upstreams now target Retail 12.x (`issecretvalue`, `C_*`, `TextureUtil`, ...). Check new globals in the diff against `.agents/rules/wow-api-diffs.mdc`. Every client Gargul supports must load the lib, or the lib must guard the call.
    - If a lib's API changed (methods removed or renamed), check Gargul's call sites, e.g. `rg 'LibCandyBarGargul-3.0|LibCustomGlowGargul-1.0|LibDBIcon|LibSharedMedia'`.
 6. Don't commit. Tell the user what to test in-game: trade timer bars, glow highlights, the minimap icon, dropdowns, and comms with an older Gargul version.
