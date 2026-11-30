@@ -28,6 +28,8 @@ Tests/
     RollOffDisenchant.lua -- Disenchant button, player selector, disenchanter popup (GL.Tests.E2E.RollOffDisenchant)
     GDKPAuction.lua     -- Single-item GDKP auction E2E (GL.Tests.E2E.GDKPAuction)
     GDKPMultiAuction.lua -- MultiAuction E2E (GL.Tests.E2E.GDKPMultiAuction)
+  Offline/
+    GargulMasterLoot.lua -- Gargul Master Loot tests that run outside the game (not in the TOC, not packaged)
 ```
 
 - **Tests/Base.lua** – Loaded first (TOC). Provides `GL.Tests.Assert` (assert, assertEquals, isNil) and `GL.Tests.log(message)` for any test type.
@@ -39,8 +41,18 @@ Tests/
 - **Tests/E2E/PackMule*.lua** – The PackMule scenarios, see [PackMule scenarios](#packmule-scenarios).
 - **Tests/E2E/GDKPAuction.lua** – GDKP single-item auction E2E (create session, open Auctioneer via item, start auction, bid minimum, assert award, cleanup).
 - **Tests/E2E/GDKPMultiAuction.lua** – GDKP MultiAuction E2E (create session, open MultiAuction, fill items, version check, expired countdown bar, terminate, cleanup).
+- **Tests/Offline/GargulMasterLoot.lua** – Loads the real Gargul Master Loot, GroupLoot, Shims and Timers code with stubbed WoW APIs and a fake clock. Covers what the E2E suite stubs out: hiding roll frames, the loot method switch and its timeouts, guild checks, the opt-in dialog's guild checkbox and `GL.SetLootMethod` in combat.
 
 ## Quick start
+
+### Offline tests
+
+Run from the addon folder with the bundled Lua 5.1, no game needed. Exits non-zero when a test fails.
+
+```bash
+Scripts/bin/lua5.1 Tests/Offline/GargulMasterLoot.lua      # macOS
+Scripts\bin\lua5.1.exe Tests\Offline\GargulMasterLoot.lua  # Windows
+```
 
 ### E2E tests (Launcher)
 

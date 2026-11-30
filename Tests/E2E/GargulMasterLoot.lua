@@ -34,6 +34,10 @@ local Violations = {}; -- What the master looter would have been warned about
 local Finished = {}; -- Reasons the session ended with
 local OptInPrompts = {}; -- Opt-in dialogs that would have been shown
 local optInAnswer = true; -- How the fake opt-in dialog answers
+local masterLooterInGuild = false; -- How the fake guild check answers
+local HiddenRollFrames = {}; -- RollIDs whose Blizzard roll frame would have been hidden
+local Popups = {}; -- Confirmation dialogs that would have been shown (always answered with yes)
+local LootMethodChanges = {}; -- Loot methods we would have switched to
 local Saved = {};
 
 ---@param itemID number
@@ -97,6 +101,17 @@ local function asMasterLooter(E2E, Names, status)
 
     GL.User.isPseudoMasterLooter = true;
     GL.GargulMasterLoot.Monitor:start();
+end
+
+--- Whether we're allowed to Need / Greed / Transmog on rolls
+---@param canNeed boolean
+---@param canGreed boolean
+---@param canTransmog? boolean
+---@return nil
+local function rollOptions(canNeed, canGreed, canTransmog)
+    Env:set("GetLootRollItemInfo", function ()
+        return nil, nil, 1, 2, false, canNeed, canGreed, false, nil, nil, nil, nil, canTransmog;
+    end);
 end
 
 --- A message as the comm layer hands it to a handler
@@ -266,6 +281,43 @@ local function clientCase(title, Item, passes, Extra)
     return Case;
 end
 
+--[[ MASTER LOOTER AUTO ROLL CASES ]]
+
+---@param title string
+---@param Item table
+---@param expectedRoll? number Nil when the master looter shouldn't roll
+---@param Extra? table
+---@return table
+local function autoRollCase(title, Item, expectedRoll, Extra)
+    local Case = {
+        title = title,
+        players = { MEMBER, },
+        cacheItems = { Item.id, },
+        settle = .6,
+        settings = { ["GargulMasterLoot.autoRoll"] = true, },
+        arrange = function (E2E)
+            asMasterLooter(E2E);
+            rollOptions(true, true);
+        end,
+        start = function ()
+            startRoll(Item);
+        end,
+        expect = { rolls = expectedRoll and { [Item.id] = expectedRoll, } or nil, },
+        check = function ()
+            local expectedHidden = expectedRoll and 1 or 0;
+            if (#HiddenRollFrames ~= expectedHidden) then
+                return ("expected %d hidden roll frames, got %d"):format(expectedHidden, #HiddenRollFrames);
+            end
+        end,
+    };
+
+    for key, value in pairs(Extra or {}) do
+        Case[key] = value;
+    end
+
+    return Case;
+end
+
 local CASES = {
     --[[ CLIENT: AUTO PASS ]]
     clientCase("Passes on an eligible item and reports it", item(25, 2), true),
@@ -326,6 +378,73 @@ local CASES = {
             end
         end,
     }),
+    clientCase("Hides the roll frame after passing", item(25, 2), true, {
+        check = function ()
+            if (#HiddenRollFrames ~= 1) then
+                return ("expected 1 hidden roll frame, got %d"):format(#HiddenRollFrames);
+            end
+        end,
+    }),
+
+    --[[ MASTER LOOTER: AUTO ROLL ]]
+    autoRollCase("The master looter Needs on covered items", item(25, 2), Actions.NEED),
+    autoRollCase("The master looter Greeds when Need isn't allowed", item(25, 2), Actions.GREED, {
+        arrange = function (E2E)
+            asMasterLooter(E2E);
+            rollOptions(false, true);
+        end,
+    }),
+    autoRollCase("The master looter Transmogs when Need isn't allowed but Transmog is", item(25, 2), Actions.TRANSMOG, {
+        arrange = function (E2E)
+            asMasterLooter(E2E);
+            rollOptions(false, true, true);
+        end,
+    }),
+    autoRollCase("The master looter doesn't roll when neither Need nor Greed is allowed", item(25, 2), nil, {
+        arrange = function (E2E)
+            asMasterLooter(E2E);
+            rollOptions(false, false);
+        end,
+    }),
+    autoRollCase("The master looter doesn't roll with auto roll disabled", item(25, 2), nil, {
+        settings = { ["GargulMasterLoot.autoRoll"] = false, },
+    }),
+    autoRollCase("The master looter doesn't roll on items that aren't covered", item(25, 2, { classID = GL.LE_ITEM_CLASS_RECIPE, }), nil),
+    autoRollCase("The master looter's roll is confirmed once, even with PackMule's auto confirm on", item(25, 2), Actions.NEED, {
+        settle = .8,
+        settings = {
+            ["GargulMasterLoot.autoRoll"] = true,
+            ["PackMule.autoConfirmGroup"] = true,
+        },
+        start = function ()
+            local rollID = GroupLoot.nextRollID;
+            startRoll(item(25, 2));
+            GL:after(.3, nil, function ()
+                GroupLoot:confirmRoll(rollID, Actions.NEED);
+            end);
+        end,
+        check = function ()
+            local confirmations = GroupLoot:countActions("ConfirmLootRoll");
+            if (confirmations ~= 1) then
+                return ("expected 1 confirmation, got %d"):format(confirmations);
+            end
+        end,
+    }),
+    {
+        title = "Rolls the master looter didn't make aren't confirmed",
+        players = { MEMBER, },
+        settle = .3,
+        settings = { ["GargulMasterLoot.autoRoll"] = true, },
+        arrange = function (E2E) asMasterLooter(E2E); end,
+        start = function ()
+            GroupLoot:confirmRoll(999, Actions.NEED);
+        end,
+        check = function ()
+            if (GroupLoot:countActions("ConfirmLootRoll") > 0) then
+                return "a roll we didn't make was confirmed";
+            end
+        end,
+    },
 
     --[[ MASTER LOOTER: OBSERVED ROLLS ]]
     {
@@ -727,6 +846,8 @@ local CASES = {
     },
     {
         title = "The session ends on a loot method change",
+        requires = function () return not GL.isRetail; end,
+        skipReason = "Retail ignores the loot method",
         players = { MASTER_LOOTER_PLAYER, MEMBER, },
         settle = .3,
         arrange = asClient,
@@ -815,6 +936,66 @@ local CASES = {
         end,
     },
     {
+        title = "Opts in automatically when the master looter is in our guild",
+        players = { MASTER_LOOTER_PLAYER, MEMBER, },
+        settle = .3,
+        settings = { ["GargulMasterLoot.autoAcceptFromGuild"] = true, },
+        arrange = function () masterLooterInGuild = true; end,
+        start = function (E2E)
+            GL.GargulMasterLoot.Mode:onOptInRequest(message(E2E, MASTER_LOOTER, { sessionID = "gml-optin", }));
+        end,
+        allowMessages = true,
+        check = function ()
+            if (#OptInPrompts > 0) then
+                return "the opt-in dialog was shown anyway";
+            end
+
+            if (not GL.GargulMasterLoot.Mode.Session or not respondedWith("accepted")) then
+                return "we didn't opt in automatically";
+            end
+
+            if (not GL.GargulMasterLoot.Client.armed) then
+                return "the client isn't armed after opting in";
+            end
+        end,
+    },
+    {
+        title = "Still asks to opt in when the master looter isn't in our guild",
+        players = { MASTER_LOOTER_PLAYER, MEMBER, },
+        settle = .3,
+        settings = { ["GargulMasterLoot.autoAcceptFromGuild"] = true, },
+        start = function (E2E)
+            GL.GargulMasterLoot.Mode:onOptInRequest(message(E2E, MASTER_LOOTER, { sessionID = "gml-optin", }));
+        end,
+        check = function ()
+            if (#OptInPrompts ~= 1) then
+                return ("expected 1 opt-in prompt, got %d"):format(#OptInPrompts);
+            end
+
+            if (OptInPrompts[1].masterLooterInGuild) then
+                return "the dialog offered the guild option for someone outside our guild";
+            end
+        end,
+    },
+    {
+        title = "The opt-in dialog offers to always accept when the master looter is in our guild",
+        players = { MASTER_LOOTER_PLAYER, MEMBER, },
+        settle = .3,
+        arrange = function () masterLooterInGuild = true; end,
+        start = function (E2E)
+            GL.GargulMasterLoot.Mode:onOptInRequest(message(E2E, MASTER_LOOTER, { sessionID = "gml-optin", }));
+        end,
+        check = function ()
+            if (#OptInPrompts ~= 1) then
+                return ("expected 1 opt-in prompt, got %d"):format(#OptInPrompts);
+            end
+
+            if (not OptInPrompts[1].masterLooterInGuild) then
+                return "the dialog didn't offer the guild option";
+            end
+        end,
+    },
+    {
         title = "Opt-in requests from players without assist are ignored",
         players = { MASTER_LOOTER_PLAYER, MEMBER, },
         settle = .3,
@@ -878,6 +1059,51 @@ local CASES = {
             end
         end,
         allowMessages = true,
+    },
+    {
+        title = "Starting on another loot method switches to group loot first",
+        requires = function () return not GL.isRetail; end,
+        skipReason = "Retail has no loot method to switch",
+        players = { MEMBER, },
+        settle = 1.6,
+        arrange = function () GroupLoot:setLootMethod("freeforall"); end,
+        start = function ()
+            GL.GargulMasterLoot.Mode:start();
+        end,
+        allowMessages = true,
+        check = function ()
+            if (#Popups ~= 1) then
+                return ("expected 1 confirmation dialog, got %d"):format(#Popups);
+            end
+
+            if (LootMethodChanges[1] ~= "group") then
+                return ("expected a switch to group loot, got %s"):format(tostring(LootMethodChanges[1]));
+            end
+
+            if (not GL.GargulMasterLoot.Mode.Check) then
+                return "the roster check didn't start after switching";
+            end
+        end,
+    },
+    {
+        title = "Assistants can't switch the loot method",
+        requires = function () return not GL.isRetail; end,
+        skipReason = "Retail has no loot method to switch",
+        players = { MEMBER, },
+        settle = .3,
+        user = { isLead = false, },
+        arrange = function () GroupLoot:setLootMethod("freeforall"); end,
+        start = function ()
+            if (GL.GargulMasterLoot.Mode:start()) then
+                return "the session started without group loot";
+            end
+        end,
+        allowMessages = true,
+        check = function ()
+            if (#Popups > 0 or #LootMethodChanges > 0) then
+                return "an assistant was offered to change the loot method";
+            end
+        end,
     },
     {
         title = "An outdated member blocks the start",
@@ -971,6 +1197,8 @@ local E2E = PackMuleBase:extend({
     SETTINGS = {
         ["PackMule.enabledForMasterLoot"] = false,
         ["PackMule.enabledForGroupLoot"] = false,
+        ["GargulMasterLoot.autoRoll"] = false,
+        ["GargulMasterLoot.autoAcceptFromGuild"] = false,
     },
     USER = {
         isMasterLooter = false,
@@ -1002,8 +1230,10 @@ function E2E:resetSession()
         "GML.Mode.Unconfirmed",
         "GML.Mode.Validate",
         "GML.Mode.LateJoiners",
+        "GML.Mode.LootMethodSwitch",
         "GML.Client.Loaded",
     });
+    GL.Events:unregister("GMLModeLootMethodSwitchListener");
 
     Mode.Session = nil;
     Mode.Members = {};
@@ -1014,6 +1244,7 @@ function E2E:resetSession()
     GL.User.isPseudoMasterLooter = false;
 
     Env:set("UnitIsVisible", function () return true; end);
+    Env:clear("GetLootRollItemInfo");
 
     Sent = {};
     Outgoing = {};
@@ -1022,6 +1253,10 @@ function E2E:resetSession()
     Finished = {};
     OptInPrompts = {};
     optInAnswer = true;
+    masterLooterInGuild = false;
+    HiddenRollFrames = {};
+    Popups = {};
+    LootMethodChanges = {};
 end
 
 ---@return string|nil
@@ -1066,6 +1301,28 @@ function E2E:onSetup()
         table.insert(Finished, reason or "");
         return Saved.finish(Self, reason);
     end;
+
+    Saved.hideRollFrame = GL.GroupLoot.hideRollFrame;
+    GL.GroupLoot.hideRollFrame = function (_, rollID)
+        table.insert(HiddenRollFrames, rollID);
+    end;
+
+    Saved.popup = GL.Interface.Dialogs.PopupDialog.open;
+    GL.Interface.Dialogs.PopupDialog.open = function (_, Dialog)
+        table.insert(Popups, Dialog);
+        Dialog.OnYes();
+    end;
+
+    -- Switch the fake loot method only, never the real one
+    Saved.setLootMethod = GL.SetLootMethod;
+    GL.SetLootMethod = function (method)
+        table.insert(LootMethodChanges, method);
+        GroupLoot:setLootMethod(method);
+        GL.Events:fire("PARTY_LOOT_METHOD_CHANGED");
+    end;
+
+    Saved.inOurGuild = GL.GargulMasterLoot.Mode.inOurGuild;
+    GL.GargulMasterLoot.Mode.inOurGuild = function () return masterLooterInGuild; end;
 
     -- The real refresh reads the actual group (and fires group events), keep the fake group intact
     Saved.refresh = rawget(GL.User, "refresh");
@@ -1119,6 +1376,22 @@ function E2E:onTeardown()
         GL.User.refresh = Saved.refresh;
     end
 
+    if (Saved.hideRollFrame) then
+        GL.GroupLoot.hideRollFrame = Saved.hideRollFrame;
+    end
+
+    if (Saved.popup) then
+        GL.Interface.Dialogs.PopupDialog.open = Saved.popup;
+    end
+
+    if (Saved.setLootMethod) then
+        GL.SetLootMethod = Saved.setLootMethod;
+    end
+
+    if (Saved.inOurGuild) then
+        GL.GargulMasterLoot.Mode.inOurGuild = Saved.inOurGuild;
+    end
+
     if (Saved.grace) then
         Config.missingPassGraceSeconds = Saved.grace;
     end
@@ -1129,6 +1402,7 @@ function E2E:onTeardown()
 
     Saved = {};
     Env:clear("UnitIsVisible");
+    Env:clear("GetLootRollItemInfo");
     GroupLoot:uninstall();
 end
 

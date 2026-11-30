@@ -5,6 +5,7 @@ ignore:
   - .agents
   - Data/APIAvailability
   - Scripts
+  - Tests/Offline
 
 changelog-title: Gargul
 
