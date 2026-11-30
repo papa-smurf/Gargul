@@ -804,6 +804,14 @@ function Mode:onOptInRequest(Message)
         return;
     end
 
+    local masterLooterInGuild = self:inOurGuild(MasterLooter);
+
+    if (masterLooterInGuild and GL.Settings:get("GargulMasterLoot.autoAcceptFromGuild")) then
+        self:acceptOptIn(content, MasterLooter, Message);
+        GL:message((L["Opted in automatically because %s is in your guild (see Gargul settings > Master Looting)"]):format(MasterLooter.name));
+        return;
+    end
+
     self.PendingOptIns[content.sessionID] = true;
 
     GL.Interface.GargulMasterLoot.OptIn:show({
@@ -817,37 +825,69 @@ function Mode:onOptInRequest(Message)
             return;
         end
 
-        GL.User:refresh();
+        self:acceptOptIn(content, MasterLooter, Message);
+    end);
+end
 
-        -- Leave any session we were in before
-        if (self.Session) then
-            self:finish(L["You joined another session"]);
+--- Is this group member in our guild? Asking the unit works before the guild roster has loaded, but only nearby.
+---
+---@param Member table
+---@return boolean
+function Mode:inOurGuild(Member)
+    local ourGuild, _, _, ourGuildRealm = GetGuildInfo("player");
+    ourGuild = ourGuild or GL.User.Guild.name;
+
+    if (not ourGuild) then
+        return false;
+    end
+
+    local unit = GL:storedPlayerName(GL:iEquals(Member.realm, GL.User.realm) and Member.name or Member.fqn);
+    local theirGuild, _, _, theirGuildRealm = GetGuildInfo(unit);
+
+    if (theirGuild) then
+        return theirGuild == ourGuild and theirGuildRealm == ourGuildRealm;
+    end
+
+    return GL.User:playerIsGuildMember(Member.fqn or Member.name);
+end
+
+--- Join the session the master looter asked us to opt in to
+---
+---@param content table
+---@param MasterLooter table
+---@param Message CommMessage
+---@return nil
+function Mode:acceptOptIn(content, MasterLooter, Message)
+    GL.User:refresh();
+
+    -- Leave any session we were in before
+    if (self.Session) then
+        self:finish(L["You joined another session"]);
+    end
+
+    self.Session = {
+        active = true,
+        confirmed = false,
+        sessionID = content.sessionID,
+        masterLooter = MasterLooter.name,
+        masterLooterFqn = MasterLooter.fqn or Message.senderFqn,
+        startedAt = GetServerTime(),
+    };
+
+    self:persist();
+    self:engage();
+
+    Message:respond({ sessionID = content.sessionID, state = "accepted", });
+    GL:success(L["You opted in to Gargul Master Loot: Gargul now passes on tradable loot for you"]);
+
+    -- If the ML never confirms we shouldn't be stuck passing on everything forever
+    GL:after(UNCONFIRMED_TIMEOUT, UNCONFIRMED_TIMER_ID, function ()
+        if (self.Session
+            and self.Session.sessionID == content.sessionID
+            and self.Session.confirmed == false
+        ) then
+            self:finish(L["The master looter never confirmed the start"]);
         end
-
-        self.Session = {
-            active = true,
-            confirmed = false,
-            sessionID = content.sessionID,
-            masterLooter = MasterLooter.name,
-            masterLooterFqn = MasterLooter.fqn or Message.senderFqn,
-            startedAt = GetServerTime(),
-        };
-
-        self:persist();
-        self:engage();
-
-        Message:respond({ sessionID = content.sessionID, state = "accepted", });
-        GL:success(L["You opted in to Gargul Master Loot: Gargul now passes on tradable loot for you"]);
-
-        -- If the ML never confirms we shouldn't be stuck passing on everything forever
-        GL:after(UNCONFIRMED_TIMEOUT, UNCONFIRMED_TIMER_ID, function ()
-            if (self.Session
-                and self.Session.sessionID == content.sessionID
-                and self.Session.confirmed == false
-            ) then
-                self:finish(L["The master looter never confirmed the start"]);
-            end
-        end);
     end);
 end
 
