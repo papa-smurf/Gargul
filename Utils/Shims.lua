@@ -56,6 +56,12 @@ GL.ReloadUI = C_UI and C_UI.Reload or ReloadUI;
 ---
 ---@test /script _G.Gargul.SetLootMethod("master", _G.Gargul.User.name, "common");
 GL.SetLootMethod = function (method, player, threshold)
+    if (UnitAffectingCombat("player")) then
+        return GL:afterCombatDo(function ()
+            GL.SetLootMethod(method, player, threshold);
+        end);
+    end
+
     player = player and GL:storedPlayerName(player) or nil;
 
     if (not GL.User.isInGroup) then
@@ -77,10 +83,6 @@ GL.SetLootMethod = function (method, player, threshold)
     local unregisterEventTimer = "SetLootMethodUnregisterEvent";
     local delayedSetThresholdTimer = "SetLootMethodSetThresholdDelay";
     GL:cancelTimer{ unregisterEventTimer, delayedSetThresholdTimer };
-
-    if (UnitAffectingCombat("player")) then
-        return GL:afterCombatDo(GL.SetLootMethod(method, player, threshold));
-    end
 
     if (threshold) then
         local skipSetLootMethod = (function ()
