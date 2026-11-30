@@ -10,6 +10,13 @@ local LCG = LibStub("LibCustomGlowGargul-1.0");
 
 local GroupLoot = GL.GroupLoot; ---@type GroupLoot
 
+--- Retail keeps NUM_GROUP_LOOT_FRAMES local
+---
+---@return number
+local function numberOfRollFrames()
+    return _G.NUM_GROUP_LOOT_FRAMES or 4;
+end
+
 ---@return boolean
 function GroupLoot:_init()
     if (self._initialized) then
@@ -41,14 +48,14 @@ function GroupLoot:highlightItemsOfInterest()
         return;
     end
 
-    for itemIndex = 1, _G.NUM_GROUP_LOOT_FRAMES do
-        local ItemFrame = getglobal("GroupLootFrame" .. itemIndex);
+    for itemIndex = 1, numberOfRollFrames() do
+        local ItemFrame = _G["GroupLootFrame" .. itemIndex];
 
-        if (not GL.isRetail) then
+        if (ItemFrame and not GL.isRetail) then
             GL:stopHighlight(ItemFrame);
         end
 
-        if (ItemFrame:IsVisible() and ItemFrame.rollID) then
+        if (ItemFrame and ItemFrame:IsVisible() and ItemFrame.rollID) then
             local itemLink = GetLootRollItemLink(ItemFrame.rollID);
 
             GL:highlightItem(ItemFrame, itemLink);
