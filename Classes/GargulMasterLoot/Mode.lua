@@ -1057,7 +1057,10 @@ function Mode:statusLines()
         return Lines;
     end
 
-    table.insert(Lines, (L["Active, the master looter is %s"]):format(self.Session.masterLooter));
+    table.insert(Lines, (L["Active, the master looter is %s"]):format(GL:formatPlayerName(self.Session.masterLooterFqn or self.Session.masterLooter, {
+        includeRealm = "auto",
+        colorize = true,
+    })));
 
     if (self.Session.confirmed == false) then
         table.insert(Lines, L["Waiting for the master looter to confirm the start"]);

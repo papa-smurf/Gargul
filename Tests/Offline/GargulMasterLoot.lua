@@ -1387,7 +1387,8 @@ test("A client's status names the master looter and counts passes, the first pas
     equals(countMessages("message", "[B]"), 0, "second pass messages");
 
     local Lines = Mode:statusLines();
-    assert(containsLine(Lines, "the master looter is Leader"), "missing master looter");
+    assert(containsLine(Lines, "the master looter is "), "missing master looter");
+    assert(containsLine(Lines, "Leader"), "missing master looter name");
     assert(containsLine(Lines, "passed on for you: 2"), "missing pass count");
 end);
 

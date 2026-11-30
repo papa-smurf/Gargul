@@ -26,23 +26,28 @@ local UnitMenu = {
 
 GL.Interface.GargulMasterLoot.UnitMenu = UnitMenu; ---@type GargulMasterLootUnitMenu
 
+local LOGO = "|TInterface\\AddOns\\Gargul\\Assets\\Buttons\\minimap:14:14|t ";
+
+local TOOLTIP = L["Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades."];
+
 --- What should the menu offer right now?
 ---
 ---@return string|nil label
 ---@return function|nil action
+---@return string|nil tooltip
 function UnitMenu:entry()
     GL.User:refresh();
 
     if (Mode():isActive() or Mode().Check) then
         if (GL.User.isPseudoMasterLooter or GL.User.isLead or Mode().Check) then
-            return L["Stop Gargul Master Loot"], function () Mode():stop(); end;
+            return ("|cffFF3333%s|r"):format(L["Stop Gargul Master Loot"]), function () Mode():stop(); end;
         end
 
         return nil;
     end
 
     if (GL.User.isInGroup and (GL.User.isLead or GL.User.hasAssist)) then
-        return L["Start Gargul Master Loot"], function () Mode():start(); end;
+        return ("|cff1EFF00%s|r"):format(L["Start Gargul Master Loot"]), function () Mode():start(); end, TOOLTIP;
     end
 
     return nil;
@@ -58,13 +63,19 @@ function UnitMenu:_init()
 
     if (type(Menu) == "table" and type(Menu.ModifyMenu) == "function") then
         Menu.ModifyMenu("MENU_UNIT_SELF", function (_, rootDescription)
-            local label, action = self:entry();
+            local label, action, tooltip = self:entry();
             if (not label) then
                 return;
             end
 
             rootDescription:CreateDivider();
-            rootDescription:CreateButton(label, action);
+            local Entry = rootDescription:CreateButton(LOGO .. label, action);
+
+            if (tooltip and type(Entry.SetTooltip) == "function") then
+                Entry:SetTooltip(function (Tooltip)
+                    Tooltip:SetText(tooltip, 1, 1, 1, 1, true);
+                end);
+            end
         end);
 
         return;
@@ -100,8 +111,24 @@ function UnitMenu:legacy()
     Label:SetPoint("LEFT", Button, "LEFT", 0, 0);
     Label:SetPoint("RIGHT", Button, "RIGHT", 0, 0);
 
-    Button:SetScript("OnEnter", function () Highlight:Show(); end);
-    Button:SetScript("OnLeave", function () Highlight:Hide(); end);
+    local tooltipText;
+
+    Button:SetScript("OnEnter", function ()
+        Highlight:Show();
+
+        if (tooltipText and GameTooltip) then
+            GameTooltip:SetOwner(Button, "ANCHOR_RIGHT");
+            GameTooltip:SetText(tooltipText, 1, 1, 1, 1, true);
+            GameTooltip:Show();
+        end
+    end);
+    Button:SetScript("OnLeave", function ()
+        Highlight:Hide();
+
+        if (GameTooltip) then
+            GameTooltip:Hide();
+        end
+    end);
     Button:SetScript("OnClick", function ()
         local callback = action;
         CloseDropDownMenus();
@@ -122,14 +149,15 @@ function UnitMenu:legacy()
             return;
         end
 
-        local label, callback = self:entry();
+        local label, callback, tooltip = self:entry();
+        tooltipText = tooltip;
         local Last = _G["DropDownList1Button" .. (List.numButtons or 0)];
         if (not label or not Last) then
             return;
         end
 
         action = callback;
-        Label:SetText(label);
+        Label:SetText(LOGO .. label);
 
         Button:ClearAllPoints();
         Button:SetPoint("TOPLEFT", Last, "BOTTOMLEFT", 0, 0);
