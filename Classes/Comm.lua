@@ -33,7 +33,6 @@ local PriorityByAction = {
     [Actions.broadcastLootCouncilVotes] = "NORMAL",
     [Actions.gmlActivate] = "NORMAL",
     [Actions.gmlOptInRequest] = "NORMAL",
-    [Actions.gmlPassReport] = "NORMAL",
     [Actions.gmlHeartbeat] = "NORMAL",
     [Actions.gmlStateChange] = "NORMAL",
     [Actions.gmlEnd] = "NORMAL",

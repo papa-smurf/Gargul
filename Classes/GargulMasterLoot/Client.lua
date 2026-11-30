@@ -133,7 +133,7 @@ function Client:integrity()
     end
 
     -- Group data isn't reliable yet right after logging in
-    if (not Mode.resumePending and not Mode:groupMember(Mode.Session.masterLooter)) then
+    if (not Mode.resumePending and not Mode:masterLooterMember()) then
         return false, L["The master looter is not in the group"];
     end
 
@@ -145,7 +145,7 @@ end
 ---
 ---@return boolean, string|nil
 function Client:masterLooterCanRoll()
-    local MasterLooter = Mode:groupMember(Mode.Session.masterLooter);
+    local MasterLooter = Mode:masterLooterMember();
     if (not MasterLooter) then
         return false, L["the master looter is not in the group"];
     end
@@ -243,7 +243,29 @@ function Client:onStartLootRoll(rollID)
             rollID = rollID,
             itemLink = itemLink,
         });
+
+        self:countPass(itemLink);
     end);
+end
+
+--- Keep track of how often we passed, and explain the first one since roll windows now disappear by themselves
+---
+---@param itemLink string
+---@return nil
+function Client:countPass(itemLink)
+    local Session = Mode.Session;
+    if (not Session) then
+        return;
+    end
+
+    Session.passes = (tonumber(Session.passes) or 0) + 1;
+
+    if (Session.passes == 1) then
+        GL:message((L["Gargul Master Loot passed on %s for you, %s is the master looter. Type /gl gml status for details"]):format(
+            itemLink,
+            tostring(Session.masterLooter)
+        ));
+    end
 end
 
 --- After a reload/login: is the session we persisted still running?

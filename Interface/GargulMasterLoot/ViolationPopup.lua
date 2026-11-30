@@ -9,14 +9,18 @@ GL.Interface.GargulMasterLoot = GL.Interface.GargulMasterLoot or {};
 local MAXIMUM_VISIBLE_LINES = 8;
 local DIALOG_TYPE = "GML_VIOLATION";
 local WARNING_COLOR = "F7922E";
+local SHOW_TIMER_ID = "GML.ViolationPopup.Show";
+local SOUND_INTERVAL = 3;
 
 --- The (intrusive) popup the master looter gets whenever a player deviates
 ---@class GargulMasterLootViolationPopup
 ---@field Violations table
 ---@field Dialog Dialog|nil
+---@field soundPlayedAt number
 local ViolationPopup = {
     Violations = {},
     Dialog = nil,
+    soundPlayedAt = 0,
 };
 
 GL.Interface.GargulMasterLoot.ViolationPopup = ViolationPopup; ---@type GargulMasterLootViolationPopup
@@ -35,9 +39,15 @@ function ViolationPopup:report(Violation)
     ));
 
     -- This is a tamper alert, it's loud on purpose and ignores the "no sounds" setting
-    pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master");
+    if (GetTime() - self.soundPlayedAt >= SOUND_INTERVAL) then
+        self.soundPlayedAt = GetTime();
+        pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master");
+    end
 
-    self:show();
+    -- Violations tend to come in bunches (one per player when a roll ends), show them together
+    GL:after(.1, SHOW_TIMER_ID, function ()
+        self:show();
+    end);
 end
 
 ---@return string

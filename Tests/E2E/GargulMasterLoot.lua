@@ -121,6 +121,7 @@ end
 ---@return table
 local function message(E2E, name, content)
     content.sessionID = content.sessionID or SESSION_ID;
+    content.coverage = content.coverage or GL.GargulMasterLoot.Mode:coverageFingerprint();
 
     return {
         Sender = { isSelf = false, name = name, },
@@ -340,6 +341,7 @@ local CASES = {
         arrange = function (E2E)
             asClient(E2E);
             GL.GargulMasterLoot.Mode.Session.masterLooter = GL.User.name;
+            GL.GargulMasterLoot.Mode.Session.masterLooterFqn = GL.User.fqn;
         end,
     }),
     clientCase("Nothing happens without a session", item(25, 2), false, {
@@ -1239,6 +1241,7 @@ function E2E:resetSession()
     Mode.Members = {};
     Mode.Check = nil;
     Mode.PendingOptIns = {};
+    Mode.RefusedOptIns = {};
     Mode.resumePending = false;
     GL.DB.GargulMasterLoot.Session = nil;
     GL.User.isPseudoMasterLooter = false;
@@ -1324,6 +1327,10 @@ function E2E:onSetup()
     Saved.inOurGuild = GL.GargulMasterLoot.Mode.inOurGuild;
     GL.GargulMasterLoot.Mode.inOurGuild = function () return masterLooterInGuild; end;
 
+    -- The tester's real bags shouldn't decide whether a case warns about bag space
+    Saved.freeBagSlots = GL.GargulMasterLoot.Monitor.freeBagSlots;
+    GL.GargulMasterLoot.Monitor.freeBagSlots = function () return 100; end;
+
     -- The real refresh reads the actual group (and fires group events), keep the fake group intact
     Saved.refresh = rawget(GL.User, "refresh");
     Saved.refreshStubbed = true;
@@ -1390,6 +1397,10 @@ function E2E:onTeardown()
 
     if (Saved.inOurGuild) then
         GL.GargulMasterLoot.Mode.inOurGuild = Saved.inOurGuild;
+    end
+
+    if (Saved.freeBagSlots) then
+        GL.GargulMasterLoot.Monitor.freeBagSlots = Saved.freeBagSlots;
     end
 
     if (Saved.grace) then

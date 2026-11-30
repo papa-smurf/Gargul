@@ -39,6 +39,7 @@ GL.Interface.Settings.Overview = {
         { "    Roll Tracking", "RollTracking", },
         { "    Awarding Loot", "AwardingLoot", },
         { "    Loot Council", "LootCouncil", },
+        { "    Gargul Master Loot", "GargulMasterLoot", },
         { "Shortcut Keys", "ShortcutKeys", },
         { "Trade Announcements", "TradeAnnouncements", },
         { "Rolling", "Rolling", },

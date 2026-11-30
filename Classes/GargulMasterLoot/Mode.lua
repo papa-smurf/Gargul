@@ -24,30 +24,50 @@ local CHECK_TIMER_ID = "GML.Mode.Check";
 local RESUME_TIMER_ID = "GML.Mode.Resume";
 local UNCONFIRMED_TIMER_ID = "GML.Mode.Unconfirmed";
 local VALIDATE_TIMER_ID = "GML.Mode.Validate";
+local LATE_JOINERS_TIMER_ID = "GML.Mode.LateJoiners";
 local LOOT_METHOD_SWITCH_TIMER_ID = "GML.Mode.LootMethodSwitch";
 local LOOT_METHOD_SWITCH_LISTENER_ID = "GMLModeLootMethodSwitchListener";
 local CHECK_DIALOG_AFTER = 45; -- Seconds before we tell the ML about players who aren't ready
 local LATE_JOINER_NOTICE_AFTER = 30;
 local UNCONFIRMED_TIMEOUT = 300; -- A client that opted in but never got confirmation from the ML gives up after this long
+local HEALTHY_COLOR = "1EFF00";
+local PROBLEM_COLOR = "F7922E";
+local OFFLINE_COLOR = "9D9D9D";
 
 ---@class GargulMasterLootMode
 ---@field _initialized boolean
+---@field _coverageFingerprint string|nil
 ---@field Session table|nil The active (or armed) session
 ---@field Members table Master looter only: identity => Entry (name, fqn, status, lastSeen ...)
 ---@field Check table|nil Master looter only: the roster check that precedes activation
+---@field PendingOptIns table sessionID => true while the opt-in dialog of that session is open
+---@field RefusedOptIns table sessionID => true for sessions we already told the user we refused
 ---@field resumePending boolean True between loading a persisted session and resuming it
 local Mode = {
     _initialized = false,
+    _coverageFingerprint = nil,
     Session = nil,
     Members = {},
     Check = nil,
     PendingOptIns = {},
+    RefusedOptIns = {},
     resumePending = false,
 };
 
 GL.GargulMasterLoot.Mode = Mode; ---@type GargulMasterLootMode
 
---- A comparable, realm-less, lowercase version of a player name
+--- Why a member isn't protected (yet), keyed by Entry.status
+Mode.StatusLabels = {
+    waiting = L["has not responded (no Gargul, or too old a version?)"],
+    prompted = L["has not answered the dialog yet"],
+    declined = L["declined"],
+    outdated = L["has a Gargul version that's too old"],
+    mismatch = L["covers different items than you, you both need the latest Gargul"],
+    busy = L["is already in another Gargul Master Loot session"],
+    offline = L["is offline"],
+};
+
+--- A comparable, lowercase version of a player name that includes the realm (the last name on Forever)
 ---
 ---@param name string|nil
 ---@return string
@@ -56,9 +76,56 @@ function Mode.identity(name)
         return "";
     end
 
-    return strlower((GL:stripRealm(name)));
+    if (GL.isForever) then
+        return strlower(GL:storedPlayerName(name));
+    end
+
+    -- Neither player names nor realms in a full name contain spaces
+    name = (strtrim(name):gsub("%s+", ""));
+    if (not strfind(name, "-", 1, true)) then
+        name = ("%s-%s"):format(name, GL.User.realm or "");
+    end
+
+    return strlower(name);
 end
 local identity = Mode.identity;
+
+--- Identity of an entry returned by GL.User:groupMembers()
+---
+---@param Member table
+---@return string
+function Mode.memberIdentity(Member)
+    return identity(Member.fqn or Member.name);
+end
+local memberIdentity = Mode.memberIdentity;
+
+--- Strip UI escape sequences and newlines from text another player sent us, optionally capping its length
+---
+---@param text any
+---@param maximumLength? number
+---@return string|nil
+function Mode.cleanText(text, maximumLength)
+    if (type(text) ~= "string") then
+        return nil;
+    end
+
+    text = text:gsub("|H.-|h(.-)|h", "%1")
+        :gsub("|T.-|t", "")
+        :gsub("|A.-|a", "")
+        :gsub("|c%x%x%x%x%x%x%x%x", "")
+        :gsub("|r", "")
+        :gsub("|", "")
+        :gsub("[\r\n]+", " ");
+    text = strtrim(text);
+
+    if (maximumLength and strlen(text) > maximumLength) then
+        -- Don't leave half a multibyte character behind
+        text = strsub(text, 1, maximumLength):gsub("[\192-\255][\128-\191]*$", "") .. "...";
+    end
+
+    return text ~= "" and text or nil;
+end
+local cleanText = Mode.cleanText;
 
 ---@return nil
 function Mode:_init()
@@ -112,11 +179,20 @@ function Mode:masterLooterName()
     return self.Session and self.Session.masterLooter or nil;
 end
 
+---@return string
+function Mode:masterLooterIdentity()
+    if (not self.Session) then
+        return "";
+    end
+
+    return identity(self.Session.masterLooterFqn or self.Session.masterLooter);
+end
+
 --- Is the current user the master looter of the active session?
 ---
 ---@return boolean
 function Mode:isMasterLooter()
-    return self:isActive() and identity(self.Session.masterLooter) == identity(GL.User.name);
+    return self:isActive() and self:masterLooterIdentity() == identity(GL.User.name);
 end
 
 --- Group loot (or need before greed) is the only loot method this mode works with
@@ -145,12 +221,23 @@ function Mode:groupMember(name)
     end
 
     for _, Member in pairs(GL.User:groupMembers()) do
-        if (identity(Member.name) == wanted or identity(Member.fqn) == wanted) then
+        if (memberIdentity(Member) == wanted) then
             return Member;
         end
     end
 
     return nil;
+end
+
+--- The master looter of the current session, if they're in our group
+---
+---@return table|nil
+function Mode:masterLooterMember()
+    if (not self.Session) then
+        return nil;
+    end
+
+    return self:groupMember(self.Session.masterLooterFqn or self.Session.masterLooter);
 end
 
 --- The group member that sent this message
@@ -178,7 +265,7 @@ function Mode:senderIsMasterLooter(Message)
     local Member = self:sender(Message);
     return self.Session ~= nil
         and Member ~= nil
-        and identity(Member.name) == identity(self.Session.masterLooter);
+        and memberIdentity(Member) == self:masterLooterIdentity();
 end
 
 --- Is the given item handled by Gargul Master Loot? Everything that
@@ -200,6 +287,37 @@ function Mode:isCovered(Details, itemID)
     return GL.PackMule:isItemPassable(Details, itemID, "gml");
 end
 
+--- Fingerprint of the rules that decide which items are covered. Everyone in a session needs the same one,
+--- otherwise players pass on items the master looter doesn't expect (or the other way around).
+---
+---@return string
+function Mode:coverageFingerprint()
+    if (self._coverageFingerprint) then
+        return self._coverageFingerprint;
+    end
+
+    local Constants = GL.Data.Constants;
+    local Parts = { tostring(Config.coverageRulesVersion), };
+
+    for _, List in ipairs({
+        Constants.TradableItems or {},
+        Constants.UntradableItems or {},
+        GL.PackMule and GL.PackMule.itemClassIDsToIgnore or {},
+    }) do
+        local Sorted = {};
+        for _, value in pairs(List) do
+            table.insert(Sorted, tonumber(value) or 0);
+        end
+
+        table.sort(Sorted);
+        table.insert(Parts, table.concat(Sorted, ","));
+    end
+
+    self._coverageFingerprint = tostring(GL:stringHash(table.concat(Parts, ";")));
+
+    return self._coverageFingerprint;
+end
+
 --- Persist the current session so we can resume after a reload
 ---
 ---@return nil
@@ -219,7 +337,7 @@ function Mode:engage()
         return;
     end
 
-    if (identity(self.Session.masterLooter) == identity(GL.User.name)) then
+    if (self:masterLooterIdentity() == identity(GL.User.name)) then
         GL.User.isPseudoMasterLooter = true;
         GL.GargulMasterLoot.Monitor:start();
         GL.GargulMasterLoot.Monitor:resetClocks(); -- GetTime() restarts with every session of the game client
@@ -249,10 +367,23 @@ function Mode:resume()
     if (GL.User.isPseudoMasterLooter) then
         GL.GargulMasterLoot.Monitor:resetClocks();
         GL:success(L["Gargul Master Loot resumed"]);
+        self:remindAboutAutoRoll();
+        GL.GargulMasterLoot.Monitor:checkBagSpace();
         return;
     end
 
     GL.GargulMasterLoot.Client:requestSync();
+end
+
+--- With auto roll off nobody wins an item the master looter forgets to roll on
+---
+---@return nil
+function Mode:remindAboutAutoRoll()
+    if (GL.Settings:get("GargulMasterLoot.autoRoll")) then
+        return;
+    end
+
+    GL:warning(L["Gargul Master Loot: auto roll is off, remember to Need on every item. Everyone else passes, so nobody wins what you don't roll on"]);
 end
 
 --[[ MASTER LOOTER: START / ROSTER CHECK / ACTIVATE ]]
@@ -263,8 +394,18 @@ end
 function Mode:start()
     GL.User:refresh();
 
-    if (self:isActive() or self.Check) then
-        GL:warning(L["Gargul Master Loot is already running, stop it first"]);
+    if (self:isActive()) then
+        if (self:isMasterLooter()) then
+            GL:warning(L["Gargul Master Loot is already running, use /gl gml stop to end it"]);
+        else
+            GL:warning((L["%s is already running Gargul Master Loot, they have to stop it first"]):format(self.Session.masterLooter));
+        end
+
+        return false;
+    end
+
+    if (self.Check) then
+        GL:warning(L["Gargul Master Loot is already starting, use /gl gml stop to cancel it"]);
         return false;
     end
 
@@ -282,9 +423,10 @@ function Mode:start()
         return self:offerGroupLoot();
     end
 
+    local selfIdentity = identity(GL.User.name);
     local numberOfOtherMembers = 0;
     for _, Member in pairs(GL.User:groupMembers()) do
-        if (identity(Member.name) ~= identity(GL.User.name)) then
+        if (memberIdentity(Member) ~= selfIdentity) then
             numberOfOtherMembers = numberOfOtherMembers + 1;
         end
     end
@@ -369,11 +511,12 @@ end
 ---@return nil
 function Mode:syncMembers(Members)
     local PresentIdentities = {};
+    local selfIdentity = identity(GL.User.name);
 
     for _, Member in pairs(GL.User:groupMembers()) do
-        local id = identity(Member.name);
+        local id = memberIdentity(Member);
 
-        if (id ~= identity(GL.User.name)) then
+        if (id ~= selfIdentity) then
             PresentIdentities[id] = true;
 
             local Entry = Members[id];
@@ -405,6 +548,7 @@ function Mode:sendOptInRequest(Context, Recipients)
     local content = {
         sessionID = Context.sessionID,
         minimumVersion = Config.minimumVersion,
+        coverage = self:coverageFingerprint(),
     };
 
     local onResponse = function (Response) self:onOptInResponse(Response); end;
@@ -447,12 +591,25 @@ function Mode:onOptInResponse(Response)
     end
 
     local Members = self.Check and self.Check.Members or self.Members;
-    local Entry = Members[identity(Response.Sender and Response.Sender.name or Response.senderFqn)];
+    local Entry = Members[identity(Response.senderFqn or (Response.Sender and Response.Sender.name))];
     if (not Entry) then
         return;
     end
 
     Entry.lastSeen = GetTime();
+
+    -- Only one session per group: whoever runs the other one has to stop it first
+    if (content.state == "busy") then
+        Entry.status = "busy";
+
+        if (self.Check) then
+            self:cancelCheck((L["%s is already running Gargul Master Loot, they have to stop it first"]):format(
+                cleanText(content.masterLooter, 50) or Entry.name
+            ));
+        end
+
+        return;
+    end
 
     if (type(Response.version) ~= "string"
         or not Version:leftIsNewerThanOrEqualToRight(Response.version, Config.minimumVersion)
@@ -462,6 +619,11 @@ function Mode:onOptInResponse(Response)
     end
 
     Entry.version = Response.version;
+
+    if (content.coverage ~= self:coverageFingerprint()) then
+        Entry.status = "mismatch";
+        return;
+    end
 
     if (content.state == "accepted") then
         Entry.status = "accepted";
@@ -519,7 +681,7 @@ function Mode:checkProgress()
 
     local blockedForGood = false;
     for _, Entry in pairs(NotReady) do
-        if (Entry.status == "declined" or Entry.status == "outdated") then
+        if (Entry.status == "declined" or Entry.status == "outdated" or Entry.status == "mismatch") then
             blockedForGood = true;
         end
     end
@@ -532,23 +694,100 @@ function Mode:checkProgress()
 
         GL.Interface.GargulMasterLoot.RosterCheck:show(NotReady, {
             remove = function ()
-                for _, Entry in pairs(self:notReady(Check.Members)) do
-                    UninviteUnit(Entry.unit or Entry.name);
-                end
-
-                Check.startedAt = GetTime();
-                Check.dialogShownAt = nil;
+                self:removeNotReady(Check);
             end,
             retry = function ()
-                Check.startedAt = GetTime();
-                Check.dialogShownAt = nil;
-                self:sendOptInRequest(Check, self:notReady(Check.Members));
+                self:askAgain();
             end,
             cancel = function ()
                 self:cancelCheck(L["Cancelled"]);
             end,
         });
     end
+end
+
+--- Can we remove players from the group? Party members can only be removed by the leader.
+---
+---@return boolean
+function Mode:canRemovePlayers()
+    return GL.User.isLead or (GL.User.isInRaid and GL.User.hasAssist);
+end
+
+--- Offer to remove the players that keep the roster check from passing. Players that are still
+--- looking at the opt-in dialog are left alone.
+---
+---@param Check table
+---@return nil
+function Mode:removeNotReady(Check)
+    -- Keep checking, the roster check dialog shows again if nothing changes
+    Check.startedAt = GetTime();
+    Check.dialogShownAt = nil;
+
+    if (not self:canRemovePlayers()) then
+        GL:warning(L["Only the group leader can remove players from a party"]);
+        return;
+    end
+
+    local Removable, Names = {}, {};
+    for _, Entry in pairs(self:notReady(Check.Members)) do
+        if (Entry.status ~= "prompted" or Entry.online == false) then
+            table.insert(Removable, Entry);
+            table.insert(Names, Entry.name);
+        end
+    end
+
+    if (#Removable == 0) then
+        GL:message(L["Everyone who isn't ready yet is still answering the dialog, give them a moment"]);
+        return;
+    end
+
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = (L["Remove %s from the group?"]):format(table.concat(Names, ", ")),
+        OnYes = function ()
+            if (self.Check ~= Check) then
+                return;
+            end
+
+            for _, Entry in pairs(Removable) do
+                if (Entry.status ~= "accepted") then
+                    UninviteUnit(Entry.unit or Entry.name);
+                end
+            end
+        end,
+    });
+end
+
+--- Ask everyone who isn't ready yet (and is online) to opt in again
+---
+---@return boolean
+function Mode:askAgain()
+    local Context = self.Check or (self:isMasterLooter() and self.Session) or nil;
+    if (not Context) then
+        return false;
+    end
+
+    local Members = self.Check and self.Check.Members or self.Members;
+    local Recipients = {};
+    for _, Entry in pairs(self:notReady(Members)) do
+        if (Entry.online ~= false) then
+            table.insert(Recipients, Entry);
+        end
+    end
+
+    if (self.Check) then
+        self.Check.startedAt = GetTime();
+        self.Check.dialogShownAt = nil;
+    end
+
+    if (#Recipients == 0) then
+        GL:message(L["Everyone who's online is opted in"]);
+        return false;
+    end
+
+    self:sendOptInRequest(Context, Recipients);
+    GL:message((L["Gargul Master Loot: asked %d players again"]):format(#Recipients));
+
+    return true;
 end
 
 --- Abort the roster check
@@ -609,6 +848,8 @@ function Mode:activate()
     GL.Events:fire("GL.GML_STARTED");
 
     GL:success(L["Gargul Master Loot is active. Everyone auto-passes on tradable loot, you Need everything and hand items out via trades."]);
+    self:remindAboutAutoRoll();
+    GL.GargulMasterLoot.Monitor:checkBagSpace();
 end
 
 --[[ ENDING ]]
@@ -653,12 +894,13 @@ function Mode:finish(reason)
     local hadSession = self.Session ~= nil;
     local sessionID = self.Session and self.Session.sessionID;
 
-    GL:cancelTimer({ CHECK_TIMER_ID, RESUME_TIMER_ID, UNCONFIRMED_TIMER_ID, });
+    GL:cancelTimer({ CHECK_TIMER_ID, RESUME_TIMER_ID, UNCONFIRMED_TIMER_ID, LATE_JOINERS_TIMER_ID, });
 
     self.resumePending = false;
     self.Session = nil;
     self.Members = {};
     self.Check = nil;
+    self.RefusedOptIns = {};
     GL.User.isPseudoMasterLooter = false;
     GL.DB.GargulMasterLoot.Session = nil;
 
@@ -692,7 +934,7 @@ function Mode:validate()
         if (method and not self:groupLootActive()) then
             reason = L["The loot method changed"];
         else
-            local MasterLooter = self:groupMember(self.Session.masterLooter);
+            local MasterLooter = self:masterLooterMember();
 
             if (not MasterLooter) then
                 reason = L["The master looter left the group"];
@@ -716,6 +958,128 @@ function Mode:validate()
     end
 
     self:finish(reason);
+end
+
+--[[ STATUS ]]
+
+--- How a member is doing, and whether that's fine
+---
+---@param Entry table
+---@return string label
+---@return string color
+function Mode:memberStatus(Entry)
+    if (Entry.online == false) then
+        return self.StatusLabels.offline, OFFLINE_COLOR;
+    end
+
+    if (Entry.status ~= "accepted") then
+        return self.StatusLabels[Entry.status] or tostring(Entry.status), PROBLEM_COLOR;
+    end
+
+    if (Entry.tamperReason) then
+        return (L["auto-pass problem: %s"]):format(Entry.tamperReason), PROBLEM_COLOR;
+    end
+
+    if (Entry.heartbeatViolation) then
+        return L["no sign of Gargul lately"], PROBLEM_COLOR;
+    end
+
+    if (Entry.logoutAt) then
+        return L["logged out or reloading"], PROBLEM_COLOR;
+    end
+
+    return L["protected"], HEALTHY_COLOR;
+end
+
+--- One line per member, problems first
+---
+---@param Lines table
+---@param Members table
+---@return nil
+function Mode:appendMemberLines(Lines, Members)
+    local Rows = {};
+    local protected = 0;
+
+    for _, Entry in pairs(Members) do
+        local label, color = self:memberStatus(Entry);
+        if (color == HEALTHY_COLOR) then
+            protected = protected + 1;
+        end
+
+        table.insert(Rows, { name = Entry.name or "?", label = label, color = color, });
+    end
+
+    table.sort(Rows, function (a, b)
+        if ((a.color == HEALTHY_COLOR) ~= (b.color == HEALTHY_COLOR)) then
+            return b.color == HEALTHY_COLOR;
+        end
+
+        return a.name < b.name;
+    end);
+
+    table.insert(Lines, (L["%d of %d players protected"]):format(protected, #Rows));
+
+    for _, Row in ipairs(Rows) do
+        table.insert(Lines, ("|c00%s%s|r %s"):format(Row.color, Row.name, Row.label));
+    end
+end
+
+--- A human readable overview of the current session, used by /gl gml status and the settings
+---
+---@return table
+function Mode:statusLines()
+    local Lines = {};
+
+    if (self.Check) then
+        table.insert(Lines, (L["Starting: waiting for everyone to accept (%d seconds so far)"]):format(math.floor(GetTime() - self.Check.startedAt)));
+        self:appendMemberLines(Lines, self.Check.Members);
+
+        return Lines;
+    end
+
+    if (not self:isActive()) then
+        table.insert(Lines, L["Gargul Master Loot is not active"]);
+
+        return Lines;
+    end
+
+    if (self:isMasterLooter()) then
+        table.insert(Lines, L["Active, you're the master looter"]);
+        table.insert(Lines, (L["Free bag slots: %d"]):format(GL.GargulMasterLoot.Monitor:freeBagSlots()));
+
+        if (not GL.Settings:get("GargulMasterLoot.autoRoll")) then
+            table.insert(Lines, ("|c00%s%s|r"):format(PROBLEM_COLOR, L["Auto roll is off, remember to Need on every item"]));
+        end
+
+        table.insert(Lines, "");
+        self:appendMemberLines(Lines, self.Members);
+
+        return Lines;
+    end
+
+    table.insert(Lines, (L["Active, the master looter is %s"]):format(self.Session.masterLooter));
+
+    if (self.Session.confirmed == false) then
+        table.insert(Lines, L["Waiting for the master looter to confirm the start"]);
+    end
+
+    local ok, reason = GL.GargulMasterLoot.Client:integrity();
+    if (ok) then
+        table.insert(Lines, ("|c00%s%s|r"):format(HEALTHY_COLOR, L["Auto-pass works"]));
+    else
+        table.insert(Lines, ("|c00%s%s|r"):format(PROBLEM_COLOR, (L["Auto-pass problem: %s"]):format(tostring(reason))));
+    end
+
+    table.insert(Lines, (L["Items Gargul passed on for you: %d"]):format(self.Session.passes or 0));
+
+    return Lines;
+end
+
+--- Print the status in chat
+---
+---@return nil
+function Mode:printStatus()
+    GL:message(table.concat(self:statusLines(), "\n"));
 end
 
 --[[ MASTER LOOTER: LATE JOINERS / LEAVERS ]]
@@ -755,7 +1119,7 @@ function Mode:rosterChanged()
 
     self:sendOptInRequest(self.Session, Joined);
 
-    GL:after(LATE_JOINER_NOTICE_AFTER, "GML.Mode.LateJoiners", function ()
+    GL:after(LATE_JOINER_NOTICE_AFTER, LATE_JOINERS_TIMER_ID, function ()
         local Unprotected = {};
         for _, Entry in pairs(self.Members) do
             if (Entry.status ~= "accepted") then
@@ -772,6 +1136,43 @@ function Mode:rosterChanged()
 end
 
 --[[ CLIENT: INCOMING COMMS ]]
+
+--- Answer an opt-in request, always telling the master looter which items we'd cover
+---
+---@param Message CommMessage
+---@param sessionID string
+---@param state string
+---@param Extra? table
+---@return nil
+function Mode:respond(Message, sessionID, state, Extra)
+    local content = Extra or {};
+    content.sessionID = sessionID;
+    content.state = state;
+    content.coverage = self:coverageFingerprint();
+
+    Message:respond(content);
+end
+
+--- Refuse to join a session because we're already part of (or running) one
+---
+---@param Message CommMessage
+---@param sessionID string
+---@param Requester table
+---@return nil
+function Mode:refuseOptIn(Message, sessionID, Requester)
+    local masterLooter = self.Session and self.Session.masterLooter or GL.User.name;
+    self:respond(Message, sessionID, "busy", { masterLooter = masterLooter, });
+
+    if (self.RefusedOptIns[sessionID]) then
+        return;
+    end
+
+    self.RefusedOptIns[sessionID] = true;
+
+    if (self.Check or self:isMasterLooter()) then
+        GL:warning((L["%s tried to start Gargul Master Loot, but you're already running it"]):format(Requester.name));
+    end
+end
 
 --- The ML asks us to opt in
 ---
@@ -794,11 +1195,33 @@ function Mode:onOptInRequest(Message)
 
     -- Already part of this session, just confirm
     if (self.Session and self.Session.sessionID == content.sessionID) then
-        Message:respond({ sessionID = content.sessionID, state = "accepted", });
+        self:respond(Message, content.sessionID, "accepted");
         return;
     end
 
-    Message:respond({ sessionID = content.sessionID, state = "prompted", });
+    -- Our master looter starting over means we missed the end of their previous session
+    if (self.Session and not self:isMasterLooter() and self:senderIsMasterLooter(Message)) then
+        self:finish(L["The master looter started a new session"]);
+    end
+
+    -- Only one session per group, whoever runs the current one has to stop it first
+    if (self.Session or self.Check) then
+        self:refuseOptIn(Message, content.sessionID, MasterLooter);
+        return;
+    end
+
+    if (content.coverage ~= self:coverageFingerprint()) then
+        self:respond(Message, content.sessionID, "mismatch");
+
+        if (not self.RefusedOptIns[content.sessionID]) then
+            self.RefusedOptIns[content.sessionID] = true;
+            GL:warning((L["%s wants to start Gargul Master Loot, but your Gargul covers different items. Make sure you both run the latest Gargul"]):format(MasterLooter.name));
+        end
+
+        return;
+    end
+
+    self:respond(Message, content.sessionID, "prompted");
 
     if (self.PendingOptIns[content.sessionID]) then
         return;
@@ -808,7 +1231,7 @@ function Mode:onOptInRequest(Message)
 
     if (masterLooterInGuild and GL.Settings:get("GargulMasterLoot.autoAcceptFromGuild")) then
         self:acceptOptIn(content, MasterLooter, Message);
-        GL:message((L["Opted in automatically because %s is in your guild (see Gargul settings > Master Looting)"]):format(MasterLooter.name));
+        GL:message((L["Opted in automatically because %s is in your guild (see Gargul settings > Gargul Master Loot)"]):format(MasterLooter.name));
         return;
     end
 
@@ -822,7 +1245,7 @@ function Mode:onOptInRequest(Message)
         self.PendingOptIns[content.sessionID] = nil;
 
         if (not accepted) then
-            Message:respond({ sessionID = content.sessionID, state = "declined", });
+            self:respond(Message, content.sessionID, "declined");
             return;
         end
 
@@ -861,9 +1284,11 @@ end
 function Mode:acceptOptIn(content, MasterLooter, Message)
     GL.User:refresh();
 
-    -- Leave any session we were in before
-    if (self.Session) then
-        self:finish(L["You joined another session"]);
+    -- Another dialog got accepted first
+    if (self.Session or self.Check) then
+        self:refuseOptIn(Message, content.sessionID, MasterLooter);
+        GL:warning((L["You're already in %s's Gargul Master Loot session"]):format(self:masterLooterName() or GL.User.name));
+        return;
     end
 
     self.Session = {
@@ -873,12 +1298,13 @@ function Mode:acceptOptIn(content, MasterLooter, Message)
         masterLooter = MasterLooter.name,
         masterLooterFqn = MasterLooter.fqn or Message.senderFqn,
         startedAt = GetServerTime(),
+        passes = 0,
     };
 
     self:persist();
     self:engage();
 
-    Message:respond({ sessionID = content.sessionID, state = "accepted", });
+    self:respond(Message, content.sessionID, "accepted");
     GL:success(L["You opted in to Gargul Master Loot: Gargul now passes on tradable loot for you"]);
 
     -- If the ML never confirms we shouldn't be stuck passing on everything forever
@@ -939,7 +1365,7 @@ function Mode:onEnd(Message)
         return;
     end
 
-    self:finish(type(content.reason) == "string" and content.reason or L["Ended by the master looter"]);
+    self:finish(cleanText(content.reason, 120) or L["Ended by the master looter"]);
 end
 
 --- A client wants to know whether the session it persisted is still running

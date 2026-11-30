@@ -182,6 +182,7 @@ Interface/Settings/ShortcutKeys.lua
 Interface/Settings/LootHighlighting.lua
 Interface/Settings/AwardingLoot.lua
 Interface/Settings/LootCouncil.lua
+Interface/Settings/GargulMasterLoot.lua
 Interface/Settings/ExportingLoot.lua
 Interface/Settings/MasterLooting.lua
 Interface/Settings/SlashCommands.lua

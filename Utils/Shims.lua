@@ -10,6 +10,7 @@ GL.IsAddOnLoaded = IsAddOnLoaded or C_AddOns.IsAddOnLoaded;
 
 -- Container
 GL.GetContainerNumSlots = GetContainerNumSlots or C_Container.GetContainerNumSlots;
+GL.GetContainerNumFreeSlots = GetContainerNumFreeSlots or C_Container.GetContainerNumFreeSlots;
 GL.UseContainerItem = UseContainerItem or C_Container.UseContainerItem;
 
 -- CurrencyInfo

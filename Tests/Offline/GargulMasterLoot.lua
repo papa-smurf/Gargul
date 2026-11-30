@@ -83,12 +83,24 @@ end
 local inCombat = false;
 local lootMethod = "freeforall";
 local lootThreshold = 2;
+local freeBagSlots = 20;
 local RollInfo = {};
 local GuildByUnit = {};
 local GuildRoster = {};
+local Invisible = {};
+local Sent = {};
 
 local function stubNamespace()
     return setmetatable({}, { __index = function () return function () end; end, });
+end
+
+--- Just enough of LibDeformat: turns a format string into a pattern and returns the captures
+local function deformat(text, format)
+    local pattern = format:gsub("%%s", "\1"):gsub("%%d", "\2")
+        :gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+        :gsub("\1", "(.-)"):gsub("\2", "(%%d+)");
+
+    return text:match("^" .. pattern .. "$");
 end
 
 _G.C_Timer = {
@@ -126,15 +138,32 @@ _G.GetGuildInfo = function (unit)
 end;
 _G.GetNumGuildMembers = function () return #GuildRoster; end;
 _G.GetGuildRosterInfo = function (index) return GuildRoster[index], "Member", 3, 60, "Warrior", "", "", "", true, 0, "WARRIOR"; end;
+_G.UnitIsVisible = function (unit) return not Invisible[unit]; end;
+_G.UninviteUnit = function (...) record("UninviteUnit", ...); end;
+_G.PlaySound = function (...) record("PlaySound", ...); end;
+_G.NUM_BAG_SLOTS = 4;
+_G.GetContainerNumFreeSlots = function (bag) return bag == 0 and freeBagSlots or 0, 0; end;
+_G.LOOT_ROLL_NEED_SELF = "You have selected Need for: %s";
+_G.LOOT_ROLL_PASSED_SELF = "You passed on: %s";
+_G.LOOT_ROLL_PASSED = "%s passed on: %s";
+_G.LOOT_ROLL_NEED = "%s has selected Need for: %s";
+_G.LOOT_ROLL_ALL_PASSED = "Everyone passed on: %s";
 _G.C_AddOns, _G.C_Container, _G.C_CurrencyInfo, _G.C_Item, _G.C_PartyInfo, _G.C_UI = stubNamespace(), stubNamespace(), stubNamespace(), stubNamespace(), stubNamespace(), stubNamespace();
-_G.LibStub = function () return stubNamespace(); end;
+_G.LibStub = function (name) return name == "LibDeformat-3.0" and deformat or stubNamespace(); end;
 _G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, });
+rawset(_G.Gargul_L, "CHAT", setmetatable({}, { __index = function (_, key) return key; end, }));
 
 --[[ GL ]]
 
 local Messages = {};
 local Listeners = {};
 local SettingValues = {};
+
+local DEFAULT_GROUP = {
+    { name = "Leader", realm = "Realm", fqn = "Leader-Realm", isLeader = true, hasAssist = true, },
+    { name = "Member", realm = "Realm", fqn = "Member-Realm", isLeader = false, hasAssist = false, },
+};
+local Group = DEFAULT_GROUP;
 
 local GL = {
     isRetail = false,
@@ -143,9 +172,24 @@ local GL = {
     Data = {
         Constants = {
             GroupLootActions = { PASS = 0, NEED = 1, GREED = 2, TRANSMOG = 4, },
-            GargulMasterLoot = { heartbeatTimeout = 60, graceSeconds = 30, missingPassGraceSeconds = 5, },
+            GargulMasterLoot = { minimumVersion = "1.0.0", coverageRulesVersion = 1, heartbeatTimeout = 60, graceSeconds = 30, missingPassGraceSeconds = 5, },
             Comm = { Actions = setmetatable({}, { __index = function (_, key) return key; end, }), },
+            TradableItems = { 3, 1, 2, },
+            UntradableItems = { 9, },
         },
+    },
+    Version = {
+        leftIsNewerThanOrEqualToRight = function (_, left, right) return left >= right; end,
+    },
+    CommMessage = {
+        new = function (Message)
+            function Message:send()
+                table.insert(Sent, self);
+                return self;
+            end
+
+            return Message;
+        end,
     },
     DB = { GargulMasterLoot = {}, },
     Profiler = { measure = function (_, _, func, ...) return func(...); end, },
@@ -158,11 +202,22 @@ local GL = {
     },
     Interface = {
         Dialogs = { PopupDialog = { open = function (_, Dialog) record("PopupDialog", Dialog); end, }, },
-        GargulMasterLoot = { OptIn = { show = function (_, Details, callback) record("OptIn", Details, callback); end, }, },
+        GargulMasterLoot = {
+            OptIn = {
+                show = function (_, Details, callback) record("OptIn", Details, callback); end,
+                hide = function () end,
+            },
+            RosterCheck = {
+                show = function (_, NotReady, Handlers) record("RosterCheck", NotReady, Handlers); end,
+                hide = function () end,
+            },
+            ViolationPopup = { report = function (_, Violation) record("Violation", Violation); end, },
+        },
     },
     User = {
         name = "Leader",
         realm = "Realm",
+        fqn = "Leader-Realm",
         isInGroup = true,
         isLead = true,
         hasAssist = true,
@@ -171,12 +226,7 @@ local GL = {
         GuildMemberNames = {},
         guildMembersCachedAt = 0,
         refresh = function () end,
-        groupMembers = function ()
-            return {
-                { name = "Leader", realm = "Realm", fqn = "Leader-Realm", isLeader = true, hasAssist = true, },
-                { name = "Member", realm = "Realm", fqn = "Member-Realm", isLeader = false, hasAssist = false, },
-            };
-        end,
+        groupMembers = function () return Group; end,
     },
     Events = {
         register = function (_, id, event, func) Listeners[id] = { event = event, func = func, }; end,
@@ -218,8 +268,15 @@ local GL = {
     storedPlayerName = function (_, name) return name; end,
     getItemIDFromLink = function (_, link) return tonumber(tostring(link):match("item:(%d+)")); end,
     onItemLoadDo = function (_, _, callback) callback({ quality = 2, bindType = 0, }); end,
+    sendChatMessage = function (_, message, chatType) record("ChatMessage", message, chatType); end,
 };
-GL.GargulMasterLoot = { Client = { start = function () record("ClientStart"); end, }, };
+GL.GargulMasterLoot = {
+    Client = {
+        start = function () record("ClientStart"); end,
+        stop = function () end,
+        integrity = function () return true; end,
+    },
+};
 GL.PackMule = { isItemPassable = function (_, Details) return Details.uncovered ~= true; end, };
 GL.Data.Constants.addonHexColor = "FFF569";
 
@@ -257,6 +314,7 @@ GL.Dialog = {
         function Dialog:setMessage(message) self.message = message; return self; end
         function Dialog:setCloseOnEscape() return self; end
         function Dialog:setPaddingTop() return self; end
+        function Dialog:setIsAlert() return self; end
         function Dialog:setButtons(Buttons) self.Buttons = Buttons; return self; end
         function Dialog:appendFrame(Frame) self.AppendFrame = Frame; return self; end
         function Dialog:setOnShow(onShow) self.onShow = onShow; return self; end
@@ -296,6 +354,7 @@ end
 
 load("Utils/Timers.lua");
 loadFunction("Utils/Misc.lua", "function GL:afterCombatDo");
+loadFunction("Utils/Strings.lua", "function GL:stringHash");
 loadFunction("Classes/User.lua", "function User:guildMembers", "local User = GL.User; ");
 loadFunction("Classes/User.lua", "function User:playerIsGuildMember", "local User = GL.User; ");
 load("Utils/Shims.lua");
@@ -304,11 +363,21 @@ load("Classes/GroupLoot.lua");
 load("Classes/GargulMasterLoot/Mode.lua");
 load("Classes/GargulMasterLoot/Monitor.lua");
 
--- Keep the recording stub for Mode's tests, the real dialog is tested on its own
+-- Keep the recording stubs for Mode's tests, the real ones are tested on their own
 local OptInStub = GL.Interface.GargulMasterLoot.OptIn;
 load("Interface/GargulMasterLoot/OptInDialog.lua");
 local OptInDialog = GL.Interface.GargulMasterLoot.OptIn;
 GL.Interface.GargulMasterLoot.OptIn = OptInStub;
+
+local ViolationPopupStub = GL.Interface.GargulMasterLoot.ViolationPopup;
+load("Interface/GargulMasterLoot/ViolationPopup.lua");
+local ViolationPopup = GL.Interface.GargulMasterLoot.ViolationPopup;
+GL.Interface.GargulMasterLoot.ViolationPopup = ViolationPopupStub;
+
+local ClientStub = GL.GargulMasterLoot.Client;
+load("Classes/GargulMasterLoot/Client.lua");
+local Client = GL.GargulMasterLoot.Client;
+GL.GargulMasterLoot.Client = ClientStub;
 
 local Mode = GL.GargulMasterLoot.Mode;
 local Monitor = GL.GargulMasterLoot.Monitor;
@@ -320,6 +389,11 @@ local passed, failed = 0, 0;
 
 local function reset()
     Calls, Messages, RollInfo, SettingValues, GuildByUnit, GuildRoster = {}, {}, {}, {}, {}, {};
+    Invisible, Sent, Group, freeBagSlots = {}, {}, DEFAULT_GROUP, 20;
+    Monitor.bagWarningAt, Monitor.bagWarningLevel = 0, nil;
+    ViolationPopup.Violations, ViolationPopup.soundPlayedAt, ViolationPopup.Dialog = {}, 0, nil;
+    GL.DB.GargulMasterLoot = {};
+    GL.User.isPseudoMasterLooter, GL.User.isInRaid = false, false;
 
     for _, Handle in ipairs(Scheduled) do
         Handle.cancelled = true;
@@ -340,7 +414,7 @@ local function reset()
     GL.User.playerIsGuildMember = playerIsGuildMember;
     Monitor.running = false;
     Monitor.OpenRolls, Monitor.AutoRolled = {}, {};
-    Mode.Session, Mode.Check, Mode.PendingOptIns, Mode.Members = nil, nil, {}, {};
+    Mode.Session, Mode.Check, Mode.PendingOptIns, Mode.RefusedOptIns, Mode.Members = nil, nil, {}, {}, {};
     _G.GroupLootContainer, _G.GroupLootContainer_RemoveFrame, _G.NUM_GROUP_LOOT_FRAMES = nil, nil, nil;
 
     for index = 1, 4 do
@@ -402,14 +476,17 @@ local function startRoll(rollID, Info)
     GL.Events:fire("START_LOOT_ROLL", rollID, 60000);
 end
 
-local function optInMessage(Responses)
+local function optInMessage(Responses, sessionID, coverage)
     GL.User.name = "Member";
 
     return {
         Sender = { isSelf = false, name = "Leader", },
         senderFqn = "Leader-Realm",
-        content = { sessionID = "s-guild", },
-        respond = function (_, Content) table.insert(Responses, Content.state); end,
+        content = { sessionID = sessionID or "s-guild", coverage = coverage or Mode:coverageFingerprint(), },
+        respond = function (_, Content)
+            table.insert(Responses, Content.state);
+            Responses.Last = Content;
+        end,
     };
 end
 
@@ -808,6 +885,533 @@ end);
 test("SetLootMethod out of combat applies right away", function ()
     GL.SetLootMethod("group");
     equals(count("SetLootMethod"), 1, "calls");
+end);
+
+--[[ HELPERS FOR SESSIONS ]]
+
+local ITEM_LINK = "|cff1eff00|Hitem:25::::::::|h[Item]|h|r";
+
+--- { "Name", "Realm"?, leader = true?, assist = true? } per member
+local function setGroup(Members)
+    Group = {};
+
+    for _, Member in ipairs(Members) do
+        local name, realm = Member[1], Member[2] or "Realm";
+
+        table.insert(Group, {
+            name = name,
+            realm = realm,
+            fqn = name .. "-" .. realm,
+            isLeader = Member.leader == true,
+            hasAssist = Member.leader == true or Member.assist == true,
+        });
+    end
+end
+
+local function sentOf(action)
+    local Found = {};
+    for _, Message in ipairs(Sent) do
+        if (Message.action == action) then
+            table.insert(Found, Message);
+        end
+    end
+
+    return Found;
+end
+
+local function callsOf(name)
+    local Found = {};
+    for _, Call in ipairs(Calls) do
+        if (Call.name == name) then
+            table.insert(Found, Call.args);
+        end
+    end
+
+    return Found;
+end
+
+local function countMessages(level, fragment)
+    local total = 0;
+    for _, Message in ipairs(Messages) do
+        if (Message.level == level and Message.text:find(fragment, 1, true)) then
+            total = total + 1;
+        end
+    end
+
+    return total;
+end
+
+local function containsLine(Lines, fragment)
+    for _, line in ipairs(Lines) do
+        if (line:find(fragment, 1, true)) then
+            return true;
+        end
+    end
+
+    return false;
+end
+
+--- We (Leader) run a session and everyone in the group opted in
+local function activeMasterLooterSession(Names)
+    local Members = { { "Leader", leader = true, }, };
+    for _, name in ipairs(Names) do
+        table.insert(Members, { name, });
+    end
+
+    setGroup(Members);
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", };
+    GL.User.isPseudoMasterLooter = true;
+    Mode.Members = {};
+    Mode:syncMembers(Mode.Members);
+
+    -- Roll tests run past the heartbeat timeout, keep heartbeat warnings out of them
+    for _, Entry in pairs(Mode.Members) do
+        Entry.status = "accepted";
+        Entry.graceUntil = now + 10000;
+    end
+
+    Monitor:start();
+end
+
+local function response(senderFqn, content)
+    return {
+        Sender = { isSelf = false, name = (senderFqn:gsub("%-.*$", "")), },
+        senderFqn = senderFqn,
+        content = content,
+        version = "9.9.9",
+    };
+end
+
+local function requestFrom(senderFqn, sessionID, Responses)
+    local Message = optInMessage(Responses, sessionID);
+    Message.Sender.name = (senderFqn:gsub("%-.*$", ""));
+    Message.senderFqn = senderFqn;
+
+    return Message;
+end
+
+local function chatLoot(format, ...)
+    GL.Events:fire("CHAT_MSG_LOOT", format:format(...));
+end
+
+--[[ IDENTITY ]]
+
+test("Same names on different realms are different players, a missing realm means ours", function ()
+    equals(Mode.identity("Bob"), Mode.identity("Bob-Realm"), "same realm");
+    assert(Mode.identity("Bob") ~= Mode.identity("Bob-Other"), "other realm got the same identity");
+
+    setGroup({ { "Leader", leader = true, }, { "Bob", }, { "Bob", "Other", }, });
+    local Members = {};
+    Mode:syncMembers(Members);
+
+    local total = 0;
+    for _ in pairs(Members) do
+        total = total + 1;
+    end
+
+    equals(total, 2, "members");
+    equals(Members[Mode.identity("Bob-Other")].fqn, "Bob-Other", "cross-realm Bob");
+end);
+
+test("A master looter with our name on another realm isn't us", function ()
+    setGroup({ { "Leader", leader = true, }, { "Bob", }, { "Bob", "Other", assist = true, }, });
+    GL.User.name = "Bob";
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Bob", masterLooterFqn = "Bob-Other", };
+    equals(Mode:isMasterLooter(), false, "isMasterLooter");
+    equals(Mode:masterLooterMember().fqn, "Bob-Other", "master looter");
+end);
+
+--[[ ONE SESSION PER GROUP ]]
+
+test("A client in a session refuses another one without a dialog and names its master looter", function ()
+    setGroup({ { "Leader", leader = true, }, { "Member", }, { "Other", assist = true, }, });
+    Mode.Session = { active = true, confirmed = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", };
+    local Responses = {};
+    Mode:onOptInRequest(requestFrom("Other-Realm", "s2", Responses));
+    equals(Responses[1], "busy", "response");
+    equals(Responses.Last.masterLooter, "Leader", "master looter in the response");
+    equals(count("OptIn"), 0, "dialogs");
+    equals(Mode.Session.sessionID, "s1", "session");
+end);
+
+test("A new session from our own master looter replaces the one whose end we missed", function ()
+    setGroup({ { "Leader", leader = true, }, { "Member", }, });
+    Mode.Session = { active = true, confirmed = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", };
+    local Responses = {};
+    Mode:onOptInRequest(requestFrom("Leader-Realm", "s2", Responses));
+    equals(Responses[1], "prompted", "response");
+    equals(Mode.Session, nil, "old session");
+    equals(count("OptIn"), 1, "dialogs");
+    assert(hasMessage("warning", "The master looter started a new session"), "missing warning");
+end);
+
+test("The master looter refuses too and is warned once that someone tried", function ()
+    activeMasterLooterSession({ "Member", });
+    setGroup({ { "Leader", leader = true, }, { "Member", }, { "Other", assist = true, }, });
+    local Responses = {};
+    local Message = requestFrom("Other-Realm", "s2", Responses);
+    GL.User.name = "Leader";
+    Mode:onOptInRequest(Message);
+    Mode:onOptInRequest(Message);
+    equals(Responses[1], "busy", "response");
+    equals(Responses.Last.masterLooter, "Leader", "master looter in the response");
+    equals(countMessages("warning", "Other tried to start"), 1, "warnings");
+    equals(Mode.Session.sessionID, "s1", "session");
+    Monitor:stop();
+end);
+
+test("A running roster check refuses other requests as well", function ()
+    setGroup({ { "Leader", leader = true, }, { "Other", assist = true, }, });
+    Mode.Check = { sessionID = "c1", startedAt = now, Members = {}, };
+    local Responses = {};
+    local Message = requestFrom("Other-Realm", "s2", Responses);
+    GL.User.name = "Leader";
+    Mode:onOptInRequest(Message);
+    equals(Responses[1], "busy", "response");
+    equals(Responses.Last.masterLooter, "Leader", "master looter in the response");
+end);
+
+test("Starting is cancelled when someone is already in a session, the starter learns who runs it", function ()
+    lootMethod = "group";
+    Mode:start();
+    local Request = sentOf("gmlOptInRequest")[1];
+    Request.onResponse(response("Member-Realm", { sessionID = Mode.Check.sessionID, state = "busy", masterLooter = "Other|cffff0000", }));
+    equals(Mode.Check, nil, "check");
+    assert(hasMessage("warning", "Other is already running Gargul Master Loot, they have to stop it first"), "missing warning");
+    equals(#sentOf("gmlEnd"), 1, "end messages releasing armed players");
+end);
+
+test("Starting while you're in someone else's session warns instead", function ()
+    lootMethod = "group";
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Member", masterLooterFqn = "Member-Realm", };
+    equals(Mode:start(), false, "start()");
+    assert(hasMessage("warning", "Member is already running Gargul Master Loot"), "missing warning");
+    equals(Mode.Check, nil, "check");
+end);
+
+test("Accepting a second dialog after joining a session keeps the first session", function ()
+    local First, Second = {}, {};
+    Mode:onOptInRequest(optInMessage(First, "s1"));
+    Mode:onOptInRequest(optInMessage(Second, "s2"));
+
+    local Dialogs = callsOf("OptIn");
+    equals(#Dialogs, 2, "dialogs");
+    Dialogs[1][2](true);
+    Dialogs[2][2](true);
+
+    equals(First[#First], "accepted", "first response");
+    equals(Second[#Second], "busy", "second response");
+    equals(Mode.Session.sessionID, "s1", "session");
+    assert(hasMessage("warning", "You're already in Leader's"), "missing warning");
+    GL:cancelTimer("GML.Mode.Unconfirmed");
+end);
+
+--[[ COVERAGE ]]
+
+test("A request that covers different items is refused without a dialog, with one warning", function ()
+    local Responses = {};
+    Mode:onOptInRequest(optInMessage(Responses, "s1", "other"));
+    Mode:onOptInRequest(optInMessage(Responses, "s1", "other"));
+    equals(Responses[1], "mismatch", "response");
+    equals(count("OptIn"), 0, "dialogs");
+    equals(countMessages("warning", "covers different items"), 1, "warnings");
+end);
+
+test("Players that cover different items (or don't say) can't be ready", function ()
+    lootMethod = "group";
+    Mode:start();
+    local Request = sentOf("gmlOptInRequest")[1];
+    equals(Request.content.coverage, Mode:coverageFingerprint(), "coverage in the request");
+
+    Request.onResponse(response("Member-Realm", { sessionID = Mode.Check.sessionID, state = "accepted", }));
+    equals(Mode.Check.Members["member-realm"].status, "mismatch", "without coverage");
+
+    Request.onResponse(response("Member-Realm", { sessionID = Mode.Check.sessionID, state = "accepted", coverage = Mode:coverageFingerprint(), }));
+    advance(1.1);
+    equals(Mode:isActive(), true, "active once the coverage matches");
+    Monitor:stop();
+end);
+
+test("The coverage fingerprint changes with the item lists", function ()
+    local before = Mode:coverageFingerprint();
+    table.insert(GL.Data.Constants.TradableItems, 4);
+    Mode._coverageFingerprint = nil;
+    local after = Mode:coverageFingerprint();
+    table.remove(GL.Data.Constants.TradableItems);
+    Mode._coverageFingerprint = nil;
+
+    assert(before ~= after, "fingerprint didn't change");
+    equals(Mode:coverageFingerprint(), before, "fingerprint after restoring");
+end);
+
+--[[ MISSING PASSES ]]
+
+test("Only players near us when the roll started are expected to pass", function ()
+    SettingValues["GargulMasterLoot.autoRoll"] = true;
+    activeMasterLooterSession({ "Near", "Away", });
+    Invisible = { Away = true, };
+    startRoll(31, { need = true, });
+    Invisible = { Near = true, };
+    advance(66);
+
+    local Violations = callsOf("Violation");
+    equals(#Violations, 1, "violations");
+    equals(Violations[1][1].name, "Near", "flagged player");
+    Monitor:stop();
+end);
+
+test("A roll instead of a pass is flagged and announced when that's enabled", function ()
+    SettingValues["GargulMasterLoot.autoRoll"] = true;
+    SettingValues["GargulMasterLoot.announceViolations"] = true;
+    activeMasterLooterSession({ "Good", "Bad", });
+    startRoll(32, { need = true, });
+    chatLoot(_G.LOOT_ROLL_PASSED, "Good", ITEM_LINK);
+    chatLoot(_G.LOOT_ROLL_NEED, "Bad", ITEM_LINK);
+    advance(66);
+
+    local Violations = callsOf("Violation");
+    equals(#Violations, 1, "violations");
+    equals(Violations[1][1].name, "Bad", "flagged player");
+    equals(Violations[1][1].kind, "roll", "kind");
+
+    local Chat = callsOf("ChatMessage");
+    equals(#Chat, 1, "chat messages");
+    assert(Chat[1][1]:find("Bad rolled Need on", 1, true), "chat: " .. tostring(Chat[1][1]));
+    equals(Chat[1][2], "GROUP", "chat type");
+    Monitor:stop();
+end);
+
+test("Rolls aren't announced by default", function ()
+    SettingValues["GargulMasterLoot.autoRoll"] = true;
+    activeMasterLooterSession({ "Bad", });
+    startRoll(33, { need = true, });
+    chatLoot(_G.LOOT_ROLL_NEED, "Bad", ITEM_LINK);
+    equals(count("Violation"), 1, "violations");
+    equals(count("ChatMessage"), 0, "chat messages");
+    Monitor:stop();
+end);
+
+test("Most of the group without a seen pass is one warning, not one per player", function ()
+    SettingValues["GargulMasterLoot.autoRoll"] = true;
+    activeMasterLooterSession({ "A", "B", "C", "D", });
+    startRoll(34, { need = true, });
+    advance(66);
+
+    local Violations = callsOf("Violation");
+    equals(#Violations, 1, "violations");
+    equals(Violations[1][1].kind, "unverified", "kind");
+    equals(Violations[1][1].name, "4 players:", "name");
+    assert(hasMessage("message", "from A, B, C, D"), "missing names in chat");
+    Monitor:stop();
+end);
+
+test("A few missing passes are still reported per player", function ()
+    SettingValues["GargulMasterLoot.autoRoll"] = true;
+    activeMasterLooterSession({ "A", "B", "C", "D", "E", "F", });
+    startRoll(35, { need = true, });
+
+    for _, name in ipairs({ "A", "B", "C", "D", }) do
+        chatLoot(_G.LOOT_ROLL_PASSED, name, ITEM_LINK);
+    end
+
+    advance(66);
+
+    local Names = {};
+    for _, Violation in ipairs(callsOf("Violation")) do
+        equals(Violation[1].kind, "missing", "kind");
+        table.insert(Names, Violation[1].name);
+    end
+
+    table.sort(Names);
+    equals(table.concat(Names, ","), "E,F", "flagged players");
+    Monitor:stop();
+end);
+
+--[[ AUTO ROLL OFF ]]
+
+test("With auto roll off the master looter is reminded before the roll ends", function ()
+    SettingValues["GargulMasterLoot.autoRoll"] = false;
+    activeMasterLooterSession({ "A", });
+    startRoll(36, { need = true, });
+    advance(44);
+    assert(not hasMessage("warning", "roll on"), "reminded too early");
+    advance(2);
+    assert(hasMessage("warning", "roll on"), "missing reminder");
+    equals(count("PlaySound"), 1, "sounds");
+    equals(count("RollOnLoot"), 0, "RollOnLoot calls");
+    Monitor:stop();
+end);
+
+test("No reminder once we rolled, passing ourselves gets a warning instead", function ()
+    SettingValues["GargulMasterLoot.autoRoll"] = false;
+    activeMasterLooterSession({ "A", });
+    startRoll(37, { need = true, });
+    chatLoot(_G.LOOT_ROLL_NEED_SELF, ITEM_LINK);
+    advance(50);
+    assert(not hasMessage("warning", "roll on"), "reminded after rolling");
+
+    startRoll(38, { need = true, });
+    chatLoot(_G.LOOT_ROLL_PASSED_SELF, ITEM_LINK);
+    assert(hasMessage("warning", "you passed on"), "missing pass warning");
+    advance(50);
+    assert(not hasMessage("warning", "roll on"), "reminded after passing");
+    Monitor:stop();
+end);
+
+test("Starting a session with auto roll off warns about it", function ()
+    lootMethod = "group";
+    Mode:start();
+    local Request = sentOf("gmlOptInRequest")[1];
+    Request.onResponse(response("Member-Realm", { sessionID = Mode.Check.sessionID, state = "accepted", coverage = Mode:coverageFingerprint(), }));
+    advance(1.1);
+    assert(hasMessage("warning", "auto roll is off"), "missing warning");
+    Monitor:stop();
+end);
+
+--[[ BAG SPACE ]]
+
+test("Low bag space is a warning once a minute, full bags one every roll (at most every 10 seconds)", function ()
+    SettingValues["GargulMasterLoot.autoRoll"] = true;
+    activeMasterLooterSession({ "A", });
+    freeBagSlots = 3;
+    startRoll(41, { need = true, });
+    startRoll(42, { need = true, });
+    equals(countMessages("warning", "only 3 free bag slots"), 1, "low space warnings");
+
+    freeBagSlots = 0;
+    startRoll(43, { need = true, });
+    startRoll(44, { need = true, });
+    equals(countMessages("warning", "your bags are full"), 1, "full bag warnings");
+    advance(11);
+    startRoll(45, { need = true, });
+    equals(countMessages("warning", "your bags are full"), 2, "full bag warnings after 10 seconds");
+    Monitor:stop();
+end);
+
+--[[ TEXT FROM OTHER PLAYERS ]]
+
+test("Text from other players loses escape sequences, newlines and excess length", function ()
+    equals(Mode.cleanText("|cffff0000Red|r |Hitem:1|h[Link]|h |TInterface\\x:0|t\nok"), "Red [Link]  ok", "cleaned");
+    equals(Mode.cleanText(("x"):rep(200), 10), ("x"):rep(10) .. "...", "capped");
+    equals(Mode.cleanText("|||"), nil, "nothing left");
+    equals(Mode.cleanText(5), nil, "not a string");
+end);
+
+test("The reason in an end message is cleaned up", function ()
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", };
+    GL.User.name = "Member";
+    Mode:onEnd({
+        Sender = { isSelf = false, name = "Leader", },
+        senderFqn = "Leader-Realm",
+        content = { sessionID = "s1", reason = "|cffff0000Bye|r\nnow", },
+    });
+    equals(Mode.Session, nil, "session");
+    assert(hasMessage("warning", "ended: Bye now"), "missing cleaned reason");
+end);
+
+test("Tamper reasons from clients are cleaned up", function ()
+    activeMasterLooterSession({ "A", });
+    Monitor:onHeartbeat(response("A-Realm", { sessionID = "s1", ok = false, reason = "|cffff0000Bad|r", }));
+    equals(Mode.Members["a-realm"].tamperReason, "Bad", "tamper reason");
+    Monitor:stop();
+end);
+
+--[[ REMOVE THEM ]]
+
+test("Remove them leaves players who are still answering alone and asks first", function ()
+    setGroup({ { "Leader", leader = true, }, { "Slow", }, { "Nope", }, { "Old", }, });
+    lootMethod = "group";
+    Mode:start();
+    local Check = Mode.Check;
+    Check.Members["slow-realm"].status = "prompted";
+    Check.Members["nope-realm"].status = "declined";
+
+    Mode:removeNotReady(Check);
+    local Dialog = last("PopupDialog")[1];
+    assert(Dialog.question:find("Nope", 1, true) and Dialog.question:find("Old", 1, true), "question: " .. Dialog.question);
+    assert(not Dialog.question:find("Slow", 1, true), "asks to remove a player that's still answering");
+    equals(count("UninviteUnit"), 0, "removed before confirming");
+
+    Dialog.OnYes();
+    equals(count("UninviteUnit"), 2, "removed players");
+    GL:cancelTimer("GML.Mode.Check");
+end);
+
+test("An assistant in a party can't remove anyone and gets told", function ()
+    GL.User.isLead = false;
+    Mode:removeNotReady({ Members = {}, startedAt = now, });
+    assert(hasMessage("warning", "Only the group leader"), "missing warning");
+    equals(count("PopupDialog"), 0, "dialogs");
+end);
+
+test("Nothing to remove when everyone left is still answering", function ()
+    setGroup({ { "Leader", leader = true, }, { "Slow", }, });
+    lootMethod = "group";
+    Mode:start();
+    Mode.Check.Members["slow-realm"].status = "prompted";
+    Mode:removeNotReady(Mode.Check);
+    equals(count("PopupDialog"), 0, "dialogs");
+    assert(hasMessage("message", "still answering"), "missing message");
+    GL:cancelTimer("GML.Mode.Check");
+end);
+
+--[[ STATUS ]]
+
+test("The master looter's status shows bag space and lists problems first", function ()
+    activeMasterLooterSession({ "A", "B", });
+    Mode.Members["b-realm"].tamperReason = "RollOnLoot was replaced";
+    local Lines = Mode:statusLines();
+
+    equals(Lines[1], "Active, you're the master looter", "first line");
+    assert(containsLine(Lines, "Free bag slots: 20"), "missing bag space");
+    assert(containsLine(Lines, "1 of 2 players protected"), "missing summary");
+
+    local firstMember;
+    for _, line in ipairs(Lines) do
+        if (line:find("|c00", 1, true) and (line:find("A|r", 1, true) or line:find("B|r", 1, true))) then
+            firstMember = line;
+            break;
+        end
+    end
+
+    assert(firstMember and firstMember:find("B|r auto-pass problem", 1, true), "first member line: " .. tostring(firstMember));
+    Monitor:stop();
+end);
+
+test("A client's status names the master looter and counts passes, the first pass is explained once", function ()
+    GL.User.name = "Member";
+    Mode.Session = { active = true, confirmed = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", passes = 0, };
+    Client:countPass("[A]");
+    Client:countPass("[B]");
+    equals(countMessages("message", "passed on [A] for you, Leader is the master looter"), 1, "first pass messages");
+    equals(countMessages("message", "[B]"), 0, "second pass messages");
+
+    local Lines = Mode:statusLines();
+    assert(containsLine(Lines, "the master looter is Leader"), "missing master looter");
+    assert(containsLine(Lines, "passed on for you: 2"), "missing pass count");
+end);
+
+test("Status without a session says so", function ()
+    Mode:printStatus();
+    assert(hasMessage("message", "not active"), "missing status");
+end);
+
+--[[ VIOLATION POPUP ]]
+
+test("Violations close together share one popup and one sound", function ()
+    ViolationPopup:report({ name = "A", reason = "x", });
+    ViolationPopup:report({ name = "B", reason = "y", });
+    equals(count("PlaySound"), 1, "sounds");
+    equals(count("DialogShow"), 0, "popups before the next frame");
+    advance(.2);
+    equals(count("DialogShow"), 1, "popups");
+
+    local message = last("DialogShow")[1].message;
+    assert(message:find("A x", 1, true) and message:find("B y", 1, true), "popup: " .. message);
+
+    advance(5);
+    ViolationPopup:report({ name = "C", reason = "z", });
+    equals(count("PlaySound"), 2, "sounds after a while");
 end);
 
 print(("\n%d passed, %d failed"):format(passed, failed));

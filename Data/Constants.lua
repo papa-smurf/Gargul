@@ -698,8 +698,10 @@ GL.Data.Constants = {
     ]]
     GargulMasterLoot = {
         -- Everyone in the group needs at least this version to take part
-        ---@todo bump to the release that ships this feature
-        minimumVersion = "8.1.2",
+        minimumVersion = "8.1.3",
+
+        -- Bump whenever Mode:isCovered or PackMule:isItemPassable changes which items are covered
+        coverageRulesVersion = 1,
 
         heartbeatInterval = 15,
         heartbeatTimeout = 45,

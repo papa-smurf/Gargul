@@ -20,15 +20,23 @@ local Config = GL.Data.Constants.GargulMasterLoot;
 ---@type GargulMasterLootMode
 local Mode = GL.GargulMasterLoot.Mode;
 local identity = Mode.identity;
+local memberIdentity = Mode.memberIdentity;
+local cleanText = Mode.cleanText;
 
 --[[ CONSTANTS ]]
 local TICK_TIMER_ID = "GML.Monitor.Tick";
 local DEFAULT_ROLL_SECONDS = 60;
 local LOGOUT_GRACE = math.max(Config.heartbeatTimeout, Config.graceSeconds) + 15; -- A logout without a "loaded" message within this time is treated as leaving
+local ROLL_REMINDER_SECONDS = 15; -- Remind the master looter this long before a roll ends when they haven't rolled yet
+local UNVERIFIED_MINIMUM = 3; -- This many missing passes on one roll, from most of the group, is one warning instead of many
+local LOW_BAG_SPACE = 5;
+local MAXIMUM_REASON_LENGTH = 120;
 
 local KIND_PASS = "pass";
 local KIND_ROLL = "roll";
 local KIND_RESOLVED = "resolved";
+local KIND_SELF = "self";
+local ROLL_TYPE_PASS = "Pass";
 
 --- Patterns of the roll related loot messages. Not every client has every global, we only use what's there.
 --- The placeholders differ per client and locale (some start with a loot history ID, some reorder them),
@@ -48,6 +56,14 @@ local function addPattern(globalName, kind, rollType, isResult)
         isResult = isResult == true, -- "Need Roll - 54 for [item] by Player", follows the selection
     });
 end
+
+-- Our own choice, so we can remind the master looter when auto roll is off. These go first, they're the most specific.
+addPattern("LOOT_ROLL_NEED_SELF", KIND_SELF, "Need");
+addPattern("LOOT_ROLL_GREED_SELF", KIND_SELF, "Greed");
+addPattern("LOOT_ROLL_DISENCHANT_SELF", KIND_SELF, "Disenchant");
+addPattern("LOOT_ROLL_TRANSMOG_SELF", KIND_SELF, "Transmog");
+addPattern("LOOT_ROLL_PASSED_SELF", KIND_SELF, ROLL_TYPE_PASS);
+addPattern("LOOT_ROLL_PASSED_SELF_AUTO", KIND_SELF, ROLL_TYPE_PASS);
 
 -- Passes
 addPattern("LOOT_ROLL_PASSED", KIND_PASS);
@@ -73,10 +89,14 @@ addPattern("LOOT_ROLL_ALL_PASSED", KIND_RESOLVED);
 ---@field running boolean
 ---@field OpenRolls table
 ---@field AutoRolled table rollID => the roll type we picked for it
+---@field bagWarningAt number
+---@field bagWarningLevel string|nil "low" or "full"
 local Monitor = {
     running = false,
     OpenRolls = {},
     AutoRolled = {},
+    bagWarningAt = 0,
+    bagWarningLevel = nil,
 };
 
 GL.GargulMasterLoot.Monitor = Monitor; ---@type GargulMasterLootMonitor
@@ -135,7 +155,7 @@ function Monitor:stop()
     GL:cancelTimer(TICK_TIMER_ID);
 
     for _, Roll in pairs(self.OpenRolls) do
-        GL:cancelTimer(Roll.timerID);
+        GL:cancelTimer({ Roll.timerID, Roll.reminderTimerID, });
     end
 
     self.OpenRolls = {};
@@ -160,14 +180,16 @@ end
 --- Any message from a member counts as proof of life
 ---
 ---@param Message CommMessage
----@return table|nil
+---@return table|nil Entry
+---@return string id
 function Monitor:entryFor(Message)
-    local Entry = Mode.Members[identity(Message.Sender and Message.Sender.name or Message.senderFqn)];
+    local id = identity(Message.senderFqn or (Message.Sender and Message.Sender.name));
+    local Entry = Mode.Members[id];
     if (Entry) then
         Entry.lastSeen = GetTime();
     end
 
-    return Entry;
+    return Entry, id;
 end
 
 --- Is this message for the running session?
@@ -184,15 +206,62 @@ function Monitor:validMessage(Message)
         and content.sessionID == Mode.Session.sessionID;
 end
 
+--[[ BAGS ]]
+
+--- Free slots in bags that can hold anything (no quivers, soul bags etc.)
+---
+---@return number
+function Monitor:freeBagSlots()
+    local free = 0;
+
+    for bag = 0, _G.NUM_BAG_SLOTS or 4 do
+        local slots, bagType = GL.GetContainerNumFreeSlots(bag);
+
+        if ((tonumber(bagType) or 0) == 0) then
+            free = free + (tonumber(slots) or 0);
+        end
+    end
+
+    return free;
+end
+
+--- The master looter wins everything, warn when that's about to stop fitting
+---
+---@return nil
+function Monitor:checkBagSpace()
+    local free = self:freeBagSlots();
+    if (free > LOW_BAG_SPACE) then
+        return;
+    end
+
+    local now = GetTime();
+    local level = free == 0 and "full" or "low";
+    if (level == self.bagWarningLevel and now - self.bagWarningAt < (free == 0 and 10 or 60)) then
+        return;
+    end
+
+    self.bagWarningAt = now;
+    self.bagWarningLevel = level;
+
+    if (free == 0) then
+        GL:warning(L["Gargul Master Loot: your bags are full! Make room right away or you can't receive the items you win"]);
+        pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master");
+        return;
+    end
+
+    GL:warning((L["Gargul Master Loot: only %d free bag slots left, make room for the items you'll win"]):format(free));
+end
+
 --[[ VIOLATIONS ]]
 
 ---@param Entry table|nil
 ---@param kind string
 ---@param reason string
 ---@param itemLink string|nil
+---@param name? string Defaults to the name of Entry
 ---@return nil
-function Monitor:violation(Entry, kind, reason, itemLink)
-    local name = Entry and Entry.name or "?";
+function Monitor:violation(Entry, kind, reason, itemLink, name)
+    name = name or (Entry and Entry.name) or "?";
 
     if (Entry and Entry.status ~= "accepted") then
         reason = ("%s (%s)"):format(reason, L["had not opted in"]);
@@ -204,6 +273,25 @@ function Monitor:violation(Entry, kind, reason, itemLink)
         reason = reason,
         itemLink = itemLink,
     });
+end
+
+--- Tell the group someone rolled instead of passing, if the master looter wants that
+---
+---@param Entry table
+---@param rollType string|nil
+---@param itemLink string
+---@return nil
+function Monitor:announceRoll(Entry, rollType, itemLink)
+    if (Entry.status ~= "accepted"
+        or not GL.Settings:get("GargulMasterLoot.announceViolations")
+    ) then
+        return;
+    end
+
+    GL:sendChatMessage(
+        (L.CHAT["Gargul Master Loot: %s rolled %s on %s instead of passing"]):format(Entry.name or "?", L.CHAT[rollType or "something"], itemLink),
+        "GROUP"
+    );
 end
 
 --- Clients report a broken auto-pass both right away and in every heartbeat after,
@@ -241,7 +329,7 @@ function Monitor:onHeartbeat(Message)
     end
 
     if (Message.content.ok == false) then
-        self:tamper(Entry, tostring(Message.content.reason or L["Auto-pass integrity check failed"]));
+        self:tamper(Entry, cleanText(Message.content.reason, MAXIMUM_REASON_LENGTH) or L["Auto-pass integrity check failed"]);
     elseif (Message.content.ok == true and Entry.tamperReason) then
         Entry.tamperReason = nil;
         GL:message((L["%s's auto-pass works again"]):format(Entry.name));
@@ -255,14 +343,13 @@ function Monitor:onPassReport(Message)
         return;
     end
 
-    local Entry = self:entryFor(Message);
+    local Entry, id = self:entryFor(Message);
     local itemID = GL:getItemIDFromLink(Message.content.itemLink);
 
     if (not Entry or not itemID) then
         return;
     end
 
-    local id = identity(Entry.name);
     local Roll = self:findRoll(itemID, function (Candidate) return not Candidate.Reports[id]; end);
 
     if (Roll) then
@@ -277,13 +364,12 @@ function Monitor:onStateChange(Message)
         return;
     end
 
-    local Entry = self:entryFor(Message);
+    local Entry, id = self:entryFor(Message);
     if (not Entry) then
         return;
     end
 
     local event = Message.content.event;
-    local id = identity(Entry.name);
 
     if (event == "loaded") then
         Entry.logoutAt = nil;
@@ -300,14 +386,14 @@ function Monitor:onStateChange(Message)
             end
         end);
     elseif (event == "tamper") then
-        self:tamper(Entry, tostring(Message.content.reason or L["Auto-pass was interrupted"]));
+        self:tamper(Entry, cleanText(Message.content.reason, MAXIMUM_REASON_LENGTH) or L["Auto-pass was interrupted"]);
     elseif (event == "skipped") then
         -- The client didn't pass on purpose (e.g. we were out of range), keep the reason for if they roll
         local itemID = GL:getItemIDFromLink(Message.content.itemLink);
         local Roll = itemID and self:findRoll(itemID, function (Candidate) return not Candidate.Skipped[id]; end);
 
         if (Roll) then
-            Roll.Skipped[id] = tostring(Message.content.reason or "?");
+            Roll.Skipped[id] = cleanText(Message.content.reason, MAXIMUM_REASON_LENGTH) or "?";
         end
     end
 end
@@ -343,7 +429,7 @@ function Monitor:tick()
     -- Keep online state fresh, without touching member status
     local Online = {};
     for _, Member in pairs(GL.User:groupMembers()) do
-        Online[identity(Member.name)] = Member.online ~= false;
+        Online[memberIdentity(Member)] = Member.online ~= false;
     end
 
     for id, Entry in pairs(Mode.Members) do
@@ -409,15 +495,29 @@ function Monitor:onStartLootRoll(rollID, rollTime)
         seconds = tonumber(rollTime) >= 1000 and tonumber(rollTime) / 1000 or tonumber(rollTime);
     end
 
+    -- Only those near us get this roll, decide that now: by the time the roll ends people have moved around
+    local Eligible = {};
+    for id, Entry in pairs(Mode.Members) do
+        if (Entry.status == "accepted"
+            and Entry.online ~= false
+            and UnitIsVisible(Entry.unit or Entry.name)
+        ) then
+            Eligible[id] = true;
+        end
+    end
+
     local key = tostring(rollID);
     local Roll = {
         key = key,
         rollID = tonumber(rollID),
         timerID = "GML.Monitor.Roll." .. key,
+        reminderTimerID = "GML.Monitor.Reminder." .. key,
         itemID = itemID,
         itemLink = itemLink,
         startedAt = GetTime(),
         resolved = false,
+        selfRoll = nil, -- What we picked ourselves, if the client tells us
+        Eligible = Eligible,
         Seen = {}, -- Players we saw a pass or roll of
         Passed = {},
         Reports = {},
@@ -431,7 +531,15 @@ function Monitor:onStartLootRoll(rollID, rollTime)
         self:evaluate(Roll);
     end);
 
-    self:autoRoll(Roll);
+    if (GL.Settings:get("GargulMasterLoot.autoRoll")) then
+        self:autoRoll(Roll);
+    else
+        GL:after(math.max(5, seconds - ROLL_REMINDER_SECONDS), Roll.reminderTimerID, function ()
+            self:remindToRoll(Roll);
+        end);
+    end
+
+    self:checkBagSpace();
 end
 
 --- Need (or Transmog / Greed when Need isn't allowed) on everything Gargul Master Loot covers
@@ -439,10 +547,6 @@ end
 ---@param Roll table
 ---@return nil
 function Monitor:autoRoll(Roll)
-    if (not GL.Settings:get("GargulMasterLoot.autoRoll")) then
-        return;
-    end
-
     GL:onItemLoadDo(Roll.itemLink, function (Details)
         if (not self.running
             or self.OpenRolls[Roll.key] ~= Roll
@@ -469,6 +573,47 @@ function Monitor:autoRoll(Roll)
         self.AutoRolled[Roll.rollID] = rollType;
         RollOnLoot(Roll.rollID, rollType);
         GL.GroupLoot:hideRollFrame(Roll.rollID);
+    end);
+end
+
+--- Auto roll is off and the roll is almost over: if we didn't roll yet nobody will win the item.
+--- Clients without our own roll messages always get this reminder.
+---
+---@param Roll table
+---@return nil
+function Monitor:remindToRoll(Roll)
+    if (not self.running
+        or self.OpenRolls[Roll.key] ~= Roll
+        or Roll.selfRoll
+        or Roll.resolved
+    ) then
+        return;
+    end
+
+    GL:onItemLoadDo(Roll.itemLink, function (Details)
+        if (self.OpenRolls[Roll.key] ~= Roll
+            or Roll.selfRoll
+            or not Mode:isCovered(Details, Roll.itemID)
+        ) then
+            return;
+        end
+
+        GL:warning((L["Gargul Master Loot: roll on %s! Everyone else passes, so nobody wins it unless you roll"]):format(Roll.itemLink));
+        pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master");
+    end);
+end
+
+--- We passed on a covered item, and so did everyone else
+---
+---@param Roll table
+---@return nil
+function Monitor:ownPass(Roll)
+    GL:onItemLoadDo(Roll.itemLink, function (Details)
+        if (not self.running or not Mode:isCovered(Details, Roll.itemID)) then
+            return;
+        end
+
+        GL:warning((L["Gargul Master Loot: you passed on %s and so does everyone else, nobody wins it"]):format(Roll.itemLink));
     end);
 end
 
@@ -505,6 +650,7 @@ function Monitor:evaluate(Roll)
 
     self.OpenRolls[Roll.key] = nil;
     self.AutoRolled[Roll.rollID] = nil;
+    GL:cancelTimer(Roll.reminderTimerID);
 
     if (not self.running or not Mode:isActive()) then
         return;
@@ -515,23 +661,52 @@ function Monitor:evaluate(Roll)
             return;
         end
 
+        local eligible = 0;
+        local Missing = {};
+
         for id, Entry in pairs(Mode.Members) do
-            if (Entry.status == "accepted"
+            if (Roll.Eligible[id]
+                and Entry.status == "accepted"
                 and Entry.online
-                and not Roll.Passed[id]
-                and not Roll.Flagged[id]
-                -- Players that are far away never get the roll
-                and UnitIsVisible(Entry.unit or Entry.name)
             ) then
-                Roll.Flagged[id] = true;
+                eligible = eligible + 1;
 
-                local reason = Roll.Reports[id] and L["reported a pass, but none was seen"] or L["no pass seen"];
-                if (Roll.Skipped[id]) then
-                    reason = ("%s (%s)"):format(reason, (L["their Gargul skipped the pass: %s"]):format(Roll.Skipped[id]));
+                if (not Roll.Passed[id] and not Roll.Flagged[id]) then
+                    Roll.Flagged[id] = true;
+
+                    local reason = Roll.Reports[id] and L["reported a pass, but none was seen"] or L["no pass seen"];
+                    if (Roll.Skipped[id]) then
+                        reason = ("%s (%s)"):format(reason, (L["their Gargul skipped the pass: %s"]):format(Roll.Skipped[id]));
+                    end
+
+                    table.insert(Missing, { Entry = Entry, reason = reason, });
                 end
-
-                self:violation(Entry, "missing", reason, Roll.itemLink);
             end
+        end
+
+        -- Most of the group missing at once points at us not reading their passes, not at all of them cheating
+        if (#Missing >= UNVERIFIED_MINIMUM and #Missing * 2 > eligible) then
+            local Names = {};
+            for _, Violation in ipairs(Missing) do
+                table.insert(Names, Violation.Entry.name or "?");
+            end
+
+            table.sort(Names);
+            GL:message((L["Gargul Master Loot: no pass seen on %s from %s"]):format(Roll.itemLink, table.concat(Names, ", ")));
+
+            self:violation(
+                nil,
+                "unverified",
+                L["no pass seen (if they did pass, Gargul may not recognize your loot messages)"],
+                Roll.itemLink,
+                (L["%d players:"]):format(#Missing)
+            );
+
+            return;
+        end
+
+        for _, Violation in ipairs(Missing) do
+            self:violation(Violation.Entry, "missing", Violation.reason, Roll.itemLink);
         end
     end);
 end
@@ -585,11 +760,26 @@ function Monitor:onChatLoot(message)
 
     local itemID = GL:getItemIDFromLink(Parsed.link);
 
+    if (Parsed.kind == KIND_SELF) then
+        local Roll = self:findRoll(itemID, function (Candidate) return not Candidate.selfRoll; end);
+        if (Roll) then
+            Roll.selfRoll = Parsed.rollType;
+            GL:cancelTimer(Roll.reminderTimerID);
+
+            if (Parsed.rollType == ROLL_TYPE_PASS) then
+                self:ownPass(Roll);
+            end
+        end
+
+        return;
+    end
+
     if (Parsed.kind == KIND_RESOLVED) then
         -- Everyone has rolled, no point waiting for the full roll time
         local Roll = self:findRoll(itemID, function (Candidate) return not Candidate.resolved; end);
         if (Roll) then
             Roll.resolved = true;
+            GL:cancelTimer(Roll.reminderTimerID);
             GL:after(Config.missingPassGraceSeconds, Roll.timerID, function ()
                 self:evaluate(Roll);
             end);
@@ -646,5 +836,10 @@ function Monitor:onChatLoot(message)
         end
 
         self:violation(Entry, "roll", reason, Parsed.link);
+
+        -- A pass their Gargul skipped on purpose (out of range, offline) isn't worth calling out
+        if (not Roll.Skipped[id]) then
+            self:announceRoll(Entry, Parsed.rollType, Parsed.link);
+        end
     end);
 end

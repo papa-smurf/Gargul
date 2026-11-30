@@ -25,7 +25,7 @@ function OptIn:guildOption()
             Parent = Wrapper,
             checked = false,
             label = L["Always accept when the master looter is in my guild"],
-            tooltip = L["You can change this later in Gargul's settings under Master Looting"],
+            tooltip = L["You can change this later in Gargul's settings under Gargul Master Loot"],
         });
         Checkbox:SetPoint("LEFT", Wrapper, "LEFT");
 
