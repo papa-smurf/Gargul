@@ -7,15 +7,41 @@ GL.Interface.GargulMasterLoot = GL.Interface.GargulMasterLoot or {};
 
 --- The dialog every player gets when someone wants to start Gargul Master Loot
 ---@class GargulMasterLootOptInDialog
+---@field GuildOption Frame|nil
 local OptIn = {
     Dialogs = {},
+    GuildOption = nil,
 };
 
 GL.Interface.GargulMasterLoot.OptIn = OptIn; ---@type GargulMasterLootOptInDialog
 
+--- The "always accept from guild members" checkbox shown under the question, unticked every time
+---
+---@return Frame
+function OptIn:guildOption()
+    if (not self.GuildOption) then
+        local Wrapper = CreateFrame("Frame");
+        local Checkbox = GL.Interface:createCheckbox({
+            Parent = Wrapper,
+            checked = false,
+            label = L["Always accept when the master looter is in my guild"],
+            tooltip = L["You can change this later in Gargul's settings under Master Looting"],
+        });
+        Checkbox:SetPoint("LEFT", Wrapper, "LEFT");
+
+        Wrapper:SetSize(Checkbox:GetWidth() + 4 + Checkbox.Label:GetStringWidth(), Checkbox:GetHeight() + 6);
+        Wrapper.Checkbox = Checkbox;
+        self.GuildOption = Wrapper;
+    end
+
+    self.GuildOption.Checkbox:SetChecked(false);
+
+    return self.GuildOption;
+end
+
 --- Ask the player to opt in
 ---
----@param Request table { sessionID, masterLooter }
+---@param Request table { sessionID, masterLooter, masterLooterInGuild }
 ---@param callback fun(accepted: boolean)
 ---@return nil
 function OptIn:show(Request, callback)
@@ -44,6 +70,8 @@ function OptIn:show(Request, callback)
     end;
 
     local masterLooter = tostring(Request.masterLooter or "?");
+    local GuildOption = Request.masterLooterInGuild and self:guildOption() or nil;
+
     local Dialog = GL.Dialog.new(dialogType)
         :setMessage((L["|c00%sGargul Master Loot|r\n\n%s wants to master loot via group loot.\n\nIf you accept, Gargul passes on tradable loot for you automatically and %s is warned whenever that stops working. There is no way to switch it off while it's active, other than leaving the group.\n\nDo you accept?"]):format(
             GL.Data.Constants.addonHexColor,
@@ -53,9 +81,24 @@ function OptIn:show(Request, callback)
         :setCloseOnEscape(false)
         :setPaddingTop(1)
         :setButtons({
-            { label = L["Accept"], onClick = function () answer(true); end, },
+            {
+                label = L["Accept"],
+                onClick = function ()
+                    if (GuildOption and GuildOption.Checkbox:GetChecked()) then
+                        GL.Settings:set("GargulMasterLoot.autoAcceptFromGuild", true);
+                    end
+
+                    answer(true);
+                end,
+            },
             { label = L["Decline"], onClick = function () answer(false); end, },
         });
+
+    if (GuildOption) then
+        Dialog:appendFrame(GuildOption):setOnShow(function ()
+            GuildOption:Show();
+        end);
+    end
 
     self.Dialogs[sessionID] = Dialog;
     Dialog:show();

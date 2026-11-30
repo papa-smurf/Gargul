@@ -311,7 +311,11 @@ function User:guildMembers()
     end
 
     self.GuildMembers = Roster;
-    self.guildMembersCachedAt = GetServerTime();
+
+    -- The roster is empty until the server sends it (e.g. right after logging in), don't cache that
+    if (not GL:empty(Roster)) then
+        self.guildMembersCachedAt = GetServerTime();
+    end
 
     return Roster;
 end

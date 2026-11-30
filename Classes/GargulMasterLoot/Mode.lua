@@ -817,6 +817,7 @@ function Mode:onOptInRequest(Message)
     GL.Interface.GargulMasterLoot.OptIn:show({
         sessionID = content.sessionID,
         masterLooter = MasterLooter.name,
+        masterLooterInGuild = masterLooterInGuild,
     }, function (accepted)
         self.PendingOptIns[content.sessionID] = nil;
 
