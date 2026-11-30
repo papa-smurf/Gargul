@@ -339,6 +339,53 @@ function Base:cancelPackMuleTimers()
     end
 end
 
+--- One line describing PackMule's loot timer, used to diagnose flaky hand-out timing
+---
+---@return string
+function Base:packMuleTimerState()
+    local Timer = GL.PackMule.LootChangedTimer;
+    local RegisteredTimer = GL.Timers["PackMule.LootChangedTimer"];
+
+    return ("%.3f windowOpen=%s timer=%s registered=%s sameTimer=%s processing=%s enabled=%s"):format(
+        GetTime(),
+        tostring(GL.DroppedLoot.lootWindowIsOpened == true),
+        tostring(Timer ~= nil),
+        tostring(RegisteredTimer ~= nil),
+        tostring(Timer ~= nil and Timer == RegisteredTimer),
+        tostring(GL.PackMule.processing == true),
+        tostring(GL.Settings:get("PackMule.enabledForMasterLoot") == true)
+    );
+end
+
+--- Record the timer state on every PackMule:lootReady call, failures dump them
+---
+---@return nil
+function Base:trackLootReady()
+    if (self.OriginalLootReady) then
+        return;
+    end
+
+    local originalLootReady = GL.PackMule.lootReady;
+    self.OriginalLootReady = originalLootReady;
+    self.LootReadyCalls = {};
+
+    GL.PackMule.lootReady = function (PackMule, ...)
+        table.insert(self.LootReadyCalls, self:packMuleTimerState());
+
+        return originalLootReady(PackMule, ...);
+    end;
+end
+
+---@return nil
+function Base:untrackLootReady()
+    if (not self.OriginalLootReady) then
+        return;
+    end
+
+    GL.PackMule.lootReady = self.OriginalLootReady;
+    self.OriginalLootReady = nil;
+end
+
 ---@return nil
 function Base:resetPackMuleState()
     local PackMule = GL.PackMule;
@@ -376,6 +423,7 @@ function Base:cleanup()
     end
 
     self:resetPackMuleState();
+    self:untrackLootReady();
 
     if (type(self.onTeardown) == "function") then
         pcall(self.onTeardown, self);
@@ -423,6 +471,7 @@ function Base:stepSetup()
         self:log("Installing loot harness...");
         self.cleanupComplete = false;
         Loot:install();
+        self:trackLootReady();
         self:saveState();
         self:resetPackMuleState();
         self:applySettings();
@@ -503,6 +552,8 @@ function Base:fail(message)
         messages = Loot.messages,
         lootErrors = GL.PackMule.LootErrors,
         pendingHandouts = GL.PackMule.PendingHandouts,
+        packMuleState = self:packMuleTimerState(),
+        lootReadyCalls = self.LootReadyCalls,
         groupLootLog = GroupLoot and GroupLoot.installed and GroupLoot.log or nil,
     });
 
@@ -520,6 +571,7 @@ end
 function Base:prepareCase(Case, State)
     self:resetPackMuleState();
     Loot:resetCase();
+    self.LootReadyCalls = {};
 
     if (GroupLoot and GroupLoot.installed) then
         GroupLoot:resetCase();
