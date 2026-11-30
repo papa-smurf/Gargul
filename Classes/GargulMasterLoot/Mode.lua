@@ -24,6 +24,8 @@ local CHECK_TIMER_ID = "GML.Mode.Check";
 local RESUME_TIMER_ID = "GML.Mode.Resume";
 local UNCONFIRMED_TIMER_ID = "GML.Mode.Unconfirmed";
 local VALIDATE_TIMER_ID = "GML.Mode.Validate";
+local LOOT_METHOD_SWITCH_TIMER_ID = "GML.Mode.LootMethodSwitch";
+local LOOT_METHOD_SWITCH_LISTENER_ID = "GMLModeLootMethodSwitchListener";
 local CHECK_DIALOG_AFTER = 45; -- Seconds before we tell the ML about players who aren't ready
 local LATE_JOINER_NOTICE_AFTER = 30;
 local UNCONFIRMED_TIMEOUT = 300; -- A client that opted in but never got confirmation from the ML gives up after this long
@@ -276,14 +278,8 @@ function Mode:start()
         return false;
     end
 
-    if (GL.GetLootMethod() == "master") then
-        GL:warning(L["Real master loot is active, Gargul Master Loot is meant for group loot"]);
-        return false;
-    end
-
     if (not self:groupLootActive()) then
-        GL:warning(L["Set the loot method to Group Loot before starting Gargul Master Loot"]);
-        return false;
+        return self:offerGroupLoot();
     end
 
     local numberOfOtherMembers = 0;
@@ -312,6 +308,59 @@ function Mode:start()
     GL:interval(1, CHECK_TIMER_ID, function () self:checkProgress(); end);
 
     return true;
+end
+
+--- Offer to switch to group loot first, only the group leader can change the loot method
+---
+---@return boolean
+function Mode:offerGroupLoot()
+    if (not GL.User.isLead) then
+        GL:warning(L["Ask the group leader to set the loot method to Group Loot before starting Gargul Master Loot"]);
+        return false;
+    end
+
+    local threshold = GetLootThreshold and tonumber(GetLootThreshold());
+    local thresholdName = threshold and _G[("ITEM_QUALITY%d_DESC"):format(threshold)] or "?";
+
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = (L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers tradable %s or better items (your loot threshold), except legendaries, recipes, quest items and pets."]):format(thresholdName),
+        OnYes = function ()
+            self:switchToGroupLootAndStart();
+        end,
+    });
+
+    return false;
+end
+
+--- Change the loot method to group loot and start once the change went through
+---
+---@return nil
+function Mode:switchToGroupLootAndStart()
+    if (UnitAffectingCombat("player")) then
+        GL:warning(L["You can't change the loot method while in combat"]);
+        return;
+    end
+
+    GL.Events:register(LOOT_METHOD_SWITCH_LISTENER_ID, "PARTY_LOOT_METHOD_CHANGED", function ()
+        GL.Events:unregister(LOOT_METHOD_SWITCH_LISTENER_ID);
+
+        -- Replaces the timeout below. GetLootMethod can lag behind its event.
+        GL:after(1, LOOT_METHOD_SWITCH_TIMER_ID, function ()
+            if (not self:groupLootActive()) then
+                GL:warning(L["The loot method didn't change to Group Loot, Gargul Master Loot was not started"]);
+                return;
+            end
+
+            self:start();
+        end);
+    end);
+
+    GL:after(5, LOOT_METHOD_SWITCH_TIMER_ID, function ()
+        GL.Events:unregister(LOOT_METHOD_SWITCH_LISTENER_ID);
+        GL:warning(L["The loot method didn't change to Group Loot, Gargul Master Loot was not started"]);
+    end);
+
+    GL.SetLootMethod("group");
 end
 
 --- Make sure Members holds exactly the people currently in our group (except us)
