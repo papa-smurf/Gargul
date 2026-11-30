@@ -191,7 +191,7 @@ GL.Interface.Identity = {
         id = "gargul",
         url = "https://discord.com/invite/5Nvcrt4u",
         urlInfo = "Join our Discord server to learn more about our guild and joining our ranks!",
-        tooltip = "Gargul is recruiting, click for more info!",
+        tooltip = L["Gargul is recruiting, click for more info!"],
         cutMailSubject = L["Gargul GDKP: %sg"],
         Realms = { "firemaw", },
 
@@ -345,7 +345,7 @@ GL.Interface.Identity = {
         id = "gggdkp",
         url = "https://discord.gg/gg-gdkp",
         urlInfo = "Join our Discord server to learn more about GG GDKP!",
-        tooltip = "GG GDKP discord",
+        tooltip = L["GG GDKP discord"],
         cutMailSubject = L["Gargul GDKP: %sg"],
         cutMailBody = "Hey Bigbuyer,\n\nThanks for pumping so hard in the GDKP last night.\n\nHere is your ${cut} cut from the run!\n\nPlease sign-up for the next run at https://discord.gg/gg-gdkp\n\nLot's of Love,\nYour Friends at <GG>",
 

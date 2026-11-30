@@ -1,11 +1,12 @@
 ﻿---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
 ---@class ShortcutKeysSettings
 GL.Interface.Settings.ShortcutKeys = {
-    description = "|cffC41E3AHotkeys are disabled when auction house, mail, shop or bank windows are active!|r",
+    description = L["|cffC41E3AHotkeys are disabled when auction house, mail, shop or bank windows are active!|r"],
 };
 local ShortcutKeys = GL.Interface.Settings.ShortcutKeys; ---@type ShortcutKeysSettings
 
@@ -16,14 +17,14 @@ function ShortcutKeys:draw(Parent)
     local HorizontalSpacer;
     local AceGUI = GL.AceGUI;
     local DropDownItems = {
-        DISABLED = "Disable",
-        SHIFT_CLICK = "Shift + Click",
-        ALT_CLICK = "Alt + Click",
-        ALT_SHIFT_CLICK = "Alt + Shift + Click",
-        CTRL_CLICK = "Control + Click",
-        CTRL_SHIFT_CLICK = "Control + Shift + Click",
-        CTRL_ALT_CLICK = "Control + Alt + Click",
-        CTRL_ALT_SHIFT_CLICK = "Control + Alt + Shift + Click",
+        DISABLED = L["Disable"],
+        SHIFT_CLICK = L["Shift + Click"],
+        ALT_CLICK = L["Alt + Click"],
+        ALT_SHIFT_CLICK = L["Alt + Shift + Click"],
+        CTRL_CLICK = L["Control + Click"],
+        CTRL_SHIFT_CLICK = L["Control + Shift + Click"],
+        CTRL_ALT_CLICK = L["Control + Alt + Click"],
+        CTRL_ALT_SHIFT_CLICK = L["Control + Alt + Shift + Click"],
     };
     local ItemOrder = {
         "DISABLED",
@@ -38,17 +39,17 @@ function ShortcutKeys:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Shortcut Keys reminder",
-            description = "Show a reminder when looting an enemy that shows your current shortcut key values",
+            label = L["Shortcut Keys reminder"],
+            description = L["Show a reminder when looting an enemy that shows your current shortcut key values"],
             setting = "ShortcutKeys.showLegend",
         },
         {
-            label = "Hotkeys should only work when I'm in a group",
+            label = L["Hotkeys should only work when I'm in a group"],
             setting = "ShortcutKeys.onlyInGroup",
         },
         {
-            label = "Double click to trade",
-            description = "When double clicking loot trade timers for example, attempt to trade with your current target or add the item to an active trade window (will not work from bags)",
+            label = L["Double click to trade"],
+            description = L["When double clicking loot trade timers for example, attempt to trade with your current target or add the item to an active trade window (will not work from bags)"],
             setting = "ShortcutKeys.doubleClickToTrade",
         },
     }, Parent);
@@ -57,7 +58,7 @@ function ShortcutKeys:draw(Parent)
         if (LibStub("ClassicLootManager", true)) then
             Overview:drawCheckboxes({
                 {
-                    label = "Disable when CLM raid is active",
+                    label = L["Disable when CLM raid is active"],
                     setting = "ShortcutKeys.disableWhenCLMIsActive",
                 },
             }, Parent);
@@ -93,7 +94,7 @@ function ShortcutKeys:draw(Parent)
     end);
 
     local RollOffOrAuctionLabel = AceGUI:Create("Label");
-    RollOffOrAuctionLabel:SetText("Roll out or auction an item (default alt+click)");
+    RollOffOrAuctionLabel:SetText(L["Roll out or auction an item (default alt+click)"]);
     RollOffOrAuctionLabel:SetColor(1, .95686, .40784);
     RollOffOrAuctionLabel:SetHeight(20);
     RollOffOrAuctionLabel:SetWidth(240);
@@ -124,7 +125,7 @@ function ShortcutKeys:draw(Parent)
     --[[ AWARD ]]
 
     local AwardLabel = AceGUI:Create("Label");
-    AwardLabel:SetText("Award an item (default alt+shift+click)");
+    AwardLabel:SetText(L["Award an item (default alt+shift+click)"]);
     AwardLabel:SetColor(1, .95686, .40784);
     AwardLabel:SetHeight(20);
     AwardLabel:SetFullWidth(true);
@@ -149,7 +150,7 @@ function ShortcutKeys:draw(Parent)
     --[[ DISENCHANT ]]
 
     local DisenchantLabel = AceGUI:Create("Label");
-    DisenchantLabel:SetText("Disenchant an item (default ctrl+shift+click)");
+    DisenchantLabel:SetText(L["Disenchant an item (default ctrl+shift+click)"]);
     DisenchantLabel:SetColor(1, .95686, .40784);
     DisenchantLabel:SetHeight(20);
     DisenchantLabel:SetFullWidth(true);
@@ -174,7 +175,7 @@ function ShortcutKeys:draw(Parent)
     --[[ ROLLOFF ]]
 
     local RollOffLabel = AceGUI:Create("Label");
-    RollOffLabel:SetText("Dedicated roll out hotkey (default disabled)");
+    RollOffLabel:SetText(L["Dedicated roll out hotkey (default disabled)"]);
     RollOffLabel:SetColor(1, .95686, .40784);
     RollOffLabel:SetHeight(20);
     RollOffLabel:SetFullWidth(true);
@@ -199,7 +200,7 @@ function ShortcutKeys:draw(Parent)
     --[[ GDKP AUCTION ]]
 
     local AuctionLabel = AceGUI:Create("Label");
-    AuctionLabel:SetText("Dedicated auction off hotkey (default disabled)");
+    AuctionLabel:SetText(L["Dedicated auction off hotkey (default disabled)"]);
     AuctionLabel:SetColor(1, .95686, .40784);
     AuctionLabel:SetHeight(20);
     AuctionLabel:SetFullWidth(true);

@@ -17,38 +17,38 @@ GL.Interface.Settings.Overview = {
     previousSection = nil,
     defaultSection = "Welcome",
     Sections = {
-        { "|c00A79EFFWELCOME|r", "Welcome", },
-        { "General", "General", },
-        { "Minimap Icon", "MinimapButton", },
-        { "Softres", "SoftRes", },
-        { "TMB and DFT", "TMB", },
-        { "GDKP", "GDKP", },
-        { "    Communication", "GDKPCommunication", },
-        { "    Prices", "GDKPPrices", },
-        { "    Mutators", "GDKPMutators", },
-        { "    Queues", "GDKPQueues", },
-        { "Dropped Loot", "DroppedLoot", },
-        { "Exporting Loot", "ExportingLoot", },
-        { "Loot trade timers", "LootTradeTimers", },
-        { "Autoloot with PackMule", "PackMule", },
-        { "    Item Rules", "PackMuleRules", },
-        { "    Ignored Items", "PackMuleIgnores", },
+        { "|c00A79EFF" .. L["WELCOME"] .. "|r", "Welcome", },
+        { L["General"], "General", },
+        { L["Minimap Icon"], "MinimapButton", },
+        { L["Softres"], "SoftRes", },
+        { L["TMB and DFT"], "TMB", },
+        { L["GDKP"], "GDKP", },
+        { "    " .. L["Communication"], "GDKPCommunication", },
+        { "    " .. L["Prices"], "GDKPPrices", },
+        { "    " .. L["Mutators"], "GDKPMutators", },
+        { "    " .. L["Queues"], "GDKPQueues", },
+        { L["Dropped Loot"], "DroppedLoot", },
+        { L["Exporting Loot"], "ExportingLoot", },
+        { L["Loot trade timers"], "LootTradeTimers", },
+        { L["Autoloot with PackMule"], "PackMule", },
+        { "    " .. L["Item Rules"], "PackMuleRules", },
+        { "    " .. L["Ignored Items"], "PackMuleIgnores", },
         { "", "", },
-        { "|c00A79EFFADVANCED|r", "Advanced", },
-        { "Master Looting", "MasterLooting", },
-        { "    Roll Tracking", "RollTracking", },
-        { "    Awarding Loot", "AwardingLoot", },
-        { "    Loot Council", "LootCouncil", },
-        { "    Gargul Master Loot", "GargulMasterLoot", },
-        { "Shortcut Keys", "ShortcutKeys", },
-        { "Trade Announcements", "TradeAnnouncements", },
-        { "Rolling", "Rolling", },
-        { "    Auto Roll Rules", "AutoRollRules", },
-        { "Loot Highlighting", "LootHighlighting", },
-        { "Boosted Rolls", "BoostedRolls", },
-        { "Plus Ones", "PlusOnes", },
+        { "|c00A79EFF" .. L["ADVANCED"] .. "|r", "Advanced", },
+        { L["Master Looting"], "MasterLooting", },
+        { "    " .. L["Roll Tracking"], "RollTracking", },
+        { "    " .. L["Awarding Loot"], "AwardingLoot", },
+        { "    " .. L["Loot Council"], "LootCouncil", },
+        { "    " .. L["Gargul Master Loot"], "GargulMasterLoot", },
+        { L["Shortcut Keys"], "ShortcutKeys", },
+        { L["Trade Announcements"], "TradeAnnouncements", },
+        { L["Rolling"], "Rolling", },
+        { "    " .. L["Auto Roll Rules"], "AutoRollRules", },
+        { L["Loot Highlighting"], "LootHighlighting", },
+        { L["Boosted Rolls"], "BoostedRolls", },
+        { L["Plus Ones"], "PlusOnes", },
         { "", "", },
-        { "Slash Commands", "SlashCommands", },
+        { L["Slash Commands"], "SlashCommands", },
     },
     SectionIndexes = false,
 };
@@ -175,7 +175,7 @@ function Overview:draw(section, onCloseCallback)
     SecondColumn:AddChild(HorizontalSpacer);
 
     local ChangelogButton = GL.AceGUI:Create("Button");
-    ChangelogButton:SetText("Changelog");
+    ChangelogButton:SetText(L["Changelog"]);
     ChangelogButton:SetCallback("OnClick", function ()
         GL.Interface.Changelog:draw();
         self:close(function ()
@@ -417,7 +417,7 @@ function Overview:showSection(section)
     -- Add a link to our wiki when available
     if (not GL:empty(SectionClass.wikiUrl)) then
         local MoreInfoLabel = GL.AceGUI:Create("Label");
-        MoreInfoLabel:SetText("\nVisit our Wiki for more info:\n");
+        MoreInfoLabel:SetText(L["\nVisit our Wiki for more info:\n"]);
         MoreInfoLabel:SetFontObject(_G.GameFontNormal);
         MoreInfoLabel:SetFullWidth(true);
         ScrollFrame:AddChild(MoreInfoLabel);

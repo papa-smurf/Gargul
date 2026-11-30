@@ -1,24 +1,13 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
 ---@class PackMuleRulesSettings
 ---@field _linkTargetEditBox table|nil
 GL.Interface.Settings.PackMuleRules = {
-    description = [[For group loot use: |c00F7922EPASS|r, |c00F7922EGREED|r, |c00F7922ENEED|r, |c00F7922EIGNORE|r
-    Note: group loot rules only work on items that are tradeable after picking them up. |c00F7922ENEED|r by default only works when you have lead/assist (see /gl pm settings)!
-
-    For Master Looting use player names and placeholders:
-    |c00F7922ESELF|r - send to yourself
-    |c00F7922ERANDOM|r - send to random player
-    |c00F7922ERR|r - round robin
-    |c00F7922EDE|r - send to disenchanter (/gl sd [mydisenchanter])
-    |c00F7922EIGNORE|r - prevent from being auto-looted
-    List of players are also supported:
-    |c00F7922EPlayer1,Player2,SELF|r - Items will be sent to a random person in this list.
-    Example to send an item to the first player who's available in the raid by adding an exclamation mark: |c00F7922E!Player1,!Player2,SELF|r
-    ]],
+    description = L["For group loot use: |c00F7922EPASS|r, |c00F7922EGREED|r, |c00F7922ENEED|r, |c00F7922EIGNORE|r\nNote: group loot rules only work on items that are tradeable after picking them up. |c00F7922ENEED|r by default only works when you have lead/assist (see /gl pm settings)!\n\nFor Master Looting use player names and placeholders:\n|c00F7922ESELF|r - send to yourself\n|c00F7922ERANDOM|r - send to random player\n|c00F7922ERR|r - round robin\n|c00F7922EDE|r - send to disenchanter (/gl sd [mydisenchanter])\n|c00F7922EIGNORE|r - prevent from being auto-looted\nList of players are also supported:\n|c00F7922EPlayer1,Player2,SELF|r - Items will be sent to a random person in this list.\nExample to send an item to the first player who's available in the raid by adding an exclamation mark: |c00F7922E!Player1,!Player2,SELF|r\n"],
 
     _linkTargetEditBox = nil,
 
@@ -71,13 +60,13 @@ function PackMuleRules:draw(Parent)
     --[[ ITEM QUALITY RULES ]]
     local Heading = GL.AceGUI:Create("Heading");
     Heading:SetFullWidth(true);
-    Heading:SetText("Item quality rules");
+    Heading:SetText(L["Item quality rules"]);
     Parent:AddChild(Heading);
 
     Overview:drawSpacer(Parent, 20, 1);
 
     local SectionDescription = GL.AceGUI:Create("Label");
-    SectionDescription:SetText("Example to send to yourself when loot master and greed when group looting:\n|c00A79EFFSELF,GREED|r");
+    SectionDescription:SetText(L["Example to send to yourself when loot master and greed when group looting:\n|c00A79EFFSELF,GREED|r"]);
     SectionDescription:SetFontObject(_G.GameFontNormal);
     SectionDescription:SetFullWidth(true);
     Parent:AddChild(SectionDescription);
@@ -91,7 +80,7 @@ function PackMuleRules:draw(Parent)
     --[[ SPECIFIC ITEM RULES ]]
     Heading = GL.AceGUI:Create("Heading");
     Heading:SetFullWidth(true);
-    Heading:SetText("Specific item rules");
+    Heading:SetText(L["Specific item rules"]);
     Parent:AddChild(Heading);
 
     Overview:drawSpacer(Parent, 20, 1);
@@ -134,7 +123,7 @@ function PackMuleRules:drawSpecifItemRule(Frame, Rule)
 
     -- LABEL: Send loot of quality lower than
     local beforeItemLabel = GL.AceGUI:Create("Label");
-    beforeItemLabel:SetText("Send");
+    beforeItemLabel:SetText(L["Send"]);
     beforeItemLabel:SetHeight(20);
     beforeItemLabel:SetWidth(46);
     Row:AddChild(beforeItemLabel);
@@ -265,7 +254,7 @@ function PackMuleRules:drawLowerThanQualityRule(Frame, Rule)
 
     -- LABEL: Send loot of quality lower than
     local beforeLowerThanRuleLabel = GL.AceGUI:Create("Label");
-    beforeLowerThanRuleLabel:SetText("Send");
+    beforeLowerThanRuleLabel:SetText(L["Send"]);
     beforeLowerThanRuleLabel:SetHeight(20);
     beforeLowerThanRuleLabel:SetWidth(34);
     Row:AddChild(beforeLowerThanRuleLabel);
@@ -293,7 +282,7 @@ function PackMuleRules:drawLowerThanQualityRule(Frame, Rule)
 
     -- LABEL: to
     local afterLowerThanRuleLabel = GL.AceGUI:Create("Label");
-    afterLowerThanRuleLabel:SetText("|c00F7922Eand lower|r to");
+    afterLowerThanRuleLabel:SetText(L["|c00F7922Eand lower|r to"]);
     afterLowerThanRuleLabel:SetHeight(20);
     afterLowerThanRuleLabel:SetWidth(72);
     Row:AddChild(afterLowerThanRuleLabel);
@@ -325,7 +314,7 @@ function PackMuleRules:drawHigherThanQualityRule(Frame, Rule)
 
     -- LABEL: Send loot of quality lower than
     local beforeHigherThanRuleLabel = GL.AceGUI:Create("Label");
-    beforeHigherThanRuleLabel:SetText("Send");
+    beforeHigherThanRuleLabel:SetText(L["Send"]);
     beforeHigherThanRuleLabel:SetHeight(20);
     beforeHigherThanRuleLabel:SetWidth(34);
     Row:AddChild(beforeHigherThanRuleLabel);
@@ -353,7 +342,7 @@ function PackMuleRules:drawHigherThanQualityRule(Frame, Rule)
 
     -- LABEL: to
     local afterHigherThanRuleLabel = GL.AceGUI:Create("Label");
-    afterHigherThanRuleLabel:SetText("|c00F7922Eand higher|r to");
+    afterHigherThanRuleLabel:SetText(L["|c00F7922Eand higher|r to"]);
     afterHigherThanRuleLabel:SetHeight(20);
     afterHigherThanRuleLabel:SetWidth(72);
     Row:AddChild(afterHigherThanRuleLabel);

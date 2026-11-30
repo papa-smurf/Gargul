@@ -737,7 +737,7 @@ function Interface:createWindow(
     name = name.name;
 
     if (not name) then
-        return GL:error("Gargul windows require a unique and descriptive name!");
+        return GL:error(L["Gargul windows require a unique and descriptive name!"]);
     end
 
     closeWithEscape = closeWithEscape ~= false;

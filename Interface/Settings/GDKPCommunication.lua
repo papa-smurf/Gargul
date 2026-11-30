@@ -1,5 +1,6 @@
 ﻿---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 ---@type SettingsOverview
 local Overview = GL.Interface.Settings.Overview;
@@ -19,34 +20,34 @@ function GDKPCommunication:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Announce auction start",
+            label = L["Announce auction start"],
             setting = "GDKP.announceAuctionStart",
         },
         {
-            label = "Announce pot after awarding item",
+            label = L["Announce pot after awarding item"],
             setting = "GDKP.announcePotAfterAuction",
         },
         {
-            label = "Whisper bidder if bid is too low",
+            label = L["Whisper bidder if bid is too low"],
             setting = "GDKP.notifyIfBidTooLow",
         },
         {
-            label = "Announce countdown in raid warning",
-            description = "Announce countdown in /rw instead of /ra",
+            label = L["Announce countdown in raid warning"],
+            description = L["Announce countdown in /rw instead of /ra"],
             setting = "GDKP.announceCountdownInRW",
         },
         {
-            label = "Announce incoming bids",
-            description = "Announce all accepted bids in group chat",
+            label = L["Announce incoming bids"],
+            description = L["Announce all accepted bids in group chat"],
             setting = "GDKP.announceNewBid",
         },
         {
-            label = "Announce incoming bids in raid warning",
-            description = "Announce bids in /rw instead of /ra. Requires |c00967FD2Announce incoming bids|r to be enabled!|r",
+            label = L["Announce incoming bids in raid warning"],
+            description = L["Announce bids in /rw instead of /ra. Requires |c00967FD2Announce incoming bids|r to be enabled!|r"],
             setting = "GDKP.announceNewBidInRW",
         },
         {
-            label = "Announce final call",
+            label = L["Announce final call"],
             setting = "GDKP.announceFinalCall",
         },
     }, Parent);
@@ -58,7 +59,7 @@ function GDKPCommunication:draw(Parent)
     Parent:AddChild(Spacer);
 
     local NumberOfSecondsToCountdown = GL.AceGUI:Create("Slider");
-    NumberOfSecondsToCountdown:SetLabel("Countdown every second starting from (0 to disable)");
+    NumberOfSecondsToCountdown:SetLabel(L["Countdown every second starting from (0 to disable)"]);
     NumberOfSecondsToCountdown.label:SetTextColor(1, .95686, .40784);
     NumberOfSecondsToCountdown:SetFullWidth(true);
     NumberOfSecondsToCountdown:SetValue(GL.Settings:get("GDKP.numberOfSecondsToCountdown", 5));
@@ -79,7 +80,7 @@ function GDKPCommunication:draw(Parent)
     Parent:AddChild(Spacer);
 
     local NumberOfFiveSecondsToCountdown = GL.AceGUI:Create("Slider");
-    NumberOfFiveSecondsToCountdown:SetLabel("Countdown every 5 seconds starting from (0 to disable)");
+    NumberOfFiveSecondsToCountdown:SetLabel(L["Countdown every 5 seconds starting from (0 to disable)"]);
     NumberOfFiveSecondsToCountdown.label:SetTextColor(1, .95686, .40784);
     NumberOfFiveSecondsToCountdown:SetFullWidth(true);
     NumberOfFiveSecondsToCountdown:SetValue(GL.Settings:get("GDKP.numberOfFiveSecondsToCountdown", 15));
@@ -100,7 +101,7 @@ function GDKPCommunication:draw(Parent)
     Parent:AddChild(Spacer);
 
     local FinalCallTime = GL.AceGUI:Create("Slider");
-    FinalCallTime:SetLabel("Final call jumps to");
+    FinalCallTime:SetLabel(L["Final call jumps to"]);
     FinalCallTime.label:SetTextColor(1, .95686, .40784);
     FinalCallTime:SetFullWidth(true);
     FinalCallTime:SetValue(GL.Settings:get("GDKP.finalCallTime", 15));

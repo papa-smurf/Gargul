@@ -1296,7 +1296,7 @@ function PackMule:roundRobinTargetForRule(Rule)
 
     -- Something else went wrong, this shouldn't be possible!
     if (not targetPlayer) then
-        return GL:error("Something went wrong determining a target in 'roundRobinTargetForRule'. Contact support!");
+        return GL:error(L["Something went wrong determining a target in 'roundRobinTargetForRule'. Contact support!"]);
     end
 
     self.RoundRobinItems[ruleID][targetPlayer] = 1;

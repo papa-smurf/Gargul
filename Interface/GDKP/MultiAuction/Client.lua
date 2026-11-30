@@ -282,7 +282,7 @@ function ClientInterface:build()
     --[[ FILTER ]]
     local Filters = Interface:multiSelect(Window, L["Hide items"], {
         {
-            text = "Unusable",
+            text = L["Unusable"],
             checked = function ()
                 return Settings:get("GDKP.MultiAuction." .. GL.User.id .. ".Filters.unusable", false);
             end,
@@ -294,7 +294,7 @@ function ClientInterface:build()
         "divider",
         {text = ARMOR, isTitle = true, notCheckable = true },
         {
-            text = "Cloth",
+            text = L["Cloth"],
             checked = function ()
                 return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Cloth));
             end,
@@ -304,7 +304,7 @@ function ClientInterface:build()
             end,
         },
         {
-            text = "Leather",
+            text = L["Leather"],
             checked = function ()
                 return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Leather));
             end,
@@ -314,7 +314,7 @@ function ClientInterface:build()
             end,
         },
         {
-            text = "Mail",
+            text = L["Mail"],
             checked = function ()
                 return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Mail));
             end,
@@ -324,7 +324,7 @@ function ClientInterface:build()
             end,
         },
         {
-            text = "Plate",
+            text = L["Plate"],
             checked = function ()
                 return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Plate));
             end,
@@ -391,7 +391,7 @@ function ClientInterface:build()
             end,
         },
         {
-            text = "Shields",
+            text = L["Shields"],
             checked = function ()
                 return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Shield));
             end,

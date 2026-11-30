@@ -1,5 +1,7 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
+local L = Gargul_L;
 
 ---@type Settings
 local Settings = GL.Settings;
@@ -20,7 +22,7 @@ function GDKPMutators:draw(Parent)
     local Spacer;
 
     local MutatorExplanation = GL.AceGUI:Create("Label");
-    MutatorExplanation:SetText("Mutators can be used to give raiders a bonus or penalty based on performance or role for example.\nMutators defined here will automatically be added to all new GDKP sessions\n\n");
+    MutatorExplanation:SetText(L["Mutators can be used to give raiders a bonus or penalty based on performance or role for example.\nMutators defined here will automatically be added to all new GDKP sessions\n\n"]);
     MutatorExplanation:SetFullWidth(true);
     Parent:AddChild(MutatorExplanation);
 
@@ -93,10 +95,10 @@ function GDKPMutators:draw(Parent)
         };
 
         if (i == 1) then
-            Name:SetLabel("|cffFFF569Name|r");
-            Percentage:SetLabel("|cffFFF569Percentage|r");
-            Flat:SetLabel("|cffFFF569Flat g|r");
-            AutoApplyTo:SetLabel("|cffFFF569     Apply to|r");
+            Name:SetLabel(L["|cffFFF569Name|r"]);
+            Percentage:SetLabel(L["|cffFFF569Percentage|r"]);
+            Flat:SetLabel(L["|cffFFF569Flat g|r"]);
+            AutoApplyTo:SetLabel(L["|cffFFF569     Apply to|r"]);
 
             local HelpIcon = GL.AceGUI:Create("Icon");
             HelpIcon:SetWidth(12);
@@ -110,7 +112,7 @@ function GDKPMutators:draw(Parent)
             HelpIcon:SetCallback("OnEnter", function ()
                 GameTooltip:SetOwner(HelpIcon.frame, "ANCHOR_RIGHT");
                 GameTooltip:AddLine(" ");
-                GameTooltip:AddLine("You can automatically apply this mutator to raiders using\none or multiple (comma-separated) keywords in the 'Apply to' fields below:");
+                GameTooltip:AddLine(L["You can automatically apply this mutator to raiders using\none or multiple (comma-separated) keywords in the 'Apply to' fields below:"]);
                 GameTooltip:AddLine(" ");
 
                 for _, placeholder in pairs (GL.GDKP.Pot.ValidAutoApplyPlaceholders) do

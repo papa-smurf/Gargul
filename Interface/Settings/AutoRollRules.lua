@@ -661,7 +661,7 @@ function AutoRollRules:updatePopulateProgress(progress, label)
 
         local text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline");
         text:SetPoint("CENTER", bar, "CENTER", 0, 0);
-        text:SetText("Populating item database...");
+        text:SetText(L["Populating item database..."]);
 
         frame:Show();
 

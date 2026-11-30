@@ -1,5 +1,6 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 ---@type SettingsOverview
 local Overview = GL.Interface.Settings.Overview;
@@ -19,19 +20,19 @@ function GDKPQueues:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Completely disable queues",
+            label = L["Completely disable queues"],
             setting = "GDKP.disableQueues",
         },
         {
-            label = "Automatically add drops to queue",
+            label = L["Automatically add drops to queue"],
             setting = "GDKP.addDropsToQueue",
         },
         {
-            label = "Include BOEs",
+            label = L["Include BOEs"],
             setting = "GDKP.addBOEDropsToQueue",
         },
         {
-            label = "Show the GDKP bid queue that allows you to prebid on queued items",
+            label = L["Show the GDKP bid queue that allows you to prebid on queued items"],
             setting = "GDKP.enableBidderQueue",
             callback = function ()
                 local BidderQueue = GL.Interface.GDKP.BidderQueue;
@@ -53,7 +54,7 @@ function GDKPQueues:draw(Parent)
     Parent:AddChild(Spacer);
 
     local MinimumDropQualityLabel = GL.AceGUI:Create("Label");
-    MinimumDropQualityLabel:SetText("|c00FFF569Minimum quality of items to automatically add to queue|r");
+    MinimumDropQualityLabel:SetText(L["|c00FFF569Minimum quality of items to automatically add to queue|r"]);
     MinimumDropQualityLabel:SetFullWidth(true);
     Parent:AddChild(MinimumDropQualityLabel);
 
@@ -80,7 +81,7 @@ function GDKPQueues:draw(Parent)
     Parent:AddChild(Spacer);
 
     local QueuedAuctionNoBidsActionLabel = GL.AceGUI:Create("Label");
-    QueuedAuctionNoBidsActionLabel:SetText("|c00FFF569Default action when no one bids on a queued auction|r");
+    QueuedAuctionNoBidsActionLabel:SetText(L["|c00FFF569Default action when no one bids on a queued auction|r"]);
     QueuedAuctionNoBidsActionLabel:SetFullWidth(true);
     Parent:AddChild(QueuedAuctionNoBidsActionLabel);
 
@@ -107,7 +108,7 @@ function GDKPQueues:draw(Parent)
     Parent:AddChild(Spacer);
 
     local DelayInSecondsBetweenQueuedAuctions = GL.AceGUI:Create("Slider");
-    DelayInSecondsBetweenQueuedAuctions:SetLabel("Delay in seconds between queued auctions");
+    DelayInSecondsBetweenQueuedAuctions:SetLabel(L["Delay in seconds between queued auctions"]);
     DelayInSecondsBetweenQueuedAuctions.label:SetTextColor(1, .95686, .40784);
     DelayInSecondsBetweenQueuedAuctions:SetFullWidth(true);
     DelayInSecondsBetweenQueuedAuctions:SetValue(GL.Settings:get("GDKP.delayBetweenQueuedAuctions", 1));

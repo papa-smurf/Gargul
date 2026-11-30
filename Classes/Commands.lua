@@ -176,7 +176,7 @@ GL.Commands = GL.Commands or {
         bnid = function ()
             local bth = GL.User:bth();
             if (GL:empty(bth)) then
-                print("Try again in a couple seconds!");
+                print(L["Try again in a couple seconds!"]);
 
                 return;
             end

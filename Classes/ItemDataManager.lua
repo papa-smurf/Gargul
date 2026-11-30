@@ -146,7 +146,7 @@ function ItemDataManager:promptSetup()
                 end,
             },
             {
-                label = "No Thanks",
+                label = L["No Thanks"],
             },
         })
         :setCloseOnEscape(true)

@@ -69,7 +69,7 @@ end
 ---@return nil
 function GDKP:importPerItemSettings(data)
     if (type(data) ~= "string" or GL:empty(data)) then
-        GL:error("Nothing to import!");
+        GL:error(L["Nothing to import!"]);
         return;
     end
 

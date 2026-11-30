@@ -1,11 +1,12 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
 ---@class TMBSettings
 GL.Interface.Settings.TMB = {
-    description = "|cffC41E3AThese settings affect all data imported via TMB and DFT!|r\n\nType |c00A79EFF/gl tmb|r or |c00A79EFF/gl dft|r or click the button below to get started!",
+    description = L["|cffC41E3AThese settings affect all data imported via TMB and DFT!|r\n\nType |c00A79EFF/gl tmb|r or |c00A79EFF/gl dft|r or click the button below to get started!"],
 };
 local TMB = GL.Interface.Settings.TMB; ---@type TMBSettings
 
@@ -14,7 +15,7 @@ function TMB:draw(Parent)
     GL:debug("TMBSettings:draw");
 
     local OpenTMB = GL.AceGUI:Create("Button");
-    OpenTMB:SetText("TMB Data");
+    OpenTMB:SetText(L["TMB Data"]);
     OpenTMB:SetCallback("OnClick", function ()
         GL.Settings:close();
         GL.Commands:call("thatsmybis");
@@ -25,8 +26,8 @@ function TMB:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Automatically share data",
-            description = "Automatically share data with players (all players or if specified, those listed below) who join your raid or when you import new data",
+            label = L["Automatically share data"],
+            description = L["Automatically share data with players (all players or if specified, those listed below) who join your raid or when you import new data"],
             setting = "TMB.automaticallyShareData",
         },
     }, Parent);
@@ -46,23 +47,23 @@ function TMB:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Show players in group only",
-            description = "Makes sure you only see the names of players who are actually in your group",
+            label = L["Show players in group only"],
+            description = L["Makes sure you only see the names of players who are actually in your group"],
             setting = "TMB.hideInfoOfPeopleNotInGroup",
         },
         {
-            label = "Show everything when solo",
-            description = "Make sure that you see all TMB/DFT data when not in a group, perfect for testing!",
+            label = L["Show everything when solo"],
+            description = L["Make sure that you see all TMB/DFT data when not in a group, perfect for testing!"],
             setting = "TMB.showEntriesWhenSolo",
         },
         {
-            label = "Show everything when using prio3/classicpr.io",
-            description = "Show all entries when in a group and prio3/classicpr.io data is present (|c00A79EFF/gl prio3|r or |c00A79EFF/gl cpr|r)",
+            label = L["Show everything when using prio3/classicpr.io"],
+            description = L["Show all entries when in a group and prio3/classicpr.io data is present (|c00A79EFF/gl prio3|r or |c00A79EFF/gl cpr|r)"],
             setting = "TMB.showEntriesWhenUsingPrio3",
         },
         {
-            label = "Hide wishlist info when priority is set",
-            description = "You will only see an item's wishlist details if no priority (LC) is set for it",
+            label = L["Hide wishlist info when priority is set"],
+            description = L["You will only see an item's wishlist details if no priority (LC) is set for it"],
             setting = "TMB.hideWishListInfoIfPriorityIsPresent",
         },
     }, Parent);
@@ -71,8 +72,8 @@ function TMB:draw(Parent)
     if (GL.isClassic) then
         Overview:drawCheckboxes({
             {
-                label = "Link normal and hard mode ( Heroic ) items",
-                description = "Enabling this makes sure that TMB/DFT entries on normal mode TOGC/ICC items also show up on their hardmode counterpart (and vice versa!)",
+                label = L["Link normal and hard mode ( Heroic ) items"],
+                description = L["Enabling this makes sure that TMB/DFT entries on normal mode TOGC/ICC items also show up on their hardmode counterpart (and vice versa!)"],
                 setting = "MasterLooting.linkNormalAndHardModeItems",
             },
         }, Parent);
@@ -80,15 +81,15 @@ function TMB:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Award based on drops without using Gargul UI",
-            description = "Want to export items won via group loot? Want to use the native WoW UI when master looting? Enable this! Items awarded this way will only be broadcasted to others when master loot is active and you are the master looter or when group loot is active and you are the raid/party leader!",
+            label = L["Award based on drops without using Gargul UI"],
+            description = L["Want to export items won via group loot? Want to use the native WoW UI when master looting? Enable this! Items awarded this way will only be broadcasted to others when master loot is active and you are the master looter or when group loot is active and you are the raid/party leader!"],
             setting = "AwardingLoot.awardOnReceive",
         },
     }, Parent);
 
     local MinimumQualityLabel = GL.AceGUI:Create("Label");
     MinimumQualityLabel:SetColor(1, .95686, .40784);
-    MinimumQualityLabel:SetText("The minimum quality an item should have in order to be automatically awarded using the setting above");
+    MinimumQualityLabel:SetText(L["The minimum quality an item should have in order to be automatically awarded using the setting above"]);
     MinimumQualityLabel:SetHeight(20);
     MinimumQualityLabel:SetFullWidth(true);
     Parent:AddChild(MinimumQualityLabel);
@@ -115,28 +116,28 @@ function TMB:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Show wishlist details",
-            description = "See the names of those who have an item on their list on tooltips",
+            label = L["Show wishlist details"],
+            description = L["See the names of those who have an item on their list on tooltips"],
             setting = "TMB.showWishListInfoOnTooltips",
         },
         {
-            label = "Show item priority details",
-            description = "See the names of those who have an item prioritized to them (LC) on tooltips",
+            label = L["Show item priority details"],
+            description = L["See the names of those who have an item prioritized to them (LC) on tooltips"],
             setting = "TMB.showPrioListInfoOnTooltips",
         },
         {
-            label = "Show item tier and note",
-            description = "An item's guild note and item tier are shown on its tooltip",
+            label = L["Show item tier and note"],
+            description = L["An item's guild note and item tier are shown on its tooltip"],
             setting = "TMB.showItemInfoOnTooltips",
         },
         {
-            label = "Show raid group",
-            description = "When more than one raid group is present, show a player's raid group on tooltips",
+            label = L["Show raid group"],
+            description = L["When more than one raid group is present, show a player's raid group on tooltips"],
             setting = "TMB.showRaidGroup",
         },
         {
-            label = "Give OS items a lower priority",
-            description = "Items marked as OS on wishlist or priolist will be put at the bottom of the list",
+            label = L["Give OS items a lower priority"],
+            description = L["Items marked as OS on wishlist or priolist will be put at the bottom of the list"],
             setting = "TMB.OSHasLowerPriority",
         },
     }, Parent);
@@ -148,7 +149,7 @@ function TMB:draw(Parent)
     Parent:AddChild(HorizontalSpacer);
 
     local MaxTooltipEntries = GL.AceGUI:Create("Slider");
-    MaxTooltipEntries:SetLabel("Maximum number of tooltip entries");
+    MaxTooltipEntries:SetLabel(L["Maximum number of tooltip entries"]);
     MaxTooltipEntries.label:SetTextColor(1, .95686, .40784);
     MaxTooltipEntries:SetFullWidth(true);
     MaxTooltipEntries:SetValue(GL.Settings:get("TMB.maximumNumberOfTooltipEntries", 35));
@@ -172,13 +173,13 @@ function TMB:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Announce wishlist details of dropped loot",
-            description = "Wishlist details of dropped loot are announced in the chat",
+            label = L["Announce wishlist details of dropped loot"],
+            description = L["Wishlist details of dropped loot are announced in the chat"],
             setting = "TMB.includeWishListInfoInLootAnnouncement",
         },
         {
-            label = "Announce priolist details of dropped loot",
-            description = "Item priolist details (LC) of dropped loot are announced in the chat",
+            label = L["Announce priolist details of dropped loot"],
+            description = L["Item priolist details (LC) of dropped loot are announced in the chat"],
             setting = "TMB.includePrioListInfoInLootAnnouncement",
         },
     }, Parent);
@@ -190,7 +191,7 @@ function TMB:draw(Parent)
     Parent:AddChild(HorizontalSpacer);
 
     local MaxLootAnnouncementEntries = GL.AceGUI:Create("Slider");
-    MaxLootAnnouncementEntries:SetLabel("Maximum number of dropped loot announcement entries");
+    MaxLootAnnouncementEntries:SetLabel(L["Maximum number of dropped loot announcement entries"]);
     MaxLootAnnouncementEntries.label:SetTextColor(1, .95686, .40784);
     MaxLootAnnouncementEntries:SetFullWidth(true);
     MaxLootAnnouncementEntries:SetValue(GL.Settings:get("TMB.maximumNumberOfAnnouncementEntries", 35));
@@ -208,13 +209,13 @@ function TMB:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Announce wishlist details when rolling out loot",
-            description = "TMB wishlist details will also be included whenever you roll out an item",
+            label = L["Announce wishlist details when rolling out loot"],
+            description = L["TMB wishlist details will also be included whenever you roll out an item"],
             setting = "TMB.announceWishlistInfoWhenRolling",
         },
         {
-            label = "Announce priolist details when rolling out loot",
-            description = "TMB/DFT priolist details will also be included whenever you roll out an item",
+            label = L["Announce priolist details when rolling out loot"],
+            description = L["TMB/DFT priolist details will also be included whenever you roll out an item"],
             setting = "TMB.announcePriolistInfoWhenRolling",
         },
     }, Parent);

@@ -1,11 +1,12 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
 ---@class SlashCommandsSettings
 GL.Interface.Settings.SlashCommands = {
-    description = "There are many shorthand slash commands available in Gargul to help speed up your instance runs. Keep in mind that you can use both /gl and /gargul as a prefix for the commands and their shorthands listed below!\n",
+    description = L["There are many shorthand slash commands available in Gargul to help speed up your instance runs. Keep in mind that you can use both /gl and /gargul as a prefix for the commands and their shorthands listed below!\n"],
     hiddenCommands = {
         "test",
     },
@@ -52,8 +53,8 @@ function SlashCommands:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Open on faulty command",
-            description = "This window will automatically open if you try to run a command that doesn't exist",
+            label = L["Open on faulty command"],
+            description = L["This window will automatically open if you try to run a command that doesn't exist"],
             setting = "autoOpenCommandHelp",
         }
     }, Parent);

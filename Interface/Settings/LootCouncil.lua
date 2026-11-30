@@ -1,11 +1,12 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
 ---@class LootCouncilSettings
 local LootCouncil = {
-    description = "Let a loot council vote on players who roll for an item. Council members get |c00F7922E+|r and |c00F7922E-|r buttons in the roll window, the loot master sees the votes in the roll table. Votes can still come in after the roll timer ended.",
+    description = L["Let a loot council vote on players who roll for an item. Council members get |c00F7922E+|r and |c00F7922E-|r buttons in the roll window, the loot master sees the votes in the roll table. Votes can still come in after the roll timer ended."],
 };
 GL.Interface.Settings.LootCouncil = LootCouncil; ---@type LootCouncilSettings
 
@@ -17,8 +18,8 @@ function LootCouncil:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Enabled",
-            description = "Rolled items are voted on by the loot council",
+            label = L["Enabled"],
+            description = L["Rolled items are voted on by the loot council"],
             setting = "LootCouncil.enabled",
         },
     }, Parent);
@@ -26,17 +27,17 @@ function LootCouncil:draw(Parent)
     Overview:drawSpacer(Parent, nil, 10);
 
     local QualityItems = {
-        [0] = "0 - Poor (everything)",
-        [1] = "1 - Common",
-        [2] = "2 - Uncommon",
-        [3] = "3 - Rare",
-        [4] = "4 - Epic",
-        [5] = "5 - Legendary",
+        [0] = L["0 - Poor (everything)"],
+        [1] = L["1 - Common"],
+        [2] = L["2 - Uncommon"],
+        [3] = L["3 - Rare"],
+        [4] = L["4 - Epic"],
+        [5] = L["5 - Legendary"],
     };
 
     local QualityLabel = AceGUI:Create("Label");
     QualityLabel:SetColor(1, .95686, .40784);
-    QualityLabel:SetText("Loot threshold: the minimum quality an item needs to be voted on");
+    QualityLabel:SetText(L["Loot threshold: the minimum quality an item needs to be voted on"]);
     QualityLabel:SetFullWidth(true);
     Parent:AddChild(QualityLabel);
 
@@ -55,14 +56,14 @@ function LootCouncil:draw(Parent)
 
     local Heading = AceGUI:Create("Heading");
     Heading:SetFullWidth(true);
-    Heading:SetText("Council members");
+    Heading:SetText(L["Council members"]);
     Parent:AddChild(Heading);
 
     Overview:drawSpacer(Parent, nil, 5);
 
     local NameBox = AceGUI:Create("EditBox");
     NameBox:DisableButton(true);
-    NameBox:SetLabel("Player name");
+    NameBox:SetLabel(L["Player name"]);
     NameBox:SetWidth(200);
     Parent:AddChild(NameBox);
 
@@ -87,7 +88,7 @@ function LootCouncil:draw(Parent)
             Row:AddChild(Name);
 
             local RemoveButton = AceGUI:Create("Button");
-            RemoveButton:SetText("Remove");
+            RemoveButton:SetText(L["Remove"]);
             RemoveButton:SetWidth(90);
             RemoveButton:SetCallback("OnClick", function ()
                 local Members = GL:cloneTable(GL.Settings:get("LootCouncil.Members", {}));
@@ -102,7 +103,7 @@ function LootCouncil:draw(Parent)
     end;
 
     local AddButton = AceGUI:Create("Button");
-    AddButton:SetText("Add");
+    AddButton:SetText(L["Add"]);
     AddButton:SetWidth(90);
     AddButton:SetCallback("OnClick", function ()
         local name = strtrim(NameBox:GetText() or "");
@@ -155,9 +156,9 @@ function LootCouncil:draw(Parent)
     end
 
     if (rankCount < 1) then
-        RanksLabel:SetText("Guild ranks: join a guild to include entire guild ranks in the council");
+        RanksLabel:SetText(L["Guild ranks: join a guild to include entire guild ranks in the council"]);
     else
-        RanksLabel:SetText("Guild ranks whose members are part of the council");
+        RanksLabel:SetText(L["Guild ranks whose members are part of the council"]);
 
         local Ranks = AceGUI:Create("Dropdown");
         Ranks:SetMultiselect(true);
@@ -177,18 +178,18 @@ function LootCouncil:draw(Parent)
     end
 
     local VersionCheckButton = AceGUI:Create("Button");
-    VersionCheckButton:SetText("Version check");
+    VersionCheckButton:SetText(L["Version check"]);
     VersionCheckButton:SetWidth(130);
     VersionCheckButton:SetCallback("OnClick", function ()
         GL.Settings:close();
         GL.Interface.GroupVersionCheck:open({
             {
-                text = "Back",
+                text = L["Back"],
                 onClick = function ()
                     GL.Interface.GroupVersionCheck:close();
                     GL.Settings:draw("LootCouncil");
                 end,
-                tooltip = "Go back to the loot council settings",
+                tooltip = L["Go back to the loot council settings"],
             },
         });
     end);
@@ -207,8 +208,8 @@ function LootCouncil:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Guild runs only",
-            description = "Only use the loot council when enough of the group is in your guild (see threshold below)",
+            label = L["Guild runs only"],
+            description = L["Only use the loot council when enough of the group is in your guild (see threshold below)"],
             setting = "LootCouncil.guildRunsOnly",
         },
     }, Parent);
@@ -236,18 +237,18 @@ function LootCouncil:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Sort rolls by votes",
-            description = "Players with the most votes show up on top",
+            label = L["Sort rolls by votes"],
+            description = L["Players with the most votes show up on top"],
             setting = "LootCouncil.sortByVotes",
         },
         {
-            label = "Show votes to council members",
-            description = "Council members can see how many votes each player has",
+            label = L["Show votes to council members"],
+            description = L["Council members can see how many votes each player has"],
             setting = "LootCouncil.showVotesToMembers",
         },
         {
-            label = "Show vote details on award",
-            description = "Add the number of votes to the award message in chat",
+            label = L["Show vote details on award"],
+            description = L["Add the number of votes to the award message in chat"],
             setting = "LootCouncil.showVotesOnAward",
         },
     }, Parent);

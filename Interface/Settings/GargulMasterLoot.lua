@@ -1,5 +1,6 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
@@ -8,7 +9,7 @@ local REFRESH_TIMER_ID = "Settings.GargulMasterLoot.Refresh";
 
 ---@class GargulMasterLootSettings
 local GargulMasterLoot = {
-    description = "Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades. Start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r.",
+    description = L["Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades. Start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r."],
 };
 GL.Interface.Settings.GargulMasterLoot = GargulMasterLoot; ---@type GargulMasterLootSettings
 
@@ -19,7 +20,7 @@ function GargulMasterLoot:draw(Parent)
 
     local StatusHeading = AceGUI:Create("Heading");
     StatusHeading:SetFullWidth(true);
-    StatusHeading:SetText("Status");
+    StatusHeading:SetText(L["Status"]);
     Parent:AddChild(StatusHeading);
 
     local Status = AceGUI:Create("Label");
@@ -34,7 +35,7 @@ function GargulMasterLoot:draw(Parent)
     Parent:AddChild(StartStopButton);
 
     local AskAgainButton = AceGUI:Create("Button");
-    AskAgainButton:SetText("Ask again");
+    AskAgainButton:SetText(L["Ask again"]);
     AskAgainButton:SetWidth(120);
     AskAgainButton:SetCallback("OnEnter", function ()
         GameTooltip:SetOwner(AskAgainButton.frame, "ANCHOR_TOP");
@@ -82,23 +83,23 @@ function GargulMasterLoot:draw(Parent)
 
     local SettingsHeading = AceGUI:Create("Heading");
     SettingsHeading:SetFullWidth(true);
-    SettingsHeading:SetText("Settings");
+    SettingsHeading:SetText(L["Settings"]);
     Parent:AddChild(SettingsHeading);
 
     Overview:drawCheckboxes({
         {
-            label = "Auto roll as master looter",
-            description = "Automatically Need (or Greed when you can't Need) on every item Gargul Master Loot covers while you're its master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on",
+            label = L["Auto roll as master looter"],
+            description = L["Automatically Need (or Greed when you can't Need) on every item Gargul Master Loot covers while you're its master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"],
             setting = "GargulMasterLoot.autoRoll",
         },
         {
-            label = "Announce players who roll instead of passing",
-            description = "Post a message in group chat when someone who opted in rolls on an item instead of passing",
+            label = L["Announce players who roll instead of passing"],
+            description = L["Post a message in group chat when someone who opted in rolls on an item instead of passing"],
             setting = "GargulMasterLoot.announceViolations",
         },
         {
-            label = "Auto accept from guild members",
-            description = "Skip the opt-in dialog and join Gargul Master Loot right away when the master looter is in your guild",
+            label = L["Auto accept from guild members"],
+            description = L["Skip the opt-in dialog and join Gargul Master Loot right away when the master looter is in your guild"],
             setting = "GargulMasterLoot.autoAcceptFromGuild",
         },
     }, Parent);

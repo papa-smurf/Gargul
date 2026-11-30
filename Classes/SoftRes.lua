@@ -621,7 +621,7 @@ end
 function SoftRes:clearCorrupted()
     self:clear();
     self:draw();
-    GL:error("One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!");
+    GL:error(L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"]);
 end
 
 --- Check whether the given player reserved the given item id

@@ -1,11 +1,12 @@
 ﻿---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
 ---@class TradeAnnouncements
 GL.Interface.Settings.TradeAnnouncements = {
-    description = "When should Gargul announce traded items and/or gold?\n\n|cffC41E3ANote: gold trades are always announced when you have an active GDKP session!|r",
+    description = L["When should Gargul announce traded items and/or gold?\n\n|cffC41E3ANote: gold trades are always announced when you have an active GDKP session!|r"],
 };
 local TradeAnnouncements = GL.Interface.Settings.TradeAnnouncements; ---@type TradeAnnouncements
 
@@ -15,11 +16,11 @@ function TradeAnnouncements:draw(Parent)
 
     local AceGUI = GL.AceGUI;
     local DropDownItems = {
-        NEVER = "Never",
-        ALWAYS = "Always",
-        WHEN_IN_GROUP = "When in a group/raid",
-        WHEN_ASSIST = "When I have lead/assist",
-        WHEN_MASTERLOOTER = "Only when I'm the master looter",
+        NEVER = L["Never"],
+        ALWAYS = L["Always"],
+        WHEN_IN_GROUP = L["When in a group/raid"],
+        WHEN_ASSIST = L["When I have lead/assist"],
+        WHEN_MASTERLOOTER = L["Only when I'm the master looter"],
     };
     local ItemOrder = {
         "NEVER",
@@ -47,38 +48,38 @@ function TradeAnnouncements:draw(Parent)
 
     local Checkboxes = {
         {
-            label = "Always announce enchantments",
-            description = "Announce trades that include enchants regardless of the setting above",
+            label = L["Always announce enchantments"],
+            description = L["Announce trades that include enchants regardless of the setting above"],
             setting = "TradeAnnouncements.alwaysAnnounceEnchantments",
         },
         {
-            label = "Gold received",
-            description = "Announce gold received in a trade",
+            label = L["Gold received"],
+            description = L["Announce gold received in a trade"],
             setting = "TradeAnnouncements.goldReceived",
         },
         {
-            label = "Gold given",
-            description = "Announce gold given in a trade",
+            label = L["Gold given"],
+            description = L["Announce gold given in a trade"],
             setting = "TradeAnnouncements.goldGiven",
         },
         {
-            label = "Enchantment received",
-            description = "Announce enchantment received in a trade",
+            label = L["Enchantment received"],
+            description = L["Announce enchantment received in a trade"],
             setting = "TradeAnnouncements.enchantmentReceived",
         },
         {
-            label = "Enchantment given",
-            description = "Announce enchantment given in a trade",
+            label = L["Enchantment given"],
+            description = L["Announce enchantment given in a trade"],
             setting = "TradeAnnouncements.enchantmentGiven",
         },
         {
-            label = "Items received",
-            description = "Announce items received in a trade",
+            label = L["Items received"],
+            description = L["Announce items received in a trade"],
             setting = "TradeAnnouncements.itemsReceived",
         },
         {
-            label = "Items given",
-            description = "Announce items given in a trade",
+            label = L["Items given"],
+            description = L["Announce items given in a trade"],
             setting = "TradeAnnouncements.itemsGiven",
         },
     };
@@ -92,18 +93,18 @@ function TradeAnnouncements:draw(Parent)
     Parent:AddChild(HorizontalSpacer);
 
     local MinimumQualityLabel = AceGUI:Create("Label");
-    MinimumQualityLabel:SetText("The minimum quality an item should have in order to be announced in chat");
+    MinimumQualityLabel:SetText(L["The minimum quality an item should have in order to be announced in chat"]);
     MinimumQualityLabel:SetHeight(20);
     MinimumQualityLabel:SetFullWidth(true);
     Parent:AddChild(MinimumQualityLabel);
 
     DropDownItems = {
-        [0] = "0 - Poor",
-        [1] = "1 - Common",
-        [2] = "2 - Uncommon",
-        [3] = "3 - Rare",
-        [4] = "4 - Epic",
-        [5] = "5 - Legendary",
+        [0] = L["0 - Poor"],
+        [1] = L["1 - Common"],
+        [2] = L["2 - Uncommon"],
+        [3] = L["3 - Rare"],
+        [4] = L["4 - Epic"],
+        [5] = L["5 - Legendary"],
     };
 
     local MinimumQuality = AceGUI:Create("Dropdown");

@@ -21,23 +21,23 @@ function Rolling:draw(Parent)
             setting = "AutoRoll.enabled",
         },
         {
-            label = "Roll Window",
-            description = "Show the roll window with timer roll buttons whenever the master looter starts a roll. This only works if the master looter uses Gargul!",
+            label = L["Roll Window"],
+            description = L["Show the roll window with timer roll buttons whenever the master looter starts a roll. This only works if the master looter uses Gargul!"],
             setting = "Rolling.showRollOffWindow",
         },
         {
-            label = "Close after roll",
-            description = "Automatically close the window after rolling",
+            label = L["Close after roll"],
+            description = L["Automatically close the window after rolling"],
             setting = "Rolling.closeAfterRoll",
         },
         {
-            label = "Don't show on unusable items",
-            description = "Don't show the window if you can't use the item (lvl / class restriction etc.)",
+            label = L["Don't show on unusable items"],
+            description = L["Don't show the window if you can't use the item (lvl / class restriction etc.)"],
             setting = "Rolling.dontShowOnUnusableItems",
         },
         {
-            label = "Show roll tracker",
-            description = "Show incoming rolls on the roll window so you can see who rolled what",
+            label = L["Show roll tracker"],
+            description = L["Show incoming rolls on the roll window so you can see who rolled what"],
             setting = "Rolling.showRollTracker",
         },
         {
@@ -98,7 +98,7 @@ function Rolling:draw(Parent)
     Parent:AddChild(HorizontalSpacer);
 
     local Scale = GL.AceGUI:Create("Slider");
-    Scale:SetLabel("Magnification scale of the roller window");
+    Scale:SetLabel(L["Magnification scale of the roller window"]);
     Scale.label:SetTextColor(1, .95686, .40784);
     Scale:SetFullWidth(true);
     Scale:SetValue(GL.Settings:get("Rolling.scale", 35));

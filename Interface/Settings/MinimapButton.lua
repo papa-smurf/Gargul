@@ -1,5 +1,6 @@
 ﻿---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
@@ -45,18 +46,18 @@ local ITEM_ORDER = {
 };
 
 local DROPDOWN_ITEMS = {
-    DISABLED = "Do nothing",
-    GARGUL = "Open Gargul",
-    SOFTRES = "Softres",
-    GDKP = "GDKP",
-    GDKP_LEDGER = "GDKP Ledger",
-    GDKP_CUTS = "GDKP Cuts",
-    MULTIAUCTION = "GDKP Multiauction",
-    IMPORT = "Import data",
-    EXPORT = "Export data",
-    AWARDHISTORY = "Loot history",
-    PLUS_ONE = "Manage +1",
-    BOOSTED_ROLLS = "Boosted rolls",
+    DISABLED = L["Do nothing"],
+    GARGUL = L["Open Gargul"],
+    SOFTRES = L["Softres"],
+    GDKP = L["GDKP"],
+    GDKP_LEDGER = L["GDKP Ledger"],
+    GDKP_CUTS = L["GDKP Cuts"],
+    MULTIAUCTION = L["GDKP Multiauction"],
+    IMPORT = L["Import data"],
+    EXPORT = L["Export data"],
+    AWARDHISTORY = L["Loot history"],
+    PLUS_ONE = L["Manage +1"],
+    BOOSTED_ROLLS = L["Boosted rolls"],
 };
 
 ---@return nil
@@ -66,7 +67,7 @@ function MinimapButton:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Enable minimap Icon",
+            label = L["Enable minimap Icon"],
             setting = "MinimapButton.enabled",
             callback = function ()
                 GL.MinimapButton:drawOrHide();

@@ -1,11 +1,12 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
 ---@class PackMuleIgnoresSettings
 GL.Interface.Settings.PackMuleIgnores = {
-    description = "PackMule ignores quest items, recipes, legendaries and many \"special\" items that are not tradeable. These items will always be ignored unless you make a rule for it in the |c00F7922ESpecific item rules|r section of the PackMule Item Rules. Use the field below if you want to double check whether an item is ignored by PackMule!\n\nReport any missing items that should be ignored by default on our Discord server.",
+    description = L["PackMule ignores quest items, recipes, legendaries and many \"special\" items that are not tradeable. These items will always be ignored unless you make a rule for it in the |c00F7922ESpecific item rules|r section of the PackMule Item Rules. Use the field below if you want to double check whether an item is ignored by PackMule!\n\nReport any missing items that should be ignored by default on our Discord server."],
 };
 local PackMuleIgnores = GL.Interface.Settings.PackMuleIgnores; ---@type PackMuleIgnoresSettings
 
@@ -24,7 +25,7 @@ function PackMuleIgnores:draw(Parent)
 
     local Heading = GL.AceGUI:Create("Heading");
     Heading:SetFullWidth(true);
-    Heading:SetText("Is this item ignored by PackMule?");
+    Heading:SetText(L["Is this item ignored by PackMule?"]);
     Parent:AddChild(Heading);
 
     Overview:drawSpacer(Parent, nil, 10);
@@ -80,17 +81,17 @@ function PackMuleIgnores:isItemIgnored(input)
 
         if (not itemIDisIgnoredForMaster) then
             textColor = "F7922E";
-            flagText = "not ignored";
+            flagText = L["not ignored"];
         end
 
         local masterLootText = ("In master loot, item with ID %s ( %s ) is |c00%s%s|r"):format(itemID, Loot.link, textColor, flagText);
 
         textColor = "92FF00";
-        flagText = "ignored";
+        flagText = L["ignored"];
 
         if (not itemIDisIgnoredForGroup) then
             textColor = "F7922E";
-            flagText = "not ignored";
+            flagText = L["not ignored"];
         end
 
         local groupLootText = ("In group loot, item with ID %s ( %s ) is |c00%s%s|r"):format(itemID, Loot.link, textColor, flagText);

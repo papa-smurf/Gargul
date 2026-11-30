@@ -1,5 +1,6 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 ---@type SettingsOverview
 local Overview = GL.Interface.Settings.Overview;
@@ -9,7 +10,7 @@ local Settings = GL.Settings;
 
 ---@class GDKPSettings
 GL.Interface.Settings.GDKP = {
-    description = "Type |c00A79EFF/gl gdkp|r or simply |c00A79EFF/gdkp|r or click the button below to get started!",
+    description = L["Type |c00A79EFF/gl gdkp|r or simply |c00A79EFF/gdkp|r or click the button below to get started!"],
     InputElements = {},
     ItemLevelElements = {},
 };
@@ -21,7 +22,7 @@ function GDKP:draw(Parent)
     local Spacer;
 
     local OpenGDKP = GL.AceGUI:Create("Button");
-    OpenGDKP:SetText("Open GDKP");
+    OpenGDKP:SetText(L["Open GDKP"]);
     OpenGDKP:SetWidth(130);
     OpenGDKP:SetCallback("OnClick", function ()
         GL.Settings:close();
@@ -30,12 +31,12 @@ function GDKP:draw(Parent)
     Parent:AddChild(OpenGDKP);
 
     local HotkeyLabel = GL.AceGUI:Create("Label");
-    HotkeyLabel:SetText("  You can find the GDKP hotkeys here");
+    HotkeyLabel:SetText(L["  You can find the GDKP hotkeys here"]);
     HotkeyLabel:SetWidth(202);
     Parent:AddChild(HotkeyLabel);
 
     local GoToHotkeys = GL.AceGUI:Create("Button");
-    GoToHotkeys:SetText("Hotkeys");
+    GoToHotkeys:SetText(L["Hotkeys"]);
     GoToHotkeys:SetWidth(90);
     GoToHotkeys:SetCallback("OnClick", function ()
         GL.Settings:draw("ShortcutKeys");
@@ -46,12 +47,12 @@ function GDKP:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Bid window",
-            description = "Show the bid window whenever the master looter starts an auction. This only works if the master looter uses Gargul!",
+            label = L["Bid window"],
+            description = L["Show the bid window whenever the master looter starts an auction. This only works if the master looter uses Gargul!"],
             setting = "GDKP.showBidWindow",
         },
         {
-            label = "Show the GDKP bid queue that allows you to prebid on queued items",
+            label = L["Show the GDKP bid queue that allows you to prebid on queued items"],
             setting = "GDKP.enableBidderQueue",
             callback = function ()
                 local BidderQueue = GL.Interface.GDKP.BidderQueue;
@@ -65,7 +66,7 @@ function GDKP:draw(Parent)
             end,
         },
         {
-            label = "Loot master only: Show GDKP data on item tooltips",
+            label = L["Loot master only: Show GDKP data on item tooltips"],
             setting = "GDKP.showHistoryOnTooltip",
         },
     }, Parent);
@@ -77,7 +78,7 @@ function GDKP:draw(Parent)
     Parent:AddChild(Spacer);
 
     local BidderScale = GL.AceGUI:Create("Slider");
-    BidderScale:SetLabel("Magnification scale of the bidder window");
+    BidderScale:SetLabel(L["Magnification scale of the bidder window"]);
     BidderScale.label:SetTextColor(1, .95686, .40784);
     BidderScale:SetFullWidth(true);
     BidderScale:SetValue(GL.Settings:get("GDKP.bidderScale"));
@@ -107,7 +108,7 @@ function GDKP:draw(Parent)
     Parent:AddChild(Spacer);
 
     local Precision = GL.AceGUI:Create("Slider");
-    Precision:SetLabel("Support decimals (2 for silver, 4 for copper), |c00FF0000Requires a /reload|r");
+    Precision:SetLabel(L["Support decimals (2 for silver, 4 for copper), |c00FF0000Requires a /reload|r"]);
     Precision.label:SetTextColor(1, .95686, .40784);
     Precision:SetFullWidth(true);
     Precision:SetValue(GL.Settings:get("GDKP.precision"));
@@ -130,7 +131,7 @@ function GDKP:draw(Parent)
     Parent:AddChild(HorizontalSpacer);
 
     local PlaySoundWhenOutbidLabel = GL.AceGUI:Create("Label");
-    PlaySoundWhenOutbidLabel:SetText("|c00FFF569Choose a sound that plays when you're outbid|r");
+    PlaySoundWhenOutbidLabel:SetText(L["|c00FFF569Choose a sound that plays when you're outbid|r"]);
     PlaySoundWhenOutbidLabel:SetFullWidth(true);
     Parent:AddChild(PlaySoundWhenOutbidLabel);
 
@@ -158,18 +159,18 @@ function GDKP:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Accept bids lower than minimum",
-            description = "Accept bids that don't meet the minimum, useful for identifying off spec bids",
+            label = L["Accept bids lower than minimum"],
+            description = L["Accept bids that don't meet the minimum, useful for identifying off spec bids"],
             setting = "GDKP.acceptBidsLowerThanMinimum",
         },
         {
-            label = "Allow invalid bids to trigger anti-snipe",
-            description = "Bids that are too low will still trigger the anti-snipe timer",
+            label = L["Allow invalid bids to trigger anti-snipe"],
+            description = L["Bids that are too low will still trigger the anti-snipe timer"],
             setting = "GDKP.invalidBidsTriggerAntiSnipe",
         },
         {
-            label = "Auto award items",
-            description = "Auto award an item to the highest bidder when the timer runs out (clicking \"Stop\" during an auction will not trigger this)",
+            label = L["Auto award items"],
+            description = L["Auto award an item to the highest bidder when the timer runs out (clicking \"Stop\" during an auction will not trigger this)"],
             setting = "GDKP.autoAwardViaAuctioneer",
         },
     }, Parent);
@@ -181,7 +182,7 @@ function GDKP:draw(Parent)
     Parent:AddChild(Spacer);
 
     local AuctionBidLeeway = GL.AceGUI:Create("Slider");
-    AuctionBidLeeway:SetLabel("Accept bids till how long after auction an auction ends?");
+    AuctionBidLeeway:SetLabel(L["Accept bids till how long after auction an auction ends?"]);
     AuctionBidLeeway.label:SetTextColor(1, .95686, .40784);
     AuctionBidLeeway:SetFullWidth(true);
     AuctionBidLeeway:SetValue(GL.Settings:get("GDKP.auctionEndLeeway", 2));
@@ -210,12 +211,12 @@ function GDKP:draw(Parent)
     Parent:AddChild(Spacer);
 
     local LedgerAuctionSizeExplanation = GL.AceGUI:Create("Label");
-    LedgerAuctionSizeExplanation:SetText("The slider below affects how tightly auctions are packed together in the |c00967FD2/gdkp|r overview");
+    LedgerAuctionSizeExplanation:SetText(L["The slider below affects how tightly auctions are packed together in the |c00967FD2/gdkp|r overview"]);
     LedgerAuctionSizeExplanation:SetFullWidth(true);
     Parent:AddChild(LedgerAuctionSizeExplanation);
 
     local LedgerAuctionSize = GL.AceGUI:Create("Slider");
-    LedgerAuctionSize:SetLabel("Auction scale");
+    LedgerAuctionSize:SetLabel(L["Auction scale"]);
     LedgerAuctionSize.label:SetTextColor(1, .95686, .40784);
     LedgerAuctionSize:SetFullWidth(true);
     LedgerAuctionSize:SetValue(GL.Settings:get("GDKP.ledgerAuctionScale"));
@@ -244,11 +245,11 @@ function GDKP:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Whisper a gold to give or receive message",
+            label = L["Whisper a gold to give or receive message"],
             setting = "GDKP.whisperGoldDetails",
         },
         {
-            label = "Automatically add gold you owe",
+            label = L["Automatically add gold you owe"],
             setting = "GDKP.addGoldToTradeWindow",
         },
     }, Parent);
@@ -256,11 +257,11 @@ function GDKP:draw(Parent)
     Overview:drawHeader("|c00FF0000DANGER ZONE|r", Parent);
 
     local ResetPerItemSettings = GL.AceGUI:Create("Button");
-    ResetPerItemSettings:SetText("Reset all minimum prices and increments");
+    ResetPerItemSettings:SetText(L["Reset all minimum prices and increments"]);
     ResetPerItemSettings:SetFullWidth(true);
     ResetPerItemSettings:SetCallback("OnClick", function ()
         GL.Interface.Dialogs.PopupDialog:open({
-            question = "Are you sure you want to reset all individual item settings?",
+            question = L["Are you sure you want to reset all individual item settings?"],
             OnYes = function ()
                 GL.GDKP:resetPerItemSettings();
             end,
@@ -269,11 +270,11 @@ function GDKP:draw(Parent)
     Parent:AddChild(ResetPerItemSettings);
 
     local ResetGDKPSettings = GL.AceGUI:Create("Button");
-    ResetGDKPSettings:SetText("Reset GDKP settings to default");
+    ResetGDKPSettings:SetText(L["Reset GDKP settings to default"]);
     ResetGDKPSettings:SetFullWidth(true);
     ResetGDKPSettings:SetCallback("OnClick", function ()
         GL.Interface.Dialogs.PopupDialog:open({
-            question = "Are you sure you want to reset all GDKP settings?",
+            question = L["Are you sure you want to reset all GDKP settings?"],
             OnYes = function ()
                 local PerItemSettings = Settings:get("GDKP.SettingsPerItem", {});
                 Settings:set("GDKP", {});
@@ -285,11 +286,11 @@ function GDKP:draw(Parent)
     Parent:AddChild(ResetGDKPSettings);
 
     local ResetGDKPSessionData = GL.AceGUI:Create("Button");
-    ResetGDKPSessionData:SetText("Reset GDKP session data");
+    ResetGDKPSessionData:SetText(L["Reset GDKP session data"]);
     ResetGDKPSessionData:SetFullWidth(true);
     ResetGDKPSessionData:SetCallback("OnClick", function ()
         GL.Interface.Dialogs.PopupDialog:open({
-            question = "Are you sure you want to delete all session data? You will lose ALL auction data. Use with extreme caution!",
+            question = L["Are you sure you want to delete all session data? You will lose ALL auction data. Use with extreme caution!"],
             OnYes = function ()
                 GL.DB:set("GDKP", {});
                 GL.ReloadUI();

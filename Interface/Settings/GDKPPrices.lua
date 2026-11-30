@@ -1,5 +1,6 @@
 ﻿---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 ---@type SettingsOverview
 local Overview = GL.Interface.Settings.Overview;
@@ -22,7 +23,7 @@ function GDKPPrices:draw(Parent)
     local Spacer;
 
     local ImportPerItemSettings = GL.AceGUI:Create("Button");
-    ImportPerItemSettings:SetText("Import item prices and increments");
+    ImportPerItemSettings:SetText(L["Import item prices and increments"]);
     ImportPerItemSettings:SetFullWidth(true);
     ImportPerItemSettings:SetCallback("OnClick", function ()
         GL.Interface.GDKP.ImportPrices:open();
@@ -43,8 +44,8 @@ An item's price and increment are determined in the following order:
 
     Overview:drawCheckboxes({
         {
-            label = "Remember minimum bid and increment for each item",
-            description = "If enabled, minimum and increment are remembered for each item. If not, the last minimum/increment you used will remain in place",
+            label = L["Remember minimum bid and increment for each item"],
+            description = L["If enabled, minimum and increment are remembered for each item. If not, the last minimum/increment you used will remain in place"],
             setting = "GDKP.storeMinimumAndIncrementPerItem",
         },
     }, Parent);
@@ -56,7 +57,7 @@ An item's price and increment are determined in the following order:
     Parent:AddChild(Spacer);
 
     local DefaultMinimumBidLabel = GL.AceGUI:Create("Label");
-    DefaultMinimumBidLabel:SetText("|c00FFF569Set a default minimum bid|r");
+    DefaultMinimumBidLabel:SetText(L["|c00FFF569Set a default minimum bid|r"]);
     DefaultMinimumBidLabel:SetFullWidth(true);
     Parent:AddChild(DefaultMinimumBidLabel);
 
@@ -85,7 +86,7 @@ An item's price and increment are determined in the following order:
     Parent:AddChild(DefaultMinimumBid);
 
     local DefaultIncrementLabel = GL.AceGUI:Create("Label");
-    DefaultIncrementLabel:SetText("|c00FFF569Set a default increment|r");
+    DefaultIncrementLabel:SetText(L["|c00FFF569Set a default increment|r"]);
     DefaultIncrementLabel:SetFullWidth(true);
     Parent:AddChild(DefaultIncrementLabel);
 
@@ -120,7 +121,7 @@ An item's price and increment are determined in the following order:
     Parent:AddChild(Spacer);
 
     local ItemLevelExplanation = GL.AceGUI:Create("Label");
-    ItemLevelExplanation:SetText("Set a minimum price and increment per item level. Example: 252 -> 5000 -> 500");
+    ItemLevelExplanation:SetText(L["Set a minimum price and increment per item level. Example: 252 -> 5000 -> 500"]);
     ItemLevelExplanation:SetFullWidth(true);
     Parent:AddChild(ItemLevelExplanation);
 
@@ -161,9 +162,9 @@ An item's price and increment are determined in the following order:
         };
 
         if (i == 1) then
-            Level:SetLabel("|cffFFF569Level|r");
-            Minimum:SetLabel("|cffFFF569Minimum|r");
-            Increment:SetLabel("|cffFFF569Increment|r");
+            Level:SetLabel(L["|cffFFF569Level|r"]);
+            Minimum:SetLabel(L["|cffFFF569Minimum|r"]);
+            Increment:SetLabel(L["|cffFFF569Increment|r"]);
         end
 
         if (i < numberOfItemLevelLines) then

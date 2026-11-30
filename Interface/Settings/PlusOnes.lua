@@ -1,11 +1,12 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
 ---@class PlusOnesSettings
 GL.Interface.Settings.PlusOnes = {
-    description = "With plus ones you can keep track of how many items have been awarded to each player. Players with a lower plus one value can be given a higher priority on rolls to help equalize loot distribution amongst players"
+    description = L["With plus ones you can keep track of how many items have been awarded to each player. Players with a lower plus one value can be given a higher priority on rolls to help equalize loot distribution amongst players"]
 };
 local PlusOnes = GL.Interface.Settings.PlusOnes; ---@type PlusOnesSettings
 
@@ -16,18 +17,18 @@ function PlusOnes:draw(Parent)
     local HorizontalSpacer;
     local Checkboxes = {
         {
-            label = "Block shared data",
-            description = "Block shared +1s data from other players in your raid.\nEnabling this also blocks players on your allowed list.",
+            label = L["Block shared data"],
+            description = L["Block shared +1s data from other players in your raid.\nEnabling this also blocks players on your allowed list."],
             setting = "PlusOnes.blockShareData",
         },
 
         {
-            label = "Automatically share data",
-            description = "Automatically share PlusOnes data with players who join your raid.",
+            label = L["Automatically share data"],
+            description = L["Automatically share PlusOnes data with players who join your raid."],
             setting = "PlusOnes.automaticallyShareData",
         },
         {
-            label = "Whisper command",
+            label = L["Whisper command"],
             description = ("Players can whisper '|cff%s!plusone [<name>]|r' or '|cff%s!po [<name>]|r' or '|cff%s!+1 [<name>]|r' to the master looter to get the current plus one for this name in response. If no name is given, their own name is assumed instead."):format(
                 GL:classHexColor("rogue"),
                 GL:classHexColor("rogue"),
@@ -65,7 +66,7 @@ function PlusOnes:draw(Parent)
     Parent:AddChild(PlusOnesIdentifier);
 
     local OpenDataButton = GL.AceGUI:Create("Button");
-    OpenDataButton:SetText("Open Plus Ones Data");
+    OpenDataButton:SetText(L["Open Plus Ones Data"]);
     OpenDataButton:SetCallback("OnClick", function ()
         GL.Settings:close();
         GL.Commands:call("plusone");

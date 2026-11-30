@@ -8,7 +8,7 @@ GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
 
 ---@class ExportingLootSettings
 GL.Interface.Settings.ExportingLoot = {
-    description = "Items awarded using Gargul can be exported to TMB, DFT, or just about any other format you can think of. To export items run |c00A79EFF/gl export|r.",
+    description = L["Items awarded using Gargul can be exported to TMB, DFT, or just about any other format you can think of. To export items run |c00A79EFF/gl export|r."],
     wikiUrl = "https://github.com/papa-smurf/Gargul/wiki/Export-To-TMB",
 };
 local ExportingLoot = GL.Interface.Settings.ExportingLoot; ---@type ExportingLootSettings
@@ -21,7 +21,7 @@ function ExportingLoot:draw(Parent)
     local HorizontalSpacer;
     local Checkboxes = {
         {
-            label = "Include disenchanted items",
+            label = L["Include disenchanted items"],
             setting = "ExportingLoot.includeDisenchantedItems",
             callback = function ()
                 -- Refresh the export window if it's open
@@ -31,7 +31,7 @@ function ExportingLoot:draw(Parent)
             end
         },
         {
-            label = "Include offspec items",
+            label = L["Include offspec items"],
             setting = "ExportingLoot.includeOffspecItems",
             callback = function ()
                 -- Refresh the export window if it's open
@@ -41,7 +41,7 @@ function ExportingLoot:draw(Parent)
             end
         },
         {
-            label = "Include items won with bonus roll",
+            label = L["Include items won with bonus roll"],
             setting = "ExportingLoot.includeBonusRollItems",
             callback = function ()
                 -- Refresh the export window if it's open
@@ -51,8 +51,8 @@ function ExportingLoot:draw(Parent)
             end
         },
         {
-            label = "Show award reminder",
-            description = "When assigning loot without using Gargul a reminder is shown to use Gargul instead in order to make exporting loot possible",
+            label = L["Show award reminder"],
+            description = L["When assigning loot without using Gargul a reminder is shown to use Gargul instead in order to make exporting loot possible"],
             setting = "ExportingLoot.showLootAssignmentReminder",
         },
     };
@@ -99,19 +99,19 @@ function ExportingLoot:draw(Parent)
 
     local ExportFormatLabel = GL.AceGUI:Create("Label");
     ExportFormatLabel:SetColor(1, .95686, .40784);
-    ExportFormatLabel:SetText("The format in which awarded loot should be exported");
+    ExportFormatLabel:SetText(L["The format in which awarded loot should be exported"]);
     ExportFormatLabel:SetHeight(20);
     ExportFormatLabel:SetFullWidth(true);
     Parent:AddChild(ExportFormatLabel);
 
     local DropDownItems = {
-        [1] = "Thatsmybis TMB (default)",
-        [5] = "Thatsmybis TMB with player realm",
-        [2] = "DFT-Fight-Club (US date format)",
-        [3] = "DFT-Fight-Club (EU date format)",
-        [7] = "RRobin",
-        [4] = "Custom (create your own format)",
-        [6] = "Detailed (JSON)",
+        [1] = L["Thatsmybis TMB (default)"],
+        [5] = L["Thatsmybis TMB with player realm"],
+        [2] = L["DFT-Fight-Club (US date format)"],
+        [3] = L["DFT-Fight-Club (EU date format)"],
+        [7] = L["RRobin"],
+        [4] = L["Custom (create your own format)"],
+        [6] = L["Detailed (JSON)"],
     };
 
     local ItemOrder = {
@@ -222,7 +222,7 @@ function ExportingLoot:draw(Parent)
     Parent:AddChild(HorizontalSpacer);
 
     local OpenExporter = GL.AceGUI:Create("Button");
-    OpenExporter:SetText("Open Exporter");
+    OpenExporter:SetText(L["Open Exporter"]);
     OpenExporter:SetCallback("OnClick", function ()
         GL.Settings:close();
         GL.Commands:call("export");

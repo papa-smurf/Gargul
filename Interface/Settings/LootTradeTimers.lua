@@ -1,5 +1,6 @@
 ﻿---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 ---@type SettingsOverview
 local Overview = GL.Interface.Settings.Overview;
@@ -11,7 +12,7 @@ local AceGUI = GL.AceGUI;
 
 ---@class LootTradeTimersSettings
 Interface.Settings.LootTradeTimers = {
-    description = "When obtaining items that have time left to trade, Gargul can show timer to let you know when an item's trade window is coming to an end. You can use these bars to directly roll out or award loot!",
+    description = L["When obtaining items that have time left to trade, Gargul can show timer to let you know when an item's trade window is coming to an end. You can use these bars to directly roll out or award loot!"],
     testEnabled = false,
 };
 local LootTradeTimers = Interface.Settings.LootTradeTimers; ---@type LootTradeTimersSettings
@@ -23,7 +24,7 @@ function LootTradeTimers:draw(Parent)
     GL:debug("LootTradeTimers:draw");
 
     local NumberOfTimerBars = GL.AceGUI:Create("Slider");
-    NumberOfTimerBars:SetLabel("Maximum number of active countdown bars");
+    NumberOfTimerBars:SetLabel(L["Maximum number of active countdown bars"]);
     NumberOfTimerBars.label:SetTextColor(1, .95686, .40784);
     NumberOfTimerBars:SetFullWidth(true);
     NumberOfTimerBars:SetValue(min(GL.Settings:get("LootTradeTimers.maximumNumberOfBars", TRADE_TIMER_LIMIT)));
@@ -45,7 +46,7 @@ function LootTradeTimers:draw(Parent)
     Parent:AddChild(Spacer);
 
     local MaximumTradeTimeLeft = GL.AceGUI:Create("Slider");
-    MaximumTradeTimeLeft:SetLabel("Maximum trade time left before showing (in minutes)");
+    MaximumTradeTimeLeft:SetLabel(L["Maximum trade time left before showing (in minutes)"]);
     MaximumTradeTimeLeft.label:SetTextColor(1, .95686, .40784);
     MaximumTradeTimeLeft:SetFullWidth(true);
     MaximumTradeTimeLeft:SetValue(GL.Settings:get("LootTradeTimers.maximumTradeTimeLeft", 120));
@@ -68,8 +69,8 @@ function LootTradeTimers:draw(Parent)
 
     local Checkboxes = {
         {
-            label = "Timer bars",
-            description = "Show timer bars for BoP items that can still be traded for a limited time",
+            label = L["Timer bars"],
+            description = L["Show timer bars for BoP items that can still be traded for a limited time"],
             setting = "LootTradeTimers.enabled",
             callback = function ()
                 Interface.TradeTime.Overview:close();
@@ -77,7 +78,7 @@ function LootTradeTimers:draw(Parent)
             end,
         },
         {
-            label = "Only show bars when I'm the master looter",
+            label = L["Only show bars when I'm the master looter"],
             setting = "LootTradeTimers.showOnlyWhenMasterLooting",
             callback = function ()
                 Interface.TradeTime.Overview:close();
@@ -85,7 +86,7 @@ function LootTradeTimers:draw(Parent)
             end,
         },
         {
-            label = "Hide all awarded items",
+            label = L["Hide all awarded items"],
             setting = "LootTradeTimers.hideAwarded",
             callback = function ()
                 Interface.TradeTime.Overview:close();
@@ -93,7 +94,7 @@ function LootTradeTimers:draw(Parent)
             end,
         },
         {
-            label = "Hide items awarded to self",
+            label = L["Hide items awarded to self"],
             setting = "LootTradeTimers.hideAwardedToSelf",
             callback = function ()
                 Interface.TradeTime.Overview:close();
@@ -101,7 +102,7 @@ function LootTradeTimers:draw(Parent)
             end,
         },
         {
-            label = "Hide disenchanted items",
+            label = L["Hide disenchanted items"],
             setting = "LootTradeTimers.hideDisenchanted",
             callback = function ()
                 Interface.TradeTime.Overview:close();
@@ -119,7 +120,7 @@ function LootTradeTimers:draw(Parent)
     Parent:AddChild(Spacer);
 
     local BarColorExplanation = GL.AceGUI:Create("Label");
-    BarColorExplanation:SetText("Trade timer bars will turn black and get one of the icons listed below when processed\n\n");
+    BarColorExplanation:SetText(L["Trade timer bars will turn black and get one of the icons listed below when processed\n\n"]);
     BarColorExplanation:SetFullWidth(true);
     Parent:AddChild(BarColorExplanation);
 
@@ -131,7 +132,7 @@ function LootTradeTimers:draw(Parent)
     Parent:AddChild(TrophyIcon);
 
     local TrophyExplanation = GL.AceGUI:Create("Label");
-    TrophyExplanation:SetText("This icon indicates that the item was already awarded");
+    TrophyExplanation:SetText(L["This icon indicates that the item was already awarded"]);
     Parent:AddChild(TrophyExplanation);
 
     local DisenchantIcon = AceGUI:Create("Icon");
@@ -142,7 +143,7 @@ function LootTradeTimers:draw(Parent)
     Parent:AddChild(DisenchantIcon);
 
     local DisenchantExplanation = GL.AceGUI:Create("Label");
-    DisenchantExplanation:SetText("This icon indicates that the item was marked for disenchantment");
+    DisenchantExplanation:SetText(L["This icon indicates that the item was marked for disenchantment"]);
     Parent:AddChild(DisenchantExplanation);
 
     Spacer = GL.AceGUI:Create("SimpleGroup");
@@ -151,9 +152,9 @@ function LootTradeTimers:draw(Parent)
     Spacer:SetHeight(15);
     Parent:AddChild(Spacer);
 
-    local ButtonText = "Demo";
+    local ButtonText = L["Demo"];
     if (self.testEnabled == true) then
-        ButtonText = "Stop";
+        ButtonText = L["Stop"];
     end
 
     local DemoTradeTimersButton = GL.AceGUI:Create("Button");
@@ -162,7 +163,7 @@ function LootTradeTimers:draw(Parent)
         -- Disable test mode
         if (self.testEnabled) then
             self.testEnabled = false;
-            DemoTradeTimersButton:SetText("Demo");
+            DemoTradeTimersButton:SetText(L["Demo"]);
             Interface.TradeTime.Overview:refresh();
 
             return;
@@ -170,7 +171,7 @@ function LootTradeTimers:draw(Parent)
 
         -- Enable test mode
         self.testEnabled = true;
-        DemoTradeTimersButton:SetText("Stop");
+        DemoTradeTimersButton:SetText(L["Stop"]);
         Interface.TradeTime.Overview:refresh();
         GL.Events:fire("BAG_UPDATE_DELAYED");
     end);

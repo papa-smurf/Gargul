@@ -396,7 +396,7 @@ function Overview:build()
             end
 
             GL.Interface.Dialogs.ConfirmWithSingleInputDialog:open({
-                question = "Search by item name or player name",
+                question = L["Search by item name or player name"],
                 OnYes = function (phrase)
                     if (GL:empty(phrase)) then
                         return;

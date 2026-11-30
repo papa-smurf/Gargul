@@ -1,11 +1,12 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
 ---@class RollTrackingSettings
 GL.Interface.Settings.RollTracking = {
-    description = "Gargul can keep track of incoming rolls. By default, Gargul will only track MS and OS rolls (|c00A79EFF/rnd|r or |c00A79EFF/rnd 99|r). The fields below allow you to customize this to your liking. The 'Identifier' is the text shown on the buttons, the 'Priority' field determines how rolls will be sorted in the roll tracking window (priority 1 is the top priority)"
+    description = L["Gargul can keep track of incoming rolls. By default, Gargul will only track MS and OS rolls (|c00A79EFF/rnd|r or |c00A79EFF/rnd 99|r). The fields below allow you to customize this to your liking. The 'Identifier' is the text shown on the buttons, the 'Priority' field determines how rolls will be sorted in the roll tracking window (priority 1 is the top priority)"]
 };
 local RollTracking = GL.Interface.Settings.RollTracking; ---@type RollTrackingSettings
 
@@ -16,20 +17,20 @@ function RollTracking:draw(Parent, Window)
     local InputElements = {};
     local Checkboxes = {
         {
-            label = "Track all rolls",
-            description = "By default Gargul only tracks rolls that follow the rules defined below. If you want to track all rolls then enable this option. The range in which a player rolled will be displayed in the roll tracker window",
+            label = L["Track all rolls"],
+            description = L["By default Gargul only tracks rolls that follow the rules defined below. If you want to track all rolls then enable this option. The range in which a player rolled will be displayed in the roll tracker window"],
             setting = "RollTracking.trackAll",
         },
         {
-            label = "Sort rolls by Softres status",
+            label = L["Sort rolls by Softres status"],
             setting = "RollTracking.sortBySoftRes",
         },
         {
-            label = "Sort rolls by TMB wishlist status",
+            label = L["Sort rolls by TMB wishlist status"],
             setting = "RollTracking.sortByTMBWishlist",
         },
         {
-            label = "Sort rolls by TMB/DFT prio status",
+            label = L["Sort rolls by TMB/DFT prio status"],
             setting = "RollTracking.sortByTMBPrio",
         },
     };
@@ -43,7 +44,7 @@ function RollTracking:draw(Parent, Window)
     Parent:AddChild(HorizontalSpacer);
 
     local SortByPlusOneLabel = GL.AceGUI:Create("Label");
-    SortByPlusOneLabel:SetText("Sort by +1");
+    SortByPlusOneLabel:SetText(L["Sort by +1"]);
     SortByPlusOneLabel:SetColor(1, .95686, .40784);
     SortByPlusOneLabel:SetHeight(20);
     SortByPlusOneLabel:SetFullWidth(true);
@@ -51,8 +52,8 @@ function RollTracking:draw(Parent, Window)
 
     local DropdownItems = {
         [0] = "No",
-        ASC = "Ascending",
-        DESC = "Descending",
+        ASC = L["Ascending"],
+        DESC = L["Descending"],
     };
 
     local SortByPlusOne = GL.AceGUI:Create("Dropdown");
@@ -72,7 +73,7 @@ function RollTracking:draw(Parent, Window)
     Parent:AddChild(HorizontalSpacer);
 
     local NumberOfSecondsToCountdown = GL.AceGUI:Create("Slider");
-    NumberOfSecondsToCountdown:SetLabel("Accept rolls till how long after a rolloff ends?");
+    NumberOfSecondsToCountdown:SetLabel(L["Accept rolls till how long after a rolloff ends?"]);
     NumberOfSecondsToCountdown.label:SetTextColor(1, .95686, .40784);
     NumberOfSecondsToCountdown:SetFullWidth(true);
     NumberOfSecondsToCountdown:SetValue(GL.Settings:get("RollTracking.rollOffEndLeeway", 1));
@@ -263,7 +264,7 @@ function RollTracking:draw(Parent, Window)
     Parent:AddChild(HorizontalSpacer);
 
     local ResetButton = GL.AceGUI:Create("Button");
-    ResetButton:SetText("Undo");
+    ResetButton:SetText(L["Undo"]);
     ResetButton:SetCallback("OnClick", function ()
         self.onClose = nil;
         GL.Interface.Settings.Overview:close();

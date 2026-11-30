@@ -1,5 +1,6 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
@@ -16,56 +17,56 @@ function AwardingLoot:draw(Parent)
 
     local Checkboxes = {
         {
-            label = "Award messages",
-            description = "Gargul will anounce items awarded in raid/party chat",
+            label = L["Award messages"],
+            description = L["Gargul will anounce items awarded in raid/party chat"],
             setting = "AwardingLoot.awardMessagesEnabled",
         },
         {
-            label = "Use raid warning",
-            description = "Announce winners in /rw instead of /ra",
+            label = L["Use raid warning"],
+            description = L["Announce winners in /rw instead of /ra"],
             setting = "AwardingLoot.announceAwardMessagesInRW",
         },
         {
-            label = "Announce in Guild chat",
-            description = "Announce items awarded to guildies in your guild chat",
+            label = L["Announce in Guild chat"],
+            description = L["Announce items awarded to guildies in your guild chat"],
             setting = "AwardingLoot.announceAwardMessagesInGuildChat",
         },
         {
-            label = "Announce disenchanted items",
-            description = "Post a message whenever an item is marked as disenchanted",
+            label = L["Announce disenchanted items"],
+            description = L["Post a message whenever an item is marked as disenchanted"],
             setting = "PackMule.announceDisenchantedItems",
         },
         {
-            label = "Track bonus loot (MoP+)",
-            description = "Track items won by players using their bonus roll",
+            label = L["Track bonus loot (MoP+)"],
+            description = L["Track items won by players using their bonus roll"],
             setting = "AwardingLoot.awardBonusLoot",
         },
         {
-            label = "Auto assign master loot items",
-            description = "Auto assign an item to the winner after awarding it through master loot (with boss window still open)",
+            label = L["Auto assign master loot items"],
+            description = L["Auto assign an item to the winner after awarding it through master loot (with boss window still open)"],
             setting = "AwardingLoot.autoAssignAfterAwardingAnItem",
         },
         {
-            label = "Auto trade winner",
-            description = "If you award an item from your inventory then automatically trade the winner if he's within reach",
+            label = L["Auto trade winner"],
+            description = L["If you award an item from your inventory then automatically trade the winner if he's within reach"],
             setting = "AwardingLoot.autoTradeAfterAwardingAnItem",
         },
         {
-            label = "Notify in case trade fails",
-            description = "Send a whisper to the winner if you couldn't open a trade window with them",
+            label = L["Notify in case trade fails"],
+            description = L["Send a whisper to the winner if you couldn't open a trade window with them"],
             setting = "AwardingLoot.notifyOfFailedTradeStart",
         },
         {
-            label = "Skip award confirmation dialog",
+            label = L["Skip award confirmation dialog"],
             setting = "AwardingLoot.skipAwardConfirmationDialog",
-            description = "Disable the award confirmation. Hold shift while clicking award to temporarily enable/disable skipping this confirmation",
+            description = L["Disable the award confirmation. Hold shift while clicking award to temporarily enable/disable skipping this confirmation"],
         },
         {
-            label = "Auto trade disenchanter",
+            label = L["Auto trade disenchanter"],
             setting = "AwardingLoot.autoTradeDisenchanter",
         },
         {
-            label = "Auto trade during combat",
+            label = L["Auto trade during combat"],
             setting = "AwardingLoot.autoTradeInCombat",
         },
     };

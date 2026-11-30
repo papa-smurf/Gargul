@@ -1,5 +1,6 @@
 ﻿---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 ---@type SettingsOverview
 local Overview = GL.Interface.Settings.Overview;
@@ -19,7 +20,7 @@ function General:draw(Parent)
     Parent:AddChild(Spacer);
 
     local ChatMessageLanguage = GL.AceGUI:Create("Button");
-    ChatMessageLanguage:SetText("Change chat message language");
+    ChatMessageLanguage:SetText(L["Change chat message language"]);
     ChatMessageLanguage:SetFullWidth(true);
     ChatMessageLanguage:SetCallback("OnClick", function ()
         GL.Settings:close();
@@ -35,8 +36,8 @@ function General:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Welcome message",
-            description = "Show a message when logging in",
+            label = L["Welcome message"],
+            description = L["Show a message when logging in"],
             setting = "welcomeMessage",
         },
     }, Parent);
@@ -45,8 +46,8 @@ function General:draw(Parent)
     if (GL.isClassic) then
         Overview:drawCheckboxes({
             {
-                label = "Link normal and hard mode items in TOGC and ICC",
-                description = "Enabling this makes sure that TMB/DFT entries on normal mode TOGC/ICC items also show up on their hardmode counterpart (and vice versa!)",
+                label = L["Link normal and hard mode items in TOGC and ICC"],
+                description = L["Enabling this makes sure that TMB/DFT entries on normal mode TOGC/ICC items also show up on their hardmode counterpart (and vice versa!)"],
                 setting = "MasterLooting.linkNormalAndHardModeItems",
             },
         }, Parent);
@@ -54,17 +55,17 @@ function General:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = "Show changelog",
-            description = "Enable or disable the changelog which displays important update details after updating Gargul",
+            label = L["Show changelog"],
+            description = L["Enable or disable the changelog which displays important update details after updating Gargul"],
             setting = "changeLog",
         },
         {
-            label = "Show update alert",
-            description = "Show an alert when there's an update. We believe in \"release early, release often\", it allows us to respond to bugs more quickly and limits the severity of issues. Like the add-on? Then updating is the easiest way to support.",
+            label = L["Show update alert"],
+            description = L["Show an alert when there's an update. We believe in \"release early, release often\", it allows us to respond to bugs more quickly and limits the severity of issues. Like the add-on? Then updating is the easiest way to support."],
             setting = "showUpdateAlert",
         },
         {
-            label = "No sounds",
+            label = L["No sounds"],
             setting = "noSounds",
         },
     }, Parent);
@@ -77,17 +78,17 @@ function General:draw(Parent)
 
     local SoundChannelLabel = GL.AceGUI:Create("Label");
     SoundChannelLabel:SetColor(1, .95686, .40784);
-    SoundChannelLabel:SetText("On which channel should Gargul output its sounds (default SFX)");
+    SoundChannelLabel:SetText(L["On which channel should Gargul output its sounds (default SFX)"]);
     SoundChannelLabel:SetHeight(20);
     SoundChannelLabel:SetFullWidth(true);
     Parent:AddChild(SoundChannelLabel);
 
     local SoundChannels = {
-        Master = "Master",
-        Music = "Music",
-        SFX = "SFX",
-        Ambience = "Ambience",
-        Dialog = "Dialog",
+        Master = L["Master"],
+        Music = L["Music"],
+        SFX = L["SFX"],
+        Ambience = L["Ambience"],
+        Dialog = L["Dialog"],
     };
 
     local SoundChannelDropdown = GL.AceGUI:Create("Dropdown");

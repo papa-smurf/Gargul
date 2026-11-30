@@ -300,7 +300,7 @@ function GL:sendChatMessage(message, chatType, language, channel, stw, pretend)
             chatType = "PARTY";
         elseif (not GL.User.hasAssist) then
             if (not gaveNoAssistWarning) then
-                GL:warning("You need assist to use raid warnings!");
+                GL:warning(L["You need assist to use raid warnings!"]);
                 gaveNoAssistWarning = true;
             end
 

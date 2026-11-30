@@ -9,7 +9,7 @@ local Constants = GL.Data.Constants;
 
 ---@class BoostedRollsSettings
 GL.Interface.Settings.BoostedRolls = {
-    description = "With boosted rolls you can modify the individual rolling range of the players in your raid by giving them points. Giving a player 140 points for example will make them roll 40-140 instead of 1-100, increasing their odds of winning an item.\n\nThis is a perfect tool for those who'd like to take attendance, items soft-reserved in the past, or any other form of \"effort\" into account when rolling out items!"
+    description = L["With boosted rolls you can modify the individual rolling range of the players in your raid by giving them points. Giving a player 140 points for example will make them roll 40-140 instead of 1-100, increasing their odds of winning an item.\n\nThis is a perfect tool for those who'd like to take attendance, items soft-reserved in the past, or any other form of \"effort\" into account when rolling out items!"]
 };
 local BoostedRolls = GL.Interface.Settings.BoostedRolls; ---@type BoostedRollsSettings
 
@@ -20,22 +20,22 @@ function BoostedRolls:draw(Parent)
     local HorizontalSpacer;
     local Checkboxes = {
         {
-            label = "Enable boosted rolls",
-            description = "When enabled, the boosted roll button will be displayed in the rolling window and boosted rolls will be tracked",
+            label = L["Enable boosted rolls"],
+            description = L["When enabled, the boosted roll button will be displayed in the rolling window and boosted rolls will be tracked"],
             setting = "BoostedRolls.enabled",
         },
         {
-            label = "Automatically share data",
-            description = "Automatically share BoostedRolls data with players who join your raid, or when you import new BoostedRolls data",
+            label = L["Automatically share data"],
+            description = L["Automatically share BoostedRolls data with players who join your raid, or when you import new BoostedRolls data"],
             setting = "BoostedRolls.automaticallyShareData",
         },
         {
-            label = "Fixed rolls",
-            description = "A player with 140 points will /roll 140-140 instead of the default 41-140",
+            label = L["Fixed rolls"],
+            description = L["A player with 140 points will /roll 140-140 instead of the default 41-140"],
             setting = "BoostedRolls.fixedRolls",
         },
         {
-            label = "Whisper command",
+            label = L["Whisper command"],
             description = ("Players can whisper '|cff%s!bonus [<name>]|r' or '|cff%s!rb [<name>]|r' or '|cff%s!br [<name>]|r' to the master looter to get the current boosted roll for this name in response. If no name is given, their own name is assumed instead."):format(
                 GL:classHexColor("rogue"),
                 GL:classHexColor("rogue"),
@@ -59,9 +59,9 @@ function BoostedRolls:draw(Parent)
     Parent:AddChild(BoostedRollsSystemLabel);
 
     local DropDownItems = {
-        [Constants.BoostedRollSystems.FIXED] = "Fixed: A player with 140 points rolls 140",
-        [Constants.BoostedRollSystems.INCREASED_MAX] = "Increased max: A player with 140 points rolls 1-140",
-        [Constants.BoostedRollSystems.INCREASED_BOTH] = "(default) Increased: A player with 140 points rolls 41-140",
+        [Constants.BoostedRollSystems.FIXED] = L["Fixed: A player with 140 points rolls 140"],
+        [Constants.BoostedRollSystems.INCREASED_MAX] = L["Increased max: A player with 140 points rolls 1-140"],
+        [Constants.BoostedRollSystems.INCREASED_BOTH] = L["(default) Increased: A player with 140 points rolls 41-140"],
     };
 
     local BoostedRollsSystem = AceGUI:Create("Dropdown");
@@ -239,7 +239,7 @@ function BoostedRolls:draw(Parent)
     Parent:AddChild(BoostedRollsDefaultStep);
 
     local OpenDataButton = GL.AceGUI:Create("Button");
-    OpenDataButton:SetText("Open Boosted Rolls Data");
+    OpenDataButton:SetText(L["Open Boosted Rolls Data"]);
     OpenDataButton:SetCallback("OnClick", function ()
         GL.Settings:close();
         GL.Commands:call("points");
