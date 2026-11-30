@@ -72,9 +72,11 @@ addPattern("LOOT_ROLL_ALL_PASSED", KIND_RESOLVED);
 ---@class GargulMasterLootMonitor
 ---@field running boolean
 ---@field OpenRolls table
+---@field AutoRolled table rollID => the roll type we picked for it
 local Monitor = {
     running = false,
     OpenRolls = {},
+    AutoRolled = {},
 };
 
 GL.GargulMasterLoot.Monitor = Monitor; ---@type GargulMasterLootMonitor
@@ -87,9 +89,15 @@ function Monitor:start()
 
     self.running = true;
     self.OpenRolls = {};
+    self.AutoRolled = {};
 
     GL.Events:register("GMLMonitorStartLootRollListener", "START_LOOT_ROLL", function (_, rollID, rollTime)
         self:onStartLootRoll(rollID, rollTime);
+    end);
+
+    -- BoP items need a confirmation, but only for the rolls we made ourselves
+    GL.Events:register("GMLMonitorConfirmLootRollListener", "CONFIRM_LOOT_ROLL", function (_, rollID, roll)
+        self:onConfirmLootRoll(rollID, roll);
     end);
 
     GL.Events:register("GMLMonitorChatLootListener", "CHAT_MSG_LOOT", function (_, message)
@@ -119,6 +127,7 @@ function Monitor:stop()
 
     GL.Events:unregister({
         "GMLMonitorStartLootRollListener",
+        "GMLMonitorConfirmLootRollListener",
         "GMLMonitorChatLootListener",
         "GMLMonitorEnteringWorldListener",
     });
@@ -130,6 +139,7 @@ function Monitor:stop()
     end
 
     self.OpenRolls = {};
+    self.AutoRolled = {};
 end
 
 --- Treat everyone as freshly seen. Used after we loaded or resumed a session.
@@ -420,6 +430,68 @@ function Monitor:onStartLootRoll(rollID, rollTime)
     GL:after(seconds + Config.missingPassGraceSeconds, Roll.timerID, function ()
         self:evaluate(Roll);
     end);
+
+    self:autoRoll(Roll);
+end
+
+--- Need (or Transmog / Greed when Need isn't allowed) on everything Gargul Master Loot covers
+---
+---@param Roll table
+---@return nil
+function Monitor:autoRoll(Roll)
+    if (not GL.Settings:get("GargulMasterLoot.autoRoll")) then
+        return;
+    end
+
+    GL:onItemLoadDo(Roll.itemLink, function (Details)
+        if (not self.running
+            or self.OpenRolls[Roll.key] ~= Roll
+            or not Mode:isCovered(Details, Roll.itemID)
+        ) then
+            return;
+        end
+
+        local Actions = GL.Data.Constants.GroupLootActions;
+        local canNeed, canGreed, _, _, _, _, _, canTransmog = select(6, GetLootRollItemInfo(Roll.rollID));
+
+        -- Retail hides Greed when Transmog is available
+        local rollType;
+        if (canNeed) then
+            rollType = Actions.NEED;
+        elseif (canTransmog) then
+            rollType = Actions.TRANSMOG;
+        elseif (canGreed) then
+            rollType = Actions.GREED;
+        else
+            return;
+        end
+
+        self.AutoRolled[Roll.rollID] = rollType;
+        RollOnLoot(Roll.rollID, rollType);
+        GL.GroupLoot:hideRollFrame(Roll.rollID);
+    end);
+end
+
+---@param rollID number
+---@param roll number
+---@return nil
+function Monitor:onConfirmLootRoll(rollID, roll)
+    rollID = tonumber(rollID);
+    if (not self.running or not rollID or self.AutoRolled[rollID] == nil) then
+        return;
+    end
+
+    ConfirmLootRoll(rollID, roll);
+    StaticPopup_Hide("CONFIRM_LOOT_ROLL");
+    GL.GroupLoot:hideRollFrame(rollID);
+end
+
+--- Was this roll made by our auto roll? Used to keep others from confirming it a second time.
+---
+---@param rollID number
+---@return boolean
+function Monitor:autoRolled(rollID)
+    return self.running and self.AutoRolled[tonumber(rollID) or 0] ~= nil;
 end
 
 --- Check who didn't pass once a roll is over
@@ -432,6 +504,7 @@ function Monitor:evaluate(Roll)
     end
 
     self.OpenRolls[Roll.key] = nil;
+    self.AutoRolled[Roll.rollID] = nil;
 
     if (not self.running or not Mode:isActive()) then
         return;

@@ -134,6 +134,9 @@ GL.Data.DefaultSettings = {
         lootGold = true,
         Rules = {},
     },
+    GargulMasterLoot = {
+        autoRoll = true,
+    },
     Rolling = {
         closeAfterRoll = false,
         itemOfInterestSound = "Gargul: cheer",

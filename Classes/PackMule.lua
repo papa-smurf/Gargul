@@ -116,7 +116,9 @@ function PackMule:_init()
 
     -- Make sure to auto accept BoP loot when rolling on items
     GL.Events:register("PackMuleConfirmLootRollListener", "CONFIRM_LOOT_ROLL", function (_, rollID, roll)
-        if (not GL.Settings:get("PackMule.autoConfirmGroup")) then
+        if (not GL.Settings:get("PackMule.autoConfirmGroup")
+            or GL.GargulMasterLoot.Monitor:autoRolled(rollID)
+        ) then
             return;
         end
 

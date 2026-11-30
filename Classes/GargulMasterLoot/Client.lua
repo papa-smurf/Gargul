@@ -237,6 +237,7 @@ function Client:onStartLootRoll(rollID)
 
         -- Replacing RollOnLoot is caught by integrity() and reported to the master looter
         RollOnLoot(rollID, GL.Data.Constants.GroupLootActions.PASS);
+        GL.GroupLoot:hideRollFrame(rollID);
 
         self:send(CommActions.gmlPassReport, {
             rollID = rollID,

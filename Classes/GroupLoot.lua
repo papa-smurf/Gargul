@@ -63,4 +63,28 @@ function GroupLoot:highlightItemsOfInterest()
     end
 end
 
+--- Hide Blizzard's roll frame of the given roll on the next frame, rolling from code doesn't always close it
+---
+---@param rollID number
+---@return nil
+function GroupLoot:hideRollFrame(rollID)
+    if (not rollID) then
+        return;
+    end
+
+    GL:after(0, nil, function ()
+        for itemIndex = 1, numberOfRollFrames() do
+            local ItemFrame = _G["GroupLootFrame" .. itemIndex];
+
+            if (ItemFrame and ItemFrame:IsShown() and ItemFrame.rollID == rollID) then
+                if (_G.GroupLootContainer and _G.GroupLootContainer_RemoveFrame) then
+                    _G.GroupLootContainer_RemoveFrame(_G.GroupLootContainer, ItemFrame);
+                else
+                    ItemFrame:Hide();
+                end
+            end
+        end
+    end);
+end
+
 GL:registerForInit(GroupLoot);

@@ -184,4 +184,25 @@ function MasterLooting:draw(Parent)
     };
 
     Overview:drawCheckboxes(Checkboxes, Parent);
+
+    HorizontalSpacer = GL.AceGUI:Create("SimpleGroup");
+    HorizontalSpacer:SetLayout("FILL");
+    HorizontalSpacer:SetFullWidth(true);
+    HorizontalSpacer:SetHeight(15);
+    Parent:AddChild(HorizontalSpacer);
+
+    local GMLLabel = GL.AceGUI:Create("Label");
+    GMLLabel:SetText("Gargul Master Loot (master loot via group loot)");
+    GMLLabel:SetColor(1, .95686, .40784);
+    GMLLabel:SetHeight(20);
+    GMLLabel:SetFullWidth(true);
+    Parent:AddChild(GMLLabel);
+
+    Overview:drawCheckboxes({
+        {
+            label = "Auto roll as master looter",
+            description = "Automatically Need (or Greed when you can't Need) on every item Gargul Master Loot covers while you're its master looter",
+            setting = "GargulMasterLoot.autoRoll",
+        },
+    }, Parent);
 end

@@ -314,6 +314,7 @@ GL.Data.Constants = {
         PASS = 0,
         NEED = 1,
         GREED = 2,
+        TRANSMOG = 4, -- Retail only
     },
 
     ItemsThatShouldntBeAnnounced = {
