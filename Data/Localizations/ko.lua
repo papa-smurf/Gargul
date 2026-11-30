@@ -5,1129 +5,1411 @@
 if (GetLocale() ~= "koKR") then return; end
 local L = Gargul_L or {};
 
-L["About"] = "에 대한";
-L["All Settings"] = "모든 설정";
-L["Announce"] = "발표하다";
-L["Anti Snipe"] = "안티 스나이프";
-L["\n\nAn Anti Snipe value of 10 means that any bid that comes in with\nless than 10 seconds left will reset the timer back to 10 seconds\n\nYou can leave this empty or set to 0 to disable Anti Snipe completely.\nAnti Snipe values less than 5 are not supported\n\n"] = [[
-
-Anti Snipe 값이 10이라는 것은
-10초도 채 남지 않으면 타이머가 다시 10초로 재설정됩니다.
-
-이 항목을 비워두거나 0으로 설정하여 Anti Snipe를 완전히 비활성화할 수 있습니다.
-5 미만의 Anti Snipe 값은 지원되지 않습니다.
-
-]];
-L["Are you sure?"] = "확실합니까?";
-L["\nDon't forget to use Gargul instead\nif you wish to export loot later\n\n\n-- Right-click to disable this window --"] = [[
-대신 Gargul을 사용하는 것을 잊지 마세요
-나중에 전리품을 내보내고 싶다면
-
-
--- 이 창을 비활성화하려면 마우스 오른쪽 버튼을 클릭하세요 --]];
-L["Auction"] = "경매";
-L["Auctioneer"] = "경매인";
-L["Auctions"] = "경매";
-L["Auto"] = "자동";
-L["Auto Roll"] = "자동 롤";
-L["Enable Auto Roll"] = "자동 롤 사용";
-L["Auto roll is active ( profile: %s )"] = "자동 롤 활성 ( 프로필: %s )";
-L["now supports auto rolling: |c00%s/gl ar|r or |c00%s/gl autoroll|r"] = "Gargul은 이제 자동 롤을 지원합니다: |c00%s/gl ar|r 또는 |c00%s/gl autoroll|r";
-L["You automatically passed on %s"] = "%s에 자동으로 패스했습니다";
-L["You automatically needed on %s"] = "%s에 자동으로 니드했습니다";
-L["You automatically greeded on %s"] = "%s에 자동으로 그리드했습니다";
-L["Action"] = "작업";
-L["Add"] = "추가";
-L["Add item rules to automatically roll need, greed or pass when a roll is announced. Rules are stored per item ID. When you win an item, its rule is automatically set to pass."] = "롤이 발표될 때 자동으로 니드, 그리드 또는 패스하도록 아이템 규칙을 추가합니다. 규칙은 아이템 ID별로 저장됩니다. 아이템을 획득하면 해당 규칙이 자동으로 패스로 설정됩니다.";
-L["Add item rules to automatically roll need, greed or pass when a Gargul roll is announced (does not work with group loot rolls). Rules are stored per item ID. When you win an item, its rule is automatically set to pass. Shift-click items, drag them into the box below or just start typing to search."] = "Gargul 롤이 발표될 때 자동으로 니드, 그리드 또는 패스하도록 아이템 규칙을 추가합니다 (그룹 전리품 롤에서는 작동하지 않음). 규칙은 아이템 ID별로 저장됩니다. 아이템을 획득하면 해당 규칙이 자동으로 패스로 설정됩니다. Shift+클릭으로 아이템을 추가하거나 아래 상자로 드래그하세요.";
-L["Add rule"] = "규칙 추가";
-L["4. Automatically roll need, greed or pass based on saved rules! Click below or use |c00A79EFF/gl ar"] = "4. 저장된 규칙에 따라 자동으로 니드, 그리드 또는 패스! 아래를 클릭하거나 |c00A79EFF/gl ar 사용";
-L["Automatically roll need, greed or pass based on your saved rules when a Gargul roll is announced. Does not work with group loot rolls. Manage rules via the Auto Roll Rules section or |c00A79EFF/gl autoroll|r"] = "Gargul 롤이 발표되면 저장된 규칙에 따라 자동으로 니드, 그리드 또는 패스합니다. 그룹 전리품 롤에서는 작동하지 않습니다. Auto Roll Rules 섹션 또는 |c00A79EFF/gl autoroll|r에서 규칙 관리";
-L["No rules yet. Add an item link and choose need, greed or pass."] = "아직 규칙이 없습니다. 아이템 링크를 추가하고 니드, 그리드 또는 패스를 선택하세요.";
-L["Your rules"] = "귀하의 규칙";
-L["Clear all"] = "모두 지우기";
-L["Remove all rules from this profile"] = "이 프로필에서 모든 규칙 제거";
-L["Remove all rules from this profile?"] = "이 프로필에서 모든 규칙을 제거하시겠습니까?";
-L["Item link, ID, or type to search"] = "아이템 링크 또는 ID";
-L["Manage Auto Roll Rules"] = "자동 롤 규칙 관리";
-L["Invalid item link or ID"] = "잘못된 아이템 링크 또는 ID";
-L["(copy)"] = "(복사)";
-L["A profile with that name already exists."] = "해당 이름의 프로필이 이미 존재합니다.";
-L["Copy profile"] = "프로필 복사";
-L["Create profile"] = "프로필 만들기";
-L["Delete profile"] = "프로필 삭제";
-L["Delete profile \"%s\"?"] = "프로필 \"%s\"을(를) 삭제하시겠습니까?";
-L["No profile"] = "프로필 없음";
-L["Profile name"] = "프로필 이름";
-L["Profile: "] = "프로필: ";
-L["Rename profile"] = "프로필 이름 바꾸기";
-L["Auto award"] = "자동상";
-L["Auto trade"] = "자동거래";
-L["Available values:"] = "사용 가능한 값:";
-L["Award"] = "상";
-L["Awarded To"] = "수여 대상";
-L["BR: %s"] = "BR: %s";
-L["Price: %s"] = "가격: %s";
-L["Given: yes"] = "주어진 : 예";
-L["Given: no"] = "주어진 : 아니오";
-L["2nd bid: %s by %s"] = "두 번째 입찰: %s by %s";
-L["You won"] = "당신이 이겼어요";
-L["Award %s to %s?"] = "%s을(를) %s에게 수여하시겠습니까?";
-L["Are you sure you want to disenchant %s? %s boosted roll points will be refunded!"] = "정말로 %s의 마법을 해제하시겠습니까? %s의 증가된 롤 포인트가 환불됩니다!";
-L["In Group"] = "그룹에서";
-L["Award history"] = "수상 내역";
-L["Who should %s go to instead?"] = "%s 대신 누구에게 가야 할까요?";
-L["Type player name here"] = "여기에 플레이어 이름을 입력하세요.";
-L["or select one below"] = "또는 아래 중 하나를 선택하세요.";
-L["Do you want to award %s to a random player?"] = "무작위 플레이어에게 %s 상을 주시겠습니까?";
-L["Drag and drop or shift+click an item in the box on the right"] = "오른쪽 상자에 있는 항목을 드래그 앤 드롭하거나 Shift+클릭하세요.";
-L["(BR: %s)"] = "(BR: %s)";
-L["Disenchanted items:"] = "마력 추출된 아이템:";
-L["(Given: yes)"] = "(제공: 예)";
-L["(Given: no)"] = "(주어진: 아니오)";
-L["(OS)"] = "(OS)";
-L["%s boosted roll points will be refunded!"] = "%s의 증가된 롤 포인트가 환불됩니다!";
-L["Are you sure you want to undo %s awarded to %s?%s"] = "%s이(가) %s에게 부여된 것을 실행 취소하시겠습니까?%s"; -- The last %s is the content of L["%s boosted roll points will be refunded!"]
-L["Bag inspection failed: no reports received"] = "가방 검사 실패: 보고된 내용이 없습니다.";
-L["Inspection finished"] = "검사완료";
-L["Starting inspection..."] = "점검 시작...";
-L["Balance"] = "균형";
-L["Base"] = "베이스";
-L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Base64로 데이터를 디코딩할 수 없습니다. 추가 문자나 공백을 추가하지 않고 있는 그대로 복사하여 붙여넣으세요!";
-L["Bid"] = "매기다";
-L["Bids"] = "입찰";
-L["BOE"] = "BOE";
-L["1. Auto invite/sort groups from raid signup! Click below or use |c00A79EFF/gl gr"] = "1. 레이드 가입 시 자동으로 그룹 초대/정렬 가능! 아래를 클릭하거나 |c00A79EFF/gl gr을 사용하세요.";
-L["2. Reward players for being regulars or going the extra mile! Click below or use |c00A79EFF/gl br"] = "2. 단골이 되거나 더 많은 노력을 기울이는 플레이어에게 보상을 주세요! 아래를 클릭하거나 |c00A79EFF/gl br을 사용하세요.";
-L["Gargul has a few tricks up its sleeve that you might not be aware of. Have a looksy!"] = "Gargul에는 여러분이 알지 못할 수도 있는 몇 가지 트릭이 있습니다. 멋져보세요!";
-L["3. Gargul includes a plus one tracking system! Click below or use |c00A79EFF/gl po"] = "3. Gargul에는 플러스원 추적 시스템이 포함되어 있습니다! 아래를 클릭하거나 |c00A79EFF/gl po를 사용하세요.";
-L["Boosted Rolls"] = "부스트 롤";
-L["BR"] = "BR";
-L["\nAdd how many points for everyone currently in the raid?\n\n|c00BE3333Use the 'Add missing raiders' button first if you want everyone to get points, even those without a boosted roll entry!"] = [[
-현재 공격대에 있는 모든 사람에게 몇 점을 추가합니까?
-
-|c00BE3333부스트 롤 항목이 없는 사람이라도 모든 사람이 포인트를 얻을 수 있도록 하려면 먼저 '누락된 침입자 추가' 버튼을 사용하세요!]];
-L["No point value provided!"] = "포인트 값이 제공되지 않습니다!";
-L["Add points to raid"] = "레이드에 포인트 추가";
-L["Add missing raiders"] = "누락된 침입자 추가";
-L["Aliases"] = "별칭";
-L["Apply aliases"] = "별칭 적용";
-L["Boosted Roll Cost:"] = "부스트 롤 비용:";
-L["Are you sure you want to broadcast your boosted roll data to everyone in your party/raid?"] = "부스트 롤 데이터를 파티/레이드의 모든 사람에게 방송하시겠습니까?";
-L["Nothing to broadcast, import Boosted Rolls data first!"] = "방송할 것이 없습니다. 먼저 Boosted Rolls 데이터를 가져오세요!";
-L["Couldn't process BoostedRolls data received from %s"] = "%s에서 받은 BoostedRolls 데이터를 처리할 수 없습니다.";
-L["Attempting to process incoming BoostedRolls data from %s"] = "%s에서 들어오는 BoostedRolls 데이터를 처리하려고 시도하는 중입니다.";
-L["Are you sure you want to clear all boosted roll data?"] = "모든 부스트 롤 데이터를 삭제하시겠습니까?";
-L["Delete %s?"] = "%s을(를) 삭제하시겠습니까?";
-L["Are you sure you want to clear your existing boosted roll data and import new data broadcasted by %s?"] = "기존 부스트 롤 데이터를 지우고 %s에서 방송하는 새 데이터를 가져오시겠습니까?";
-L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"] = "잘못된 데이터가 제공되었습니다. 내용이 필수 형식을 따르고 헤더 행이 포함되어 있지 않은지 확인하세요.";
-L["\nHere you can import boosted roll data and aliases from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are optional and may contain aliases for the player.\nHere is an example line:\n\nFoobar,240,Barfoo"] = [[
-여기서는 CSV 또는 TSV 형식의 테이블에서 부스트 롤 데이터와 별칭을 가져오거나 Google Docs 시트에서 붙여넣을 수 있습니다.
-
-테이블에는 플레이어 이름과 포인트 금액이라는 두 개 이상의 열이 필요합니다. 추가 열은 선택 사항이며 플레이어의 별칭을 포함할 수 있습니다.
-다음은 예시 라인입니다:
-
-푸바,240,바푸]];
-L["Points"] = "포인트들";
-L["%s Roll: %s-%s"] = "%s 롤: %s-%s";
-L["Reserve"] = "예약하다";
-L["\nAre you sure you want to update your existing boosted rolls with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = [[
-%s의 데이터로 기존 부스트 롤을 업데이트하시겠습니까?
-
-귀하의 최신 업데이트는 |c00A79EFF%s에 있었고, 해당 업데이트는 |c00A79EFF%s에 있었습니다.]];
+L["\n\nAn Anti Snipe value of 10 means that any bid that comes in with\nless than 10 seconds left will reset the timer back to 10 seconds\n\nYou can leave this empty or set to 0 to disable Anti Snipe completely.\nAnti Snipe values less than 5 are not supported\n\n"] = "\n\nAnti Snipe 값이 10이면, 남은 시간이\n10초 미만일 때 들어온 입찰은 타이머를 다시 10초로 되돌립니다.\n\n비워 두거나 0으로 설정하면 Anti Snipe가 완전히 비활성화됩니다.\n5 미만의 Anti Snipe 값은 지원되지 않습니다.\n\n";
+L["\n\nGargul automatically keeps track of gold traded. As long as players pay\nfor what they bought then you shouldn't ever need this field\n\n'Paid amount' refers to the amount of gold the buyer already traded you.\nThis does not change the actual price of the item!\n\nWarning: only set a value here if the player promises to pay\noutside of the raid or trades the gold from an alt / mail etc!\n\n\n"] = "\n\nGargul은 거래된 골드를 자동으로 추적합니다. 플레이어가 구매한 금액을\n정상적으로 지불한다면 이 항목은 필요하지 않습니다.\n\n'지불 금액'은 구매자가 이미 거래로 보낸 골드 양입니다.\n아이템의 실제 가격은 변경되지 않습니다!\n\n경고: 플레이어가 공격대 외부에서 지불하겠다고 약속했거나\n부캐 / 우편 등으로 골드를 보내는 경우에만 값을 입력하세요!\n\n\n";
+L["\n\nThe total payout can differ slightly from the pot due to rounding differences!\nPlayers currently in the raid can not be edited or removed!\n\nColor explanation:\n|c00F7922E(2000g) Means you owe this person 2000g\n|c00BE3333(3000g) Means this person owes you 3000g\n|c0092FF00(0) Means that you're square\n\nAdjuster explanation:\nWith adjust [g] you can add/deduct gold to a player (use -50 to deduct 50 gold from a player's cut)\nWith adjust [%] you can add/deduct a percentage to a player (use -50 to give players a half cut)\n"] = "\n\n정산 반올림 차이로 총 지급액이 판돈과 약간 다를 수 있습니다!\n현재 공격대에 있는 플레이어는 수정하거나 제거할 수 없습니다!\n\n색상 설명:\n|c00F7922E(2000g) 이 사람에게 2000g을 줘야 합니다\n|c00BE3333(3000g) 이 사람이 나에게 3000g을 줘야 합니다\n|c0092FF00(0) 정산이 끝났습니다\n\n조정 설명:\n조정 [g]로 플레이어에게 골드를 더하거나 뺄 수 있습니다 (-50을 입력하면 몫에서 50골드 차감)\n조정 [%]로 플레이어의 몫에 비율을 더하거나 뺄 수 있습니다 (-50을 입력하면 절반만 지급)\n";
+L["\n\nWith multi auctions (or batch auctions) you can auction off as many items as you want at once!\nThis speeds up your raid nights immensely and makes for a seamless experience for your raiders\n\nAll tradable items still in your inventory can automatically be auctioned with 'Fill from inventory'\nGive it a shot!\n\n|c00808080There is but one con: in order for people to partake in a batch auction raiders will need Gargul!\n\n"] = "\n\n다중 경매(일괄 경매)를 사용하면 원하는 만큼의 아이템을 한 번에 경매할 수 있습니다!\n공격대 진행 속도가 크게 빨라지고 공격대원에게도 매끄러운 경험을 제공합니다.\n\n인벤토리에 남아 있는 거래 가능한 아이템은 '인벤토리에서 채우기'로 자동 경매할 수 있습니다.\n한번 써 보세요!\n\n|c00808080단점이 하나 있습니다: 일괄 경매에 참여하려면 공격대원도 Gargul이 필요합니다!\n\n";
+L["\n\nWith mutators you can give more or less gold to players\nExample: giving 2% extra to tanks is what mutators are for!\n\nNote: Editing or deleting mutators here only changes them for this session\n\n"] = "\n\n변수(Mutator)를 사용하면 플레이어에게 골드를 더 주거나 덜 줄 수 있습니다.\n예: 탱커에게 2%를 추가로 주는 것이 바로 변수의 용도입니다!\n\n참고: 여기서 변수를 수정하거나 삭제하면 이번 세션에만 적용됩니다.\n\n";
+L["\n\n|c00967FD2GDKP Data (sold %sx)\nLast sold for: %s\nAverage price: %s\nMinimum bid: %s\nIncrement: %s\n\n"] = "\n\n|c00967FD2GDKP 데이터 (%s회 판매)\n마지막 판매가: %s\n평균 가격: %s\n최소 입찰가: %s\n입찰 단위: %s\n\n";
+L["\n\n|c00A79EFFMulti-Auction allows you to start bids on multiple items at once, speeding things up!\nFollow the instructions after creating this session to get started\n\nWith |c00A79EFFSingle-Auction you choose to auction off single items instead or use the queue\n\nSelecting |c00A79EFFMulti-Auction prevents dropped items from being added to the queue\nYou can mix |c00A79EFFMulti-Auction with |c00A79EFFSingle-Auction and the queue but we strongly advise against it\n\n"] = "\n\n|c00A79EFF다중 경매를 사용하면 여러 아이템의 입찰을 한 번에 시작해 빠르게 진행할 수 있습니다!\n이 세션을 만든 후 안내에 따라 시작하세요.\n\n|c00A79EFF단일 경매에서는 아이템을 하나씩 경매하거나 대기열을 사용합니다.\n\n|c00A79EFF다중 경매를 선택하면 획득한 아이템이 대기열에 추가되지 않습니다.\n|c00A79EFF다중 경매와 |c00A79EFF단일 경매, 대기열을 섞어 쓸 수도 있지만 권장하지 않습니다.\n\n";
+L["\n%s paid |c00%s%s for\n%s"] = "\n%s님이 |c00%s%s을(를) 지불함:\n%s";
+L["\nAdd how many points for everyone currently in the raid?\n\n|c00BE3333Use the 'Add missing raiders' button first if you want everyone to get points, even those without a boosted roll entry!"] = "\n현재 공격대에 있는 모든 인원에게 몇 포인트를 추가할까요?\n\n|c00BE3333부스트 주사위 항목이 없는 인원에게도 포인트를 주려면 먼저 '누락된 공격대원 추가' 버튼을 사용하세요!";
+L["\nAre you sure you want to update your existing PlusOne data with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = "\n기존 PlusOne 데이터를 %s님의 데이터로 업데이트할까요?\n\n내 마지막 업데이트: |c00A79EFF%s, 상대방: |c00A79EFF%s.";
+L["\nAre you sure you want to update your existing boosted rolls with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = "\n기존 부스트 주사위 데이터를 %s님의 데이터로 업데이트할까요?\n\n내 마지막 업데이트: |c00A79EFF%s, 상대방: |c00A79EFF%s.";
+L["\nDon't forget to use Gargul instead\nif you wish to export loot later\n\n\n-- Right-click to disable this window --"] = "\n나중에 전리품을 내보내려면\n대신 Gargul을 사용하는 것을 잊지 마세요\n\n\n-- 우클릭하면 이 창이 비활성화됩니다 --";
+L["\nExample:\n|c00967FD2SELF,RL,HEALER"] = "\n예시:\n|c00967FD2SELF,RL,HEALER";
+L["\nGargul Item Hotkeys\n\nRoll out: |c00A79EFF%s|r\nAward: |c00A79EFF%s|r\nDisenchant: |c00A79EFF%s|r\n\n\n-- Right-click to disable this window --\n"] = "\nGargul 아이템 단축키\n\n주사위 시작: |c00A79EFF%s|r\n분배: |c00A79EFF%s|r\n마력 추출: |c00A79EFF%s|r\n\n\n-- 우클릭하면 이 창이 비활성화됩니다 --\n";
+L["\nGargul posts chat messages in English (default)\nYou can select a different language in the dropdown below\n\nYour current chat language is '%s', enabling a different language will cause a /reload!\n"] = "\nGargul은 기본적으로 영어로 채팅 메시지를 보냅니다\n아래 드롭다운에서 다른 언어를 선택할 수 있습니다\n\n현재 채팅 언어는 '%s'입니다. 다른 언어를 켜면 /reload가 실행됩니다!\n";
+L["\nHard-reserve information is not available because the soft-reserves\nprovided were not generated using the 'Gargul Export' button on softres.it"] = "\n소프트 리저브가 softres.it의 'Gargul Export' 버튼으로\n생성된 것이 아니므로 하드 리저브 정보를 사용할 수 없습니다";
+L["\nHelpful commands:\n- |c00FFF569/gdkp to open this window\n- |c00FFF569/gl ma to open the multi-auction window\n- |c00FFF569/gl au to open the single item auctioneer / queue\n- |c00FFF569/gl pm to set up auto-looting\n\n"] = "\n유용한 명령어:\n- |c00FFF569/gdkp 이 창 열기\n- |c00FFF569/gl ma 다중 경매 창 열기\n- |c00FFF569/gl au 단일 아이템 경매 / 대기열 열기\n- |c00FFF569/gl pm 자동 전리품 획득 설정\n\n";
+L["\nHere you can import boosted roll data and aliases from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are optional and may contain aliases for the player.\nHere is an example line:\n\nFoobar,240,Barfoo"] = "\n여기서 CSV 또는 TSV 형식의 표나 Google 스프레드시트에서 붙여넣은 표로 부스트 주사위 데이터와 별칭을 가져올 수 있습니다.\n\n표에는 최소 두 개의 열이 필요합니다: 플레이어 이름, 그리고 포인트. 추가 열은 선택 사항이며 플레이어의 별칭을 넣을 수 있습니다.\n예시:\n\nFoobar,240,Barfoo";
+L["\nHere you can import plus one data from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are ignored.\n\nHere is an example line:\n\nFoobar,240\n"] = "\n여기서 CSV 또는 TSV 형식의 표나 Google 스프레드시트에서 붙여넣은 표로 +1 데이터를 가져올 수 있습니다.\n\n표에는 최소 두 개의 열이 필요합니다: 플레이어 이름, 그리고 포인트. 추가 열은 무시됩니다.\n\n예시:\n\nFoobar,240\n";
+L["\nHere you determine which items to include in your multi-auction session\n\nUse the |c00A79EFFFill from inventory button below to add items that can still be traded to the list\nWhenever you clear and re-open this window, your last fill settings will be used to automatically add items\n\n|c00A79EFF%s items to manually add them to the list\n"] = "\n여기서 다중 경매 세션에 포함할 아이템을 정합니다\n\n아래의 |c00A79EFF인벤토리에서 채우기 버튼으로 아직 거래 가능한 아이템을 목록에 추가하세요\n이 창을 비우고 다시 열면 마지막 채우기 설정으로 아이템이 자동 추가됩니다\n\n|c00A79EFF%s 아이템을 직접 목록에 추가할 수도 있습니다\n";
+L["\nImport GDKP minimum prices and increments.\n\nThe format is as follows: ItemID + minimum or increment are required. (|c00BE3333REQUIRES A HEADER!!):\n\n|c00BE3333ItemID,Minimum,Increment|c00967FD2\n18608,4000,500\n"] = "\nGDKP 최소 가격과 입찰 단위를 가져옵니다.\n\n형식: 아이템 ID와 최소값 또는 입찰 단위가 필요합니다. (|c00BE3333헤더 필수!!):\n\n|c00BE3333ItemID,Minimum,Increment|c00967FD2\n18608,4000,500\n";
+L["\nIn the large edit box below you can provide a roster and: invite everyone, check who's missing, apply groups and assign the tanks.\n\nYou can provide a |c00FFF569Wowhead raid composition link:"] = "\n아래의 큰 입력창에 명단을 입력하면 전원 초대, 누락자 확인, 파티 편성 적용, 탱커 지정을 할 수 있습니다.\n\n|c00FFF569Wowhead 공격대 구성 링크를 입력할 수도 있습니다:";
+L["\nPot: %s\nManagement cut (%s%%): %sg\nPer player cut (1/%s): %sg\n"] = "\n판돈: %s\n운영진 몫 (%s%%): %sg\n1인당 몫 (1/%s): %sg\n";
+L["\nShow a full overview of the ledger,\nideal for screenshotting purposes!"] = "\n장부 전체를 한눈에 보여줍니다.\n스크린샷 찍기에 안성맞춤!";
+L["\nThe items you see here are in the master looter's GDKP queue\nYou can remove them, bid on them, and hide unusable items (enable 'Hide unusable items' in the settings in the top-left)\n\nYou can resize the window, move it around, or minimize it. Try it out!\n\nFor loot masters: removing items here will only remove them from your personal queue, not the actual GDKP queue!\n"] = "\n여기 보이는 아이템은 전리품 담당자의 GDKP 대기열에 있습니다\n제거하거나, 입찰하거나, 사용할 수 없는 아이템을 숨길 수 있습니다 (왼쪽 상단 설정에서 '사용 불가 아이템 숨기기' 활성화)\n\n창 크기를 조절하고, 옮기고, 최소화할 수 있습니다. 한번 해 보세요!\n\n전리품 담당자: 여기서 아이템을 제거해도 내 개인 대기열에서만 사라지며, 실제 GDKP 대기열에는 영향이 없습니다!\n";
+L["\nThis is an export feature ONLY, there is no point editing any of the values: THEY WON'T BE SAVED!\n\n"] = "\n내보내기 전용 기능입니다. 값을 수정해도 저장되지 않습니다!\n\n";
+L["\nThis window shows all the items that have been awarded on any given date (select one or more dates on the left).\n\nItems can contain the following tags:\n\n|c00A79EFFOS: Awarded for offspec\n|c00A79EFFSR: This item was soft-reserved\n|c00A79EFFWL: This item was wishlisted (Thatsmybis)\n|c00A79EFFPL: This item was priolisted (Thatsmybis, DFT, prio3)\n"] = "\n이 창에는 선택한 날짜에 분배된 모든 아이템이 표시됩니다 (왼쪽에서 날짜를 하나 이상 선택하세요).\n\n아이템에는 다음 태그가 붙을 수 있습니다:\n\n|c00A79EFFOS: 부 스펙 분배\n|c00A79EFFSR: 소프트 리저브된 아이템\n|c00A79EFFWL: 위시리스트 아이템 (Thatsmybis)\n|c00A79EFFPL: 우선순위 목록 아이템 (Thatsmybis, DFT, prio3)\n";
+L["\nVisit our Wiki for more info:\n"] = "\n자세한 내용은 위키를 참고하세요:\n";
+L["\nYou can import player cuts from your own calculations like a google sheet. softres GDKP etc.\n\nThe format is as follows (|c00BE3333INCLUDE THE HEADER!!):\n\n|c00BE3333Player,Gold|c00967FD2\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998\n\n\n"] = "\n구글 시트 등 직접 계산한 플레이어별 몫을 가져올 수 있습니다. softres, GDKP 등.\n\n형식: (|c00BE3333헤더 포함 필수!!):\n\n|c00BE3333Player,Gold|c00967FD2\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998\n\n\n";
+L["\nYou need lead or master loot to adjust gold.\nYou can't adjust gold on locked/deleted sessions"] = "\n골드를 조정하려면 공격대장 또는 전리품 담당자 권한이 필요합니다.\n잠기거나 삭제된 세션에서는 골드를 조정할 수 없습니다";
+L["\nYou need lead or master loot to delete entries.\nYou can't delete entries on locked/deleted sessions"] = "\n항목을 삭제하려면 공격대장 또는 전리품 담당자 권한이 필요합니다.\n잠기거나 삭제된 세션에서는 항목을 삭제할 수 없습니다";
+L["\nYou need lead or master loot to edit entries.\nYou can't edit deleted entries or entries on locked/deleted sessions"] = "\n항목을 수정하려면 공격대장 또는 전리품 담당자 권한이 필요합니다.\n삭제된 항목이나 잠기거나 삭제된 세션의 항목은 수정할 수 없습니다";
+L["\nYou need lead or master loot to restore entries.\nYou can't restore entries of locked/deleted sessions"] = "\n항목을 복원하려면 공격대장 또는 전리품 담당자 권한이 필요합니다.\n잠기거나 삭제된 세션의 항목은 복원할 수 없습니다";
+L["\n|c00%s%s %s pot by %s\nNote: %s"] = "\n|c00%s%s %s 판돈 - %s\n메모: %s";
+L["\n|c00%s%s added to pot by %s\nNote: %s"] = "\n|c00%s%s이(가) %s님에 의해 판돈에 추가됨\n메모: %s";
+L["\n|c0092FF00v%s: the player is up-to-date\n|c00F7922Ev%s: the player needs to update his add-ons\n|c00BE3333%s: the player doesn't have Gargul or is on an unsupported version\n|c00808080%s: the player is offline or is ignoring us!\n|c0000FFFF%s: the player is on our ignore list!\n\n"] = "\n|c0092FF00v%s: 최신 버전입니다\n|c00F7922Ev%s: 애드온 업데이트가 필요합니다\n|c00BE3333%s: Gargul이 없거나 지원되지 않는 버전입니다\n|c00808080%s: 오프라인이거나 나를 차단했습니다!\n|c0000FFFF%s: 내 차단 목록에 있는 플레이어입니다!\n\n";
+L["\n|c00967FD2GDKP Session\nSpent by player: %s\nGiven: %s\nReceived: %s\nPlayer cut: %s\n\n%s\n"] = "\n|c00967FD2GDKP 세션\n플레이어 지출: %s\n지급함: %s\n받음: %s\n플레이어 몫: %s\n\n%s\n";
+L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to the auction queue.\nWant to directly sell an item without bidding? Use |c00A79EFF%s\n\nYou can open the %s window directly by typing |c00A79EFF/gl auction\n\nGargul tracks |c00FF0000ALL gold traded. Don't want a trade to be a part of this GDKP session? Check the \"Exclude from GDKP\" checkbox when trading!\n\n|c00FFF569Did you know?\nAwarded items will automatically be added to the trade window\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = "\n|c00A79EFF%s 가방, 전리품 창, 채팅 링크의 아이템을 경매 대기열에 추가하세요.\n입찰 없이 바로 판매하려면 |c00A79EFF%s\n\n|c00A79EFF/gl auction을 입력하면 %s 창을 바로 열 수 있습니다\n\nGargul은 |c00FF0000거래된 모든 골드를 추적합니다. 이 거래를 GDKP 세션에서 제외하려면 거래 시 \"GDKP에서 제외\" 체크박스를 선택하세요!\n\n|c00FFF569알고 계셨나요?\n분배된 아이템은 자동으로 거래창에 추가됩니다\nGargul은 자동 전리품 획득도 처리할 수 있습니다. |c00A79EFF/gl pm으로 확인해 보세요\n";
+L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to this auction queue.\nItems in the queue will automatically be auctioned off once your current auction is done. Click the '%s' button to prevent this.\n\nWant Gargul to automatically award or disenchant auctions for you? Open the settings wheel on the left side!\n\n|c00FFF569Did you know?\nYou can move items around with drag and drop\nItems will be remembered, even when you |c00A79EFF/reload\nQueued items are automatically shown to raiders who have Gargul so they can prebid\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = "\n|c00A79EFF%s 가방, 전리품 창, 채팅 링크의 아이템을 이 경매 대기열에 추가하세요.\n현재 경매가 끝나면 대기열의 아이템이 자동으로 경매됩니다. 이를 막으려면 '%s' 버튼을 클릭하세요.\n\nGargul이 경매 아이템을 자동으로 분배하거나 마력 추출하게 하려면 왼쪽의 설정 톱니바퀴를 여세요!\n\n|c00FFF569알고 계셨나요?\n드래그 앤 드롭으로 아이템을 옮길 수 있습니다\n|c00A79EFF/reload 후에도 아이템이 유지됩니다\n대기열의 아이템은 Gargul을 쓰는 공격대원에게 자동으로 표시되어 사전 입찰할 수 있습니다\nGargul은 자동 전리품 획득도 처리할 수 있습니다. |c00A79EFF/gl pm으로 확인해 보세요\n";
+L["\n|c00BE3333!! WARNING !!|r\n\nYou're on a connected realm and are importing player names without\na realm suffix, '%s' for example. This can cause you to send\ncuts and cut mails to the wrong player.\n\nWhen on a connected realm always try to include the realm name of players!\n\nContinue importing?\n"] = "\n|c00BE3333!! 경고 !!|r\n\n연결된 서버에서 서버 이름 없이 플레이어 이름\n(예: '%s')을 가져오고 있습니다. 이 경우 몫과 몫 우편이 엉뚱한 플레이어에게\n전송될 수 있습니다.\n\n연결된 서버에서는 항상 플레이어의 서버 이름을 포함하세요!\n\n계속 가져올까요?\n";
+L["\n|c00FFF569Welcome to Gargul!|r\n\nNew? Click |c00A79EFFStart here|r below for a quick tour of GDKP, Softres, auto looting and more.\n\nEverything can be tested without being in a raid!"] = "\n|c00FFF569Gargul에 오신 것을 환영합니다!|r\n\n처음이신가요? 아래의 |c00A79EFF여기서 시작|r을 눌러 GDKP, 소프트 리저브, 자동 전리품 획득 등을 빠르게 둘러보세요.\n\n공격대에 없어도 모든 기능을 테스트할 수 있습니다!";
+L["\n|c00be3333Deleted by %s\nReason: %s"] = "\n|c00be3333%s님이 삭제함\n사유: %s";
+L["  You can find the GDKP hotkeys here"] = "  GDKP 단축키는 여기에서 확인할 수 있습니다";
 L["!bonus|!rb|!br"] = "!보너스|!rb|!br";
-L["Broadcast"] = "방송";
-L["Broadcasting..."] = "방송...";
-L["You are currently in combat, delaying broadcast"] = "현재 전투 중이므로 방송이 지연되고 있습니다.";
-L["Broadcast finished!"] = "방송완료!";
-L["Include awarded items"] = "수여된 항목 포함";
-L["Include disenchanted items"] = "마력 추출된 아이템 포함";
-L["Include hidden items"] = "숨겨진 항목 포함";
-L["Include time left"] = "남은 시간 포함";
-L["Broadcast still in progress"] = "방송은 아직 진행 중";
-L["There is nothing to broadcast"] = "방송할 일이 없네";
-L["Number of items"] = "항목 수";
-L["Broadcast ${percentage}%"] = "방송 ${percentage}%";
-L["Target player (whisper only)"] = "대상 플레이어(속삭임만)";
-L["Whisper requires a target player"] = "속삭임에는 대상 플레이어가 필요합니다";
-L["Max trade time left (in minutes)"] = "남은 최대 거래 시간(분)";
-L["by"] = "~에 의해"; -- As in 'bid BY'
-L["Cancel"] = "취소";
-L["Get support or share ideas on our Discord"] = "Discord에서 지원을 받거나 아이디어를 공유하세요";
-L["Enable changelog"] = "변경 로그 활성화";
-L["Gargul makes handing out loot super easy, click the button below to get started!"] = "Gargul을 사용하면 전리품을 매우 쉽게 나눠줄 수 있습니다. 시작하려면 아래 버튼을 클릭하세요!";
-L["Open Gargul"] = "오픈 가르굴";
-L["Adjust Scale"] = "규모 조정";
-L["Channel"] = "채널";
-L["Officer"] = "장교";
-L["Raid Warning"] = "습격 경고";
-L["Whisper"] = "속삭임";
-L["CPR"] = "심폐소생술";
-L["Clear"] = "분명한"; -- As in clearing a window or data
-L["Close"] = "닫다";
-L["Close on award"] = "수상 마감";
-L["Close on start"] = "시작 시 닫기";
-L["Communication"] = "의사소통";
-L["Sent %s of %s bytes"] = "%s/%s바이트를 보냈습니다.";
-L["c"] = "c";
-L["Cut"] = "자르다";
-L["Cuts"] = "컷";
-L["Can't send mail when the mailbox is closed"] = "사서함이 닫혀 있으면 메일을 보낼 수 없습니다";
-L["Multiple mail errors detected, aborting cut distribution"] = "다수의 메일 오류가 감지되어 컷 배포가 중단되었습니다.";
-L["You don't owe %s any gold"] = "%s의 금이 없습니다.";
-L["Failed to send cut to %s"] = "%s에 컷을 보내지 못했습니다.";
-L["Mail SENT according to game, but your remaining GOLD DOESN'T MATCH, did something go wrong?"] = "게임에 따라 메일이 전송되었지만 남은 GOLD가 일치하지 않습니다. 문제가 발생했나요?";
-L["Mail History for |c00967FD2%s"] = "|c00967FD2%s에 대한 메일 기록";
-L["You don't have enough gold to pay %s"] = "%s에 지불할 골드가 부족합니다.";
-L["Wait a bit, we're still processing the previous mail"] = "잠시만 기다려주세요. 아직 이전 메일을 처리하는 중입니다.";
-L["Gargul GDKP: %sg"] = "가르굴 GDKP: %sg";
-L["Sent %sg to %s"] = "%sg을(를) %s로 보냈습니다.";
+L["!plusone|!po|!+1"] = "!plusone|!po|!+1";
+L["!sr|!softres|!softreserve"] = "!sr|!softres|!softreserve";
+L["%"] = "%";
+L["%H:%M"] = "%H:%M";
 L["%Y-%m-%d"] = "%Y-%m-%d";
 L["%Y-%m-%d %H:%M"] = "%Y-%m-%d %H:%M";
+L["%d of %d players protected"] = "%d명 중 %d명 보호됨";
+L["%d players:"] = "%d명:";
 L["%d-%m %H:%M"] = "%d-%m %H:%M";
-L["Delete"] = "삭제";
-L["Details"] = "세부";
-L["DFT"] = "DFT";
-L["Disable"] = "장애를 입히다";
-L["https://discord.gg/D3mDhYPVzf"] = "https://discord.gg/D3mDhYPVzf";
-L["Disenchant"] = "마력 추출";
-L["Edit"] = "편집하다";
-L["Softres raid"] = "Softres 공격대";
-L["This item was awarded during the following Softres raid"] = "이 아이템은 다음 Softres 공격대에서 분배되었습니다";
-L["Enable"] = "할 수 있게 하다";
-L["Export"] = "내보내다";
-L["Export session"] = "세션 내보내기";
-L["Are you sure you want to remove your complete reward history table? This deletes ALL loot data and cannot be undone!"] = "전체 보상 내역 테이블을 삭제하시겠습니까? 이렇게 하면 모든 전리품 데이터가 삭제되며 취소할 수 없습니다!";
-L["Are you sure you want to remove all data for %s? This cannot be undone!"] = "%s에 대한 모든 데이터를 제거하시겠습니까? 이 취소 할 수 없습니다!";
-L["\nThis is an export feature ONLY, there is no point editing any of the values: THEY WON'T BE SAVED!\n\n"] = [[
-이것은 내보내기 기능일 뿐이므로 값을 편집할 필요가 없습니다. 값은 저장되지 않습니다!
-
-]];
-L["Fill"] = "채우다";
-L["Final Call"] = "최종 호출";
-L["Finish"] = "마치다";
-L["Format"] = "체재";
-L["Gargul"] = "가르굴";
-L["GDKP"] = "GDKP";
-L["GDKP raids are not allowed in this version of World of Warcraft"] = "이 버전의 월드 오브 워크래프트에서는 GDKP 공격대가 허용되지 않습니다.";
-L["GDKP Active!"] = "GDKP 액티브!";
-L["Add dropped loot to queue"] = "대기열에 떨어진 전리품 추가";
-L["Gold (- for removing gold)"] = "금(-금 제거용)";
-L["Who pays for this?"] = "누가 비용을 지불합니까?";
-L["Gold needs to be lower/higher than 0"] = "금은 0보다 낮거나 높아야 합니다.";
-L["Paid for by"] = "지불자:";
-L["Adjust gold in %s"] = "%s에서 금 조정";
-L["You can't give AND receive gold from the same player at the same time"] = "같은 플레이어에게 동시에 골드를 주고 받을 수는 없습니다.";
-L["All cuts were mailed!"] = "모든컷은 메일로 보냈습니다!";
-L["Disable for disenchanted"] = "환멸을 느낀 경우 비활성화";
-L["Disable in combat"] = "전투 중 비활성화";
-L["Auctions"] = "경매";
-L["Created by"] = "작성자:";
-L["\n|c00be3333Deleted by %s\nReason: %s"] = [[
-|c00be3333%s에 의해 삭제됨
-원인]];
-L["\n|c00%s%s added to pot by %s\nNote: %s"] = [[
-|c00%s%sg을(를) %s님이 냄비에 추가했습니다
-노트]];
-L["Won by"] = "승리자";
-L["Set paid amount (read left)"] = "지불 금액 설정(왼쪽 읽기)";
-L["\n\nGargul automatically keeps track of gold traded. As long as players pay\nfor what they bought then you shouldn't ever need this field\n\n'Paid amount' refers to the amount of gold the buyer already traded you.\nThis does not change the actual price of the item!\n\nWarning: only set a value here if the player promises to pay\noutside of the raid or trades the gold from an alt / mail etc!\n\n\n"] = [[
-
-Gargul은 거래된 금을 자동으로 추적합니다. 플레이어가 돈을 지불하는 한
-그들이 구매한 제품에 대해서는 이 필드가 필요하지 않습니다.
-
-'결제 금액'은 구매자가 이미 거래한 골드 금액을 의미합니다.
-이는 품목의 실제 가격을 변경하지 않습니다!
-
-경고: 플레이어가 지불하겠다고 약속한 경우에만 여기에 값을 설정하세요.
-레이드 외에서나 알트/메일 등에서 골드를 거래할 수 있어요!
-
-
-]];
-L["GDKP Price:"] = "GDKP 가격:";
-L["Award %s to %s for %s?"] = "%s에 대해 %s에게 %s을(를) 부여하시겠습니까?";
-L["Auto Bid"] = "자동 입찰";
-L["What's your maximum bid? (Minimum %s|c00FFF569g)"] = "최대 입찰가는 얼마입니까? (최소 %s|c00FFF569g)";
-L["Bid denied!"] = "입찰이 거부되었습니다!";
-L["Min bid: %sg   Increment: %sg"] = "최소 입찰가: %sg 증분: %sg";
+L["%s (%sx)"] = "%s (%s회)";
+L["%s Prio List"] = "%s 우선순위 목록";
+L["%s Raiders | %s With cut | Total payout: %s"] = "공격대원 %s명 | 몫 있음 %s명 | 총 지급액: %s";
+L["%s Roll: %s-%s"] = "%s 주사위: %s-%s";
+L["%s already has the maximum number of: %s"] = "%s은(는) 이미 최대 수량에 도달했습니다: %s";
+L["%s boosted roll points will be refunded!"] = "%s의 부스트 주사위 포인트가 환불됩니다!";
+L["%s bought %s for %s"] = "%s님이 %s을(를) %s에 구매함";
+L["%s is already running Gargul Master Loot, they have to stop it first"] = "%s님이 이미 Gargul 전리품 담당자 기능을 실행 중입니다. 먼저 중지해야 합니다";
+L["%s is listed twice on the roster!"] = "%s님이 명단에 두 번 등록되어 있습니다!";
+L["%s is no longer eligible for: %s"] = "%s님은 더 이상 다음 아이템의 대상이 아닙니다: %s";
+L["%s is out of range (%s)"] = "%s님이 범위를 벗어났습니다 (%s)";
+L["%s is reachable again"] = "%s님과 다시 연결되었습니다";
+L["%s is trying to start a %s action, but their Gargul is too outdated. Ask them to update!"] = "%s님이 %s 작업을 시작하려 하지만 Gargul 버전이 너무 낮습니다. 업데이트를 요청하세요!";
+L["%s left the group, Gargul Master Loot no longer applies to them"] = "%s님이 파티를 떠나 Gargul 전리품 담당자가 더 이상 적용되지 않습니다";
+L["%s owes you %s"] = "%s님이 나에게 %s을(를) 줘야 합니다";
+L["%s points: %d"] = "%s 포인트: %d";
+L["%s to award loot!"] = "%s: 전리품 분배!";
+L["%s to roll out loot!"] = "%s: 전리품 주사위 시작!";
+L["%s tried to start Gargul Master Loot, but you're already running it"] = "%s님이 Gargul 전리품 담당자를 시작하려 했지만 이미 내가 실행 중입니다";
+L["%s votes"] = "%s표";
+L["%s wants to clear all your PlusOne data. Clear all data?"] = "%s님이 내 PlusOne 데이터를 모두 삭제하려 합니다. 모두 삭제할까요?";
+L["%s wants to start Gargul Master Loot, but your Gargul covers different items. Make sure you both run the latest Gargul"] = "%s님이 Gargul 전리품 담당자를 시작하려 하지만 내 Gargul과 대상 아이템이 다릅니다. 둘 다 최신 Gargul을 사용하세요";
+L["%s will be traded to %s. Click to add gold manually instead"] = "%s은(는) %s에게 거래됩니다. 클릭하여 골드를 직접 추가하세요";
+L["%s's auto-pass works again"] = "%s님의 자동 패스가 다시 작동합니다";
+L["%s's bags are full (%s)"] = "%s님의 가방이 가득 찼습니다 (%s)";
+L["'%s' could be either '%s' or '%s'"] = "'%s'은(는) '%s' 또는 '%s'일 수 있습니다";
+L["(BR: %s)"] = "(BR: %s)";
+L["(Given: no)"] = "(지급 안 함)";
+L["(Given: yes)"] = "(지급함)";
+L["(OS)"] = "(OS)";
+L["(active)"] = "(활성)";
+L["(copy)"] = "(복사)";
+L["(default) Increased: A player with 140 points rolls 41-140"] = "(기본) 증가형: 140포인트인 플레이어는 41-140 주사위";
+L["(deleted)"] = "(삭제됨)";
+L["(item given: no)"] = "(아이템 지급: 아니오)";
+L["(item given: yes)"] = "(아이템 지급: 예)";
 L["(max %sg)"] = "(최대 %sg)";
-L["New bid"] = "새로운 입찰";
-L["Stop Auto Bid"] = "자동 입찰 중지";
-L["Top bid: %s by %s"] = "최고 입찰가: %s by %s";
-L["Top bid: %s by you"] = "최고 입찰가: 귀하가 %s";
-L["Create a new GDKP session"] = "새 GDKP 세션 만들기";
-L["Management Cut %"] = "관리 삭감 %";
-L["Management Cut needs to be empty or between 0 and 99 (no % sign!)"] = "Management Cut은 비어 있거나 0에서 99 사이여야 합니다(% 기호 없음!).";
-L["Choose a session type!"] = "세션 유형을 선택하세요!";
-L["Switch to this session"] = "이 세션으로 전환";
-L["\n\n|c00A79EFFMulti-Auction allows you to start bids on multiple items at once, speeding things up!\nFollow the instructions after creating this session to get started\n\nWith |c00A79EFFSingle-Auction you choose to auction off single items instead or use the queue\n\nSelecting |c00A79EFFMulti-Auction prevents dropped items from being added to the queue\nYou can mix |c00A79EFFMulti-Auction with |c00A79EFFSingle-Auction and the queue but we strongly advise against it\n\n"] = [[
-
-|c00A79EFF다중 경매를 사용하면 한 번에 여러 항목에 대한 입찰을 시작하여 작업 속도를 높일 수 있습니다!
-시작하려면 이 세션을 만든 후 지침을 따르세요.
-
-|c00A79EFFSSingle-Auction을 사용하면 대신 단일 품목을 경매하거나 대기열을 사용할 수 있습니다.
-
-|c00A79EFF다중 경매를 선택하면 삭제된 항목이 대기열에 추가되지 않습니다.
-|c00A79EFFMulti-Auction과 |c00A79EFFSSingle-Auction 및 대기열을 혼합할 수 있지만 사용하지 않는 것이 좋습니다.
-
-]];
-L["Auction type (|c00A79EFFi for more info)"] = "경매 유형(자세한 내용은 |c00A79EFFi 참조)";
-L["Multi-Auction"] = "다중 경매";
-L["Single-Auction"] = "단일 경매";
-L["Session created. We advise you to /reload regularly so that it's stored properly in case your game crashes!"] = "세션이 생성되었습니다. 게임이 충돌할 경우를 대비하여 올바르게 저장되도록 /reload를 권장합니다!";
-L["Add Raider"] = "레이더 추가";
-L["adjust [g]"] = "조정 [g]";
-L["adjust [%]"] = "조정하다 [%]";
-L["Announce the base cut in group chat"] = "그룹채팅에서 베이스컷 알리기";
-L["Are you sure you want to reset all players and calculations? Note: all players no longer in the raid will be removed from the list!"] = "모든 플레이어와 계산을 재설정하시겠습니까? 참고: 더 이상 공격대에 참여하지 않는 모든 플레이어는 목록에서 제거됩니다!";
-L["Delete Raider"] = "레이더 삭제";
-L["Edit Raider"] = "레이더 편집";
-L["Lock and Pay"] = "잠금 및 지불";
-L["Manage gold trades"] = "금 거래 관리";
-L["\n\nWith mutators you can give more or less gold to players\nExample: giving 2% extra to tanks is what mutators are for!\n\nNote: Editing or deleting mutators here only changes them for this session\n\n"] = [[
-
-Mutator를 사용하면 플레이어에게 금을 더 많거나 적게 줄 수 있습니다.
-예: 탱크에 2%의 추가 혜택을 주는 것은 돌연변이의 목적입니다!
-
-참고: 여기서 mutator를 편집하거나 삭제하면 이 세션에서만 변경됩니다.
-
-]];
-L["Not in the raid"] = "레이드에서는 안됨";
-L["\n\nThe total payout can differ slightly from the pot due to rounding differences!\nPlayers currently in the raid can not be edited or removed!\n\nColor explanation:\n|c00F7922E(2000g) Means you owe this person 2000g\n|c00BE3333(3000g) Means this person owes you 3000g\n|c0092FF00(0) Means that you're square\n\nAdjuster explanation:\nWith adjust [g] you can add/deduct gold to a player (use -50 to deduct 50 gold from a player's cut)\nWith adjust [%] you can add/deduct a percentage to a player (use -50 to give players a half cut)\n"] = [[
-
-The total payout can differ slightly from the pot due to rounding differences!
-Players currently in the raid can not be edited or removed!
-
-Color explanation:
-|c00F7922E(2000g) Means you owe this person 2000g
-|c00BE3333(3000g) Means this person owes you 3000g
-|c0092FF00(0) Means that you're square
-
-Adjuster explanation:
-With adjust [g] you can add/deduct gold to a player (use -50 to deduct 50 gold from a player's cut)
-With adjust [%] you can add/deduct a percentage to a player (use -50 to give players a half cut)
-]];
-L["%s Raiders | %s With cut | Total payout: %s"] = "%s 레이더 | %s 컷 있음 | 총 지불금: %sg";
-L["Nothing to import, double check your CSV"] = "가져올 항목이 없습니다. CSV를 다시 확인하세요.";
-L["Missing gold for player %s"] = "플레이어 %s의 골드가 누락되었습니다.";
-L["Missing header, note: it's case-sensitive!"] = "헤더가 누락되었습니다. 참고: 대소문자를 구분합니다!";
-L["Missing player name"] = "플레이어 이름이 누락되었습니다.";
-L["Delete bid. Auction must be stopped first!"] = "입찰을 삭제하세요. 경매를 먼저 중단해야 합니다!";
-L["Add a raider to this session"] = "이 세션에 침입자를 추가하세요";
-L["Custom (create your own format)"] = "사용자 정의(자신만의 형식 만들기)";
-L["Detailed (JSON)"] = "상세(JSON)";
-L["Share (can be imported by other players)"] = "공유(다른 플레이어가 가져올 수 있음)";
-L["Your custom format"] = "사용자 정의 형식";
-L["Your custom header"] = "맞춤 헤더";
-L["Custom (create your own format)"] = "사용자 정의(자신만의 형식 만들기)";
-L["@PLAYER,@CUT"] = "@PLAYER,@CUT";
-L["Player,Cut"] = "플레이어, 컷";
-L["date/time at which the session was locked"] = "세션이 잠긴 날짜/시간";
-L["total gold given to the player"] = "플레이어에게 주어진 총 골드";
-L["gold mailed to the player"] = "플레이어에게 골드 우편 발송";
-L["total gold received from the player"] = "플레이어로부터 받은 총 골드";
-L["date/time at which the first item was awarded"] = "첫 번째 항목이 수여된 날짜/시간";
-L["gold traded to the player"] = "플레이어에게 금이 거래되었습니다.";
+L["+"] = "+";
+L["+1"] = "+1";
+L["-"] = "-";
+L["-10"] = "-10";
+L["... and %d earlier warnings"] = "... 이전 경고 %d건 더";
+L["... and %d more"] = "... 외 %d건";
+L["/roll for MS or /roll 99 for OS"] = "주 스펙은 /roll, 부 스펙은 /roll 99";
+L["0"] = "0";
+L["0 - Poor"] = "0 - 쓰레기";
+L["0 - Poor (everything)"] = "0 - 쓰레기 (전부)";
+L["1 - Common"] = "1 - 일반";
+L["1. Auto invite/sort groups from raid signup! Click below or use |c00A79EFF/gl gr"] = "1. 공격대 신청에서 파티 자동 초대/정렬! 아래를 클릭하거나 |c00A79EFF/gl gr 사용";
+L["2 - Uncommon"] = "2 - 고급";
+L["2. Reward players for being regulars or going the extra mile! Click below or use |c00A79EFF/gl br"] = "2. 단골이나 열정적인 플레이어에게 보상을 주세요! 아래를 클릭하거나 |c00A79EFF/gl br 사용";
+L["2nd bid: %s by %s"] = "2순위 입찰: %s (%s)";
+L["3 - Rare"] = "3 - 희귀";
+L["3. Gargul includes a plus one tracking system! Click below or use |c00A79EFF/gl po"] = "3. Gargul에는 +1 추적 시스템이 있습니다! 아래를 클릭하거나 |c00A79EFF/gl po 사용";
+L["4 - Epic"] = "4 - 영웅";
+L["4. Automatically roll need, greed or pass based on saved rules! Click below or use |c00A79EFF/gl ar"] = "4. 저장된 규칙에 따라 자동으로 입찰, 차후 선택, 주사위 포기! 아래를 클릭하거나 |c00A79EFF/gl ar 사용";
+L["5 - Legendary"] = "5 - 전설";
+L["<"] = "<";
+L[">"] = ">";
 L["@ITEM,@WINNER,@GOLD,@WOWHEAD"] = "@ITEM,@WINNER,@GOLD,@WOWHEAD";
-L["Item,Player,Gold,Wowheadlink"] = "아이템,플레이어,골드,와우헤드링크";
-L["Date/time at which the first item was awarded"] = "첫 번째 항목이 수여된 날짜/시간";
-L["The title of the GDKP session"] = "GDKP 세션 제목";
-L["Include disenchanted items"] = "마력 추출된 아이템 포함";
-L["Pot changed"] = "냄비가 바뀌었다";
-L["Gold Trades"] = "금 거래";
-L["Are you sure? You won't be able to see, or bid on, upcoming items!"] = "확실합니까? 앞으로 나올 항목을 보거나 입찰할 수 없습니다!";
-L["\n|c00BE3333!! WARNING !!|r\n\nYou're on a connected realm and are importing player names without\na realm suffix, '%s' for example. This can cause you to send\ncuts and cut mails to the wrong player.\n\nWhen on a connected realm always try to include the realm name of players!\n\nContinue importing?\n"] = [[
-|c00BE3333!! 경고 !!|r
-
-연결된 영역에 있고 플레이어 이름을 가져오는 중입니다.
-예를 들어 영역 접미사 '%s'입니다. 이로 인해 전송이 발생할 수 있습니다.
-잘못된 플레이어에게 메일을 자르고 잘라냅니다.
-
-연결된 영역에 있을 때는 항상 플레이어의 영역 이름을 포함하도록 노력하세요!
-
-계속 가져오시겠습니까?
-]];
-L["This will override any changes you've made to the cut window, are you sure?"] = "이렇게 하면 잘라내기 창에 대한 모든 변경 사항이 무시됩니다. 계속하시겠습니까?";
-L["\nYou can import player cuts from your own calculations like a google sheet. softres GDKP etc.\n\nThe format is as follows (|c00BE3333INCLUDE THE HEADER!!):\n\n|c00BE3333Player,Gold|c00967FD2\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998\n\n\n"] = [[
-Google 시트처럼 자신의 계산에서 선수 컷을 가져올 수 있습니다. 소프트레스 GDKP 등
-
-형식은 다음과 같습니다(|c00BE3333INCLUDE THE HEADER!!):
-
-|c00BE3333플레이어,골드|c00967FD2
-플레이어1,4000
-플레이어2,4125
-플레이어3,3998
-
-
-]];
-L["\nImport GDKP minimum prices and increments.\n\nThe format is as follows: ItemID + minimum or increment are required. (|c00BE3333REQUIRES A HEADER!!):\n\n|c00BE3333ItemID,Minimum,Increment|c00967FD2\n18608,4000,500\n"] = [[
-GDKP 최소 가격 및 증분을 가져옵니다.
-
-형식은 다음과 같습니다. 항목 ID + 최소 또는 증분이 필요합니다. (|c00BE3333헤더가 필요합니다!!):
-
-|c00BE3333항목ID,최소,증분|c00967FD2
-18608,4000,500
-]];
-L["Delete existing price settings? Click yes to delete all price data, no to simply override existing ones with the data you provided here"] = "기존 가격 설정을 삭제하시겠습니까? 모든 가격 데이터를 삭제하려면 예를 클릭하고, 여기에 제공한 데이터로 기존 가격 데이터를 재정의하려면 아니요를 클릭하세요.";
-L["Import GDKP Session"] = "GDKP 세션 가져오기";
-L["Here you can import (and continue) a GDKP session. In order to get a GDKP session from someone they need to export it in |c00FFF569/gdkp where they select the 'Share (can be imported by other players)' format"] = "여기에서 GDKP 세션을 가져오고 계속할 수 있습니다. 누군가로부터 GDKP 세션을 얻으려면 |c00FFF569/gdkp에서 '공유(다른 플레이어가 가져올 수 있음)' 형식을 선택하여 내보내야 합니다.";
-L["You're about to import a GDKP session created by %s, are you sure?"] = "%s이(가) 생성한 GDKP 세션을 가져오려고 합니다. 계속하시겠습니까?";
-L["This GDKP session created by %s appears to exist already, do you wish to override it?"] = "%s이(가) 만든 GDKP 세션이 이미 존재하는 것 같습니다. 무시하시겠습니까?";
-L["Invalid data provided for GDKP extension!"] = "GDKP 확장에 잘못된 데이터가 제공되었습니다!";
-L["Invalid data provided for GDKP reschedule!"] = "GDKP 일정 변경에 잘못된 데이터가 제공되었습니다!";
-L["Invalid data provided for GDKP shortening!"] = "GDKP 단축에 잘못된 데이터가 제공되었습니다!";
-L["Invalid data provided for GDKP auction start!"] = "GDKP 경매 시작에 잘못된 데이터가 제공되었습니다!";
-L["Invalid number provided for 'paid'"] = "'유료'에 잘못된 번호가 제공되었습니다.";
-L["Invalid time provided in Auction:reschedule"] = "경매에 잘못된 시간이 제공되었습니다:일정 변경";
-L["\n\n|c00967FD2GDKP Data (sold %sx)\nLast sold for: %s\nAverage price: %s\nMinimum bid: %s\nIncrement: %s\n\n"] = [[
-
-|c00967FD2GDKP 데이터(%sx 판매됨)
-마지막 판매 기간: %s
-평균 가격: %s
-최소 입찰가: %s
-증분: %s
-
-]];
-L["Balance:   |c0092FF000 ? You're square!  |  |c00BE333330 ? you owe %s 30g  |  |c00F7922E50 ? %s owes you 50g"] = "잔액: |c0092FF000 ? 당신은 정사각형입니다! | |c00BE333330 ? 당신은 %s 30g을 빚지고 있습니다 | |c00F7922E50 ? %s님이 당신에게 50g을 빚지고 있습니다";
-L["Gold mailed to you by %s"] = "%s님이 금을 우편으로 보냈습니다.";
-L["Gold paid to %s"] = "%s에게 골드 지급";
-L["Gold received from %s"] = "%s로부터 금을 받았습니다.";
-L["Gold %s by"] = "골드 %s 님"; -- %s = removed or added
-L["Total pot: %sg | Management cut: %sg (%s%%) | To distribute: %sg"] = "총 팟: %sg | 관리 절단: %sg(%s%%) | 배포: %sg";
-L["|c00967FD2%s | By %s%s | On |c00967FD2%s"] = "|c00967FD2%s | 작성자: %s%s | |c00967FD2%s에서";
-L["The GDKP Session is not available or locked"] = "GDKP 세션을 사용할 수 없거나 잠겨 있습니다.";
-L["Mail All"] = "모두 메일 보내기";
-L["No bids on Legendary+ item detected, continue manually!"] = "Legendary+ 항목에 대한 입찰이 감지되지 않았습니다. 수동으로 계속하세요!";
-L["Missing content in Auction:start"] = "경매에 콘텐츠가 없습니다:시작";
-L["\n\nWith multi auctions (or batch auctions) you can auction off as many items as you want at once!\nThis speeds up your raid nights immensely and makes for a seamless experience for your raiders\n\nAll tradable items still in your inventory can automatically be auctioned with 'Fill from inventory'\nGive it a shot!\n\n|c00808080There is but one con: in order for people to partake in a batch auction raiders will need Gargul!\n\n"] = [[
-
-다중 경매(또는 일괄 경매)를 사용하면 원하는 만큼 많은 품목을 한 번에 경매할 수 있습니다!
-이를 통해 습격의 밤 속도가 엄청나게 빨라지고 침입자에게 원활한 경험이 제공됩니다.
-
-아직 인벤토리에 있는 모든 거래 가능한 아이템은 '인벤토리에서 채우기'를 통해 자동으로 경매될 수 있습니다.
-한번 시도해 보세요!
-
-|c00808080단 하나의 단점이 있습니다. 사람들이 일괄 경매에 참여하려면 침입자에게 Gargul이 필요하다는 것입니다!
-
-]];
-L["You need to have an active (unlocked) GDKP session!"] = "활성(잠금 해제된) GDKP 세션이 있어야 합니다!";
-L["With this window open, %s items to add them to the list or click 'Fill from inventory' below"] = "이 창이 열린 상태에서 %s개의 항목을 목록에 추가하거나 아래 '인벤토리에서 채우기'를 클릭하세요."; -- %s holds the add item hotkey (default ALT_CLICK)
-L["Anti snipe in seconds"] = "단 몇 초 만에 저격 방지";
-L["The anti snipe value needs to be 0 (empty) or >=5"] = "저격 방지 값은 0(비어 있음) 또는 >=5여야 합니다.";
-L["Go back to the item selector"] = "항목 선택기로 돌아가기";
-L["Remove all items from the list"] = "목록에서 모든 항목 제거";
-L["Fill from inventory"] = "재고에서 채우기";
-L["Add tradeable items from your inventory to the list"] = "인벤토리의 거래 가능 아이템을 목록에 추가하세요.";
-L["\nHere you determine which items to include in your multi-auction session\n\nUse the |c00A79EFFFill from inventory button below to add items that can still be traded to the list\nWhenever you clear and re-open this window, your last fill settings will be used to automatically add items\n\n|c00A79EFF%s items to manually add them to the list\n"] = [[
-여기에서 다중 경매 세션에 포함할 품목을 결정합니다.
-
-목록에 아직 거래할 수 있는 아이템을 추가하려면 아래의 |c00A79EFFF인벤토리 채우기 버튼을 사용하세요.
-이 창을 지우고 다시 열 때마다 마지막 채우기 설정이 자동으로 항목을 추가하는 데 사용됩니다.
-
-|c00A79EFF%s 항목을 목록에 수동으로 추가하려면
-]];
-L["Next step: check raider's add-on version for compatibility"] = "다음 단계: Raider의 추가 기능 버전의 호환성을 확인하세요.";
-L["Not everyone is using Gargul, are you sure you want to start the auction?"] = "모든 사람이 Gargul을 사용하고 있는 것은 아닙니다. 경매를 시작하시겠습니까?";
-L["Select at least one item for your auction"] = "경매 항목을 하나 이상 선택하세요.";
-L["Your Gargul is outdated, we recommend updating before starting a session to prevent issues!"] = "Gargul이 오래되었습니다. 문제를 방지하려면 세션을 시작하기 전에 업데이트하는 것이 좋습니다!";
-L["Not everyone is up-to-date. If you're experiencing issues, tell your raiders to update!"] = "모든 사람이 최신 상태를 유지하는 것은 아닙니다. 문제가 발생하면 침입자에게 업데이트를 요청하세요!";
-L["There is an active multi-auction, items you add here will be added to the existing session. Be mindful of duplicate items!"] = "활성 다중 경매가 있습니다. 여기에 추가하는 항목은 기존 세션에 추가됩니다. 중복상품에 주의하세요!";
-L["Search name or iLVL"] = "이름 또는 iLVL 검색";
-L["Supports item names and iLVL e.g. '252', '<252' etc"] = "항목 이름과 iLVL을 지원합니다. '252', '<252' 등";
-L["Active GDKP Session: |c00967FD2%s | By %s%s | On |c00967FD2%s"] = "활성 GDKP 세션: |c00967FD2%s | 작성자: %s%s | |c00967FD2%s에서";
+L["@PLAYER,@CUT"] = "@PLAYER,@CUT";
+L["A countdown will be shown in chat when a roll is coming to an end (e.g: you have 5 seconds to roll)"] = "주사위가 곧 종료되면 채팅에 카운트다운을 표시합니다 (예: 5초 남았습니다)";
+L["A player with 140 points will /roll 140-140 instead of the default 41-140"] = "140포인트인 플레이어는 기본 41-140 대신 /roll 140-140을 굴립니다";
+L["A profile with that name already exists."] = "같은 이름의 프로필이 이미 있습니다.";
+L["A roll is currently in progress"] = "현재 주사위가 진행 중입니다";
+L["ADVANCED"] = "고급";
+L["About"] = "정보";
+L["Accept"] = "수락";
+L["Accept bids lower than minimum"] = "최소 입찰가 미만 입찰 허용";
+L["Accept bids that don't meet the minimum, useful for identifying off spec bids"] = "최소 입찰가에 못 미치는 입찰도 허용합니다. 부 스펙 입찰을 구분할 때 유용합니다";
+L["Accept bids till how long after auction an auction ends?"] = "경매 종료 후 몇 초까지 입찰을 받을까요?";
+L["Accept rolls till how long after a rolloff ends?"] = "주사위 종료 후 몇 초까지 주사위를 받을까요?";
+L["Acknowledge"] = "확인";
+L["Action"] = "작업";
+L["Activate this session by clicking the |c00FFF569Enable button below!"] = "아래의 |c00FFF569활성화 버튼을 눌러 이 세션을 활성화하세요!";
+L["Active GDKP Session: |c00967FD2%s | By %s%s | On |c00967FD2%s"] = "진행 중인 GDKP 세션: |c00967FD2%s | 생성: %s%s | 일시: |c00967FD2%s";
+L["Active, the master looter is %s"] = "활성, 전리품 담당자: %s";
+L["Active, you're the master looter"] = "활성, 내가 전리품 담당자입니다";
+L["Add"] = "추가";
+L["Add Mutator"] = "변수 추가";
+L["Add Raider"] = "공격대원 추가";
+L["Add a +1"] = "+1 추가";
+L["Add a raider to this session"] = "이 세션에 공격대원 추가";
+L["Add council members by name or guild rank in |c00FFF569/gl|r -> Loot Council"] = "|c00FFF569/gl|r -> 전리품 위원회에서 이름이나 길드 등급으로 위원을 추가하세요";
+L["Add dropped loot to queue"] = "획득한 전리품을 대기열에 추가";
+L["Add item rules to automatically roll need, greed or pass when a Gargul roll is announced (does not work with group loot rolls). Rules are stored per item ID. When you win an item, its rule is automatically set to pass. Shift-click items, drag them into the box below or just start typing to search."] = "Gargul 주사위가 공지되면 자동으로 입찰, 차후 선택, 포기하도록 아이템 규칙을 추가합니다 (파티 전리품 주사위에는 적용되지 않음). 규칙은 아이템 ID별로 저장됩니다. 아이템을 획득하면 해당 규칙이 자동으로 포기로 바뀝니다. 아이템을 Shift+클릭하거나 아래 입력창으로 끌어다 놓거나 바로 입력해 검색하세요.";
+L["Add item rules to automatically roll need, greed or pass when a roll is announced. Rules are stored per item ID. When you win an item, its rule is automatically set to pass."] = "주사위가 공지되면 자동으로 입찰, 차후 선택, 포기하도록 아이템 규칙을 추가합니다. 규칙은 아이템 ID별로 저장됩니다. 아이템을 획득하면 해당 규칙이 자동으로 포기로 바뀝니다.";
+L["Add missing raiders"] = "누락된 공격대원 추가";
+L["Add points to raid"] = "공격대에 포인트 추가";
+L["Add rule"] = "규칙 추가";
+L["Add the number of votes to the award message in chat"] = "분배 채팅 메시지에 득표 수를 추가합니다";
+L["Add tradeable items from your inventory to the list"] = "인벤토리의 거래 가능한 아이템을 목록에 추가합니다";
+L["Add/Remove gold"] = "골드 추가/차감";
+L["Adjust Scale"] = "크기 조절";
+L["Adjust gold in %s"] = "%s의 골드 조정";
+L["Aliases"] = "별칭";
+L["All Settings"] = "모든 설정";
+L["All cuts were mailed!"] = "모든 몫을 우편으로 보냈습니다!";
+L["All items are auctioned off at once -- raiders bid in real time"] = "모든 아이템을 한꺼번에 경매 -- 공격대원이 실시간으로 입찰";
+L["All tanks are assigned"] = "모든 탱커가 지정되었습니다";
+L["Allow invalid bids to trigger anti-snipe"] = "유효하지 않은 입찰도 Anti Snipe 발동";
+L["Also NEED when not lead/assist"] = "공격대장/부공격대장이 아니어도 입찰";
+L["Alt + Click"] = "Alt + 클릭";
+L["Alt + Shift + Click"] = "Alt + Shift + 클릭";
+L["Always"] = "항상";
+L["Always accept when the master looter is in my guild"] = "전리품 담당자가 내 길드원이면 항상 수락";
+L["Always announce enchantments"] = "마법부여는 항상 공지";
+L["Always show default note instead of item priority"] = "아이템 우선순위 대신 기본 메모 항상 표시";
+L["Ambience"] = "분위기";
+L["An item's guild note and item tier are shown on its tooltip"] = "아이템의 길드 메모와 등급이 툴팁에 표시됩니다";
+L["Announce"] = "공지";
+L["Announce Master Looter"] = "전리품 담당자 공지";
+L["Announce Trade"] = "거래 공지";
+L["Announce all accepted bids in group chat"] = "수락된 모든 입찰을 파티 채팅에 공지";
+L["Announce auction start"] = "경매 시작 공지";
+L["Announce bids in /rw instead of /ra. Requires |c00967FD2Announce incoming bids|r to be enabled!|r"] = "입찰을 /ra 대신 /rw로 공지합니다. |c00967FD2들어오는 입찰 공지|r가 켜져 있어야 합니다!|r";
+L["Announce countdown in /rw instead of /ra"] = "카운트다운을 /ra 대신 /rw로 공지";
+L["Announce countdown in raid warning"] = "공격대 경보로 카운트다운 공지";
+L["Announce countdown only once at the desired seconds before end of roll"] = "주사위 종료 전 지정한 시간에 카운트다운을 한 번만 공지";
+L["Announce details of dropped loot"] = "획득한 전리품 상세 정보 공지";
+L["Announce details when rolling out loot"] = "전리품 주사위 시작 시 상세 정보 공지";
+L["Announce disenchanted items"] = "마력 추출한 아이템 공지";
+L["Announce dropped loot into your group chat.\n\nNB: In order for loot to be announced you need to be in a group and need to have the master looter role!"] = "획득한 전리품을 파티 채팅에 공지합니다.\n\n참고: 전리품을 공지하려면 파티에 속해 있어야 하고 전리품 담당자여야 합니다!";
+L["Announce enchantment given in a trade"] = "거래로 준 마법부여 공지";
+L["Announce enchantment received in a trade"] = "거래로 받은 마법부여 공지";
+L["Announce end of roll"] = "주사위 종료 공지";
+L["Announce final call"] = "마지막 알림 공지";
+L["Announce gold given in a trade"] = "거래로 준 골드 공지";
+L["Announce gold received in a trade"] = "거래로 받은 골드 공지";
+L["Announce in Guild chat"] = "길드 채팅에 공지";
+L["Announce incoming bids"] = "들어오는 입찰 공지";
+L["Announce incoming bids in raid warning"] = "들어오는 입찰을 공격대 경보로 공지";
+L["Announce items awarded to guildies in your guild chat"] = "길드원에게 분배한 아이템을 길드 채팅에 공지";
+L["Announce items given in a trade"] = "거래로 준 아이템 공지";
+L["Announce items received in a trade"] = "거래로 받은 아이템 공지";
+L["Announce loot to chat"] = "전리품을 채팅에 공지";
+L["Announce players who roll instead of passing"] = "포기하지 않고 주사위를 굴린 플레이어 공지";
+L["Announce pot after awarding item"] = "아이템 분배 후 판돈 공지";
+L["Announce priolist details of dropped loot"] = "획득한 전리품의 우선순위 상세 공지";
+L["Announce priolist details when rolling out loot"] = "전리품 주사위 시작 시 우선순위 상세 공지";
+L["Announce sales in chat"] = "판매를 채팅에 공지";
+L["Announce start of roll"] = "주사위 시작 공지";
+L["Announce the base cut in group chat"] = "기본 몫을 파티 채팅에 공지";
+L["Announce trade details to group or in /say when not in a group"] = "거래 내역을 파티에 공지 (파티가 없으면 /say)";
+L["Announce trades that include enchants regardless of the setting above"] = "위 설정과 관계없이 마법부여가 포함된 거래는 공지";
+L["Announce winners in /rw instead of /ra"] = "당첨자를 /ra 대신 /rw로 공지";
+L["Announce wishlist details of dropped loot"] = "획득한 전리품의 위시리스트 상세 공지";
+L["Announce wishlist details when rolling out loot"] = "전리품 주사위 시작 시 위시리스트 상세 공지";
+L["Anti Snipe"] = "Anti Snipe";
+L["Anti snipe in seconds"] = "Anti Snipe 시간(초)";
+L["Apply"] = "적용";
+L["Apply Groups"] = "파티 편성 적용";
+L["Apply aliases"] = "별칭 적용";
+L["Are you sure you want to broadcast your TMB data to everyone in your party/raid? NB: EVERYONE can see your TMB data regardless of their permissions on the TMB website!"] = "TMB 데이터를 파티/공격대 전원에게 전송할까요? 참고: TMB 웹사이트에서의 권한과 관계없이 모든 사람이 내 TMB 데이터를 볼 수 있습니다!";
+L["Are you sure you want to broadcast your boosted roll data to everyone in your party/raid?"] = "부스트 주사위 데이터를 파티/공격대 전원에게 전송할까요?";
+L["Are you sure you want to broadcast your plus one data to everyone in your party/raid?"] = "+1 데이터를 파티/공격대 전원에게 전송할까요?";
+L["Are you sure you want to broadcast your softres data to everyone in your party/raid?"] = "소프트 리저브 데이터를 파티/공격대 전원에게 전송할까요?";
+L["Are you sure you want to clear all boosted roll data?"] = "부스트 주사위 데이터를 모두 삭제할까요?";
+L["Are you sure you want to clear all existing soft-reserve data?"] = "기존 소프트 리저브 데이터를 모두 삭제할까요?";
+L["Are you sure you want to clear all plus one data?"] = "+1 데이터를 모두 삭제할까요?";
+L["Are you sure you want to clear your existing PlusOne data and import new data broadcasted by %s?"] = "기존 PlusOne 데이터를 삭제하고 %s님이 전송한 새 데이터를 가져올까요?";
+L["Are you sure you want to clear your existing boosted roll data and import new data broadcasted by %s?"] = "기존 부스트 주사위 데이터를 삭제하고 %s님이 전송한 새 데이터를 가져올까요?";
+L["Are you sure you want to delete all session data? You will lose ALL auction data. Use with extreme caution!"] = "모든 세션 데이터를 삭제할까요? 모든 경매 데이터가 사라집니다. 매우 신중하게 사용하세요!";
+L["Are you sure you want to disenchant %s? %s boosted roll points will be refunded!"] = "%s을(를) 마력 추출할까요? 부스트 주사위 포인트 %s이(가) 환불됩니다!";
+L["Are you sure you want to import new data broadcasted by %s?"] = "%s님이 전송한 새 데이터를 가져올까요?";
+L["Are you sure you want to remove all data for %s? This cannot be undone!"] = "%s의 모든 데이터를 제거할까요? 되돌릴 수 없습니다!";
+L["Are you sure you want to remove your complete reward history table? This deletes ALL loot data and cannot be undone!"] = "전체 분배 기록 표를 삭제할까요? 모든 전리품 데이터가 삭제되며 되돌릴 수 없습니다!";
+L["Are you sure you want to reset all GDKP settings?"] = "모든 GDKP 설정을 초기화할까요?";
+L["Are you sure you want to reset all individual item settings?"] = "모든 개별 아이템 설정을 초기화할까요?";
+L["Are you sure you want to reset all of Gargul's settings? This can't be undone!"] = "Gargul의 모든 설정을 초기화할까요? 되돌릴 수 없습니다!";
+L["Are you sure you want to reset all of Gargul's window sizes, positions and scale? This can't be undone!"] = "Gargul의 모든 창 크기, 위치, 배율을 초기화할까요? 되돌릴 수 없습니다!";
+L["Are you sure you want to reset all players and calculations? Note: all players no longer in the raid will be removed from the list!"] = "모든 플레이어와 계산을 초기화할까요? 참고: 더 이상 공격대에 없는 플레이어는 목록에서 제거됩니다!";
+L["Are you sure you want to start a new roll?\n\nYou still need to award ${item} by selecting a roll and clicking the 'Award' button."] = "새 주사위를 시작할까요?\n\n${item}을(를) 분배하려면 주사위 결과를 선택하고 '분배' 버튼을 눌러야 합니다.";
+L["Are you sure you want to undo %s awarded to %s?%s"] = "%s을(를) %s에게 분배한 것을 취소할까요?%s";
+L["Are you sure?"] = "정말 진행할까요?";
+L["Are you sure? You won't be able to see, or bid on, upcoming items!"] = "정말 진행할까요? 앞으로 나올 아이템을 볼 수도, 입찰할 수도 없게 됩니다!";
+L["Ascending"] = "오름차순";
+L["Ask again"] = "다시 묻기";
+L["Ask the group leader to set the loot method to Group Loot before starting Gargul Master Loot"] = "Gargul 전리품 담당자를 시작하기 전에 파티장에게 전리품 방식을 파티 전리품으로 설정해 달라고 요청하세요";
+L["Assign Tanks"] = "탱커 지정";
+L["At how many seconds left do you want to start the countdown?"] = "몇 초 남았을 때 카운트다운을 시작할까요?";
+L["At the end the pot is split among all raiders"] = "마지막에 판돈은 모든 공격대원에게 나눠집니다";
+L["Attempting to process incoming BoostedRolls data from %s"] = "%s님의 BoostedRolls 데이터를 처리하는 중입니다";
+L["Attempting to process incoming PlusOnes data from %s"] = "%s님의 PlusOnes 데이터를 처리하는 중입니다";
+L["Attempting to process incoming Softres data from %s"] = "%s님의 Softres 데이터를 처리하는 중입니다";
+L["Attempting to process incoming TMB data from %s"] = "%s님의 TMB 데이터를 처리하는 중입니다";
+L["Attempting to process incoming loot priorities from %s"] = "%s님의 전리품 우선순위를 처리하는 중입니다";
+L["Auction"] = "경매";
+L["Auction loot, split the gold"] = "전리품을 경매하고 골드를 나눕니다";
+L["Auction many items at once -- the fastest way to run GDKP"] = "여러 아이템을 한꺼번에 경매 -- GDKP를 가장 빠르게 진행하는 방법";
+L["Auction scale"] = "경매 배율";
 L["Auction time in seconds"] = "경매 시간(초)";
-L["The auction time in seconds needs to be >= 10"] = "초 단위의 경매 시간은 >= 10이어야 합니다.";
-L["You left during your GDKP bidding session. In order to resume it you have to provide a new bid time (in seconds) for any unsold items"] = "GDKP 입찰 세션 중에 떠났습니다. 이를 재개하려면 판매되지 않은 항목에 대해 새로운 입찰 시간(초)을 제공해야 합니다.";
-L["With this window open, %s items to add them to the list"] = "이 창이 열려 있으면 %s개 항목을 목록에 추가할 수 있습니다.";
-L["Click the cogwheel icon to manage an auction"] = "경매를 관리하려면 톱니바퀴 아이콘을 클릭하세요.";
-L["You're already the top bidder on %s"] = "귀하는 이미 %s의 최고 입찰자입니다.";
-L["Bid |c00%s%sg\nBy %s"] = [[
-입찰 |c00%s%sg
-작성자: %s]];
-L["|c00%sCLOSED\nNo bids"] = [[
-|c00%s닫음
-입찰 없음]];
-L["Minimum: |c00%s%sg\nIncrement: |c00%s%sg"] = [[
-최소: |c00%s%sg
-증분: |c00%s%sg]];
-L["Items: %s  -  Total sold: %sg  -  Pledged by me: %sg"] = "항목: %s - 총 판매 수: %sg - 내가 약속한 항목: %sg";
-L["Items with bids: %s/%s\nTotal sold: %s\nBought by me: %s\nTotal bid (does not include sold): %s\nBid by me (does not include sold): %s\n"] = [[
-입찰 항목: %s/%s
-총 판매 수: %s
-내가 구입함: %s
-총 입찰가(판매된 금액은 포함되지 않음): %s
-내가 입찰함(판매된 항목은 포함되지 않음): %s
-]];
-L["|c00%sSOLD to%s\nfor |c00%s%s"] = [[
-|c00%s판매됨
-|c00%s%sg에 대한 %s]];
-L["Bid |c00%s%s\nBy |c0092FF00YOU!"] = [[
-입찰 |c00%s%sg
-작성자: c0092FF00YOU!]];
-L["Could not stop auto bidding on %s, try again or /reload!"] = "%s에 대한 자동 입찰을 중지할 수 없습니다. 다시 시도하거나 /reload하세요!";
+L["Auction type (|c00A79EFFi for more info)"] = "경매 유형 (|c00A79EFFi: 자세히)";
+L["Auctioneer"] = "경매 진행자";
+L["Auctions"] = "경매";
+L["Auto"] = "자동";
+L["Auto Bid"] = "자동 입찰";
+L["Auto Roll"] = "자동 주사위";
+L["Auto Roll Rules"] = "자동 주사위 규칙";
+L["Auto accept from guild members"] = "길드원의 수신 자동 수락";
+L["Auto apply to"] = "자동 적용 대상";
+L["Auto assign an item to the winner after awarding it through master loot (with boss window still open)"] = "전리품 담당자로 분배한 후(전리품 창이 열려 있는 상태) 당첨자에게 아이템 자동 지급";
+L["Auto assign master loot items"] = "전리품 담당자 아이템 자동 지급";
+L["Auto award"] = "자동 분배";
+L["Auto award an item to the highest bidder when the timer runs out (clicking \"Stop\" during an auction will not trigger this)"] = "타이머가 끝나면 최고 입찰자에게 아이템을 자동 분배합니다 (경매 중 \"중지\"를 누르면 발동하지 않음)";
+L["Auto award items"] = "아이템 자동 분배";
 L["Auto bid up to a maximum of %sg"] = "최대 %sg까지 자동 입찰";
 L["Auto bid up to the bid you fill in on the left"] = "왼쪽에 입력한 입찰가까지 자동 입찰";
-L["Stop your auto bid (%sg)"] = "자동 입찰 중지(%sg)";
-L["Bid on %s could not be confirmed"] = "%s에 대한 입찰을 확인할 수 없습니다.";
-L["Invalid bid or bid is too low! The minimum is %sg"] = "입찰가가 잘못되었거나 입찰가가 너무 낮습니다. 최소값은 %sg입니다.";
-L["Your bid was lowered to %sg to match the auction's increment"] = "경매의 증가 단위에 맞춰 입찰가가 %sg으로 낮아졌습니다.";
-L["You need to wait two seconds between bids on the same item"] = "동일한 항목에 대한 입찰 사이에 2초를 기다려야 합니다.";
-L["Clear bids"] = "입찰가 지우기";
-L["Remove all bids from the auction"] = "경매에서 모든 입찰을 제거합니다.";
-L["Close all"] = "모두 닫기";
-L["Close ALL auctions?"] = "모든 경매를 종료하시겠습니까?";
-L["Close ALL auctions\n\nAuctions with active bids on them will be sold and can not receive new bids!"] = [[
-모든 경매 종료
-
-활성 입찰이 있는 경매는 판매되며 새 입찰을 받을 수 없습니다!
-]];
-L["Close Auction"] = "경매 종료";
-L["Close the auction. Players can no longer bid but the highest bid remains active"] = "경매를 종료합니다. 플레이어는 더 이상 입찰할 수 없지만 가장 높은 입찰은 계속 활성화됩니다.";
-L["Remove the item from the auction including its bid details. THIS CAN'T BE UNDONE!"] = "입찰 세부정보를 포함하여 경매에서 항목을 제거합니다. 이 작업은 취소할 수 없습니다!";
-L["Disenchant all finished but unsold items?"] = "완성되었으나 팔리지 않은 아이템을 모두 추출하시겠습니까?";
-L["Disenchant unsold items\n\nThis will mark all unsold items as disenchanted and they will not show up in a new multi-auction session"] = [[
-팔리지 않은 아이템을 추출하세요
-
-이렇게 하면 판매되지 않은 모든 항목이 마법 해제된 것으로 표시되며 새로운 다중 경매 세션에 표시되지 않습니다.
-]];
-L["Favorite this item"] = "이 항목을 즐겨찾기에 추가";
-L["Give a final call timer of how many seconds?"] = "최종 통화 타이머를 몇 초로 설정하시겠습니까?";
-L["The minimum amount of seconds is 5"] = "최소 시간(초)은 5입니다.";
-L["Start a final call for this auction by giving a (usually shorter) bid timer"] = "(보통 더 짧은) 입찰 타이머를 제공하여 이 경매에 대한 최종 호출을 시작합니다.";
-L["Close ALL auctions and wrap up this multi-auction session?"] = "모든 경매를 종료하고 다중 경매 세션을 마무리하시겠습니까?";
-L["Finish Multi-Auction session\n\nThis will close all auctions and announce the total pot in chat\nAuctions with active bids on them will be sold and can not receive new bids!"] = [[
-다중 경매 세션 완료
-
-그러면 모든 경매가 종료되고 채팅에 총 팟이 표시됩니다.
-활성 입찰이 있는 경매는 판매되며 새 입찰을 받을 수 없습니다!
-]];
-L["Hide inactive"] = "비활성 숨기기";
-L["Hide unusable"] = "사용할 수 없는 숨기기";
-L["Show/Hide finished auctions"] = "완료된 경매 표시/숨기기";
-L["Manage Auction"] = "경매 관리";
-L["Bid the minimum required amount"] = "최소 요구 금액으로 입찰하세요";
-L["Bidding window closed, use |c00A79EFF/gl bid to reopen it!"] = "입찰 창이 닫혔습니다. 다시 열려면 |c00A79EFF/gl 입찰을 사용하세요!";
-L["Announce sales in chat"] = "채팅으로 판매 공지";
-L["Play sound when outbid"] = "입찰가 초과 시 소리 재생";
-L["More sound options..."] = "더 많은 사운드 옵션...";
-L["Show all"] = "모두 보이기";
-L["Show favorites"] = "즐겨찾기 표시";
-L["Show inactive"] = "비활성 표시";
-L["Show unusable"] = "사용할 수 없음 표시";
-L["This item was sold. Use ledger (|c00%s/gdkp) to make changes!"] = "이 품목은 판매되었습니다. 변경하려면 원장(|c00%s/gdkp)을 사용하세요!";
-L["Terminate"] = "끝내다";
-L["Remove all bids and close all auctions?"] = "모든 입찰가를 삭제하고 모든 경매를 종료하시겠습니까?";
-L["Terminate Multi-Auction session\n\nThis will delete all bids on items that haven't sold yet and close all auctions!"] = [[
-다중 경매 세션 종료
-
-아직 판매되지 않은 품목에 대한 모든 입찰이 삭제되고 모든 경매가 종료됩니다!
-]];
-L["Hover over any of the buttons below for more information"] = "자세한 내용을 보려면 아래 버튼 위로 마우스를 가져가세요.";
-L["Show/Hide items you can't use"] = "사용할 수 없는 항목 표시/숨기기";
-L["Invalid data provided for GDKP auction start!"] = "GDKP 경매 시작에 잘못된 데이터가 제공되었습니다!";
-L["%s bought %s for %s"] = "%s는 %s을(를) %sg에 구입했습니다.";
-L["The loot master (%s) is outdated, this can cause bids to fail!"] = "전리품 마스터(%s)가 오래되었습니다. 이로 인해 입찰이 실패할 수 있습니다!";
-L["You were outbid!"] = "당신은 입찰가가 높았어요!";
-L["Mutators"] = "돌연변이";
-L["Add Mutator"] = "돌연변이 추가";
-L["Auto apply to"] = "자동 적용 대상";
-L["Create a new GDKP mutator"] = "새로운 GDKP 뮤테이터 생성";
-L["Delete. Hold shift to bypass confirmation"] = "삭제. 확인을 우회하려면 Shift를 누르세요.";
-L["Edit mutator"] = "돌연변이 편집";
-L["Flat gold rate [example: 250]"] = "균일 금율 [예: 250]";
-L["The flat rate needs to be a number"] = "정액 요금은 숫자여야 합니다.";
-L["\nExample:\n|c00967FD2SELF,RL,HEALER"] = [[
-예:
-|c00967FD2SELF,RL,힐러]];
-L["You can automatically apply this mutator to raiders using keywords:"] = "키워드를 사용하여 이 돌연변이원을 침입자에게 자동으로 적용할 수 있습니다.";
-L["Name [example: Tanks]"] = "이름 [예: 탱크]";
-L["Mutator names can not contains dots (.)"] = "Mutator 이름에는 점(.)이 포함될 수 없습니다.";
-L["Percentage [example: 10]"] = "백분율 [예: 10]";
-L["The percentage needs to be a number"] = "백분율은 숫자여야 합니다.";
-L["Store for future sessions"] = "향후 세션을 위해 저장";
-L["Unknown mutator: %s"] = "알 수 없는 돌연변이자: %s";
-L["User '%s' is not allowed to start auctions"] = "사용자 '%s'은(는) 경매를 시작할 수 없습니다.";
-L["User '%s' is not allowed to stop auctions"] = "사용자 '%s'은(는) 경매를 중지할 수 없습니다.";
-L["User '%s' is not allowed to stop auction: auction invalid"] = "사용자 '%s'은(는) 경매를 중지할 수 없습니다. 경매가 유효하지 않습니다.";
-L["There's not enough gold to distribute, expect some weird cut calculations!"] = "분배할 골드가 충분하지 않습니다. 이상한 삭감 계산이 예상됩니다!";
-L["No bids!"] = "입찰이 없습니다!";
-L["You were outbid!"] = "당신은 입찰가가 높았어요!";
-L["(active)"] = "(활동적인)";
-L["\nYou need lead or master loot to adjust gold.\nYou can't adjust gold on locked/deleted sessions"] = [[
-골드를 조정하려면 리드 또는 마스터 전리품이 필요합니다.
-잠긴/삭제된 세션에서는 골드를 조정할 수 없습니다.]];
-L["Add/Remove gold"] = "금 추가/제거";
-L["\n%s paid |c00%s%s for\n%s"] = [[
-%s 유급의 |c00%s%s ~을 위한
-%s]]; -- Player paid 5000g for [Benediction]
-L["\n|c00be3333Deleted by %s\nReason: %s"] = [[
-|c00be3333%s에 의해 삭제됨
-원인]];
-L["(deleted)"] = "(삭제됨)";
-L["\nYou need lead or master loot to delete entries.\nYou can't delete entries on locked/deleted sessions"] = [[
-항목을 삭제하려면 리드 또는 마스터 전리품이 필요합니다.
-잠긴/삭제된 세션에서는 항목을 삭제할 수 없습니다.]];
-L["Provide a reason for deleting this entry"] = "이 항목을 삭제하는 이유를 입력하세요.";
-L["Delete. Hold shift to bypass note"] = "삭제. Shift 키를 누르고 있으면 메모를 무시할 수 있습니다.";
-L["Sessions with auctions attached to them will be deleted after 48 hours"] = "경매가 연결된 세션은 48시간 후에 삭제됩니다.";
-L["\nYou need lead or master loot to edit entries.\nYou can't edit deleted entries or entries on locked/deleted sessions"] = [[
-항목을 편집하려면 리드 또는 마스터 전리품이 필요합니다.
-삭제된 항목이나 잠긴/삭제된 세션의 항목은 편집할 수 없습니다.]];
-L["Export a session so others can view session details or even replace you as a loot master"] = "다른 사람들이 세션 세부 정보를 보거나 귀하를 전리품 마스터로 교체할 수 있도록 세션을 내보냅니다.";
-L["Import a session from another player or account"] = "다른 플레이어나 계정에서 세션 가져오기";
-L["\nShow a full overview of the ledger,\nideal for screenshotting purposes!"] = [[
-원장의 전체 개요를 표시합니다.
-스크린샷 목적에 이상적입니다!]];
-L["Locking a session means you can't auction items or otherwise change anything until you unlock it, are you sure?"] = "세션을 잠그면 잠금을 해제할 때까지 항목을 경매하거나 다른 내용을 변경할 수 없습니다. 그렇죠?";
-L["Lock or unlock the session"] = "세션 잠금 또는 잠금 해제";
-L["Lock the session for payout"] = "지불을 위해 세션을 잠급니다.";
-L["Multi-auction: auction multiple items at once!"] = "다중 경매: 여러 항목을 한 번에 경매합니다!";
-L["added to"] = "에 추가됨";
-L["\n|c00%s%s %s pot by %s\nNote: %s"] = [[
-|c00%s%s %s 화분 by %s
-노트]]; -- i.e. 5000g added to pot by winner Note: I made a booboo
-L["removed from"] = "에서 제거됨";
-L["\nPot: %s\nManagement cut (%s%%): %sg\nPer player cut (1/%s): %sg\n"] = [[
-냄비: %s
-관리 절단(%s%%): %sg
-플레이어당 컷(1/%s): %sg
-]];
-L["\nYou need lead or master loot to restore entries.\nYou can't restore entries of locked/deleted sessions"] = [[
-항목을 복원하려면 리드 또는 마스터 전리품이 필요합니다.
-잠긴/삭제된 세션의 항목은 복원할 수 없습니다.]];
-L["By %s%s | On |c00%s%s%s"] = "작성자: %s%s | |c00%s%s%s에"; -- By name<guild> on date
-L["Unlocking and changing the pot or cuts can get really messy, especially if you've already done payouts. Are you sure?"] = "팟이나 컷을 잠금 해제하고 변경하는 것은 매우 지저분할 수 있습니다. 특히 이미 지불금을 지불한 경우에는 더욱 그렇습니다. 확실합니까?";
-L["Unlock the session"] = "세션 잠금 해제";
-L["No active GDKP session detected or session is not locked for payout!"] = "활성 GDKP 세션이 감지되지 않거나 지급을 위해 세션이 잠겨 있지 않습니다!";
-L["Increment or minimum can't be lower than .0001!"] = "증분 또는 최소값은 .0001보다 낮을 수 없습니다!";
-L["Invalid 'Increment' provided for item ID '%s'"] = "항목 ID '%s'에 잘못된 '증분'이 제공되었습니다.";
-L["Invalid 'Minimum' provided for item ID '%s'"] = "항목 ID '%s'에 잘못된 '최소'가 제공되었습니다.";
-L["Either minimum or increment is required for item ID: %s"] = "항목 ID: %s에는 최소값 또는 증분값이 필요합니다.";
-L["Missing header, note: it's case-sensitive!"] = "헤더가 누락되었습니다. 참고: 대소문자를 구분합니다!";
-L["Successfully imported data for %s items"] = "%s 항목에 대한 데이터를 성공적으로 가져왔습니다.";
-L["Unknown item ID: %s"] = "알 수 없는 항목 ID: %s";
-L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to this auction queue.\nItems in the queue will automatically be auctioned off once your current auction is done. Click the '%s' button to prevent this.\n\nWant Gargul to automatically award or disenchant auctions for you? Open the settings wheel on the left side!\n\n|c00FFF569Did you know?\nYou can move items around with drag and drop\nItems will be remembered, even when you |c00A79EFF/reload\nQueued items are automatically shown to raiders who have Gargul so they can prebid\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = [[
-|c00A79EFF%s 가방, 전리품 창 또는 채팅 링크에 있는 항목을 이 경매 대기열에 추가할 수 있습니다.
-현재 경매가 완료되면 대기열에 있는 항목이 자동으로 경매에 부쳐집니다. 이를 방지하려면 '%s' 버튼을 클릭하세요.
-
-Gargul이 자동으로 경매를 낙찰하거나 마력을 해제하도록 하시겠습니까? 왼쪽에 있는 설정 휠을 열어보세요!
-
-|c00FFF569알고 계셨나요?
-드래그 앤 드롭으로 항목을 이동할 수 있습니다.
-|c00A79EFF/reload를 수행하더라도 항목은 기억됩니다.
-대기 중인 항목은 Gargul을 보유한 침입자에게 자동으로 표시되므로 사전 입찰이 가능합니다.
-Gargul은 자동 약탈도 처리할 수 있습니다. |c00A79EFF/gl pm으로 확인해 보세요.
-]];
-L["Hide unusable items"] = "사용할 수 없는 항목 숨기기";
-L["GDKP Session"] = "GDKP 세션";
-L["Editing %s"] = "%s 편집 중";
-L["Show upcoming items"] = "예정된 항목 표시";
-L["Stop the auction first!"] = "먼저 경매를 중단하세요!";
-L["%s owes you %s"] = "%s이(가) 당신에게 빚을 졌습니다 %s";
-L["\n|c00967FD2GDKP Session\nSpent by player: %s\nGiven: %s\nReceived: %s\nPlayer cut: %s\n\n%s\n"] = [[
-|c00967FD2GDKP 세션
-플레이어가 소비한 금액: %s
-주어진: %s
-받았다: %s
-플레이어 컷: %s
-
-%s
-]];
-L["Exclude from GDKP"] = "GDKP에서 제외";
-L["Gold traded will not be added to amount given or received"] = "거래된 금은 주고받는 금액에 추가되지 않습니다.";
-L["Gold |c00967FD2given to %s"] = "금 |c00967FD2%s에게 주어졌습니다.";
-L["Unable to add %s to the trade window. Try adding it manually!"] = "거래 창에 %s을(를) 추가할 수 없습니다. 수동으로 추가해보세요!";
-L["You don't have enough money to pay %s"] = "%s에 지불할 돈이 부족합니다.";
-L["To give: %s"] = "주실 분: %s";
-L["To receive: %s"] = "수신 대상: %s";
-L["Gold |c00967FD2received from %s"] = "금 |c00967FD2%s에게서 받았습니다.";
-L["Check out Multi Auctions!"] = "다중 경매를 확인해보세요!";
-L["Follow the steps below to quickly get started with Gargul GDKP!"] = "Gargul GDKP를 빠르게 시작하려면 아래 단계를 따르세요!";
-L["Activate this session by clicking the |c00FFF569Enable button below!"] = "아래 |c00FFF569활성화 버튼을 클릭하여 이 세션을 활성화하십시오!";
-L["|c00FFF569%s an item to auction or queue a single item"] = "|c00FFF569%s 단일 항목을 경매하거나 대기열에 추가할 항목"; -- %s holds the auction item hotkey (default ALT_CLICK)
-L["\nHelpful commands:\n- |c00FFF569/gdkp to open this window\n- |c00FFF569/gl ma to open the multi-auction window\n- |c00FFF569/gl au to open the single item auctioneer / queue\n- |c00FFF569/gl pm to set up auto-looting\n\n"] = [[
-유용한 명령:
-- |c00FFF569/gdkp 이 창을 엽니다.
-- |c00FFF569/gl ma 다중 경매 창 열기
-- |c00FFF569/gl au 단일 항목 경매인/대기열 열기
-- |c00FFF569/gl pm 자동 약탈 설정
-
-]];
-L["If all went well then you will see your freshly auctioned item(s) here!"] = "모든 것이 순조롭게 진행되었다면 여기에서 새로 경매된 품목을 볼 수 있습니다!";
-L["Want to auction multiple items at once? Run |c00FFF569/gl ma (or |c00FFF569/gl multiauction) or click the multi-auction icon in the top right of this window!"] = "한 번에 여러 품목을 경매하고 싶으십니까? |c00FFF569/gl ma (또는 |c00FFF569/gl 다중 경매)를 실행하거나 이 창 오른쪽 상단에 있는 다중 경매 아이콘을 클릭하세요!";
-L["Click the |c00FFF569New button below to create your first GDKP session. It will show on the left when created"] = "첫 번째 GDKP 세션을 생성하려면 아래의 |c00FFF569New 버튼을 클릭하세요. 생성되면 왼쪽에 표시됩니다.";
-L["You're ready to sell items! |c00BE3333Read all the steps below carefully and test them all by yourself (no need to be in a raid) before starting your first GDKP raid!"] = "아이템을 판매할 준비가 되었습니다! |c00BE3333첫 번째 GDKP 레이드를 시작하기 전에 아래의 모든 단계를 주의 깊게 읽고 직접 테스트해 보세요(레이드에 참가할 필요 없음)!";
-L["Want to sell an item without anyone bidding? |c00FFF569%s on an item, pick a winner and set a price!"] = "아무도 입찰하지 않고 품목을 판매하고 싶으십니까? |c00FFF569%s 항목에 대해 우승자를 선택하고 가격을 설정하세요!";
-L["Getting started"] = "시작하기";
-L["Unknown itemID in Auction:create: %s"] = "경매에서 알 수 없는 항목 ID:생성: %s";
-L["Unknown sessionIdentifier in Auction:create: %s"] = "경매에서 알 수 없는 sessionIdentifier:create: %s";
-L["You owe %s %s"] = "%s %s 빚을 졌습니다.";
-L["Given"] = "주어진";
-L["g"] = "g";
-L["Group"] = "그룹";
-L["Group Manager"] = "그룹 관리자";
-L["Download on CurseForge"] = "CurseForge에서 다운로드";
-L["https://addons.wago.io/addons/gargul/versions?stability=stable"] = "https://addons.wago.io/addons/gargul/versions?stability=stable";
-L["Halt"] = "정지";
-L["Header"] = "머리글";
-L["v%s. Type |c00967FD2/gl|r or |c00967FD2/gargul|r to get started!"] = "v%s. 시작하려면 |c00967FD2/gl|r 또는 |c00967FD2/gargul|r을 입력하세요!";
-L["Use |c00%s/gl|r to open Gargul. New to Gargul? Try |c00%s/gl start|r!"] = "Use |c00%s/gl|r to open Gargul. New to Gargul? Try |c00%s/gl start|r!";
-L["Start here"] = "Start here";
-L["Quick start"] = "Quick start";
-L["Back"] = "Back";
-L["Done"] = "Done";
-L["Open GDKP"] = "Open GDKP";
-L["Open Softres"] = "Open Softres";
-L["Set up"] = "Set up";
-L["Gold runs: auction loot, split the pot."] = "Gold runs: auction loot, split the pot.";
-L["Import from softres.it; see reserves on tooltips."] = "Import from softres.it; see reserves on tooltips.";
-L["Send loot to players or disenchanter automatically."] = "Send loot to players or disenchanter automatically.";
-L["Auto need, greed or pass by rules."] = "Auto need, greed or pass by rules.";
-L["Auction loot, split the gold"] = "Auction loot, split the gold";
-L["Auction many items at once -- the fastest way to run GDKP"] = "Auction many items at once -- the fastest way to run GDKP";
-L["Players reserve items before the raid"] = "Players reserve items before the raid";
-L["Funnel loot to the right player without clicking"] = "Funnel loot to the right player without clicking";
-L["Need, greed or pass without lifting a finger"] = "Need, greed or pass without lifting a finger";
-L["Total Pot"] = "Total Pot";
-L["Soft reserved by:"] = "Soft reserved by:";
-L["Soft Reserves"] = "Soft Reserves";
-L["Disenchanter"] = "Disenchanter";
-L["Self"] = "Self";
-L["Master Looter"] = "Master Looter";
-L["Epic weapons"] = "Epic weapons";
-L["Rare armor"] = "Rare armor";
-L["Need"] = "Need";
-L["Greed"] = "Greed";
-L["Auto-rolled Need on"] = "Auto-rolled Need on";
-L["Create a session with |c00FFF569/gdkp|r"] = "Create a session with |c00FFF569/gdkp|r";
-L["Loot drops, you auction it -- gold goes into the pot"] = "Loot drops, you auction it -- gold goes into the pot";
-L["At the end the pot is split among all raiders"] = "At the end the pot is split among all raiders";
-L["Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window"] = "Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window";
-L["All items are auctioned off at once -- raiders bid in real time"] = "All items are auctioned off at once -- raiders bid in real time";
-L["Recommended: auction your entire loot table in one go"] = "Recommended: auction your entire loot table in one go";
-L["Create a raid on |c00FFF569softres.it|r"] = "Create a raid on |c00FFF569softres.it|r";
-L["Import with |c00FFF569/gl sr|r -- data shows on all item tooltips"] = "Import with |c00FFF569/gl sr|r -- data shows on all item tooltips";
-L["Reserved items are highlighted when they drop"] = "Reserved items are highlighted when they drop";
-L["Reservation details are displayed when you hover over an item"] = "Reservation details are displayed when you hover over an item";
-L["Set rules by quality, name or type (e.g. greens to disenchanter)"] = "Set rules by quality, name or type (e.g. greens to disenchanter)";
-L["Hold |c00FFF569Shift|r while looting to temporarily skip rules"] = "Hold |c00FFF569Shift|r while looting to temporarily skip rules";
-L["Works with master loot and group loot"] = "Works with master loot and group loot";
-L["Set up PackMule"] = "Set up PackMule";
-L["Hotkeys"] = "Hotkeys";
-L["Use these on items in your bags or item links in chat"] = "Use these on items in your bags or item links in chat";
-L["Roll / Auction"] = "Roll / Auction";
-L["Award loot"] = "Award loot";
-L["Disenchant"] = "Disenchant";
-L["Works on items in your bags, loot windows, and chat links"] = "Works on items in your bags, loot windows, and chat links";
-L["You can change these hotkeys in |c00FFF569/gl|r -> Shortcut Keys"] = "You can change these hotkeys in |c00FFF569/gl|r -> Shortcut Keys";
-L["Try it right now -- no need to be in a raid!"] = "Try it right now -- no need to be in a raid!";
-L["Shortcut Keys"] = "Shortcut Keys";
-L["Type |c00%s/gl start|r to get back to the quick start guide"] = "Type |c00%s/gl start|r to get back to the quick start guide";
-L["Set up Auto Roll"] = "Set up Auto Roll";
-L["Search for items and assign need, greed or pass per item"] = "Search for items and assign need, greed or pass per item";
-L["When a Gargul roll is announced, your roll happens automatically"] = "When a Gargul roll is announced, your roll happens automatically";
-L["Only works with Gargul rolls, not group loot"] = "Only works with Gargul rolls, not group loot";
-L["Hide"] = "숨다";
-L["%H:%M"] = "%H:%M";
-L["Visit the URL below to learn more about personalizing Gargul GDKPs"] = "Gargul GDKP 개인화에 대해 자세히 알아보려면 아래 URL을 방문하세요.";
-L["Your logo here? Click for more info!"] = "여기에 로고가 있나요? 자세한 내용을 보려면 클릭하세요!";
-L["Import"] = "수입";
-L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"] = "|c00A79EFF%s(c00A79EFF%s)에서 가져옴, |c00A79EFF%s(c00A79EFF%s)에서 업데이트됨";
-L["What kind of data would you like to import?"] = "어떤 종류의 데이터를 가져오시겠습니까?";
-L["Import of boosted roll data successful"] = "부스트 롤 데이터 가져오기 성공";
-L["Inc"] = "Inc.";
-L["Include previously awarded items"] = "이전에 수여된 항목 포함";
-L["Include BOEs"] = "BOE 포함";
-L["Include materials (like Abyss Crystals)"] = "재료 포함(Abyss Crystals 등)";
-L["Increment"] = "증가";
-L["Info"] = "정보";
-L["Invalid data supplied"] = "잘못된 데이터가 제공되었습니다.";
-L["Item"] = "안건";
-L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "JSON 데이터를 디코딩할 수 없습니다. 추가 문자나 공백을 추가하지 않고 있는 그대로 복사하여 붙여넣으세요!";
-L["\nGargul Item Hotkeys\n\nRoll out: |c00A79EFF%s|r\nAward: |c00A79EFF%s|r\nDisenchant: |c00A79EFF%s|r\n\n\n-- Right-click to disable this window --\n"] = [[
-가르굴 아이템 단축키
-
-롤아웃: |c00A79EFF%s
-수상 내역: |c00A79EFF%s
-마력 추출: |c00A79EFF%s
-
-
--- 이 창을 비활성화하려면 마우스 오른쪽 버튼을 클릭하세요 --
-]];
-L["Ledger"] = "원장";
-L["<"] = "<";
-L["You need to be the master looter or have an assist / lead role!"] = "당신은 약탈의 달인이 되거나 보조/주도 역할을 맡아야 합니다!";
-L["Note: you can change the locale at any time in the settings or via |c00%s/gl locale"] = "참고: 설정에서 또는 |c00%s/gl 로케일을 통해 언제든지 로케일을 변경할 수 있습니다.";
-L["Only for this character"] = "이 캐릭터에만 적용";
-L["Other characters keep using the account-wide language"] = "다른 캐릭터는 계정 전체 언어를 계속 사용합니다";
-L["deDE"] = "deDE"; -- German (Germany)
-L["enUS"] = "enUS"; -- English (United States)
-L["esES"] = "esES"; -- Spanish (Spain)
-L["esMX"] = "esMX"; -- Spanish (Mexico)
-L["frFR"] = "frFR"; -- French (France)
-L["itIT"] = "itIT"; -- Italian (Italy)
-L["koKR"] = "koKR"; -- Korean (Korea)
-L["\nGargul posts chat messages in English (default)\nYou can select a different language in the dropdown below\n\nYour current chat language is '%s', enabling a different language will cause a /reload!\n"] = [[
-Gargul은 채팅 메시지를 영어로 게시합니다(기본값)
-아래 드롭다운에서 다른 언어를 선택할 수 있습니다.
-
-현재 채팅 언어는 '%s'입니다. 다른 언어를 활성화하면 /reload가 발생합니다!
-]];
-L["Choose a chat language for Gargul"] = "Gargul의 채팅 언어를 선택하세요";
-L["ptBR"] = "ptBR"; -- Portuguese (Brazil)
-L["ruRU"] = "루루"; -- Russian (Russia)
-L["zhCN"] = "zhCN"; -- Chinese (Simplified, PRC)
-L["zhTW"] = "zhTW"; -- Chinese (Traditional, Taiwan)
-L["You have one or more addons installed that can potentially cause Gargul to misfunction: %s"] = "Gargul이 오작동할 가능성이 있는 하나 이상의 애드온이 설치되어 있습니다: %s";
+L["Auto confirm loot when in group"] = "파티 중 전리품 자동 확인";
+L["Auto confirm loot when solo"] = "솔로 중 전리품 자동 확인";
+L["Auto loot gold"] = "골드 자동 획득";
+L["Auto name fix: the SR of '%s' is now linked to '%s'"] = "자동 이름 수정: '%s'의 SR이 이제 '%s'에 연결되었습니다";
+L["Auto need, greed or pass by rules."] = "규칙에 따라 자동으로 입찰, 차후 선택, 포기합니다.";
+L["Auto roll as master looter"] = "전리품 담당자일 때 자동 주사위";
+L["Auto roll is active ( profile: %s )"] = "자동 주사위 활성 (프로필: %s)";
+L["Auto roll is off, remember to Need on every item"] = "자동 주사위 꺼짐, 모든 아이템에 입찰하는 것을 잊지 마세요";
+L["Auto trade"] = "자동 거래";
+L["Auto trade disenchanter"] = "마력 추출자와 자동 거래";
+L["Auto trade during combat"] = "전투 중 자동 거래";
+L["Auto trade winner"] = "당첨자와 자동 거래";
+L["Auto-pass integrity check failed"] = "자동 포기 무결성 검사 실패";
+L["Auto-pass problem: %s"] = "자동 포기 문제: %s";
+L["Auto-pass was interrupted"] = "자동 포기가 중단되었습니다";
+L["Auto-pass works"] = "자동 포기 정상 작동";
+L["Auto-rolled Need on"] = "자동으로 입찰함:";
+L["Auto-sharing enabled: %s"] = "자동 공유 활성화: %s";
+L["Autoloot with PackMule"] = "PackMule로 자동 전리품 획득";
+L["Autolooting"] = "자동 전리품 획득";
+L["Automatically Need (or Greed when you can't Need) on every item Gargul Master Loot covers while you're its master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"] = "내가 전리품 담당자일 때 Gargul 전리품 담당자가 다루는 모든 아이템에 자동으로 입찰합니다 (입찰할 수 없으면 차후 선택). 꺼져 있으면 시간이 끝나기 전에 주사위를 굴리라고 알려 줍니다: 다른 모든 사람은 포기하므로 내가 굴리지 않은 아이템은 아무도 얻지 못합니다";
+L["Automatically accept incoming broadcasts from %s"] = "%s님의 수신 전송을 자동으로 수락합니다";
+L["Automatically add drops to queue"] = "획득한 아이템을 대기열에 자동 추가";
+L["Automatically add gold you owe"] = "내가 줘야 할 골드 자동 추가";
+L["Automatically close the window after rolling"] = "주사위를 굴린 후 창 자동 닫기";
+L["Automatically roll need, greed or pass based on your saved rules when a Gargul roll is announced. Does not work with group loot rolls. Manage rules via the Auto Roll Rules section or |c00A79EFF/gl autoroll|r"] = "Gargul 주사위가 공지되면 저장된 규칙에 따라 자동으로 입찰, 차후 선택, 포기합니다. 파티 전리품 주사위에는 적용되지 않습니다. 규칙은 자동 주사위 규칙 항목 또는 |c00A79EFF/gl autoroll|r에서 관리하세요";
+L["Automatically share BoostedRolls data with players who join your raid, or when you import new BoostedRolls data"] = "공격대에 합류하는 플레이어에게 또는 새 BoostedRolls 데이터를 가져올 때 데이터를 자동 공유합니다";
+L["Automatically share PlusOnes data with players who join your raid."] = "공격대에 합류하는 플레이어에게 PlusOnes 데이터를 자동 공유합니다.";
+L["Automatically share data"] = "데이터 자동 공유";
+L["Automatically share data with players (all players or if specified, those listed below) who join your raid or when you import new data"] = "공격대에 합류하는 플레이어(전체 또는 아래에 지정한 플레이어)에게, 또는 새 데이터를 가져올 때 데이터를 자동 공유합니다";
+L["Available values:"] = "사용 가능한 값:";
+L["Award"] = "분배";
+L["Award %s to %s for %s?"] = "%s을(를) %s에게 %s에 분배할까요?";
+L["Award %s to %s?"] = "%s을(를) %s에게 분배할까요?";
+L["Award an item (default alt+shift+click)"] = "아이템 분배 (기본 Alt+Shift+클릭)";
+L["Award based on drops without using Gargul UI"] = "Gargul UI 없이 획득한 아이템 기준으로 분배";
+L["Award history"] = "분배 기록";
+L["Award loot"] = "전리품 분배";
+L["Award messages"] = "분배 메시지";
+L["Awarded To"] = "분배 대상";
+L["Awarded loot history"] = "전리품 분배 기록";
+L["Awarding Loot"] = "전리품 분배";
+L["BOE"] = "BOE";
+L["BR"] = "BR";
+L["BR: %s"] = "BR: %s";
+L["Back"] = "뒤로";
+L["Bag inspection failed: no reports received"] = "가방 검사 실패: 수신된 보고가 없습니다";
+L["Balance"] = "정산";
+L["Balance:   |c0092FF000 ? You're square!  |  |c00BE333330 ? you owe %s 30g  |  |c00F7922E50 ? %s owes you 50g"] = "정산:   |c0092FF000 ? 정산 완료!  |  |c00BE333330 ? %s에게 30g을 줘야 함  |  |c00F7922E50 ? %s이(가) 나에게 50g을 줘야 함";
+L["Base"] = "기본";
+L["Bid"] = "입찰";
+L["Bid denied!"] = "입찰이 거부되었습니다!";
+L["Bid on %s could not be confirmed"] = "%s 입찰을 확인할 수 없습니다";
+L["Bid the minimum required amount"] = "최소 필요 금액으로 입찰";
+L["Bid window"] = "입찰 창";
+L["Bid |c00%s%s\nBy %s"] = "입찰 |c00%s%s\n입찰자: %s";
+L["Bid |c00%s%s\nBy |c0092FF00YOU!"] = "입찰 |c00%s%s\n입찰자: |c0092FF00나!";
+L["Bid |c00%s%sg\nBy %s"] = "입찰 |c00%s%sg\n입찰자: %s";
+L["Bidding window closed, use |c00A79EFF/gl bid to reopen it!"] = "입찰 창이 닫혔습니다. |c00A79EFF/gl bid로 다시 열 수 있습니다!";
+L["Bids"] = "입찰";
+L["Bids that are too low will still trigger the anti-snipe timer"] = "너무 낮은 입찰도 Anti Snipe 타이머를 발동시킵니다";
+L["Block all incoming +1 shared data"] = "공유된 +1 데이터 모두 차단";
+L["Block shared +1s data from other players in your raid.\nEnabling this also blocks players on your allowed list."] = "공격대의 다른 플레이어가 공유한 +1 데이터를 차단합니다.\n이 옵션을 켜면 허용 목록의 플레이어도 차단됩니다.";
+L["Block shared data"] = "공유 데이터 차단";
+L["Bonus Features"] = "추가 기능";
+L["Bonus Roll"] = "보너스 주사위";
+L["Boosted Roll Cost:"] = "부스트 주사위 비용:";
+L["Boosted Rolls"] = "부스트 주사위";
+L["Boosted rolls"] = "부스트 주사위";
+L["Broadcast"] = "전송";
+L["Broadcast ${percentage}%"] = "전송 ${percentage}%";
+L["Broadcast finished!"] = "전송 완료!";
+L["Broadcast still in progress"] = "전송 진행 중";
+L["Broadcasting..."] = "전송 중...";
+L["By %s%s | On |c00%s%s%s"] = "생성: %s%s | 일시: |c00%s%s%s";
+L["By default Gargul only tracks rolls that follow the rules defined below. If you want to track all rolls then enable this option. The range in which a player rolled will be displayed in the roll tracker window"] = "기본적으로 Gargul은 아래 정의된 규칙을 따르는 주사위만 추적합니다. 모든 주사위를 추적하려면 이 옵션을 켜세요. 플레이어가 굴린 범위가 주사위 추적 창에 표시됩니다";
+L["By default Gargul will highlight items by applying an animated border, both in a boss' loot window as well as on items that pop up when group loot is active. The settings below allow you to change this behaviour or disable it entirely."] = "기본적으로 Gargul은 보스 전리품 창과 파티 전리품이 활성화되었을 때 나타나는 아이템에 애니메이션 테두리를 적용해 강조합니다. 아래 설정으로 이 동작을 바꾸거나 완전히 끌 수 있습니다.";
+L["Bypass the 'looting this will bind it to you message' when in group"] = "파티 중 '획득하면 귀속됩니다' 메시지 건너뛰기";
+L["Bypass the 'looting this will bind it to you message' when solo"] = "솔로 중 '획득하면 귀속됩니다' 메시지 건너뛰기";
+L["CPR"] = "CPR";
+L["Can't find a place for %s, are you trying to put more than 5 people in 1 group?"] = "%s님을 배치할 자리를 찾을 수 없습니다. 한 파티에 5명 넘게 넣으려는 건 아닌가요?";
+L["Can't send mail when the mailbox is closed"] = "우편함이 닫혀 있으면 우편을 보낼 수 없습니다";
+L["Can't sort groups while %s is in combat!"] = "%s님이 전투 중이라 파티를 정렬할 수 없습니다!";
+L["Can't stop roll off, no roll off in progress"] = "주사위를 중지할 수 없습니다. 진행 중인 주사위가 없습니다";
+L["Cancel"] = "취소";
+L["Cancelled"] = "취소됨";
+L["Change chat message language"] = "채팅 메시지 언어 변경";
+L["Change settings in /gl minimap"] = "/gl 미니맵에서 설정 변경";
+L["Changelog"] = "변경 내역";
+L["Channel"] = "채널";
+L["Check again"] = "다시 확인";
+L["Check out Multi Auctions!"] = "다중 경매를 확인해 보세요!";
+L["Checking version ..."] = "버전 확인 중...";
+L["Choose a chat language for Gargul"] = "Gargul 채팅 언어를 선택하세요";
+L["Choose a session type!"] = "세션 유형을 선택하세요!";
+L["Choosing no imports the Softreserves unchanged"] = "'아니요'를 선택하면 소프트 리저브를 변경 없이 가져옵니다";
+L["Clear"] = "지우기";
+L["Clear Raider Data"] = "공격대원 데이터 지우기";
 L["Clear Softres"] = "Softres 지우기";
 L["Clear TMB"] = "TMB 지우기";
-L["/roll for MS or /roll 99 for OS"] = "MS의 경우 /roll, OS의 경우 /roll 99";
+L["Clear TMB / DFT data. This doesn't affect any data on your raider's machines"] = "TMB / DFT 데이터를 지웁니다. 공격대원의 컴퓨터에 있는 데이터에는 영향이 없습니다";
+L["Clear TMB data for all raiders?"] = "모든 공격대원의 TMB 데이터를 삭제할까요?";
+L["Clear all"] = "모두 지우기";
+L["Clear bids"] = "입찰 지우기";
+L["Click button, then click your item side of the trade window to add %s"] = "버튼을 누른 후 거래창의 내 아이템 칸을 클릭해 %s을(를) 추가하세요";
+L["Click here to see hard-reserve info"] = "하드 리저브 정보를 보려면 여기를 클릭하세요";
+L["Click the cogwheel icon to manage an auction"] = "톱니바퀴 아이콘을 클릭해 경매를 관리하세요";
+L["Click the |c00FFF569New button below to create your first GDKP session. It will show on the left when created"] = "첫 GDKP 세션을 만들려면 아래의 |c00FFF569새로 만들기 버튼을 클릭하세요. 만들어지면 왼쪽에 표시됩니다";
+L["Close"] = "닫기";
+L["Close ALL auctions\n\nAuctions with active bids on them will be sold and can not receive new bids!"] = "모든 경매 종료\n\n입찰이 있는 경매는 판매 처리되며 더 이상 입찰을 받을 수 없습니다!";
+L["Close ALL auctions and wrap up this multi-auction session?"] = "모든 경매를 종료하고 이 다중 경매 세션을 마무리할까요?";
+L["Close ALL auctions?"] = "모든 경매를 종료할까요?";
+L["Close Auction"] = "경매 종료";
+L["Close after roll"] = "주사위 후 닫기";
+L["Close all"] = "모두 닫기";
+L["Close on award"] = "분배 시 닫기";
+L["Close on start"] = "시작 시 닫기";
+L["Close the auction. Players can no longer bid but the highest bid remains active"] = "경매를 종료합니다. 더 이상 입찰할 수 없지만 최고 입찰은 유지됩니다";
+L["Cloth"] = "천";
+L["Common"] = "일반";
+L["Communication"] = "통신";
+L["Completely disable queues"] = "대기열 완전히 끄기";
+L["Control + Alt + Click"] = "Ctrl + Alt + 클릭";
+L["Control + Alt + Shift + Click"] = "Ctrl + Alt + Shift + 클릭";
+L["Control + Click"] = "Ctrl + 클릭";
+L["Control + Shift + Click"] = "Ctrl + Shift + 클릭";
+L["Copy profile"] = "프로필 복사";
+L["Copy this export as-is and upload it in Softres by clicking the |c00A79EFFImport Result|r button!"] = "이 내보내기 내용을 그대로 복사해 Softres에서 |c00A79EFF결과 가져오기|r 버튼으로 업로드하세요!";
+L["Could not give %s to %s"] = "%s을(를) %s에게 줄 수 없습니다";
+L["Could not stop auto bidding on %s, try again or /reload!"] = "%s 자동 입찰을 중지할 수 없습니다. 다시 시도하거나 /reload 하세요!";
+L["Couldn't process BoostedRolls data received from %s"] = "%s님에게서 받은 BoostedRolls 데이터를 처리할 수 없습니다";
+L["Couldn't process Softres data received from %s"] = "%s님에게서 받은 Softres 데이터를 처리할 수 없습니다";
+L["Couldn't start the roll, please try again"] = "주사위를 시작할 수 없습니다. 다시 시도하세요";
+L["Council members"] = "위원";
+L["Council members can see how many votes each player has"] = "위원은 각 플레이어의 득표 수를 볼 수 있습니다";
+L["Countdown ONCE"] = "카운트다운 1회";
+L["Countdown every 5 seconds starting from (0 to disable)"] = "5초마다 카운트다운 시작 시점 (0이면 끔)";
+L["Countdown every second starting from (0 to disable)"] = "1초마다 카운트다운 시작 시점 (0이면 끔)";
+L["Countdown on rolls"] = "주사위 카운트다운";
+L["Create a new GDKP mutator"] = "새 GDKP 변수 만들기";
+L["Create a new GDKP session"] = "새 GDKP 세션 만들기";
+L["Create a raid on |c00FFF569softres.it|r"] = "|c00FFF569softres.it|r에서 공격대 만들기";
+L["Create a session with |c00FFF569/gdkp|r"] = "|c00FFF569/gdkp|r로 세션 만들기";
+L["Create profile"] = "프로필 만들기";
+L["Created by"] = "생성자";
+L["Custom (create your own format)"] = "사용자 정의 (직접 형식 만들기)";
+L["Cut"] = "몫";
+L["Cuts"] = "몫";
+L["DE"] = "DE";
+L["DFT"] = "DFT";
+L["DFT-Fight-Club (EU date format)"] = "DFT-Fight-Club (유럽식 날짜)";
+L["DFT-Fight-Club (US date format)"] = "DFT-Fight-Club (미국식 날짜)";
+L["Date/time at which the first item was awarded"] = "첫 아이템이 분배된 날짜/시간";
+L["Decline"] = "거절";
+L["Dedicated auction off hotkey (default disabled)"] = "경매 중지 전용 단축키 (기본값: 사용 안 함)";
+L["Dedicated roll out hotkey (default disabled)"] = "주사위 시작 전용 단축키 (기본값: 사용 안 함)";
+L["Default"] = "기본값";
+L["Delay in seconds between queued auctions"] = "대기열 경매 사이 지연 시간(초)";
+L["Delete"] = "삭제";
+L["Delete %s?"] = "%s을(를) 삭제할까요?";
+L["Delete Raider"] = "공격대원 삭제";
+L["Delete bid. Auction must be stopped first!"] = "입찰 삭제. 먼저 경매를 중지해야 합니다!";
+L["Delete existing price settings? Click yes to delete all price data, no to simply override existing ones with the data you provided here"] = "기존 가격 설정을 삭제할까요? '예'는 모든 가격 데이터를 삭제하고, '아니요'는 여기서 입력한 데이터로 기존 값만 덮어씁니다";
+L["Delete profile"] = "프로필 삭제";
+L["Delete profile \"%s\"?"] = "프로필 \"%s\"을(를) 삭제할까요?";
+L["Delete. Hold shift to bypass confirmation"] = "삭제. Shift를 누르면 확인 생략";
+L["Delete. Hold shift to bypass note"] = "삭제. Shift를 누르면 메모 생략";
+L["Demo"] = "데모";
+L["Descending"] = "내림차순";
+L["Detailed (JSON)"] = "상세 (JSON)";
+L["Details"] = "상세";
+L["Dialog"] = "대화상자";
+L["Disable"] = "끄기";
+L["Disable for Group Loot when leaving group"] = "파티를 떠나면 파티 전리품에서 끄기";
+L["Disable for disenchanted"] = "마력 추출 시 끄기";
+L["Disable in combat"] = "전투 중 끄기";
+L["Disable the award confirmation. Hold shift while clicking award to temporarily enable/disable skipping this confirmation"] = "분배 확인창을 끕니다. 분배를 클릭하면서 Shift를 누르면 이 확인을 일시적으로 켜거나 끌 수 있습니다";
+L["Disable when CLM raid is active"] = "CLM 공격대가 활성일 때 끄기";
+L["Disband raid"] = "공격대 해산";
+L["Disband your raid"] = "공격대를 해산합니다";
+L["Disenchant"] = "마력 추출";
+L["Disenchant all finished but unsold items?"] = "끝났지만 판매되지 않은 아이템을 모두 마력 추출할까요?";
+L["Disenchant an item (default ctrl+shift+click)"] = "아이템 마력 추출 (기본 Ctrl+Shift+클릭)";
+L["Disenchant unsold items\n\nThis will mark all unsold items as disenchanted and they will not show up in a new multi-auction session"] = "미판매 아이템 마력 추출\n\n판매되지 않은 모든 아이템을 마력 추출됨으로 표시하며, 새 다중 경매 세션에 나타나지 않습니다";
+L["Disenchanted items:"] = "마력 추출된 아이템:";
+L["Disenchanter"] = "마력 추출자";
+L["Do nothing"] = "아무것도 안 함";
+L["Do you want to award %s to a random player?"] = "%s을(를) 무작위 플레이어에게 분배할까요?";
+L["Don't show on unusable items"] = "사용 불가 아이템에는 표시 안 함";
+L["Don't show the window if you can't use the item (lvl / class restriction etc.)"] = "아이템을 사용할 수 없으면 (레벨/직업 제한 등) 창을 표시하지 않습니다";
+L["Done"] = "완료";
+L["Double click to trade"] = "더블 클릭하여 거래";
+L["Download on CurseForge"] = "CurseForge에서 다운로드";
+L["Drag and drop or shift+click an item in the box on the right"] = "오른쪽 상자에 아이템을 끌어다 놓거나 Shift+클릭하세요";
+L["Dropped Loot"] = "획득한 전리품";
+L["Edit"] = "수정";
+L["Edit Raider"] = "공격대원 수정";
+L["Edit mutator"] = "변수 수정";
+L["Editing %s"] = "%s 수정 중";
+L["Either minimum or increment is required for item ID: %s"] = "아이템 ID %s에는 최소값 또는 입찰 단위 중 하나가 필요합니다";
+L["Enable"] = "켜기";
+L["Enable / Disable the hidden items filter"] = "숨긴 아이템 필터 켜기 / 끄기";
+L["Enable Auto Roll"] = "자동 주사위 켜기";
+L["Enable boosted rolls"] = "부스트 주사위 사용";
+L["Enable changelog"] = "변경 내역 켜기";
+L["Enable comm debug output, showing add-on message traffic info in your chatbox."] = "통신 디버그 출력을 켭니다. 애드온 메시지 트래픽 정보가 채팅창에 표시됩니다.";
+L["Enable debug mode, showing debug info in your chatbox. This is only meant for developers actively working on the Gargul add-on"] = "디버그 모드를 켜고 디버그 정보를 채팅창에 표시합니다. Gargul 애드온을 개발 중인 개발자 전용입니다";
+L["Enable for Group Loot"] = "파티 전리품에서 켜기";
+L["Enable for Master Loot"] = "전리품 담당자에서 켜기";
+L["Enable minimap Icon"] = "미니맵 아이콘 표시";
+L["Enable or disable all highlighting, regardless of the settings below"] = "아래 설정과 관계없이 모든 강조 표시를 켜거나 끕니다";
+L["Enable or disable the changelog which displays important update details after updating Gargul"] = "Gargul 업데이트 후 중요한 업데이트 내용을 보여주는 변경 내역을 켜거나 끕니다";
+L["Enable the master looter window that automatically pops up when you are given the role of master looter. It provides easy access to clearing and importing data"] = "전리품 담당자 역할을 받으면 자동으로 뜨는 전리품 담당자 창을 켭니다. 데이터 삭제와 가져오기에 쉽게 접근할 수 있습니다";
+L["Enabled"] = "사용";
+L["Enabling this makes sure that TMB/DFT entries on normal mode TOGC/ICC items also show up on their hardmode counterpart (and vice versa!)"] = "일반 난이도 TOGC/ICC 아이템의 TMB/DFT 항목이 영웅 난이도 아이템에도 표시되도록 합니다 (반대도 마찬가지!)";
+L["Enchantment given"] = "준 마법부여";
+L["Enchantment received"] = "받은 마법부여";
+L["Ended by the master looter"] = "전리품 담당자가 종료함";
+L["Epic"] = "영웅";
+L["Epic weapons"] = "영웅 무기";
+L["Everyone filled out their soft-reserves"] = "모든 인원이 소프트 리저브를 입력했습니다";
+L["Everyone who isn't ready yet is still answering the dialog, give them a moment"] = "준비되지 않은 인원이 아직 대화상자에 응답 중입니다. 잠시만 기다려 주세요";
+L["Everyone who's online is opted in"] = "접속 중인 모든 인원이 참여했습니다";
+L["Example to send to yourself when loot master and greed when group looting:\n|c00A79EFFSELF,GREED|r"] = "전리품 담당자일 때 나에게 보내고 파티 전리품일 때 차후 선택하는 예시:\n|c00A79EFFSELF,GREED|r";
+L["Exclude from GDKP"] = "GDKP에서 제외";
+L["Experimental: addon usage"] = "실험적: 애드온 사용 현황";
+L["Experimental: comm debug mode"] = "실험적: 통신 디버그 모드";
+L["Experimental: comm session recorder (for support)"] = "실험적: 통신 세션 기록기 (지원용)";
+L["Experimental: debug mode"] = "실험적: 디버그 모드";
+L["Export"] = "내보내기";
+L["Export a session so others can view session details or even replace you as a loot master"] = "세션을 내보내 다른 사람이 세션 상세 내용을 보거나 나 대신 전리품 담당자를 맡을 수 있게 합니다";
+L["Export data"] = "데이터 내보내기";
+L["Export session"] = "세션 내보내기";
+L["Export your DFT data as per the sheet's instructions. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "시트의 안내에 따라 DFT 데이터를 내보내세요. 그런 다음 내용을 그대로 아래 입력창에 붙여넣고 '가져오기'를 클릭하세요. 끝!";
+L["Exporting Loot"] = "전리품 내보내기";
+L["Failed to connect to LootReserve, contact support (include message below)"] = "LootReserve에 연결하지 못했습니다. 지원팀에 문의하세요 (아래 메시지 포함)";
+L["Failed to send cut to %s"] = "%s에게 몫을 보내지 못했습니다";
+L["Failed to send cut to %s within %s seconds. Please check your remaining gold or Blizzard mail return to determine whether it went through."] = "%s초 안에 %s에게 몫을 보내지 못했습니다. 실제로 전달되었는지는 남은 골드나 Blizzard 우편 반송을 확인하세요.";
+L["Favorite this item"] = "이 아이템 즐겨찾기";
+L["Fill"] = "채우기";
+L["Fill from inventory"] = "인벤토리에서 채우기";
+L["Final Call"] = "마지막 알림";
+L["Final call jumps to"] = "마지막 알림 시 이동 시간";
+L["Finish"] = "종료";
+L["Finish Multi-Auction session\n\nThis will close all auctions and announce the total pot in chat\nAuctions with active bids on them will be sold and can not receive new bids!"] = "다중 경매 세션 종료\n\n모든 경매를 종료하고 채팅에 총 판돈을 공지합니다\n입찰이 있는 경매는 판매 처리되며 더 이상 입찰을 받을 수 없습니다!";
+L["Finished applying raid roster"] = "공격대 명단 적용 완료";
+L["Fix character names"] = "캐릭터 이름 수정";
+L["Fixed rolls"] = "고정 주사위";
+L["Fixed: A player with 140 points rolls 140"] = "고정: 140포인트인 플레이어는 140 주사위";
+L["Flat gold rate [example: 250]"] = "고정 골드 비율 [예: 250]";
+L["Follow the steps below to quickly get started with Gargul GDKP!"] = "아래 단계를 따라 Gargul GDKP를 빠르게 시작해 보세요!";
+L["For group loot use: |c00F7922EPASS|r, |c00F7922EGREED|r, |c00F7922ENEED|r, |c00F7922EIGNORE|r\nNote: group loot rules only work on items that are tradeable after picking them up. |c00F7922ENEED|r by default only works when you have lead/assist (see /gl pm settings)!\n\nFor Master Looting use player names and placeholders:\n|c00F7922ESELF|r - send to yourself\n|c00F7922ERANDOM|r - send to random player\n|c00F7922ERR|r - round robin\n|c00F7922EDE|r - send to disenchanter (/gl sd [mydisenchanter])\n|c00F7922EIGNORE|r - prevent from being auto-looted\nList of players are also supported:\n|c00F7922EPlayer1,Player2,SELF|r - Items will be sent to a random person in this list.\nExample to send an item to the first player who's available in the raid by adding an exclamation mark: |c00F7922E!Player1,!Player2,SELF|r\n"] = "파티 전리품: |c00F7922EPASS|r, |c00F7922EGREED|r, |c00F7922ENEED|r, |c00F7922EIGNORE|r\n참고: 파티 전리품 규칙은 획득 후 거래 가능한 아이템에만 적용됩니다. |c00F7922ENEED|r는 기본적으로 공격대장/부공격대장일 때만 작동합니다 (/gl pm 설정 참고)!\n\n전리품 담당자는 플레이어 이름과 예약어를 사용합니다:\n|c00F7922ESELF|r - 나에게 보내기\n|c00F7922ERANDOM|r - 무작위 플레이어에게 보내기\n|c00F7922ERR|r - 순환 분배\n|c00F7922EDE|r - 마력 추출자에게 보내기 (/gl sd [내마력추출자])\n|c00F7922EIGNORE|r - 자동 획득 방지\n플레이어 목록도 사용할 수 있습니다:\n|c00F7922EPlayer1,Player2,SELF|r - 아이템이 이 목록의 무작위 플레이어에게 전달됩니다.\n느낌표를 붙이면 공격대에 있는 첫 번째 플레이어에게 아이템을 보냅니다: |c00F7922E!Player1,!Player2,SELF|r\n";
+L["For: %s"] = "대상: %s";
+L["Format"] = "형식";
+L["Free bag slots: %d"] = "빈 가방 칸: %d";
+L["Funnel loot to the right player without clicking"] = "클릭 없이 전리품을 알맞은 플레이어에게 전달";
+L["GDKP"] = "GDKP";
+L["GDKP Active!"] = "GDKP 활성!";
+L["GDKP Cuts"] = "GDKP 몫";
+L["GDKP Ledger"] = "GDKP 장부";
+L["GDKP Multiauction"] = "GDKP 다중 경매";
+L["GDKP Price:"] = "GDKP 가격:";
+L["GDKP Session"] = "GDKP 세션";
+L["GDKP raids are not allowed in this version of World of Warcraft"] = "이 월드 오브 워크래프트 버전에서는 GDKP 공격대가 허용되지 않습니다";
+L["GG GDKP discord"] = "GG GDKP 디스코드";
+L["GREED"] = "GREED";
+L["Gargul"] = "Gargul";
+L["Gargul GDKP: %sg"] = "Gargul GDKP: %sg";
+L["Gargul Group Wiki"] = "Gargul 그룹 위키";
+L["Gargul Master Loot"] = "Gargul 전리품 담당자";
+L["Gargul Master Loot did not pass on %s: %s. Roll as you normally would."] = "Gargul 전리품 담당자가 %s을(를) 포기하지 않았습니다: %s. 평소처럼 주사위를 굴리세요.";
+L["Gargul Master Loot ended: %s"] = "Gargul 전리품 담당자 종료: %s";
+L["Gargul Master Loot is active, %s is the master looter"] = "Gargul 전리품 담당자 활성, 담당자: %s";
+L["Gargul Master Loot is active. Everyone auto-passes on tradable loot, you Need everything and hand items out via trades."] = "Gargul 전리품 담당자 활성. 모두 거래 가능한 전리품을 자동 포기하고, 나는 모든 아이템에 입찰한 뒤 거래로 나눠줍니다.";
+L["Gargul Master Loot is already running, use /gl gml stop to end it"] = "Gargul 전리품 담당자가 이미 실행 중입니다. /gl gml stop으로 종료하세요";
+L["Gargul Master Loot is already starting, use /gl gml stop to cancel it"] = "Gargul 전리품 담당자가 이미 시작 중입니다. /gl gml stop으로 취소하세요";
+L["Gargul Master Loot is not active"] = "Gargul 전리품 담당자가 활성 상태가 아닙니다";
+L["Gargul Master Loot passed on %s for you, %s is the master looter. Type /gl gml status for details"] = "Gargul 전리품 담당자가 %s을(를) 대신 포기했습니다. 담당자: %s. 자세한 내용은 /gl gml status를 입력하세요";
+L["Gargul Master Loot resumed"] = "Gargul 전리품 담당자 재개됨";
+L["Gargul Master Loot session is missing"] = "Gargul 전리품 담당자 세션이 없습니다";
+L["Gargul Master Loot warning"] = "Gargul 전리품 담당자 경고";
+L["Gargul Master Loot was not started: %s"] = "Gargul 전리품 담당자를 시작하지 못했습니다: %s";
+L["Gargul Master Loot: %s %s%s"] = "Gargul 전리품 담당자: %s %s%s";
+L["Gargul Master Loot: asked %d players again"] = "Gargul 전리품 담당자: %d명에게 다시 물었습니다";
+L["Gargul Master Loot: auto roll is off, remember to Need on every item. Everyone else passes, so nobody wins what you don't roll on"] = "Gargul 전리품 담당자: 자동 주사위가 꺼져 있습니다. 모든 아이템에 입찰하는 것을 잊지 마세요. 다른 사람은 모두 포기하므로 내가 굴리지 않은 아이템은 아무도 얻지 못합니다";
+L["Gargul Master Loot: no pass seen on %s from %s"] = "Gargul 전리품 담당자: %s님의 %s 포기가 확인되지 않았습니다";
+L["Gargul Master Loot: not protected yet: %s"] = "Gargul 전리품 담당자: 아직 보호되지 않음: %s";
+L["Gargul Master Loot: only %d free bag slots left, make room for the items you'll win"] = "Gargul 전리품 담당자: 빈 가방 칸이 %d칸뿐입니다. 획득할 아이템을 위해 공간을 확보하세요";
+L["Gargul Master Loot: roll on %s! Everyone else passes, so nobody wins it unless you roll"] = "Gargul 전리품 담당자: %s 주사위를 굴리세요! 다른 사람은 모두 포기하므로 굴리지 않으면 아무도 얻지 못합니다";
+L["Gargul Master Loot: waiting for everyone to accept..."] = "Gargul 전리품 담당자: 모두의 수락을 기다리는 중...";
+L["Gargul Master Loot: you passed on %s and so does everyone else, nobody wins it"] = "Gargul 전리품 담당자: %s을(를) 포기했고 다른 사람도 모두 포기해 아무도 얻지 못합니다";
+L["Gargul Master Loot: your bags are full! Make room right away or you can't receive the items you win"] = "Gargul 전리품 담당자: 가방이 가득 찼습니다! 지금 바로 공간을 확보하세요. 그렇지 않으면 획득한 아이템을 받을 수 없습니다";
+L["Gargul can keep track of incoming rolls. By default, Gargul will only track MS and OS rolls (|c00A79EFF/rnd|r or |c00A79EFF/rnd 99|r). The fields below allow you to customize this to your liking. The 'Identifier' is the text shown on the buttons, the 'Priority' field determines how rolls will be sorted in the roll tracking window (priority 1 is the top priority)"] = "Gargul은 들어오는 주사위를 추적할 수 있습니다. 기본적으로 MS와 OS 주사위만 추적합니다 (|c00A79EFF/rnd|r 또는 |c00A79EFF/rnd 99|r). 아래 입력란에서 원하는 대로 바꿀 수 있습니다. '식별자'는 버튼에 표시되는 텍스트이고, '우선순위'는 주사위 추적 창의 정렬 순서를 정합니다 (우선순위 1이 가장 높음)";
+L["Gargul comm recorder started. Reproduce the issue, then run |c00%s/gl commtrace|r and share the output."] = "Gargul 통신 기록기가 시작되었습니다. 문제를 재현한 뒤 |c00%s/gl commtrace|r를 실행하고 출력 내용을 공유하세요.";
+L["Gargul comm recorder stopped."] = "Gargul 통신 기록기가 중지되었습니다.";
+L["Gargul comm recorder was automatically turned off (it had been running for a while). Re-enable it in Settings > Advanced if you still need it."] = "Gargul 통신 기록기가 (한참 동안 실행되어) 자동으로 꺼졌습니다. 계속 필요하면 설정 > 고급에서 다시 켜세요.";
+L["Gargul comm trace cleared."] = "Gargul 통신 기록이 초기화되었습니다.";
+L["Gargul has a few tricks up its sleeve that you might not be aware of. Have a looksy!"] = "Gargul에는 모르고 지나쳤을 만한 숨은 기능이 몇 가지 있습니다. 한번 살펴보세요!";
+L["Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer."] = "Gargul은 멋진 커뮤니티 덕분에 무료입니다.\n마음에 드신다면 참여해 보세요.";
+L["Gargul is recruiting, click for more info!"] = "Gargul이 사람을 모집 중입니다. 클릭하여 자세히 보기!";
+L["Gargul makes handing out loot super easy, click the button below to get started!"] = "Gargul로 전리품 분배가 아주 쉬워집니다. 아래 버튼을 눌러 시작하세요!";
+L["Gargul status"] = "Gargul 상태";
+L["Gargul uses item priorities (if available) when rolling off items. Enabling this means you can use your custom default note instead"] = "Gargul은 아이템 주사위 시 (있다면) 아이템 우선순위를 사용합니다. 이 옵션을 켜면 대신 직접 설정한 기본 메모를 사용할 수 있습니다";
+L["Gargul v%s"] = "Gargul v%s";
+L["Gargul will anounce items awarded in raid/party chat"] = "Gargul이 공격대/파티 채팅에 분배한 아이템을 공지합니다";
+L["Gargul windows require a unique and descriptive name!"] = "Gargul 창에는 고유하고 설명적인 이름이 필요합니다!";
+L["Gargul_ItemData is not loaded."] = "Gargul_ItemData가 로드되지 않았습니다.";
+L["Gear"] = "장비";
+L["Gear known for %s of %s players"] = "%s/%s명의 장비 확인됨";
+L["Gear shows up here as soon as players roll on an item"] = "플레이어가 아이템에 주사위를 굴리면 장비가 여기에 표시됩니다";
+L["General"] = "일반";
+L["Get support or share ideas on our Discord"] = "Discord에서 지원을 받거나 아이디어를 공유하세요";
+L["Getting started"] = "시작하기";
+L["Give OS items a lower priority"] = "OS 아이템 우선순위 낮추기";
+L["Give a final call timer of how many seconds?"] = "마지막 알림 타이머를 몇 초로 할까요?";
+L["Given"] = "지급";
+L["Given: no"] = "지급: 아니오";
+L["Given: yes"] = "지급: 예";
+L["Go back to the item selector"] = "아이템 선택기로 돌아가기";
+L["Go back to the loot council settings"] = "전리품 위원회 설정으로 돌아가기";
+L["Gold %s by"] = "골드 %s - 처리자:";
+L["Gold (- for removing gold)"] = "골드 (차감은 -)";
+L["Gold Trades"] = "골드 거래";
+L["Gold given"] = "준 골드";
+L["Gold mailed to you by %s"] = "%s님이 골드를 우편으로 보냈습니다";
+L["Gold needs to be lower/higher than 0"] = "골드는 0이 아니어야 합니다";
+L["Gold paid to %s"] = "%s에게 골드 지급";
+L["Gold received"] = "받은 골드";
+L["Gold received from %s"] = "%s님에게 골드를 받음";
+L["Gold runs: auction loot, split the pot."] = "골드 공격대: 전리품을 경매하고 판돈을 나눕니다.";
+L["Gold traded will not be added to amount given or received"] = "거래된 골드는 준/받은 금액에 더해지지 않습니다";
+L["Gold |c00967FD2given to %s"] = "%s에게 |c00967FD2골드 지급";
+L["Gold |c00967FD2received from %s"] = "%s에게서 |c00967FD2골드 수령";
+L["Greed"] = "차후 선택";
+L["Group"] = "파티";
+L["Group Manager"] = "파티 관리자";
+L["Guild ranks whose members are part of the council"] = "위원회에 포함할 길드 등급";
+L["Guild ranks: join a guild to include entire guild ranks in the council"] = "길드 등급: 길드에 가입하면 길드 등급 전체를 위원회에 포함할 수 있습니다";
+L["Guild runs only"] = "길드 공격대 전용";
+L["Halt"] = "중지";
+L["Hard-reserved are highlighted\n(red glow)"] = "하드 리저브 강조\n(빨간 빛)";
+L["Header"] = "헤더";
+L["Heirloom"] = "계승품";
+L["Here you can import (and continue) a GDKP session. In order to get a GDKP session from someone they need to export it in |c00FFF569/gdkp where they select the 'Share (can be imported by other players)' format"] = "여기서 GDKP 세션을 가져와 이어서 진행할 수 있습니다. 다른 사람의 GDKP 세션을 받으려면 상대방이 |c00FFF569/gdkp에서 '공유 (다른 플레이어가 가져올 수 있음)' 형식으로 내보내야 합니다";
+L["Hide"] = "숨기기";
+L["Hide all awarded items"] = "분배된 아이템 모두 숨기기";
+L["Hide disenchanted items"] = "마력 추출된 아이템 숨기기";
+L["Hide inactive"] = "비활성 숨기기";
+L["Hide items"] = "아이템 숨기기";
+L["Hide items awarded to self"] = "나에게 분배된 아이템 숨기기";
+L["Hide rolls"] = "주사위 숨기기";
+L["Hide unusable"] = "사용 불가 숨김";
+L["Hide unusable items"] = "사용 불가 아이템 숨기기";
+L["Hide wishlist info when priority is set"] = "우선순위가 있으면 위시리스트 정보 숨기기";
+L["Highlight items"] = "아이템 강조";
+L["Highlight only my own items"] = "내 아이템만 강조";
+L["Hold shift to bypass the award confirmation"] = "Shift를 누르면 분배 확인 생략";
+L["Hold shift to show the award confirmation"] = "Shift를 누르면 분배 확인 표시";
+L["Hold |c00FFF569Shift|r while looting to temporarily skip rules"] = "전리품을 획득할 때 |c00FFF569Shift|r를 누르면 규칙을 일시적으로 건너뜁니다";
+L["Hotkeys"] = "단축키";
+L["Hotkeys should only work when I'm in a group"] = "파티 중일 때만 단축키 작동";
+L["Hover over any of the buttons below for more information"] = "자세한 내용은 아래 버튼에 마우스를 올려 보세요";
+L["How should boosted roll points affect a player's roll?"] = "부스트 주사위 포인트가 플레이어의 주사위에 어떻게 영향을 줄까요?";
+L["How to use Gargul with ${source}"] = "${source}에서 Gargul 사용하는 방법";
+L["IGNORE"] = "IGNORE";
+L["If all went well then you will see your freshly auctioned item(s) here!"] = "모든 것이 잘 되었다면 방금 경매한 아이템이 여기에 표시됩니다!";
+L["If enabled, minimum and increment are remembered for each item. If not, the last minimum/increment you used will remain in place"] = "켜면 아이템마다 최소값과 입찰 단위를 기억합니다. 끄면 마지막으로 사용한 최소값/입찰 단위가 유지됩니다";
+L["If you award an item from your inventory then automatically trade the winner if he's within reach"] = "인벤토리의 아이템을 분배하면 당첨자가 가까이 있을 때 자동으로 거래합니다";
+L["Ignored Items"] = "무시한 아이템";
+L["Import"] = "가져오기";
+L["Import GDKP Session"] = "GDKP 세션 가져오기";
 L["Import Softres"] = "Softres 가져오기";
 L["Import TMB"] = "TMB 가져오기";
-L["You were given the role of Master Looter"] = "당신은 Master Looter의 역할을 맡았습니다.";
-L["Open this window automatically"] = "자동으로 이 창 열기";
-L["Loot priorities cleared successfully"] = "전리품 우선순위가 성공적으로 지워졌습니다.";
-L["Provide a prio CSV in the following format (1 line per item): id or name > prio1, equalprio > prio2 > etc"] = "다음 형식(항목당 1줄)으로 prio CSV를 제공하세요: id or name > prio1,equalprio > prio2 > etc";
-L["Loot priorities imported successfully"] = "전리품 우선순위를 성공적으로 가져왔습니다.";
-L["Invalid data provided"] = "잘못된 데이터가 제공되었습니다.";
-L["Invalid data provided in line: '%s': missing item id or priority"] = "다음 줄에 잘못된 데이터가 제공되었습니다: '%s': 항목 ID 또는 우선순위가 누락되었습니다.";
-L["Attempting to process incoming loot priorities from %s"] = "%s에서 들어오는 전리품 우선순위를 처리하려고 시도 중입니다.";
-L["Loot Prio"] = "전리품 프리오";
-L["Mail"] = "우편";
-L["Mailed"] = "우편으로 발송됨";
-L["Mail cut to players"] = "플레이어에게 보내는 메일";
-L["MS"] = "MS";
-L["Maximize"] = "최대화";
-L["Min"] = "최소";
-L["Awarded loot history"] = "전리품 획득 내역";
-L["GDKP Cuts"] = "GDKP 삭감";
-L["Export data"] = "데이터 내보내기";
-L["Open Gargul"] = "오픈 가르굴";
+L["Import a session from another player or account"] = "다른 플레이어나 계정의 세션 가져오기";
 L["Import data"] = "데이터 가져오기";
-L["GDKP Ledger"] = "GDKP 원장";
-L["Multiauction"] = "다중경매";
-L["Change settings in /gl minimap"] = "/gl 미니맵에서 설정 변경";
-L["Minimize"] = "최소화";
-L["Minimize on award"] = "수상 시 최소화";
-L["Minimize on start"] = "시작 시 최소화";
-L["Minimum"] = "최저한의";
-L["Minimum item level"] = "최소 아이템 레벨";
-L["Minimum Quality"] = "최소 품질";
-L["-10"] = "-10";
-L["-"] = "-";
-L["Move"] = "이동하다";
-L["Multi-Auction"] = "다중 경매";
-L["Name"] = "이름";
-L["New"] = "새로운";
-L["Next"] = "다음";
-L["No"] = "아니요";
-L["None"] = "없음";
-L["Note"] = "메모";
-L["Nothing"] = "아무것도 아님";
-L["When no one bids do:"] = "아무도 입찰하지 않을 때:";
-L["You don't have officer privileges"] = "당신은 장교 특권이 없습니다";
-L["OS"] = "운영체제";
-L["Ok"] = "좋아요";
-L["Open"] = "열려 있는";
-L["Open Auctioneer"] = "공개 경매";
-L["Open Multi-Auction"] = "다중 경매 공개";
-L["DE"] = "DE";
-L["GREED"] = "GREED";
-L["IGNORE"] = "IGNORE";
-L["NEED"] = "NEED";
-L["PASS"] = "PASS";
-L["RANDOM"] = "RANDOM";
-L["RR"] = "RR";
-L["SELF"] = "SELF";
-L["Set %s as your disenchanter?"] = "%s을(를) 디스인챈트로 설정하시겠습니까?";
-L["Send %s to %s? Type /gl cd to remove this disenchanter!"] = "%s을(를) %s에게 보내시겠습니까? 이 마력 제거기를 제거하려면 /gl cd를 입력하세요!";
-L["No disenchanter set, use /gl sd [mydisenchanter] to set one"] = "디스인챈터가 설정되지 않았습니다. 설정하려면 /gl sd [mydisenchanter]를 사용하세요.";
-L["Who is your disenchanter?"] = "당신의 환각자는 누구입니까?";
-L["Paid"] = "유급의";
-L["Pass"] = "통과하다";
-L["%"] = "%";
-L["Player"] = "플레이어";
-L["Items won by %s:"] = "%s님이 획득한 아이템:";
-L.PLUS1 = "+1";
-L.PLUS10 = "+10";
-L["Plus Ones"] = "플러스원";
-L["Add a +1"] = "+1 추가";
-L["Are you sure you want to broadcast your plus one data to everyone in your party/raid?"] = "당신의 플러스원 데이터를 파티/공격대원 모두에게 방송하시겠습니까?";
-L["Attempting to process incoming PlusOnes data from %s"] = "%s에서 들어오는 PlusOnes 데이터를 처리하려고 시도하는 중입니다.";
-L["%s wants to clear all your PlusOne data. Clear all data?"] = "%s는 모든 PlusOne 데이터를 삭제하려고 합니다. 모든 데이터를 삭제하시겠습니까?";
-L["Are you sure you want to clear your existing PlusOne data and import new data broadcasted by %s?"] = "기존 PlusOne 데이터를 지우고 %s에서 브로드캐스트하는 새 데이터를 가져오시겠습니까?";
-L["Are you sure you want to import new data broadcasted by %s?"] = "%s에서 브로드캐스트하는 새 데이터를 가져오시겠습니까?";
-L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"] = "잘못된 데이터가 제공되었습니다. 내용이 필수 형식을 따르고 헤더 행이 포함되어 있지 않은지 확인하세요.";
-L["\nHere you can import plus one data from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are ignored.\n\nHere is an example line:\n\nFoobar,240\n"] = [[
-여기서는 CSV 또는 TSV 형식의 테이블에서 플러스원 데이터를 가져오거나 Google Docs 시트에서 붙여넣을 수 있습니다.
-
-테이블에는 플레이어 이름과 포인트 금액이라는 두 개 이상의 열이 필요합니다. 추가 열은 무시됩니다.
-
-다음은 예시 라인입니다:
-
-푸바,240
-]];
-L["Automatically accept incoming broadcasts from %s"] = "%s에서 들어오는 브로드캐스트를 자동으로 수락합니다.";
-L["Block all incoming +1 shared data"] = "모든 수신 +1 공유 데이터 차단";
-L["\nAre you sure you want to update your existing PlusOne data with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = [[
-기존 PlusOne 데이터를 %s의 데이터로 업데이트하시겠습니까?
-
-귀하의 최신 업데이트는 |c00A79EFF%s에 있었고, 해당 업데이트는 |c00A79EFF%s에 있었습니다.]];
-L["!plusone|!po|!+1"] = "!plusone|!po|!+1";
-L["+"] = "+";
-L["Pot"] = "냄비";
-L["Price"] = "가격";
-L["PL"] = "PL";
-L["Common"] = "흔한";
-L["Epic"] = "서사시";
-L["Heirloom"] = "법정 상속 동산";
-L["Legendary"] = "전설적인";
-L["Poor"] = "가난한";
-L["Rare"] = "희귀한";
-L["Uncommon"] = "드문";
-L["Queue"] = "대기줄";
-L["Raiders"] = "레이더스";
-L["Who's Missing"] = "누가 실종됐나요?";
-L["Show missing player names"] = "누락된 플레이어 이름 표시";
-L["Disband raid"] = "레이드 해산";
-L["Disband your raid"] = "공격대를 해체하세요";
-L["%s is listed twice on the roster!"] = "%s님이 명단에 두 번 등재되어 있습니다!";
-L["a |c00FFF569Raid-Helper export (Use the 'Groups sorted vertically' variant) or a |c00FFF569Gargul group composition CSV:"] = "|c00FFF569Raid-Helper 내보내기('세로로 정렬된 그룹' 변형 사용) 또는 |c00FFF569Gargul 그룹 구성 CSV:";
-L["\nIn the large edit box below you can provide a roster and: invite everyone, check who's missing, apply groups and assign the tanks.\n\nYou can provide a |c00FFF569Wowhead raid composition link:"] = [[
-아래의 큰 편집 상자에서 명단을 제공하고 모든 사람을 초대하고 누락된 사람을 확인하고 그룹을 적용하고 탱크를 할당할 수 있습니다.
-
-|c00FFF569와우헤드 공격대 구성 링크를 제공하실 수 있습니다:]];
-L["Gargul Group Wiki"] = "가르굴 그룹 위키";
-L["Visit the Gargul group wiki for more info on the raid group format"] = "공격대 그룹 형식에 대한 자세한 내용은 Gargul 그룹 위키를 방문하세요.";
-L["The following players are not part of the roster: %s"] = "다음 플레이어는 명단에 포함되어 있지 않습니다: %s";
-L["Invalid group data provided, check your format!"] = "잘못된 그룹 데이터가 제공되었습니다. 형식을 확인하세요!";
-L["Invite"] = "초대하다";
-L["Send invites to players on roster"] = "명단에 있는 플레이어에게 초대장 보내기";
-L["Can't sort groups while %s is in combat!"] = "%s이(가) 전투 중인 동안에는 그룹을 정렬할 수 없습니다!"; -- %s holds a player name
-L["You need to be in a raid!"] = "습격을 당해야 해요!";
-L["No tanks defined"] = "정의된 탱크가 없습니다.";
-L["Can't find a place for %s, are you trying to put more than 5 people in 1 group?"] = "%s님을 위한 장소를 찾을 수 없습니다. 1개 그룹에 5명 이상을 배치하려고 하시나요?";
-L["Kick unwanted players"] = "원치 않는 플레이어를 추방하세요";
-L["Kick players that aren't on the roster"] = "명단에 없는 선수를 추방하세요.";
-L["Something went wrong while moving %s"] = "%s을(를) 이동하는 동안 문제가 발생했습니다";
-L["Finished applying raid roster"] = "레이드 명단 적용 완료";
-L["Sorting groups"] = "그룹 정렬";
-L["Apply Groups"] = "그룹 적용";
-L["Sort groups based on roster"] = "명단을 기준으로 그룹 정렬";
-L["Sorting is still in progress, wait a bit!"] = "아직 정렬이 진행 중입니다. 조금만 기다려주세요!";
-L["All tanks are assigned"] = "모든 탱크가 할당되었습니다.";
-L["Assign Tanks"] = "탱크 배정";
-L["Wowhead Comp Tool"] = "와우헤드 합성 도구";
-L["You can visit the wowhead comp tool using the URL down below. After creating your comp you can paste it here or in the large edit field of the Gargul group window"] = "아래 URL을 통해 와우헤드 구성 도구를 방문하실 수 있습니다. 구성 요소를 만든 후 여기에 붙여넣거나 Gargul 그룹 창의 큰 편집 필드에 붙여넣을 수 있습니다.";
-L["Remove bid"] = "입찰 삭제";
-L["Reset Settings"] = "재설정 설정";
-L["Are you sure you want to reset all of Gargul's settings? This can't be undone!"] = "Gargul의 모든 설정을 재설정하시겠습니까? 이 작업은 취소할 수 없습니다!";
-L["Reset Gargul UI"] = "가르굴 UI 재설정";
-L["Are you sure you want to reset all of Gargul's window sizes, positions and scale? This can't be undone!"] = "Gargul의 모든 창 크기, 위치 및 배율을 재설정하시겠습니까? 이 작업은 취소할 수 없습니다!";
-L["Restore"] = "복원하다";
-L["Resume"] = "재개하다";
-L[">"] = ">";
-L["Roll"] = "롤";
-L["Award %s to %s?"] = "%s을(를) %s에게 수여하시겠습니까?";
-L["Close on award"] = "수상 마감";
-L["Close on start"] = "시작 시 닫기";
-L["Hold shift to bypass the award confirmation"] = "수상 확인을 우회하려면 교대근무를 보류하세요.";
-L["Hold shift to show the award confirmation"] = "수상 확인을 표시하려면 교대 근무를 기다리세요.";
-L["Warning: another identical roll was found which can point to a tie"] = [[
-경고: 동점을 나타낼 수 있는 또 다른 동일한 굴림이 발견되었습니다.
-
-]];
-L["Invalid data provided for roll start!"] = "시작 롤에 잘못된 데이터가 제공되었습니다!";
-L["(BR: %s)"] = "(BR: %s)";
-L["(item given: yes)"] = "(주어진 아이템: 예)";
-L["(item given: no)"] = "(주어진 아이템 : 아니오)";
-L["(OS)"] = "(OS)";
-L["NOTE"] = "메모";
-L["Can't stop roll off, no roll off in progress"] = "출시를 중지할 수 없으며 진행 중인 출시가 없습니다.";
-L["Pass"] = "통과하다";
-L["rolls: %s"] = "롤: %s";
-L["Open master looter window"] = "마스터 루터 창 열기";
-L["Roll accepted!"] = "롤 승인됨!";
-L["A roll is currently in progress"] = "현재 롤이 진행 중입니다.";
-L["Prio [%s]"] = "우선 순위 [%s]";
-L["SR [%sx]"] = "SR [%sx]";
-L["Wish [%s]"] = "[%s] 소원";
-L["You need to select a player first"] = "먼저 플레이어를 선택해야 합니다.";
-L["TIMER (s)"] = "타이머(초)";
-L["You can't use this item!"] = "이 아이템을 사용할 수 없습니다!";
-L["The winner's name is not unique, select the player you'd like to award %s to"] = "우승자의 이름이 고유하지 않습니다. %s 상을 주고 싶은 플레이어를 선택하세요.";
-L["s"] = "에스";
-L["Select / Disable all"] = "모두 선택 / 비활성화";
-L["Session"] = "세션";
-L["Settings"] = "설정";
-L["Announce incoming bids"] = "들어오는 입찰 발표";
-L["Announce pot after awarding item"] = "아이템 수여 후 냄비 발표";
-L["Announce auction start"] = "경매 시작 알림";
-L["Announce countdown in raid warning"] = "레이드 경고에서 카운트다운 알림";
-L["Announce incoming bids in raid warning"] = "습격 경고를 통해 들어오는 입찰을 알립니다.";
-L["Reset Gargul UI"] = "가르굴 UI 재설정";
-L["Whisper bidder if bid is too low"] = "입찰가가 너무 낮으면 입찰자에게 귓속말을 보내세요.";
-L["s"] = "s";
-L["Skip"] = "건너뛰다";
-L["Soft-Reserves"] = "소프트 리저브";
-L["SR"] = "SR";
-L["Are you sure you want to broadcast your softres data to everyone in your party/raid?"] = "당신의 소프트레스 데이터를 파티/레이드의 모든 사람에게 방송하시겠습니까?";
-L["Couldn't process Softres data received from %s"] = "%s에서 받은 Softres 데이터를 처리할 수 없습니다.";
-L["Are you sure you want to clear all existing soft-reserve data?"] = "기존의 모든 소프트 예약 데이터를 지우시겠습니까?";
-L["Everyone filled out their soft-reserves"] = "모두가 소프트 리저브를 채웠습니다.";
-L["\nHard-reserve information is not available because the soft-reserves\nprovided were not generated using the 'Gargul Export' button on softres.it"] = [[
-소프트 예약이 있기 때문에 하드 예약 정보를 사용할 수 없습니다.
-제공된 항목은 Softres.it의 'Gargul 내보내기' 버튼을 사용하여 생성되지 않았습니다.]];
-L["Imported on |c00A79EFF%s at |c00A79EFF%s"] = "|c00A79EFF%s의 |c00A79EFF%s에서 가져옴";
-L["Auto name fix: the SR of '%s' is now linked to '%s'"] = "자동 이름 수정: '%s'의 SR이 이제 '%s'에 연결되었습니다.";
-L["These Softreserves look like misspelled names. Link them to these players in your raid?"] = [[
-다음 Softreserve는 이름이 잘못 입력된 것으로 보입니다.
-공격대의 해당 플레이어와 연결할까요?]];
-L["Choosing no imports the Softreserves unchanged"] = "'아니요'를 선택하면 Softreserve를 변경하지 않고 가져옵니다";
-L["'%s' could be either '%s' or '%s'"] = "'%s'은(는) '%s' 또는 '%s'일 수 있습니다";
-L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."] = "시작하려면 먼저 Softres.it에 대한 공격대를 만들어야 합니다. 그런 다음 '애드온 내보내기'를 클릭하고 'Gargul'을 선택한 후 데이터를 복사하여 아래 양식에 붙여넣습니다.";
-L["Invalid soft-reserve data provided"] = "잘못된 소프트 예약 데이터가 제공되었습니다.";
-L["Invalid data provided. Make sure to click the 'Gargul Export' button on softres.it and paste the full contents here"] = "잘못된 데이터가 제공되었습니다. Softres.it에서 'Gargul 내보내기' 버튼을 클릭하고 여기에 전체 내용을 붙여넣으세요.";
-L["The PlusOne values provided collide with the ones already present. Do you want to replace your old PlusOne values?"] = "제공된 PlusOne 값이 이미 존재하는 값과 충돌합니다. 이전 PlusOne 값을 교체하시겠습니까?";
-L["The following players did not reserve anything:"] = "다음 플레이어는 아무것도 예약하지 않았습니다.";
-L["Soft-reserves imported successfully"] = "소프트 예약을 성공적으로 가져왔습니다.";
+L["Import from softres.it; see reserves on tooltips."] = "softres.it에서 가져오기; 툴팁에 리저브 표시.";
+L["Import item prices and increments"] = "아이템 가격과 입찰 단위 가져오기";
+L["Import of boosted roll data successful"] = "부스트 주사위 데이터를 가져왔습니다";
+L["Import of boosted roll data successful, %d/%d line(s) were skipped due to an invalid format"] = "부스트 주사위 데이터를 가져왔지만 형식 오류로 %d/%d줄을 건너뛰었습니다";
 L["Import successful!"] = "가져오기 성공!";
-L["Softres Weakaura and CSV data are deprecated, use the Gargul export instead!"] = "Softres Weakaura 및 CSV 데이터는 더 이상 사용되지 않습니다. 대신 Gargul 내보내기를 사용하세요!";
-L["Failed to connect to LootReserve, contact support (include message below)"] = "LootReserve에 연결하지 못했습니다. 지원팀에 문의하세요(아래 메시지 포함).";
-L["%s (%sx)"] = "%s(%sx)";
-L["No softres.it URL available, make sure you exported using the 'Gargul Export' button on softres.it!"] = "사용할 수 있는 Softres.it URL이 없습니다. Softres.it의 'Gargul 내보내기' 버튼을 사용하여 내보냈는지 확인하세요!";
-L["Click here to see hard-reserve info"] = "하드 예약 정보를 보려면 여기를 클릭하세요.";
-L["No items are hard-reserved"] = "하드 예약된 항목이 없습니다.";
-L["No hard-reserve info available"] = "사용 가능한 하드 예약 정보가 없습니다.";
-L["Post missing SRs"] = "누락된 SR 게시";
-L["Post SR URL"] = "SR 게시 URL";
-L["This player did not reserve anything!"] = "이 플레이어는 아무것도 예약하지 않았습니다!";
-L["%s (%sx)"] = "%s(%sx)";
-L["Attempting to process incoming Softres data from %s"] = "%s에서 들어오는 Softres 데이터를 처리하려고 시도하는 중입니다.";
-L["This item is hard-reserved"] = "이 항목은 예약되어 있습니다.";
-L["For: %s"] = "대상: %s";
-L["|c00CC2743 Note: %s"] = "|c00CC2743 참고: %s";
-L["Reserved by"] = "예약자";
-L["!sr|!softres|!softreserve"] = "!sr|!softres|!softreserve";
-L["Something went wrong!"] = "문제가 발생했습니다.";
-L["Start"] = "시작";
-L["Stop"] = "멈추다";
-L["\\t is replaced by a tab"] = "\\t is replaced by a tab";
-L["TMB"] = "TMB";
-L["Time"] = "시간";
-L["Title"] = "제목";
-L["TMB, DFT or PRIO3"] = "TMB, DFT 또는 PRIO3";
-L["Are you sure you want to broadcast your TMB data to everyone in your party/raid? NB: EVERYONE can see your TMB data regardless of their permissions on the TMB website!"] = "TMB 데이터를 파티/공격대원 모두에게 방송하시겠습니까? 주의: TMB 웹사이트의 권한에 관계없이 모든 사람이 귀하의 TMB 데이터를 볼 수 있습니다!";
-L["Attempting to process incoming TMB data from %s"] = "%s에서 들어오는 TMB 데이터를 처리하려고 시도하는 중입니다.";
-L["Are you sure you want to clear all plus one data?"] = "플러스원 데이터를 모두 삭제하시겠습니까?";
-L["Clear Raider Data"] = "레이더 데이터 지우기";
-L["Clear TMB data for all raiders?"] = "모든 침입자의 TMB 데이터를 삭제하시겠습니까?";
-L["Auto-sharing enabled: %s"] = "자동 공유 활성화됨: %s";
-L["On your classicpr.io run click on the 'Gargul Export' button and copy the contents. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "classicpr.io 실행에서 'Gargul 내보내기' 버튼을 클릭하고 내용을 복사하세요. 이후 아래 박스에 내용을 그대로 붙여넣고 '가져오기'를 클릭하세요. 그게 다야!";
+L["Import with |c00FFF569/gl sr|r -- data shows on all item tooltips"] = "|c00FFF569/gl sr|r로 가져오기 -- 모든 아이템 툴팁에 데이터 표시";
 L["Imported on ${date} at ${time}"] = "${date} ${time}에 가져옴";
-L["Export your DFT data as per the sheet's instructions. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "시트의 지침에 따라 DFT 데이터를 내보냅니다. 이후 아래 박스에 내용을 그대로 붙여넣고 '가져오기'를 클릭하세요. 그게 다야!";
-L["Invalid CSV provided, the format is: 6948,player1,player2"] = "제공된 CSV가 잘못되었습니다. 형식은 6948,player1,player2입니다.";
-L["Invalid DFT data provided, Export your DFT data as per the sheet's instructions and paste the contents here as-is!"] = "잘못된 DFT 데이터가 제공되었습니다. 시트의 지침에 따라 DFT 데이터를 내보내고 여기에 내용을 그대로 붙여넣으세요.";
-L["Invalid TMB data provided, make sure to click the 'Download' button in the Gargul section and paste the contents here as-is!"] = "잘못된 TMB 데이터가 제공되었습니다. Gargul 섹션에서 '다운로드' 버튼을 클릭하고 내용을 그대로 여기에 붙여넣으세요!";
-L["Invalid TMB or DFT data provided, make sure to paste the export contents here as-is!"] = "잘못된 TMB 또는 DFT 데이터가 제공되었습니다. 내보내기 내용을 그대로 여기에 붙여넣으세요!";
-L["Priority notes available: %s"] = "사용 가능한 우선순위 메모: %s";
-L["Number of items imported: %s"] = "가져온 항목 수: %s";
-L["The following players have no %s entries:"] = "다음 플레이어에게는 %s 항목이 없습니다:"; -- %s can be TMB/DFT/CPR
-L["How to use Gargul with ${source}"] = "${source}와 함께 Gargul을 사용하는 방법";
-L["https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS"] = "https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS";
-L["Paste your TMB export contents as-is in the box below and click 'Import'"] = "TMB 내보내기 내용을 그대로 아래 상자에 붙여넣고 '가져오기'를 클릭하세요.";
-L["There's no one in your group to broadcast to"] = "그룹에 방송할 사람이 없습니다.";
-L["TMB data synced"] = "TMB 데이터 동기화됨";
-L["|c00FFFFFF    Note: |c00FFF569%s"] = "|c00FFFFFF 참고: |c00FFF569%s";
-L["(OS)"] = "(OS)";
-L["%s Prio List"] = "%s 우선 순위 목록"; -- %s can be TMB/DFT/CPR
-L["|c00FFFFFF    Tier: %s"] = "|c00FFFFFF 계층: %s";
-L["TMB Wish List"] = "TMB 위시리스트";
-L["Show/Hide Dates"] = "날짜 표시/숨기기";
-L["Show/Hide Queue"] = "대기열 표시/숨기기";
-L["%s to award loot!"] = "%s님이 전리품을 드립니다!";
-L["%s to roll out loot!"] = "%s 전리품을 출시하세요!";
-L["Hide all awarded items"] = "수여된 모든 항목 숨기기";
-L["Hide disenchanted items"] = "마력이 추출된 아이템 숨기기";
-L["Hide items awarded to self"] = "자신에게 수여된 아이템 숨기기";
-L["Announce Trade"] = "거래 발표";
-L["Announce trade details to group or in /say when not in a group"] = "거래 내역을 그룹에 알리거나 그룹에 속하지 않을 때 /say에 알리세요.";
-L["Tutorial"] = "지도 시간";
-L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to the auction queue.\nWant to directly sell an item without bidding? Use |c00A79EFF%s\n\nYou can open the %s window directly by typing |c00A79EFF/gl auction\n\nGargul tracks |c00FF0000ALL gold traded. Don't want a trade to be a part of this GDKP session? Check the \"Exclude from GDKP\" checkbox when trading!\n\n|c00FFF569Did you know?\nAwarded items will automatically be added to the trade window\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = [[
-|c00A79EFF%s 가방, 전리품 창 또는 채팅 링크에 있는 항목을 경매 대기열에 추가할 수 있습니다.
-입찰 없이 상품을 직접 판매하고 싶으신가요? |c00A79EFF%s 사용
-
-|c00A79EFF/gl 경매를 입력하여 %s 창을 직접 열 수 있습니다.
-
-Gargul은 |c00FF0000ALL 금 거래를 추적합니다. 이번 GDKP 세션에 거래가 포함되는 것을 원하지 않으시나요? 거래 시 'GDKP에서 제외' 확인란을 선택하세요!
-
-|c00FFF569알고 계셨나요?
-획득한 아이템은 자동으로 거래창에 추가됩니다.
-Gargul은 자동 약탈도 처리할 수 있습니다. |c00A79EFF/gl pm으로 확인해 보세요.
-]];
-L["\nThis window shows all the items that have been awarded on any given date (select one or more dates on the left).\n\nItems can contain the following tags:\n\n|c00A79EFFOS: Awarded for offspec\n|c00A79EFFSR: This item was soft-reserved\n|c00A79EFFWL: This item was wishlisted (Thatsmybis)\n|c00A79EFFPL: This item was priolisted (Thatsmybis, DFT, prio3)\n"] = [[
-이 창에는 특정 날짜에 수여된 모든 항목이 표시됩니다(왼쪽에서 하나 이상의 날짜 선택).
-
-항목에는 다음 태그가 포함될 수 있습니다.
-
-|c00A79EFFOS: 오프스펙으로 수여됨
-|c00A79EFFSR: 이 항목은 소프트 예약되었습니다.
-|c00A79EFFWL: 이 항목은 위시리스트에 추가되었습니다(Thatsmybis)
-|c00A79EFFPL: 이 항목은 우선적으로 등록되었습니다(Thatsmybis, DFT, prio3).
-]];
-L["\nThe items you see here are in the master looter's GDKP queue\nYou can remove them, bid on them, and hide unusable items (enable 'Hide unusable items' in the settings in the top-left)\n\nYou can resize the window, move it around, or minimize it. Try it out!\n\nFor loot masters: removing items here will only remove them from your personal queue, not the actual GDKP queue!\n"] = [[
-여기에 표시되는 항목은 마스터 루터의 GDKP 대기열에 있습니다.
-해당 항목을 제거하고 입찰하고 사용할 수 없는 항목을 숨길 수 있습니다(왼쪽 상단 설정에서 '사용할 수 없는 항목 숨기기' 활성화).
-
-창 크기를 조정하거나, 이동하거나, 최소화할 수 있습니다. 사용해 보세요!
-
-전리품 마스터의 경우: 여기서 항목을 제거하면 실제 GDKP 대기열이 아닌 개인 대기열에서만 제거됩니다!
-]];
+L["Imported on |c00A79EFF%s at |c00A79EFF%s"] = "|c00A79EFF%s |c00A79EFF%s에 가져옴";
+L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"] = "|c00A79EFF%s |c00A79EFF%s에 가져옴, |c00A79EFF%s |c00A79EFF%s에 업데이트됨";
+L["In Group"] = "파티 중";
+L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."] = "시작하려면 먼저 softres.it에서 공격대를 만들어야 합니다. 그런 다음 'Addon Export'를 클릭하고 'Gargul'을 선택해 데이터를 복사한 뒤 아래 입력창에 붙여넣으세요.";
+L["Inc"] = "Inc";
+L["Include BOEs"] = "BOE 포함";
+L["Include awarded items"] = "분배된 아이템 포함";
+L["Include disenchanted items"] = "마력 추출된 아이템 포함";
+L["Include hidden items"] = "숨긴 아이템 포함";
+L["Include items won with bonus roll"] = "보너스 주사위로 얻은 아이템 포함";
+L["Include materials (like Abyss Crystals)"] = "재료 포함 (심연의 수정 등)";
+L["Include offspec items"] = "부 스펙 아이템 포함";
+L["Include previously awarded items"] = "이전에 분배된 아이템 포함";
+L["Include time left"] = "남은 시간 포함";
+L["Increased max: A player with 140 points rolls 1-140"] = "증가 최대: 140포인트인 플레이어는 1-140 주사위";
+L["Increment"] = "입찰 단위";
+L["Increment or minimum can't be lower than .0001!"] = "입찰 단위나 최소값은 .0001보다 작을 수 없습니다!";
+L["Info"] = "정보";
+L["Inspected gear: less reliable because this player doesn't have Gargul"] = "검사한 장비: 이 플레이어에게 Gargul이 없어 정확도가 낮습니다";
+L["Inspection finished"] = "검사 완료";
+L["Invalid 'Increment' provided for item ID '%s'"] = "아이템 ID '%s'의 '입찰 단위'가 잘못되었습니다";
+L["Invalid 'Minimum' provided for item ID '%s'"] = "아이템 ID '%s'의 '최소값'이 잘못되었습니다";
+L["Invalid CSV provided, the format is: 6948,player1,player2"] = "잘못된 CSV입니다. 형식: 6948,player1,player2";
+L["Invalid DFT data provided, Export your DFT data as per the sheet's instructions and paste the contents here as-is!"] = "잘못된 DFT 데이터입니다. 시트의 안내에 따라 DFT 데이터를 내보내고 내용을 그대로 여기에 붙여넣으세요!";
+L["Invalid TMB data provided, make sure to click the 'Download' button in the Gargul section and paste the contents here as-is!"] = "잘못된 TMB 데이터입니다. Gargul 섹션의 '다운로드' 버튼을 클릭하고 내용을 그대로 여기에 붙여넣으세요!";
+L["Invalid TMB or DFT data provided, make sure to paste the export contents here as-is!"] = "잘못된 TMB 또는 DFT 데이터입니다. 내보내기 내용을 그대로 여기에 붙여넣으세요!";
+L["Invalid bid or bid is too low! The minimum is %sg"] = "입찰가가 잘못되었거나 너무 낮습니다! 최소 입찰가는 %sg입니다";
+L["Invalid data provided"] = "잘못된 데이터입니다";
+L["Invalid data provided for GDKP auction start!"] = "GDKP 경매 시작에 잘못된 데이터가 전달되었습니다!";
+L["Invalid data provided for GDKP extension!"] = "GDKP 연장에 잘못된 데이터가 전달되었습니다!";
+L["Invalid data provided for GDKP reschedule!"] = "GDKP 일정 변경에 잘못된 데이터가 전달되었습니다!";
+L["Invalid data provided for GDKP shortening!"] = "GDKP 단축에 잘못된 데이터가 전달되었습니다!";
+L["Invalid data provided for roll start!"] = "주사위 시작에 잘못된 데이터가 전달되었습니다!";
+L["Invalid data provided in line: '%s': missing item id or priority"] = "다음 줄의 데이터가 잘못되었습니다: '%s': 아이템 ID 또는 우선순위 누락";
+L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"] = "잘못된 데이터입니다. 내용이 필수 형식을 따르는지, 헤더 행이 포함되지 않았는지 확인하세요";
+L["Invalid data provided. Make sure to click the 'Gargul Export' button on softres.it and paste the full contents here"] = "잘못된 데이터입니다. softres.it에서 'Gargul Export' 버튼을 클릭하고 전체 내용을 여기에 붙여넣으세요";
+L["Invalid data supplied"] = "잘못된 데이터입니다";
+L["Invalid group data provided, check your format!"] = "잘못된 그룹 데이터입니다. 형식을 확인하세요!";
+L["Invalid item link or ID"] = "잘못된 아이템 링크 또는 ID";
+L["Invalid note provided"] = "잘못된 메모입니다";
+L["Invalid number provided for 'paid'"] = "'지불 금액'에 잘못된 숫자가 입력되었습니다";
+L["Invalid soft-reserve data provided"] = "잘못된 소프트 리저브 데이터입니다";
+L["Invalid time provided in Auction:reschedule"] = "Auction:reschedule에 잘못된 시간이 전달되었습니다";
+L["Invalid version string provided in Version:addRelease"] = "Version:addRelease에 잘못된 버전 문자열이 전달되었습니다";
+L["Invite"] = "초대";
+L["Is this item ignored by PackMule?"] = "이 아이템은 PackMule이 무시하나요?";
+L["Item"] = "아이템";
+L["Item Rules"] = "아이템 규칙";
+L["Item link, ID, or type to search"] = "아이템 링크, ID 또는 검색할 종류";
+L["Item of interest!"] = "관심 아이템!";
+L["Item priolist details (LC) of dropped loot are announced in the chat"] = "획득한 전리품의 아이템 우선순위 상세 정보(LC)를 채팅에 공지합니다";
+L["Item quality rules"] = "아이템 품질 규칙";
+L["Item,Player,Gold,Wowheadlink"] = "아이템,플레이어,골드,Wowhead링크";
+L["Items Gargul passed on for you: %d"] = "Gargul이 대신 포기한 아이템: %d";
+L["Items awarded using Gargul can be exported to TMB, DFT, or just about any other format you can think of. To export items run |c00A79EFF/gl export|r."] = "Gargul로 분배한 아이템은 TMB, DFT 또는 원하는 거의 모든 형식으로 내보낼 수 있습니다. 내보내려면 |c00A79EFF/gl export|r를 실행하세요.";
+L["Items given"] = "준 아이템";
+L["Items marked as OS on wishlist or priolist will be put at the bottom of the list"] = "위시리스트나 우선순위 목록에서 OS로 표시된 아이템은 목록 맨 아래에 놓입니다";
+L["Items received"] = "받은 아이템";
+L["Items that have a character (LC) priority are highlighted\n(orange glow)"] = "캐릭터(LC) 우선순위가 있는 아이템 강조\n(주황색 빛)";
+L["Items will only receive a glow if they are reserved by you or on your TMB list(s)"] = "내가 리저브했거나 내 TMB 목록에 있는 아이템에만 빛이 납니다";
+L["Items with bids: %s/%s\nTotal sold: %s\nBought by me: %s\nTotal bid (does not include sold): %s\nBid by me (does not include sold): %s\n"] = "입찰이 있는 아이템: %s/%s\n총 판매: %s\n내가 구매: %s\n총 입찰 (판매 제외): %s\n내 입찰 (판매 제외): %s\n";
+L["Items won by %s:"] = "%s님이 획득한 아이템:";
+L["Items: %s  -  Total sold: %sg  -  Pledged by me: %sg"] = "아이템: %s  -  총 판매: %sg  -  내가 낸 금액: %sg";
+L["Join the Gargul community on Discord!"] = "Discord에서 Gargul 커뮤니티에 참여하세요!";
+L["Join us on discord!\n"] = "Discord에 참여하세요!\n";
+L["Kick players that aren't on the roster"] = "명단에 없는 플레이어 추방";
+L["Kick unwanted players"] = "원치 않는 플레이어 추방";
+L["Leather"] = "가죽";
+L["Ledger"] = "장부";
+L["Legendary"] = "전설";
+L["Let a council vote on who gets the loot"] = "위원회가 전리품 주인을 투표로 정하게 합니다";
+L["Let a loot council vote on players who roll for an item. Council members get |c00F7922E+|r and |c00F7922E-|r buttons in the roll window, the loot master sees the votes in the roll table. Votes can still come in after the roll timer ended."] = "전리품 위원회가 아이템에 주사위를 굴린 플레이어에게 투표하게 합니다. 위원은 주사위 창에서 |c00F7922E+|r, |c00F7922E-|r 버튼을 얻고, 전리품 담당자는 주사위 표에서 투표를 확인합니다. 주사위 타이머가 끝난 뒤에도 투표할 수 있습니다.";
+L["Link normal and hard mode ( Heroic ) items"] = "일반 난이도와 영웅 난이도 아이템 연결";
+L["Link normal and hard mode items in TOGC and ICC"] = "TOGC와 ICC의 일반/영웅 난이도 아이템 연결";
+L["Lock and Pay"] = "잠금 및 지급";
+L["Lock or unlock the session"] = "세션 잠금 또는 해제";
+L["Lock the session for payout"] = "정산을 위해 세션 잠금";
+L["Locking a session means you can't auction items or otherwise change anything until you unlock it, are you sure?"] = "세션을 잠그면 해제할 때까지 아이템을 경매하거나 다른 것을 변경할 수 없습니다. 계속할까요?";
+L["Loot Council"] = "전리품 위원회";
+L["Loot Highlighting"] = "전리품 강조";
+L["Loot Prio"] = "전리품 우선순위";
+L["Loot council (disabled)"] = "전리품 위원회 (꺼짐)";
+L["Loot council (enabled)"] = "전리품 위원회 (켜짐)";
+L["Loot drops, you auction it -- gold goes into the pot"] = "전리품이 나오면 경매하고 -- 골드는 판돈으로";
+L["Loot error!"] = "전리품 오류!";
+L["Loot history"] = "전리품 기록";
+L["Loot master only: Show GDKP data on item tooltips"] = "전리품 담당자 전용: 아이템 툴팁에 GDKP 데이터 표시";
+L["Loot priorities cleared successfully"] = "전리품 우선순위를 삭제했습니다";
+L["Loot priorities imported successfully"] = "전리품 우선순위를 가져왔습니다";
+L["Loot threshold: the minimum quality an item needs to be voted on"] = "전리품 기준: 투표 대상이 되기 위한 최소 아이템 등급";
+L["Loot trade timers"] = "전리품 거래 타이머";
+L["MS"] = "MS";
+L["Magnification scale of the bidder window"] = "입찰 창 확대 배율";
+L["Magnification scale of the roller window"] = "주사위 창 확대 배율";
+L["Mail"] = "우편";
+L["Mail All"] = "모두 발송";
+L["Mail History for |c00967FD2%s"] = "|c00967FD2%s의 우편 기록";
+L["Mail SENT according to game, but your remaining GOLD DOESN'T MATCH, did something go wrong?"] = "게임상 우편은 발송되었지만 남은 골드가 일치하지 않습니다. 문제가 생긴 건 아닌지 확인하세요.";
+L["Mail cut to players"] = "플레이어에게 몫 우편 보내기";
+L["Mailed"] = "발송됨";
+L["Make a softreserve on softres.it and type |c00A79EFF/gl sr|r in-game to get started!"] = "softres.it에서 소프트 리저브를 만들고 게임에서 |c00A79EFF/gl sr|r를 입력해 시작하세요!";
+L["Make sure that you see all TMB/DFT data when not in a group, perfect for testing!"] = "공격대/파티가 아니어도 모든 TMB/DFT 데이터를 표시합니다. 테스트에 최적!";
+L["Makes sure you only see the names of players who are actually in your group"] = "실제로 내 그룹에 있는 플레이어 이름만 표시합니다";
+L["Manage +1"] = "+1 관리";
+L["Manage Auction"] = "경매 관리";
+L["Manage Auto Roll Rules"] = "자동 주사위 규칙 관리";
+L["Manage gold trades"] = "골드 거래 관리";
+L["Management Cut %"] = "운영진 몫 %";
+L["Management Cut needs to be empty or between 0 and 99 (no % sign!)"] = "운영진 몫은 비워 두거나 0에서 99 사이여야 합니다 (% 기호 제외!)";
+L["Master"] = "담당자";
+L["Master Loot quality Threshold"] = "전리품 담당자 등급 기준";
+L["Master Looter"] = "전리품 담당자";
+L["Master Looter Popup"] = "전리품 담당자 팝업";
+L["Master Looting"] = "전리품 담당자 방식";
+L["Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades."] = "파티 전리품으로 하는 담당자 방식: 모두 참여하면 Gargul이 거래 가능한 전리품을 대신 포기하고, 담당자는 모든 아이템에 입찰한 뒤 거래로 나눠줍니다.";
+L["Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades. Start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r."] = "파티 전리품으로 하는 담당자 방식: 모두 참여하면 Gargul이 거래 가능한 전리품을 대신 포기하고, 담당자는 모든 아이템에 입찰한 뒤 거래로 나눠줍니다. 여기서, 내 초상화 우클릭 메뉴에서, 또는 |c00A79EFF/gl gml|r로 시작하세요.";
+L["Max trade time left (in minutes)"] = "남은 최대 거래 시간(분)";
+L["Maximize"] = "최대화";
+L["Maximum number of active countdown bars"] = "활성 카운트다운 바 최대 개수";
+L["Maximum number of dropped loot announcement entries"] = "전리품 공지 항목 최대 개수";
+L["Maximum number of tooltip entries"] = "툴팁 항목 최대 개수";
+L["Maximum trade time left before showing (in minutes)"] = "표시할 남은 거래 시간 최대치(분)";
+L["Members vote with |c00FFF569+|r and |c00FFF569-|r in the roll window, even after the timer ends"] = "위원은 주사위 창에서 |c00FFF569+|r, |c00FFF569-|r로 투표합니다 (타이머 종료 후에도 가능)";
+L["Min"] = "최소";
+L["Min bid: %sg   Increment: %sg"] = "최소 입찰가: %sg   입찰 단위: %sg";
+L["Minimap Icon"] = "미니맵 아이콘";
+L["Minimize"] = "최소화";
+L["Minimize on award"] = "분배 시 최소화";
+L["Minimize on start"] = "시작 시 최소화";
+L["Minimum"] = "최소값";
+L["Minimum Quality"] = "최소 등급";
+L["Minimum item level"] = "최소 아이템 레벨";
+L["Minimum: |c00%s%sg\nIncrement: |c00%s%sg"] = "최소: |c00%s%sg\n입찰 단위: |c00%s%sg";
+L["Minimum: |c00%s%s|r\nIncrement: |c00%s%s|r"] = "최소: |c00%s%s|r\n입찰 단위: |c00%s%s|r";
+L["Missing content in Auction:start"] = "Auction:start에 내용이 없습니다";
+L["Missing gold for player %s"] = "플레이어 %s의 골드가 없습니다";
+L["Missing header, note: it's case-sensitive!"] = "헤더가 없습니다. 참고: 대소문자를 구분합니다!";
+L["Missing player name"] = "플레이어 이름이 없습니다";
+L["More sound options..."] = "사운드 옵션 더 보기...";
+L["Move"] = "이동";
+L["Multi-Auction"] = "다중 경매";
+L["Multi-auction: auction multiple items at once!"] = "다중 경매: 여러 아이템을 한 번에 경매!";
+L["Multiauction"] = "다중 경매";
+L["Multiple mail errors detected, aborting cut distribution"] = "여러 우편 오류가 감지되어 몫 분배를 중단합니다";
+L["Music"] = "음악";
+L["Mutator names can not contains dots (.)"] = "변수 이름에는 마침표(.)를 쓸 수 없습니다";
+L["Mutators"] = "변수";
+L["Mutators can be used to give raiders a bonus or penalty based on performance or role for example.\nMutators defined here will automatically be added to all new GDKP sessions\n\n"] = "변수로 성과나 역할에 따라 공격대원에게 보너스나 페널티를 줄 수 있습니다.\n여기서 정의한 변수는 모든 새 GDKP 세션에 자동으로 추가됩니다\n\n";
+L["NEED"] = "NEED";
+L["NEED on group loot by default only works when you have lead/assist. This setting overrides that, use with caution!"] = "파티 전리품에서 NEED는 기본적으로 공격대장/부공격대장일 때만 작동합니다. 이 설정은 그 제한을 무시합니다. 주의해서 사용하세요!";
+L["NOTE"] = "메모";
+L["Name"] = "이름";
+L["Name [example: Tanks]"] = "이름 [예: 탱커]";
+L["Need"] = "입찰";
 L["Need more help?"] = "도움이 더 필요하신가요?";
-L["Type"] = "유형"; -- As in type of roll or type of item
-L["unknown"] = "알려지지 않은";
-L["Unknown comm action '%s', make sure to update Gargul!"] = "알 수 없는 통신 작업 '%s', Gargul을 업데이트하세요!";
-L["Unlock"] = "터놓다";
-L["Update Gargul!"] = "가르굴을 업데이트하세요!";
-L["v"] = "V";
-L["Report"] = "보고서";
-L["Report outdated results in group chat"] = "그룹 채팅에서 오래된 결과 신고";
-L["Gargul status"] = "가르굴 상태";
-L["Checking version ..."] = "버전 확인 중...";
-L["\n|c0092FF00v%s: the player is up-to-date\n|c00F7922Ev%s: the player needs to update his add-ons\n|c00BE3333%s: the player doesn't have Gargul or is on an unsupported version\n|c00808080%s: the player is offline or is ignoring us!\n|c0000FFFF%s: the player is on our ignore list!\n\n"] = [[
-|c0092FF00v%s: 플레이어가 최신 상태입니다.
-|c00F7922Ev%s: 플레이어는 자신의 추가 기능을 업데이트해야 합니다.
-|c00BE3333%s: 플레이어에 Gargul이 없거나 지원되지 않는 버전을 사용하고 있습니다.
-|c00808080%s: 플레이어가 오프라인이거나 우리를 무시하고 있습니다!
-|c0000FFFF%s: 해당 플레이어가 무시 목록에 있습니다!
-
-]];
-L["PLAYER IGNORED!"] = "플레이어가 무시되었습니다!";
-L["Offline"] = "오프라인";
+L["Need, greed or pass without lifting a finger"] = "손 하나 까딱 않고 입찰, 차후 선택, 포기";
+L["Never"] = "안 함";
+L["New"] = "새로 만들기";
+L["New bid"] = "새 입찰";
+L["New roll"] = "새 주사위";
+L["Next"] = "다음";
+L["Next step: check raider's add-on version for compatibility"] = "다음 단계: 호환성을 위해 공격대원의 애드온 버전 확인";
+L["No"] = "아니요";
+L["No Thanks"] = "괜찮아요";
+L["No active GDKP session detected or session is not locked for payout!"] = "활성 GDKP 세션이 없거나 세션이 정산용으로 잠겨 있지 않습니다!";
+L["No bids on Legendary+ item detected, continue manually!"] = "전설 이상 아이템에 입찰이 없습니다. 직접 계속 진행하세요!";
+L["No bids!"] = "입찰 없음!";
+L["No disenchanter set, use /gl sd [mydisenchanter] to set one"] = "마력 추출자가 설정되지 않았습니다. /gl sd [내마력추출자]로 설정하세요";
+L["No gear seen yet"] = "아직 확인된 장비 없음";
+L["No hard-reserve info available"] = "하드 리저브 정보가 없습니다";
+L["No items are hard-reserved"] = "하드 리저브된 아이템이 없습니다";
+L["No log entries for this step"] = "이 단계의 기록이 없습니다";
+L["No point value provided!"] = "포인트 값이 입력되지 않았습니다!";
+L["No previous Gargul comm trace available."] = "이전 Gargul 통신 기록이 없습니다.";
+L["No profile"] = "프로필 없음";
 L["No response"] = "응답 없음";
 L["No response:"] = "응답 없음:";
+L["No rules yet. Add an item link and choose need, greed or pass."] = "아직 규칙이 없습니다. 아이템 링크를 추가하고 입찰, 차후 선택, 포기 중 하나를 선택하세요.";
+L["No softres.it URL available, make sure you exported using the 'Gargul Export' button on softres.it!"] = "사용 가능한 softres.it URL이 없습니다. softres.it에서 'Gargul Export' 버튼으로 내보냈는지 확인하세요!";
+L["No sounds"] = "소리 없음";
+L["No tanks defined"] = "지정된 탱커가 없습니다";
+L["No worn gear available to share"] = "공유할 착용 장비가 없습니다";
+L["No worn gear to compare with this item"] = "이 아이템과 비교할 착용 장비가 없습니다";
+L["None"] = "없음";
+L["Not enough gold"] = "골드가 부족합니다";
+L["Not everyone is up-to-date. If you're experiencing issues, tell your raiders to update!"] = "모두가 최신 버전은 아닙니다. 문제가 있으면 공격대원에게 업데이트를 요청하세요!";
+L["Not everyone is using Gargul, are you sure you want to start the auction?"] = "모두가 Gargul을 사용하는 것은 아닙니다. 경매를 시작할까요?";
+L["Not in the raid"] = "공격대에 없음";
+L["Note"] = "메모";
+L["Note: by default NEED only works when you have lead/assist (see setting below)"] = "참고: NEED는 기본적으로 공격대장/부공격대장일 때만 작동합니다 (아래 설정 참고)";
+L["Note: you can change the locale at any time in the settings or via |c00%s/gl locale"] = "참고: 설정에서 또는 |c00%s/gl locale로 언제든지 언어를 바꿀 수 있습니다";
+L["Nothing"] = "없음";
+L["Nothing to broadcast, import Boosted Rolls data first!"] = "전송할 내용이 없습니다. 먼저 부스트 주사위 데이터를 가져오세요!";
+L["Nothing to import!"] = "가져올 내용이 없습니다!";
+L["Nothing to import, double check your CSV"] = "가져올 내용이 없습니다. CSV를 다시 확인하세요";
+L["Notify in case trade fails"] = "거래 실패 시 알림";
+L["Notify with chat and alert when item of interest drops"] = "관심 아이템이 나오면 채팅과 경고로 알림";
+L["Number of items"] = "아이템 수";
+L["Number of items imported: %s"] = "가져온 아이템 수: %s";
+L["OS"] = "OS";
+L["Officer"] = "관리자";
+L["Offline"] = "오프라인";
 L["Offline:"] = "오프라인:";
-L["Outdated:"] = "시대에 뒤쳐진:";
-L["Up-to-date:"] = "최신 정보:";
-L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago and |c00%s/reload|r!"] = "Gargul이 너무 오래되어 다른 사용자와 작동하지 않습니다. CurseForge/Wago에서 업데이트 후 |c00%s/reload|r 하세요!";
-L["%s is trying to start a %s action, but their Gargul is too outdated. Ask them to update!"] = "%s이(가) %s 작업을 시작하려 하지만, Gargul이 너무 오래되었습니다. 업데이트를 요청하세요!";
-L["Invalid version string provided in Version:addRelease"] = "버전:addRelease에 잘못된 버전 문자열이 제공되었습니다.";
-L["Update Gargul!"] = "가르굴을 업데이트하세요!";
-L["|c00%sGargul is now updated to |c00%sv%s"] = "|c00%sGargul은 이제 |c00%sv%s로 업데이트되었습니다.";
-L["|c00A79EFFv%s is available on CurseForge/Wago. You can update without closing your game, just be sure to |c00%s/reload|r!"] = "v|c00A79EFFv%s는 CurseForge/Wago에서 사용할 수 있습니다. 게임을 닫지 않고도 업데이트할 수 있습니다. /reload를 꼭 해주세요!";
-L["Wait %s more seconds before you retry"] = "다시 시도하기 전에 %s초 더 기다리십시오.";
-L["Window"] = "창문";
-L["Gargul v%s"] = "가르굴 v%s";
-L["Window Scale"] = "창 규모";
+L["Ok"] = "확인";
+L["On which channel should Gargul output its sounds (default SFX)"] = "Gargul이 소리를 재생할 채널 (기본: 효과음)";
+L["On your classicpr.io run click on the 'Gargul Export' button and copy the contents. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "classicpr.io에서 'Gargul Export' 버튼을 클릭하고 내용을 복사하세요. 그런 다음 내용을 그대로 아래 입력창에 붙여넣고 '가져오기'를 클릭하세요. 끝!";
+L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "하나 이상의 아이템을 찾을 수 없어 SoftRes가 초기화되었습니다. 이 게임 버전(클래식 / SoD / 리테일)에 존재하는 아이템을 가져오세요!";
+L["Only for this character"] = "이 캐릭터만";
+L["Only show bars when I'm the master looter"] = "내가 전리품 담당자일 때만 바 표시";
+L["Only the group leader can remove players from a party"] = "파티장만 파티에서 플레이어를 제거할 수 있습니다";
+L["Only the group leader or an assistant can start Gargul Master Loot"] = "파티장 또는 부파티장만 Gargul 전리품 담당자를 시작할 수 있습니다";
+L["Only the master looter or the group leader can stop Gargul Master Loot"] = "전리품 담당자 또는 파티장만 Gargul 전리품 담당자를 중지할 수 있습니다";
+L["Only use the loot council when enough of the group is in your guild (see threshold below)"] = "그룹의 충분한 인원이 내 길드일 때만 전리품 위원회 사용 (아래 기준 참고)";
+L["Only when I'm the master looter"] = "내가 전리품 담당자일 때만";
+L["Only works with Gargul rolls, not group loot"] = "Gargul 주사위에서만 작동하며 파티 전리품에서는 작동하지 않습니다";
+L["Open"] = "열기";
+L["Open Auctioneer"] = "경매 열기";
+L["Open Boosted Rolls Data"] = "부스트 주사위 데이터 열기";
+L["Open Exporter"] = "내보내기 열기";
+L["Open GDKP"] = "GDKP 열기";
+L["Open Gargul"] = "Gargul 열기";
+L["Open Multi-Auction"] = "다중 경매 열기";
+L["Open Plus Ones Data"] = "+1 데이터 열기";
+L["Open Softres"] = "Softres 열기";
+L["Open master looter window"] = "전리품 담당자 창 열기";
+L["Open on faulty command"] = "잘못된 명령어 시 열기";
+L["Open this window automatically"] = "이 창을 자동으로 열기";
+L["Opted in automatically because %s is in your guild (see Gargul settings > Gargul Master Loot)"] = "%s님이 내 길드원이라 자동으로 참여되었습니다 (Gargul 설정 > Gargul 전리품 담당자 참고)";
+L["Other characters keep using the account-wide language"] = "다른 캐릭터는 계정 공통 언어를 계속 사용합니다";
+L["Outdated:"] = "오래된 버전:";
+L["PASS"] = "PASS";
+L["PL"] = "PL";
+L["PLAYER IGNORED!"] = "무시된 플레이어!";
+L["PLUS1"] = "+1";
+L["PLUS10"] = "+10";
+L["PackMule can auto loot items to any player in your raid. When looting you can hold the shift button to temporarily disable PackMule. |c00A79EFFGROUP LOOT SETTINGS ONLY AFFECT YOURSELF!|r"] = "PackMule은 공격대의 어떤 플레이어에게든 아이템을 자동으로 획득시킬 수 있습니다. 전리품을 획득할 때 Shift를 누르면 PackMule이 일시 중지됩니다. |c00A79EFF파티 전리품 설정은 나에게만 적용됩니다!|r";
+L["PackMule ignores quest items, recipes, legendaries and many \"special\" items that are not tradeable. These items will always be ignored unless you make a rule for it in the |c00F7922ESpecific item rules|r section of the PackMule Item Rules. Use the field below if you want to double check whether an item is ignored by PackMule!\n\nReport any missing items that should be ignored by default on our Discord server."] = "PackMule은 퀘스트 아이템, 도안, 전설 아이템 및 거래할 수 없는 많은 \"특수\" 아이템을 무시합니다. PackMule 아이템 규칙의 |c00F7922E특정 아이템 규칙|r 항목에서 규칙을 만들지 않는 한 이 아이템들은 항상 무시됩니다. 아이템이 PackMule에 무시되는지 확인하려면 아래 입력란을 사용하세요!\n\n기본적으로 무시되어야 하는데 빠진 아이템은 Discord 서버에 알려 주세요.";
+L["Paid"] = "지불";
+L["Paid for by"] = "지불자";
+L["Pass"] = "포기";
+L["Paste your TMB export contents as-is in the box below and click 'Import'"] = "TMB 내보내기 내용을 그대로 아래 입력창에 붙여넣고 '가져오기'를 클릭하세요";
+L["Percentage [example: 10]"] = "비율 [예: 10]";
+L["Pick up %s"] = "%s 줍기";
+L["Plate"] = "판금";
+L["Play a sound when an item of interest is rolled out"] = "관심 아이템 주사위 시작 시 소리 재생";
+L["Play sound when outbid"] = "입찰을 뺏기면 소리 재생";
+L["Player"] = "플레이어";
+L["Player name"] = "플레이어 이름";
+L["Player,Cut"] = "플레이어,몫";
+L["Players reserve items before the raid"] = "플레이어가 공격대 전에 아이템을 리저브합니다";
+L["Players tend to misspell their character names on soft-res. Gargul will attempt to fix those when importing soft-reserves"] = "플레이어들이 소프트 리저브에서 캐릭터 이름을 잘못 입력하곤 합니다. 소프트 리저브를 가져올 때 Gargul이 이를 수정해 봅니다";
+L["Players with the most votes show up on top"] = "득표가 가장 많은 플레이어가 맨 위에 표시됩니다";
+L["Please wait a moment before sharing again"] = "다시 공유하기 전에 잠시 기다려 주세요";
+L["Plus Ones"] = "+1";
+L["Points"] = "포인트";
+L["Poor"] = "쓰레기";
+L["Populating item database..."] = "아이템 데이터베이스 생성 중...";
+L["Post SR URL"] = "SR URL 공지";
+L["Post a message in chat when you are given the role of master looter"] = "전리품 담당자 역할을 받으면 채팅에 메시지 출력";
+L["Post a message in group chat when someone who opted in rolls on an item instead of passing"] = "참여한 플레이어가 포기하지 않고 아이템에 주사위를 굴리면 파티 채팅에 메시지 출력";
+L["Post a message whenever an item is marked as disenchanted"] = "아이템이 마력 추출됨으로 표시될 때마다 메시지 출력";
+L["Post an announcement in /rw when a roll starts"] = "주사위가 시작되면 /rw로 공지";
+L["Post missing SRs"] = "누락된 SR 공지";
+L["Pot"] = "판돈";
+L["Pot changed"] = "판돈 변경";
+L["Price"] = "가격";
+L["Price: %s"] = "가격: %s";
+L["Prices"] = "가격";
+L["Prio [%s]"] = "우선순위 [%s]";
+L["Priority notes available: %s"] = "사용 가능한 우선순위 메모: %s";
+L["Profile name"] = "프로필 이름";
+L["Profile: "] = "프로필: ";
+L["Provide a prio CSV in the following format (1 line per item): id or name > prio1, equalprio > prio2 > etc"] = "다음 형식의 우선순위 CSV를 입력하세요 (아이템당 한 줄): id 또는 이름 > prio1, equalprio > prio2 > 등";
+L["Provide a reason for deleting this entry"] = "이 항목을 삭제하는 사유를 입력하세요";
+L["Queue"] = "대기열";
+L["Queues"] = "대기열";
+L["Quick start"] = "빠른 시작";
+L["RANDOM"] = "RANDOM";
+L["RR"] = "RR";
+L["RRobin"] = "RRobin";
+L["Raid Warning"] = "공격대 경보";
+L["Raiders"] = "공격대원";
+L["Rare"] = "희귀";
+L["Rare armor"] = "희귀 방어구";
+L["Recommended: auction your entire loot table in one go"] = "추천: 전리품 전체를 한 번에 경매";
+L["Record all Gargul add-on communication this session (sends, receives, drops, timing, roll-off starts and queue pressure). Reproduce your issue, then run /gl commtrace to export a report you can share on Discord. Auto-disables after a while."] = "이번 세션의 모든 Gargul 애드온 통신(송신, 수신, 누락, 타이밍, 주사위 시작, 대기열 부하)을 기록합니다. 문제를 재현한 후 /gl commtrace를 실행해 Discord에 공유할 수 있는 보고서를 내보내세요. 잠시 후 자동으로 꺼집니다.";
+L["Remember minimum bid and increment for each item"] = "아이템별 최소 입찰가와 입찰 단위 기억";
+L["Remind me to award"] = "분배 알림";
+L["Remove"] = "제거";
+L["Remove %s from the group?"] = "%s을(를) 파티에서 제거할까요?";
+L["Remove TMB / DFT data on your raider's machines, useful if you broadcasted data accidentally"] = "공격대원 컴퓨터의 TMB / DFT 데이터를 제거합니다. 실수로 데이터를 전송했을 때 유용합니다";
+L["Remove all bids and close all auctions?"] = "모든 입찰을 삭제하고 모든 경매를 종료할까요?";
+L["Remove all bids from the auction"] = "경매의 모든 입찰 제거";
+L["Remove all items from the list"] = "목록의 모든 아이템 제거";
+L["Remove all rules from this profile"] = "이 프로필의 모든 규칙 제거";
+L["Remove all rules from this profile?"] = "이 프로필의 모든 규칙을 제거할까요?";
+L["Remove bid"] = "입찰 삭제";
+L["Remove the item from the auction including its bid details. THIS CAN'T BE UNDONE!"] = "입찰 정보를 포함해 경매에서 아이템을 제거합니다. 되돌릴 수 없습니다!";
+L["Remove them"] = "제거하기";
+L["Rename profile"] = "프로필 이름 변경";
+L["Report"] = "신고";
+L["Report outdated results in group chat"] = "오래된 버전 결과를 파티 채팅에 알림";
+L["Reservation details are displayed when you hover over an item"] = "아이템에 마우스를 올리면 리저브 상세 정보가 표시됩니다";
+L["Reserve"] = "리저브";
+L["Reserved by"] = "리저브한 사람";
+L["Reserved items are highlighted when they drop"] = "리저브한 아이템이 나오면 강조 표시됩니다";
+L["Reset GDKP session data"] = "GDKP 세션 데이터 초기화";
+L["Reset GDKP settings to default"] = "GDKP 설정을 기본값으로 초기화";
+L["Reset Gargul UI"] = "Gargul UI 초기화";
+L["Reset Settings"] = "설정 초기화";
+L["Reset all minimum prices and increments"] = "모든 최소 가격과 입찰 단위 초기화";
+L["Restore"] = "복원";
+L["Resume"] = "재개";
+L["Right click to close"] = "우클릭하여 닫기";
+L["Roll"] = "주사위";
+L["Roll / Auction"] = "주사위 / 경매";
+L["Roll Tracking"] = "주사위 추적";
+L["Roll Window"] = "주사위 창";
+L["Roll accepted!"] = "주사위 확인됨!";
+L["Roll out or auction an item (default alt+click)"] = "아이템 주사위 시작 또는 경매 (기본 Alt+클릭)";
+L["RollOnLoot was replaced"] = "RollOnLoot이 교체되었습니다";
+L["Rolled items are voted on by the loot council"] = "주사위를 굴린 아이템은 전리품 위원회가 투표로 정합니다";
+L["Rolling"] = "주사위";
+L["Rolls"] = "주사위";
+L["Rolls are sorted by votes, award messages and exports show them"] = "주사위는 득표순으로 정렬되며 분배 메시지와 내보내기에 득표가 표시됩니다";
+L["SELF"] = "SELF";
+L["SFX"] = "효과음";
+L["SR"] = "SR";
+L["SR [%sx]"] = "SR [%sx]";
+L["Search by item name or player name"] = "아이템 이름이나 플레이어 이름으로 검색";
+L["Search for items and assign need, greed or pass per item"] = "아이템을 검색해 아이템별로 입찰, 차후 선택, 포기 지정";
+L["Search name or iLVL"] = "이름 또는 아이템 레벨 검색";
+L["See the names of those who have an item on their list on tooltips"] = "아이템이 목록에 있는 플레이어 이름을 툴팁에 표시";
+L["See the names of those who have an item prioritized to them (LC) on tooltips"] = "아이템 우선순위(LC)가 지정된 플레이어 이름을 툴팁에 표시";
+L["Seen"] = "확인됨";
+L["Select / Disable all"] = "모두 선택 / 해제";
+L["Select at least one item for your auction"] = "경매할 아이템을 하나 이상 선택하세요";
+L["Self"] = "나";
+L["Send"] = "보내기";
+L["Send %s to %s? Type /gl cd to remove this disenchanter!"] = "%s을(를) %s에게 보낼까요? 이 마력 추출자를 해제하려면 /gl cd를 입력하세요!";
+L["Send a whisper to the winner if you couldn't open a trade window with them"] = "당첨자와 거래창을 열 수 없으면 귓속말 보내기";
+L["Send invites to players on roster"] = "명단에 있는 플레이어에게 초대 보내기";
+L["Send loot to players or disenchanter automatically."] = "전리품을 플레이어 또는 마력 추출자에게 자동으로 전달합니다.";
+L["Sent %s of %s bytes"] = "%s/%s 바이트 전송됨";
+L["Sent %sg to %s"] = "%s에게 %sg 전송";
+L["Session"] = "세션";
+L["Session created. We advise you to /reload regularly so that it's stored properly in case your game crashes!"] = "세션이 생성되었습니다. 게임이 비정상 종료되어도 제대로 저장되도록 주기적으로 /reload 하는 것을 권장합니다!";
+L["Sessions with auctions attached to them will be deleted after 48 hours"] = "경매가 연결된 세션은 48시간 후 삭제됩니다";
+L["Set %s as your disenchanter?"] = "%s을(를) 마력 추출자로 설정할까요?";
+L["Set a minimum price and increment per item level. Example: 252 -> 5000 -> 500"] = "아이템 레벨별 최소 가격과 입찰 단위를 설정합니다. 예: 252 -> 5000 -> 500";
+L["Set paid amount (read left)"] = "지불 금액 설정 (왼쪽 설명 참고)";
+L["Set rules by quality, name or type (e.g. greens to disenchanter)"] = "등급, 이름 또는 종류별로 규칙 설정 (예: 고급은 마력 추출자에게)";
+L["Set up"] = "설정";
+L["Set up Auto Roll"] = "자동 주사위 설정";
+L["Set up Loot Council"] = "전리품 위원회 설정";
+L["Set up PackMule"] = "PackMule 설정";
+L["Settings"] = "설정";
+L["Share (can be imported by other players)"] = "공유 (다른 플레이어가 가져올 수 있음)";
+L["Share worn gear with the group"] = "착용 장비를 그룹과 공유";
+L["Shields"] = "방패";
+L["Shift + Click"] = "Shift + 클릭";
+L["Shortcut Keys"] = "단축키";
+L["Shortcut Keys reminder"] = "단축키 알림";
+L["Show Softres data on tooltips"] = "툴팁에 Softres 데이터 표시";
+L["Show a message when logging in"] = "로그인 시 메시지 표시";
+L["Show a reminder when looting an enemy that shows your current shortcut key values"] = "적을 약탈할 때 현재 단축키 설정을 보여주는 알림 표시";
+L["Show add-on memory usage. Warning: may cause FPS drop!"] = "애드온 메모리 사용량 표시. 경고: 프레임이 떨어질 수 있습니다!";
+L["Show all"] = "모두 표시";
+L["Show all entries when in a group and prio3/classicpr.io data is present (|c00A79EFF/gl prio3|r or |c00A79EFF/gl cpr|r)"] = "그룹에 있고 prio3/classicpr.io 데이터가 있을 때 모든 항목 표시 (|c00A79EFF/gl prio3|r 또는 |c00A79EFF/gl cpr|r)";
+L["Show all worn items"] = "착용한 모든 아이템 표시";
+L["Show an alert when there's an update. We believe in \"release early, release often\", it allows us to respond to bugs more quickly and limits the severity of issues. Like the add-on? Then updating is the easiest way to support."] = "업데이트가 있으면 알림을 표시합니다. 저희는 \"빠르게 출시하고 자주 출시\"를 지향하며, 이는 버그에 더 빨리 대응하고 문제의 심각도를 줄여 줍니다. 애드온이 마음에 드시나요? 업데이트가 가장 쉬운 응원 방법입니다.";
+L["Show award reminder"] = "분배 알림 표시";
+L["Show changelog"] = "변경 내역 표시";
+L["Show everything when solo"] = "솔로일 때 모두 표시";
+L["Show everything when using prio3/classicpr.io"] = "prio3/classicpr.io 사용 시 모두 표시";
+L["Show favorites"] = "즐겨찾기 표시";
+L["Show inactive"] = "비활성 표시";
+L["Show incoming rolls on the roll window so you can see who rolled what"] = "주사위 창에 들어오는 주사위를 표시해 누가 무엇을 굴렸는지 확인";
+L["Show item priority details"] = "아이템 우선순위 상세 정보 표시";
+L["Show item tier and note"] = "아이템 등급과 메모 표시";
+L["Show missing player names"] = "누락된 플레이어 이름 표시";
+L["Show players in group only"] = "그룹의 플레이어만 표시";
+L["Show players in raid only"] = "공격대의 플레이어만 표시";
+L["Show raid group"] = "공격대 파티 표시";
+L["Show roll tracker"] = "주사위 추적기 표시";
+L["Show rolls (keeps UI open)"] = "주사위 표시 (UI 유지)";
+L["Show the GDKP bid queue that allows you to prebid on queued items"] = "대기 중인 아이템에 사전 입찰할 수 있는 GDKP 입찰 대기열 표시";
+L["Show the bid window whenever the master looter starts an auction. This only works if the master looter uses Gargul!"] = "전리품 담당자가 경매를 시작할 때마다 입찰 창을 표시합니다. 전리품 담당자가 Gargul을 사용할 때만 작동합니다!";
+L["Show the roll window with timer roll buttons whenever the master looter starts a roll. This only works if the master looter uses Gargul!"] = "전리품 담당자가 주사위를 시작할 때마다 타이머 주사위 버튼이 있는 주사위 창을 표시합니다. 전리품 담당자가 Gargul을 사용할 때만 작동합니다!";
+L["Show timer bars for BoP items that can still be traded for a limited time"] = "아직 한정 시간 동안 거래할 수 있는 귀속 아이템의 타이머 바 표시";
+L["Show unusable"] = "사용 불가 표시";
+L["Show upcoming items"] = "예정된 아이템 표시";
+L["Show update alert"] = "업데이트 알림 표시";
+L["Show vote details on award"] = "분배 시 투표 상세 표시";
+L["Show votes to council members"] = "위원에게 투표 표시";
+L["Show wishlist details"] = "위시리스트 상세 정보 표시";
+L["Show/Hide Dates"] = "날짜 표시/숨기기";
+L["Show/Hide Queue"] = "대기열 표시/숨기기";
+L["Show/Hide finished auctions"] = "완료된 경매 표시/숨기기";
+L["Show/Hide items you can't use"] = "사용할 수 없는 아이템 표시/숨기기";
+L["Simulate drop"] = "드롭 시뮬레이션";
+L["Single-Auction"] = "단일 경매";
+L["Skip"] = "건너뛰기";
+L["Skip award confirmation dialog"] = "분배 확인창 건너뛰기";
+L["Skip the opt-in dialog and join Gargul Master Loot right away when the master looter is in your guild"] = "전리품 담당자가 내 길드원이면 참여 창을 건너뛰고 바로 Gargul 전리품 담당자에 참여";
+L["Slash Commands"] = "슬래시 명령어";
+L["Soft Reserves"] = "소프트 리저브";
+L["Soft reserved by:"] = "소프트 리저브한 사람:";
+L["Soft-Reserves"] = "소프트 리저브";
+L["Soft-reserved are highlighted\n(yellow glow)"] = "소프트 리저브 강조\n(노란 빛)";
+L["Soft-reserves imported successfully"] = "소프트 리저브를 가져왔습니다";
+L["Softres"] = "Softres";
+L["Softres Weakaura and CSV data are deprecated, use the Gargul export instead!"] = "Softres Weakaura 및 CSV 데이터는 더 이상 지원되지 않습니다. 대신 Gargul 내보내기를 사용하세요!";
+L["Softres details of dropped loot are also announced in chat"] = "획득한 전리품의 Softres 상세 정보도 채팅에 공지됩니다";
+L["Softres details will also be included whenever you roll out an item"] = "아이템 주사위를 시작할 때 Softres 상세 정보도 포함됩니다";
+L["Softres raid"] = "Softres 공격대";
+L["Softres.it bonus rolls were found. Do you want to clear your existing boosted roll data and import the new bonus rolls?"] = "Softres.it 보너스 주사위가 발견되었습니다. 기존 부스트 주사위 데이터를 지우고 새 보너스 주사위를 가져올까요?";
+L["Softres: Highlight hard-reserved items"] = "Softres: 하드 리저브 아이템 강조";
+L["Softres: Highlight soft-reserved items"] = "Softres: 소프트 리저브 아이템 강조";
+L["Something went wrong determining a target in 'roundRobinTargetForRule'. Contact support!"] = "'roundRobinTargetForRule'에서 대상을 정하는 중 문제가 발생했습니다. 지원팀에 문의하세요!";
+L["Something went wrong while moving %s"] = "%s 이동 중 문제가 발생했습니다";
+L["Something went wrong!"] = "문제가 발생했습니다!";
+L["Sort by +1"] = "+1순 정렬";
+L["Sort groups based on roster"] = "명단을 기준으로 파티 정렬";
+L["Sort rolls by Softres status"] = "주사위를 Softres 상태순으로 정렬";
+L["Sort rolls by TMB wishlist status"] = "주사위를 TMB 위시리스트 상태순으로 정렬";
+L["Sort rolls by TMB/DFT prio status"] = "주사위를 TMB/DFT 우선순위 상태순으로 정렬";
+L["Sort rolls by votes"] = "주사위를 득표순으로 정렬";
+L["Sorting groups"] = "파티 정렬 중";
+L["Sorting is still in progress, wait a bit!"] = "아직 정렬 중입니다. 잠시만 기다려 주세요!";
+L["Specific item rules"] = "특정 아이템 규칙";
+L["Start"] = "시작";
+L["Start Gargul Master Loot"] = "Gargul 전리품 담당자 시작";
+L["Start a final call for this auction by giving a (usually shorter) bid timer"] = "(보통 더 짧은) 입찰 타이머를 지정해 이 경매의 마지막 알림을 시작합니다";
+L["Start here"] = "여기서 시작";
+L["Starting inspection..."] = "검사 시작...";
+L["Starting item data population. This may take a while..."] = "아이템 데이터 생성을 시작합니다. 시간이 걸릴 수 있습니다...";
+L["Starting: waiting for everyone to accept (%d seconds so far)"] = "시작 중: 모두의 수락을 기다리는 중 (현재 %d초)";
+L["Status"] = "상태";
+L["Stop"] = "중지";
+L["Stop Auto Bid"] = "자동 입찰 중지";
+L["Stop Gargul Master Loot"] = "Gargul 전리품 담당자 중지";
+L["Stop the auction first!"] = "먼저 경매를 중지하세요!";
+L["Stop your auto bid (%sg)"] = "자동 입찰 중지 (%sg)";
+L["Stopped by the master looter or group leader"] = "전리품 담당자 또는 파티장이 중지함";
+L["Stopped by you"] = "내가 중지함";
+L["Store for future sessions"] = "다음 세션을 위해 저장";
+L["Successfully imported data for %s items"] = "아이템 %s개의 데이터를 가져왔습니다";
+L["Support decimals (2 for silver, 4 for copper), |c00FF0000Requires a /reload|r"] = "소수점 지원 (2는 은화, 4는 동화), |c00FF0000/reload 필요|r";
+L["Supports item names and iLVL e.g. '252', '<252' etc"] = "아이템 이름과 아이템 레벨 지원 예: '252', '<252' 등";
+L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers tradable %s or better items (your loot threshold), except legendaries, recipes, quest items and pets."] = "전리품 방식을 파티 전리품으로 바꾸고 Gargul 전리품 담당자를 시작할까요? 거래 가능한 %s 이상 아이템(전리품 기준)을 대상으로 하며, 전설 아이템, 도안, 퀘스트 아이템, 애완동물은 제외됩니다.";
+L["Switch to this session"] = "이 세션으로 전환";
+L["TIMER (s)"] = "타이머(초)";
+L["TMB"] = "TMB";
+L["TMB Data"] = "TMB 데이터";
+L["TMB Wish List"] = "TMB 위시리스트";
+L["TMB and DFT"] = "TMB 및 DFT";
+L["TMB data synced"] = "TMB 데이터 동기화됨";
+L["TMB wishlist details will also be included whenever you roll out an item"] = "아이템 주사위를 시작할 때 TMB 위시리스트 상세 정보도 포함됩니다";
+L["TMB, DFT or PRIO3"] = "TMB, DFT 또는 PRIO3";
+L["TMB/DFT priolist details will also be included whenever you roll out an item"] = "아이템 주사위를 시작할 때 TMB/DFT 우선순위 상세 정보도 포함됩니다";
+L["TMB/DFT: Highlight LC items"] = "TMB/DFT: LC 아이템 강조";
+L["TMB/DFT: Highlight wishlisted items"] = "TMB/DFT: 위시리스트 아이템 강조";
+L["Take back your vote for this player"] = "이 플레이어에 대한 투표 철회";
+L["Target player (whisper only)"] = "대상 플레이어 (귓속말 전용)";
+L["Terminate"] = "종료";
+L["Terminate Multi-Auction session\n\nThis will delete all bids on items that haven't sold yet and close all auctions!"] = "다중 경매 세션 종료\n\n아직 판매되지 않은 아이템의 모든 입찰이 삭제되고 모든 경매가 종료됩니다!";
+L["Test Runner"] = "테스트 실행기";
+L["Thank You"] = "감사합니다";
+L["Thanks for considering becoming a Patron of Gargul!"] = "Gargul의 후원자가 되는 것을 고려해 주셔서 감사합니다!";
+L["Thanks for considering supporting Gargul on Ko-fi!"] = "Ko-fi에서 Gargul 후원을 고려해 주셔서 감사합니다!";
+L["Thatsmybis TMB (default)"] = "Thatsmybis TMB (기본)";
+L["Thatsmybis TMB with player realm"] = "Thatsmybis TMB (플레이어 서버 포함)";
+L["The GDKP Session is not available or locked"] = "GDKP 세션을 사용할 수 없거나 잠겨 있습니다";
+L["The Gargul comm recorder hasn't captured anything yet. Enable it in Settings > Advanced, reproduce the issue, then try again."] = "Gargul 통신 기록기가 아직 아무것도 기록하지 않았습니다. 설정 > 고급에서 켜고 문제를 재현한 뒤 다시 시도하세요.";
+L["The PlusOne values provided collide with the ones already present. Do you want to replace your old PlusOne values?"] = "입력한 PlusOne 값이 기존 값과 충돌합니다. 기존 PlusOne 값을 교체할까요?";
+L["The anti snipe value needs to be 0 (empty) or >=5"] = "Anti Snipe 값은 0(비움) 또는 5 이상이어야 합니다";
+L["The auction time in seconds needs to be >= 10"] = "경매 시간(초)은 10 이상이어야 합니다";
+L["The auto-pass listener was removed"] = "자동 포기 리스너가 제거되었습니다";
+L["The flat rate needs to be a number"] = "고정 비율은 숫자여야 합니다";
+L["The following players are not part of the roster: %s"] = "다음 플레이어는 명단에 없습니다: %s";
+L["The following players did not reserve anything:"] = "다음 플레이어는 아무것도 리저브하지 않았습니다:";
+L["The following players have no %s entries:"] = "다음 플레이어는 %s 항목이 없습니다:";
+L["The format in which awarded loot should be exported"] = "분배된 전리품을 내보낼 형식";
+L["The group or loot method changed"] = "파티 또는 전리품 방식이 변경되었습니다";
+L["The heartbeat was stopped"] = "하트비트가 중지되었습니다";
+L["The loot master (%s) is outdated, this can cause bids to fail!"] = "전리품 담당자(%s)의 버전이 오래되어 입찰이 실패할 수 있습니다!";
+L["The loot method changed"] = "전리품 방식이 변경되었습니다";
+L["The loot method didn't change to Group Loot, Gargul Master Loot was not started"] = "전리품 방식이 파티 전리품으로 바뀌지 않아 Gargul 전리품 담당자가 시작되지 않았습니다";
+L["The master looter ended Gargul Master Loot while you were away"] = "자리를 비운 동안 전리품 담당자가 Gargul 전리품 담당자를 종료했습니다";
+L["The master looter is not in the group"] = "전리품 담당자가 그룹에 없습니다";
+L["The master looter left the group"] = "전리품 담당자가 그룹을 떠났습니다";
+L["The master looter never confirmed the start"] = "전리품 담당자가 시작을 확인하지 않았습니다";
+L["The master looter no longer has lead or assist"] = "전리품 담당자가 더 이상 공격대장이나 부공격대장이 아닙니다";
+L["The master looter started a new session"] = "전리품 담당자가 새 세션을 시작했습니다";
+L["The minimum amount of seconds is 5"] = "최소 시간은 5초입니다";
+L["The minimum quality an item should have in order to be announced in chat"] = "채팅에 공지할 아이템의 최소 등급";
+L["The minimum quality an item should have in order to be automatically awarded using the setting above"] = "위 설정으로 자동 분배할 아이템의 최소 등급";
+L["The percentage needs to be a number"] = "비율은 숫자여야 합니다";
+L["The slider below affects how tightly auctions are packed together in the |c00967FD2/gdkp|r overview"] = "아래 슬라이더는 |c00967FD2/gdkp|r 개요에서 경매 항목이 얼마나 촘촘히 배치되는지 조절합니다";
+L["The title of the GDKP session"] = "GDKP 세션 제목";
+L["The winner's name is not unique, select the player you'd like to award %s to"] = "당첨자 이름이 고유하지 않습니다. %s을(를) 분배할 플레이어를 선택하세요";
+L["There are many shorthand slash commands available in Gargul to help speed up your instance runs. Keep in mind that you can use both /gl and /gargul as a prefix for the commands and their shorthands listed below!\n"] = "Gargul에는 인스턴스 진행을 빠르게 해 주는 줄임 슬래시 명령어가 많습니다. 아래 명령어와 줄임말 앞에 /gl과 /gargul 모두 사용할 수 있습니다!\n";
+L["There are no rolls to show"] = "표시할 주사위가 없습니다";
+L["There is an active multi-auction, items you add here will be added to the existing session. Be mindful of duplicate items!"] = "활성 다중 경매가 있습니다. 여기에 추가한 아이템은 기존 세션에 추가됩니다. 중복 아이템에 주의하세요!";
+L["There is nothing to broadcast"] = "전송할 내용이 없습니다";
+L["There's no one in your group to broadcast to"] = "전송할 대상이 그룹에 없습니다";
+L["There's not enough gold to distribute, expect some weird cut calculations!"] = "분배할 골드가 충분하지 않아 몫 계산이 이상할 수 있습니다!";
+L["These Softreserves look like misspelled names. Link them to these players in your raid?"] = "이 소프트 리저브는 이름이 잘못 입력된 것 같습니다. 공격대의 해당 플레이어와 연결할까요?";
+L["These players are not ready:"] = "준비되지 않은 플레이어:";
+L["This GDKP session created by %s appears to exist already, do you wish to override it?"] = "%s님이 만든 이 GDKP 세션이 이미 있는 것 같습니다. 덮어쓸까요?";
+L["This icon indicates that the item was already awarded"] = "이 아이콘은 아이템이 이미 분배되었음을 나타냅니다";
+L["This icon indicates that the item was marked for disenchantment"] = "이 아이콘은 아이템이 마력 추출 대상으로 표시되었음을 나타냅니다";
+L["This item is hard-reserved"] = "이 아이템은 하드 리저브되었습니다";
+L["This item was awarded during the following Softres raid"] = "이 아이템은 다음 Softres 공격대에서 분배되었습니다";
+L["This item was sold. Use ledger (|c00%s/gdkp) to make changes!"] = "이 아이템은 판매되었습니다. 변경하려면 장부(|c00%s/gdkp)를 사용하세요!";
+L["This player did not reserve anything!"] = "이 플레이어는 아무것도 리저브하지 않았습니다!";
+L["This will clear all your +1 data. Continue?"] = "+1 데이터가 모두 삭제됩니다. 계속할까요?";
+L["This will override any changes you've made to the cut window, are you sure?"] = "몫 창에서 변경한 내용이 모두 덮어쓰여집니다. 계속할까요?";
+L["This window will automatically open if you try to run a command that doesn't exist"] = "존재하지 않는 명령어를 실행하려 하면 이 창이 자동으로 열립니다";
+L["Time"] = "시간";
+L["Timer bars"] = "타이머 바";
+L["Timer needs to be 5 seconds or more"] = "타이머는 5초 이상이어야 합니다";
+L["Title"] = "제목";
+L["To give: %s"] = "줄 것: %s";
+L["To receive: %s"] = "받을 것: %s";
+L["Top bid: %s by %s"] = "최고 입찰: %s (%s)";
+L["Top bid: %s by you"] = "최고 입찰: %s (나)";
+L["Total Pot"] = "총 판돈";
+L["Total pot: %sg | Management cut: %sg (%s%%) | To distribute: %sg"] = "총 판돈: %sg | 운영진 몫: %sg (%s%%) | 분배액: %sg";
+L["Track all rolls"] = "모든 주사위 추적";
+L["Track bonus loot (MoP+)"] = "보너스 전리품 추적 (MoP+)";
+L["Track items won by players using their bonus roll"] = "보너스 주사위로 플레이어가 획득한 아이템 추적";
+L["Tracking Gargul's CPU usage. Type /gl perf again to stop and see the results"] = "Gargul의 CPU 사용량을 추적 중입니다. /gl perf를 다시 입력하면 중지하고 결과를 봅니다";
+L["Trade Announcements"] = "거래 공지";
+L["Trade timer bars will turn black and get one of the icons listed below when processed\n\n"] = "거래 타이머 바는 처리되면 검은색으로 바뀌고 아래 아이콘 중 하나가 표시됩니다\n\n";
+L["Try again in a couple seconds!"] = "몇 초 후에 다시 시도하세요!";
+L["Try it right now -- no need to be in a raid!"] = "지금 바로 해 보세요 -- 공격대에 없어도 됩니다!";
+L["Tutorial"] = "튜토리얼";
+L["Type"] = "유형";
+L["Type player name here"] = "여기에 플레이어 이름 입력";
+L["Type |c00%s/gl start|r to get back to the quick start guide"] = "빠른 시작 안내로 돌아가려면 |c00%s/gl start|r를 입력하세요";
+L["Type |c00A79EFF/gl gdkp|r or simply |c00A79EFF/gdkp|r or click the button below to get started!"] = "|c00A79EFF/gl gdkp|r 또는 |c00A79EFF/gdkp|r를 입력하거나 아래 버튼을 눌러 시작하세요!";
+L["Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window"] = "|c00FFF569/gl ma|r를 입력하거나 GDKP 창의 다중 경매 아이콘을 사용하세요";
+L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "JSON 데이터를 디코딩할 수 없습니다. 문자나 공백을 추가하지 말고 그대로 복사해 붙여넣으세요!";
+L["Unable to add %s to the trade window. Try adding it manually!"] = "거래창에 %s을(를) 추가할 수 없습니다. 직접 추가해 보세요!";
+L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "base64 데이터를 디코딩할 수 없습니다. 문자나 공백을 추가하지 말고 그대로 복사해 붙여넣으세요!";
+L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"] = "데이터를 zlib으로 압축할 수 없습니다. https://discord.gg/D3mDhYPVzf 에서 지원팀에 문의하세요";
+L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "데이터를 zlib으로 압축 해제할 수 없습니다. 문자나 공백을 추가하지 말고 그대로 복사해 붙여넣으세요!";
+L["Uncommon"] = "고급";
+L["Undo"] = "실행 취소";
+L["Unknown comm action '%s', make sure to update Gargul!"] = "알 수 없는 통신 작업 '%s'입니다. Gargul을 업데이트하세요!";
+L["Unknown item ID: %s"] = "알 수 없는 아이템 ID: %s";
+L["Unknown itemID in Auction:create: %s"] = "Auction:create의 알 수 없는 itemID: %s";
+L["Unknown mutator: %s"] = "알 수 없는 변수: %s";
+L["Unknown sessionIdentifier in Auction:create: %s"] = "Auction:create의 알 수 없는 sessionIdentifier: %s";
+L["Unlock"] = "잠금 해제";
+L["Unlock the session"] = "세션 잠금 해제";
+L["Unlocking and changing the pot or cuts can get really messy, especially if you've already done payouts. Are you sure?"] = "잠금을 해제하고 판돈이나 몫을 바꾸면 이미 정산을 했을 경우 특히 복잡해질 수 있습니다. 계속할까요?";
+L["Unusable"] = "사용 불가";
+L["Up-to-date:"] = "최신 버전:";
+L["Update Gargul!"] = "Gargul을 업데이트하세요!";
+L["Use /rw instead of /ra when announcing dropped loot"] = "획득한 전리품을 공지할 때 /ra 대신 /rw 사용";
+L["Use raid warning"] = "공격대 경보 사용";
+L["Use these on items in your bags or item links in chat"] = "가방의 아이템이나 채팅의 아이템 링크에 사용하세요";
+L["Use |c00%s/gl|r to open Gargul. New to Gargul? Try |c00%s/gl start|r!"] = "|c00%s/gl|r로 Gargul을 엽니다. Gargul이 처음이신가요? |c00%s/gl start|r를 입력해 보세요!";
+L["User '%s' is not allowed to start auctions"] = "사용자 '%s'은(는) 경매를 시작할 수 없습니다";
+L["User '%s' is not allowed to stop auction: auction invalid"] = "사용자 '%s'은(는) 경매를 중지할 수 없습니다: 유효하지 않은 경매";
+L["User '%s' is not allowed to stop auctions"] = "사용자 '%s'은(는) 경매를 중지할 수 없습니다";
+L["Version check"] = "버전 확인";
+L["Visit the Gargul group wiki for more info on the raid group format"] = "공격대 그룹 형식에 대한 자세한 내용은 Gargul 그룹 위키를 참고하세요";
+L["Visit the URL below to learn more about personalizing Gargul GDKPs"] = "Gargul GDKP 맞춤 설정에 대해 알아보려면 아래 URL을 방문하세요";
+L["Vote for this player"] = "이 플레이어에게 투표";
+L["Voted for this player by:"] = "이 플레이어에게 투표한 사람:";
+L["Votes"] = "득표";
+L["Votes left: %s of %s"] = "남은 투표: %s / %s";
+L["WELCOME"] = "환영합니다";
 L["WL"] = "WL";
+L["Wait %s more seconds before you retry"] = "%s초 후에 다시 시도하세요";
+L["Wait a bit, we're still processing the previous mail"] = "잠시만 기다려 주세요. 이전 우편을 아직 처리 중입니다";
+L["Waiting for the master looter to confirm the start"] = "전리품 담당자의 시작 확인을 기다리는 중";
+L["Want to auction multiple items at once? Run |c00FFF569/gl ma (or |c00FFF569/gl multiauction) or click the multi-auction icon in the top right of this window!"] = "여러 아이템을 한 번에 경매하고 싶나요? |c00FFF569/gl ma (또는 |c00FFF569/gl multiauction)를 실행하거나 이 창 오른쪽 위의 다중 경매 아이콘을 클릭하세요!";
+L["Want to export items won via group loot? Want to use the native WoW UI when master looting? Enable this! Items awarded this way will only be broadcasted to others when master loot is active and you are the master looter or when group loot is active and you are the raid/party leader!"] = "파티 전리품으로 획득한 아이템도 내보내고 싶나요? 전리품 담당자 방식에서 기본 WoW UI를 쓰고 싶나요? 이 옵션을 켜세요! 이 방식으로 분배한 아이템은 전리품 담당자 방식에서 내가 담당자일 때, 또는 파티 전리품에서 내가 공격대장/파티장일 때만 다른 사람에게 전송됩니다!";
+L["Want to sell an item without anyone bidding? |c00FFF569%s on an item, pick a winner and set a price!"] = "입찰 없이 아이템을 바로 판매하고 싶나요? 아이템을 |c00FFF569%s 한 뒤 당첨자를 고르고 가격을 설정하세요!";
+L["Warning: another identical roll was found which can point to a tie"] = "경고: 동일한 주사위 결과가 또 있습니다. 동점일 수 있습니다";
+L["Welcome message"] = "환영 메시지";
+L["What kind of data would you like to import?"] = "어떤 데이터를 가져올까요?";
+L["What's your maximum bid? (Minimum %s|c00FFF569g)"] = "최대 입찰가는 얼마인가요? (최소 %s|c00FFF569g)";
+L["When I have lead/assist"] = "공격대장/부공격대장일 때";
+L["When a Gargul roll is announced, your roll happens automatically"] = "Gargul 주사위가 공지되면 자동으로 주사위를 굴립니다";
+L["When an item drops that you reserved or have otherwise marked, a chat message and alert pop up"] = "리저브했거나 표시해 둔 아이템이 나오면 채팅 메시지와 알림이 표시됩니다";
+L["When assigning loot without using Gargul a reminder is shown to use Gargul instead in order to make exporting loot possible"] = "Gargul 없이 전리품을 분배할 때 전리품 내보내기가 가능하도록 Gargul 사용을 알려 줍니다";
+L["When double clicking loot trade timers for example, attempt to trade with your current target or add the item to an active trade window (will not work from bags)"] = "전리품 거래 타이머를 더블 클릭하면 현재 대상과 거래를 시도하거나 열려 있는 거래창에 아이템을 추가합니다 (가방에서는 작동하지 않음)";
+L["When enabled you post an announcement in /rw when a roll has ended"] = "켜면 주사위가 끝났을 때 /rw로 공지합니다";
+L["When enabled, the boosted roll button will be displayed in the rolling window and boosted rolls will be tracked"] = "켜면 주사위 창에 부스트 주사위 버튼이 표시되고 부스트 주사위가 추적됩니다";
+L["When in a group you only see players who are there with you on item tooltips and dropped loot announcements"] = "그룹에 있을 때 아이템 툴팁과 전리품 공지에 함께 있는 플레이어만 표시됩니다";
+L["When in a group/raid"] = "파티/공격대에 있을 때";
+L["When more than one raid group is present, show a player's raid group on tooltips"] = "공격대 파티가 둘 이상일 때 툴팁에 플레이어의 공격대 파티 표시";
+L["When no one bids do:"] = "아무도 입찰하지 않으면:";
+L["When obtaining items that have time left to trade, Gargul can show timer to let you know when an item's trade window is coming to an end. You can use these bars to directly roll out or award loot!"] = "거래 가능 시간이 남은 아이템을 획득하면 Gargul이 아이템의 거래 가능 시간이 끝나가는 것을 알려 주는 타이머를 표시합니다. 이 바로 바로 주사위를 시작하거나 분배할 수 있습니다!";
+L["When should Gargul announce traded items and/or gold?\n\n|cffC41E3ANote: gold trades are always announced when you have an active GDKP session!|r"] = "Gargul이 거래한 아이템 및/또는 골드를 언제 공지할까요?\n\n|cffC41E3A참고: 활성 GDKP 세션이 있으면 골드 거래는 항상 공지됩니다!|r";
+L["Whisper"] = "귓속말";
+L["Whisper a gold to give or receive message"] = "골드를 주고받는다는 메시지를 귓속말로 보내기";
+L["Whisper bidder if bid is too low"] = "입찰가가 너무 낮으면 입찰자에게 귓속말";
+L["Whisper command"] = "귓속말 명령어";
+L["Whisper requires a target player"] = "귓속말에는 대상 플레이어가 필요합니다";
+L["Who is your disenchanter?"] = "마력 추출자는 누구인가요?";
+L["Who pays for this?"] = "누가 지불하나요?";
+L["Who should %s go to instead?"] = "%s을(를) 대신 누구에게 줄까요?";
+L["Who's Missing"] = "누락된 인원";
+L["Window"] = "창";
+L["Window Scale"] = "창 크기";
+L["Winner including realm if from different realm"] = "다른 서버 소속이면 서버 이름 포함한 당첨자";
+L["Wish [%s]"] = "위시 [%s]";
+L["Wishlist details of dropped loot are announced in the chat"] = "획득한 전리품의 위시리스트 상세 정보가 채팅에 공지됩니다";
+L["Wishlisted items are highlighted\n(white glow)"] = "위시리스트 아이템 강조\n(흰색 빛)";
+L["With boosted rolls you can modify the individual rolling range of the players in your raid by giving them points. Giving a player 140 points for example will make them roll 40-140 instead of 1-100, increasing their odds of winning an item.\n\nThis is a perfect tool for those who'd like to take attendance, items soft-reserved in the past, or any other form of \"effort\" into account when rolling out items!"] = "부스트 주사위로 포인트를 줘서 공격대원 개개인의 주사위 범위를 조정할 수 있습니다. 예를 들어 140포인트를 주면 1-100 대신 40-140을 굴려 아이템을 얻을 확률이 높아집니다.\n\n출석, 과거에 소프트 리저브한 아이템 등 어떤 형태의 \"노력\"이든 아이템 주사위에 반영하고 싶을 때 안성맞춤인 도구입니다!";
+L["With plus ones you can keep track of how many items have been awarded to each player. Players with a lower plus one value can be given a higher priority on rolls to help equalize loot distribution amongst players"] = "+1로 각 플레이어에게 분배된 아이템 수를 추적할 수 있습니다. +1 값이 낮은 플레이어에게 주사위 우선순위를 높게 주어 전리품이 고르게 분배되도록 도울 수 있습니다";
+L["With this window open, %s items to add them to the list"] = "이 창이 열려 있을 때 아이템을 %s하면 목록에 추가됩니다";
+L["With this window open, %s items to add them to the list or click 'Fill from inventory' below"] = "이 창이 열려 있을 때 아이템을 %s하면 목록에 추가됩니다. 또는 아래 '인벤토리에서 채우기'를 클릭하세요";
+L["Won by"] = "획득자";
+L["Works on items in your bags, loot windows, and chat links"] = "가방, 전리품 창, 채팅 링크의 아이템에서 작동합니다";
+L["Works with master loot and group loot"] = "전리품 담당자 방식과 파티 전리품 모두에서 작동합니다";
+L["Worn gear is coming in, type %s to see who's wearing what"] = "착용 장비가 도착하고 있습니다. %s을(를) 입력하면 누가 무엇을 착용했는지 볼 수 있습니다";
+L["Wowhead Comp Tool"] = "Wowhead 구성 도구";
 L["Yes"] = "예";
-L["You disabled GDKP queues"] = "GDKP 대기열을 비활성화했습니다.";
-L["0"] = "0";
-L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"] = "zlib로 데이터를 압축할 수 없습니다. https://discord.gg/D3mDhYPVzf를 통해 지원팀에 문의하세요.";
-L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "zlib로 데이터 압축을 풀 수 없습니다. 추가 문자나 공백을 추가하지 않고 있는 그대로 복사하여 붙여넣으세요!";
-
-L["Thank You"] = "Thank You";
-L["Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer."] = "Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer.";
-L["Thanks for considering supporting Gargul on Ko-fi!"] = "Thanks for considering supporting Gargul on Ko-fi!";
-L["Thanks for considering becoming a Patron of Gargul!"] = "Thanks for considering becoming a Patron of Gargul!";
-L["Join the Gargul community on Discord!"] = "Join the Gargul community on Discord!";
+L["You already added %s to the trade window"] = "이미 %s을(를) 거래창에 추가했습니다";
+L["You are currently in combat, delaying broadcast"] = "현재 전투 중이므로 전송이 지연됩니다";
+L["You are giving: %s to %s"] = "%s을(를) %s에게 주는 중";
+L["You automatically greeded on %s"] = "%s에 자동으로 차후 선택했습니다";
+L["You automatically needed on %s"] = "%s에 자동으로 입찰했습니다";
+L["You automatically passed on %s"] = "%s에 자동으로 포기했습니다";
+L["You can automatically apply this mutator to raiders using\none or multiple (comma-separated) keywords in the 'Apply to' fields below:"] = "아래 '적용 대상' 칸에 하나 이상의 키워드(쉼표로 구분)를 입력해\n이 변수를 공격대원에게 자동으로 적용할 수 있습니다:";
+L["You can automatically apply this mutator to raiders using keywords:"] = "키워드를 사용해 이 변수를 공격대원에게 자동으로 적용할 수 있습니다:";
+L["You can change these hotkeys in |c00FFF569/gl|r -> Shortcut Keys"] = "|c00FFF569/gl|r -> 단축키에서 이 단축키를 바꿀 수 있습니다";
+L["You can change this later in Gargul's settings under Gargul Master Loot"] = "나중에 Gargul 설정의 Gargul 전리품 담당자에서 바꿀 수 있습니다";
+L["You can visit the wowhead comp tool using the URL down below. After creating your comp you can paste it here or in the large edit field of the Gargul group window"] = "아래 URL에서 Wowhead 구성 도구를 이용할 수 있습니다. 구성을 만든 뒤 여기에 붙여넣거나 Gargul 그룹 창의 큰 입력창에 붙여넣으세요";
+L["You can't change the loot method while in combat"] = "전투 중에는 전리품 방식을 바꿀 수 없습니다";
+L["You can't give AND receive gold from the same player at the same time"] = "같은 플레이어에게 골드를 주는 동시에 받을 수는 없습니다";
+L["You can't use this item!"] = "이 아이템은 사용할 수 없습니다!";
+L["You disabled GDKP queues"] = "GDKP 대기열을 껐습니다";
+L["You don't have enough gold to pay %s"] = "%s을(를) 지불할 골드가 부족합니다";
+L["You don't have enough money to pay %s"] = "%s을(를) 지불할 돈이 부족합니다";
+L["You don't have officer privileges"] = "관리자 권한이 없습니다";
+L["You don't owe %s any gold"] = "%s에게 줄 골드가 없습니다";
+L["You have %s on prio!"] = "%s에 우선순위가 있습니다!";
+L["You have %s on wishlist!"] = "%s이(가) 위시리스트에 있습니다!";
+L["You have one or more addons installed that can potentially cause Gargul to misfunction: %s"] = "Gargul이 오작동할 수 있는 애드온이 하나 이상 설치되어 있습니다: %s";
+L["You left during your GDKP bidding session. In order to resume it you have to provide a new bid time (in seconds) for any unsold items"] = "GDKP 입찰 세션 중에 나갔습니다. 재개하려면 판매되지 않은 아이템의 새 입찰 시간(초)을 입력해야 합니다";
+L["You left the group"] = "그룹을 떠났습니다";
+L["You need assist to use raid warnings!"] = "공격대 경보를 사용하려면 부공격대장 권한이 필요합니다!";
+L["You need to be in a group to use Gargul Master Loot"] = "Gargul 전리품 담당자를 사용하려면 그룹에 있어야 합니다";
+L["You need to be in a raid!"] = "공격대에 있어야 합니다!";
+L["You need to be the master looter or have an assist / lead role!"] = "전리품 담당자이거나 부공격대장/공격대장이어야 합니다!";
+L["You need to have an active (unlocked) GDKP session!"] = "활성 (잠금 해제된) GDKP 세션이 있어야 합니다!";
+L["You need to select a player first"] = "먼저 플레이어를 선택하세요";
+L["You need to wait two seconds between bids on the same item"] = "같은 아이템에 대한 입찰은 2초 간격을 두어야 합니다";
+L["You opted in to Gargul Master Loot: Gargul now passes on tradable loot for you"] = "Gargul 전리품 담당자에 참여했습니다: 이제 Gargul이 거래 가능한 전리품을 대신 포기합니다";
+L["You owe %s %s"] = "%s님에게 %s을(를) 줘야 합니다";
+L["You reserved %s!"] = "%s을(를) 리저브했습니다!";
+L["You were given the role of Master Looter"] = "전리품 담당자 역할을 받았습니다";
+L["You were outbid!"] = "더 높은 입찰이 들어왔습니다!";
+L["You will only see an item's wishlist details if no priority (LC) is set for it"] = "우선순위(LC)가 없는 아이템의 위시리스트 상세 정보만 볼 수 있습니다";
+L["You won"] = "낙찰";
+L["You're about to import a GDKP session created by %s, are you sure?"] = "%s님이 만든 GDKP 세션을 가져오려 합니다. 계속할까요?";
+L["You're already in %s's Gargul Master Loot session"] = "이미 %s님의 Gargul 전리품 담당자 세션에 참여 중입니다";
+L["You're already the top bidder on %s"] = "이미 %s의 최고 입찰자입니다";
+L["You're no longer in a group"] = "더 이상 그룹에 없습니다";
+L["You're ready to sell items! |c00BE3333Read all the steps below carefully and test them all by yourself (no need to be in a raid) before starting your first GDKP raid!"] = "아이템 판매 준비가 되었습니다! |c00BE3333첫 GDKP 공격대를 시작하기 전에 아래 모든 단계를 꼼꼼히 읽고 직접 테스트해 보세요 (공격대에 없어도 됩니다)!";
+L["You're the only one in the group"] = "그룹에 나뿐입니다";
+L["Your Gargul is outdated, we recommend updating before starting a session to prevent issues!"] = "Gargul 버전이 오래되었습니다. 문제를 방지하려면 세션을 시작하기 전에 업데이트하는 것을 권장합니다!";
+L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago and |c00%s/reload|r!"] = "Gargul 버전이 너무 오래되어 다른 사람과 함께 사용할 수 없습니다. CurseForge/Wago에서 업데이트하고 |c00%s/reload|r 하세요!";
+L["Your bid was lowered to %sg to match the auction's increment"] = "경매의 입찰 단위에 맞춰 입찰가가 %sg로 낮춰졌습니다";
+L["Your custom format"] = "사용자 정의 형식";
+L["Your custom header"] = "사용자 정의 헤더";
+L["Your logo here? Click for more info!"] = "여기에 로고를 넣으시겠어요? 클릭하여 자세히 보기!";
+L["Your rules"] = "내 규칙";
+L["\\t is replaced by a tab"] = "\\t은(는) 탭으로 대체됩니다";
+L["a |c00FFF569Raid-Helper export (Use the 'Groups sorted vertically' variant) or a |c00FFF569Gargul group composition CSV:"] = "|c00FFF569Raid-Helper 내보내기 ('Groups sorted vertically' 방식 사용) 또는 |c00FFF569Gargul 그룹 구성 CSV:";
+L["added to"] = "추가됨:";
+L["adjust [%]"] = "조정 [%]";
+L["adjust [g]"] = "조정 [g]";
+L["auto-pass problem: %s"] = "자동 포기 문제: %s";
+L["by"] = "처리자";
+L["c"] = "c";
+L["covers different items than you, you both need the latest Gargul"] = "님의 대상 아이템이 나와 다릅니다. 둘 다 최신 Gargul이 필요합니다";
+L["date/time at which the first item was awarded"] = "첫 아이템이 분배된 날짜/시간";
+L["date/time at which the session was locked"] = "세션이 잠긴 날짜/시간";
+L["deDE"] = "deDE";
+L["declined"] = "거절함";
+L["enUS"] = "enUS";
+L["esES"] = "esES";
+L["esMX"] = "esMX";
+L["frFR"] = "frFR";
+L["g"] = "g";
+L["gold mailed to the player"] = "플레이어에게 우편으로 보낸 골드";
+L["gold traded to the player"] = "플레이어에게 거래로 보낸 골드";
+L["had not opted in"] = "참여하지 않음";
+L["has a Gargul version that's too old"] = "Gargul 버전이 너무 오래됨";
+L["has not answered the dialog yet"] = "아직 대화상자에 응답하지 않음";
+L["has not responded (no Gargul, or too old a version?)"] = "응답 없음 (Gargul이 없거나 버전이 너무 오래됨?)";
+L["https://addons.wago.io/addons/gargul/versions?stability=stable"] = "https://addons.wago.io/addons/gargul/versions?stability=stable";
+L["https://discord.gg/D3mDhYPVzf"] = "https://discord.gg/D3mDhYPVzf";
+L["https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS"] = "https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS";
+L["ignored"] = "무시됨";
+L["is already in another Gargul Master Loot session"] = "이미 다른 Gargul 전리품 담당자 세션에 참여 중";
+L["is offline"] = "오프라인";
+L["itIT"] = "itIT";
+L["koKR"] = "koKR";
+L["logged out or reloaded without coming back (Gargul disabled?)"] = "로그아웃했거나 재접속 없이 UI를 다시 불러옴 (Gargul 비활성화?)";
+L["logged out or reloading"] = "로그아웃 또는 UI 다시 불러오는 중";
+L["no pass seen"] = "포기 확인 안 됨";
+L["no pass seen (if they did pass, Gargul may not recognize your loot messages)"] = "포기 확인 안 됨 (포기했다면 Gargul이 내 전리품 메시지를 인식하지 못했을 수 있음)";
+L["no sign of Gargul for %d seconds (disabled or removed?)"] = "%d초 동안 Gargul 반응 없음 (비활성화 또는 제거됨?)";
+L["no sign of Gargul lately"] = "최근 Gargul 반응 없음";
+L["not ignored"] = "무시되지 않음";
+L["now"] = "지금";
+L["now supports auto rolling: |c00%s/gl ar|r or |c00%s/gl autoroll|r"] = "이제 자동 주사위를 지원합니다: |c00%s/gl ar|r 또는 |c00%s/gl autoroll|r";
+L["or select one below"] = "또는 아래에서 선택하세요";
+L["protected"] = "보호됨";
+L["ptBR"] = "ptBR";
+L["removed from"] = "제거됨:";
+L["reported a pass, but none was seen"] = "포기했다고 보고했지만 확인되지 않음";
+L["rolled %s instead of passing"] = "포기하지 않고 %s을(를) 굴림";
+L["rolls: %s"] = "주사위: %s";
+L["ruRU"] = "ruRU";
+L["s"] = "초";
+L["something"] = "무언가";
+L["the master looter is not in the group"] = "전리품 담당자가 그룹에 없음";
+L["the master looter is offline"] = "전리품 담당자가 오프라인임";
+L["the master looter is out of range"] = "전리품 담당자가 범위를 벗어남";
+L["their Gargul skipped the pass: %s"] = "Gargul이 포기를 건너뜀: %s";
+L["total gold given to the player"] = "플레이어에게 준 총 골드";
+L["total gold received from the player"] = "플레이어에게 받은 총 골드";
+L["unknown"] = "알 수 없음";
+L["v"] = "v";
+L["v%s. Type |c00967FD2/gl|r or |c00967FD2/gargul|r to get started!"] = "v%s. 시작하려면 |c00967FD2/gl|r 또는 |c00967FD2/gargul|r을 입력하세요!";
+L["zhCN"] = "zhCN";
+L["zhTW"] = "zhTW";
+L["|c00%sCLOSED\nNo bids"] = "|c00%s종료\n입찰 없음";
+L["|c00%sGargul Master Loot|r\n\n%s wants to master loot via group loot.\n\nIf you accept, Gargul passes on tradable loot for you automatically and %s is warned whenever that stops working. There is no way to switch it off while it's active, other than leaving the group.\n\nDo you accept?"] = "|c00%sGargul 전리품 담당자|r\n\n%s님이 파티 전리품으로 전리품 담당자 방식을 사용하려 합니다.\n\n수락하면 Gargul이 거래 가능한 전리품을 자동으로 대신 포기하며, 이것이 작동하지 않으면 %s님에게 경고가 갑니다. 활성 상태에서는 그룹을 떠나는 것 외에는 끌 방법이 없습니다.\n\n수락하시겠습니까?";
+L["|c00%sGargul is now updated to |c00%sv%s"] = "|c00%sGargul이 |c00%sv%s(으)로 업데이트되었습니다";
+L["|c00%sSOLD to%s\nfor |c00%s%s"] = "|c00%s판매: %s\n|c00%s%s";
+L["|c00967FD2%s | By %s%s | On |c00967FD2%s"] = "|c00967FD2%s | 생성: %s%s | 일시: |c00967FD2%s";
+L["|c00A79EFFv%s is available on CurseForge/Wago. You can update without closing your game, just be sure to |c00%s/reload|r!"] = "|c00A79EFFv%s을(를) CurseForge/Wago에서 받을 수 있습니다. 게임을 종료하지 않고 업데이트할 수 있으니 |c00%s/reload|r 하는 것을 잊지 마세요!";
+L["|c00CC2743 Note: %s"] = "|c00CC2743 참고: %s";
+L["|c00F7922Eand higher|r to"] = "|c00F7922E이상|r:";
+L["|c00F7922Eand lower|r to"] = "|c00F7922E이하|r:";
+L["|c00FFF569%s an item to auction or queue a single item"] = "|c00FFF569%s 하여 아이템을 경매하거나 단일 아이템을 대기열에 추가";
+L["|c00FFF569Choose a sound that plays when you're outbid|r"] = "|c00FFF569입찰을 뺏겼을 때 재생할 소리 선택|r";
+L["|c00FFF569Default action when no one bids on a queued auction|r"] = "|c00FFF569대기열 경매에 입찰이 없을 때의 기본 동작|r";
+L["|c00FFF569Minimum quality of items to automatically add to queue|r"] = "|c00FFF569대기열에 자동 추가할 아이템의 최소 등급|r";
+L["|c00FFF569Set a default increment|r"] = "|c00FFF569기본 입찰 단위 설정|r";
+L["|c00FFF569Set a default minimum bid|r"] = "|c00FFF569기본 최소 입찰가 설정|r";
+L["|c00FFFFFF    Note: |c00FFF569%s"] = "|c00FFFFFF    메모: |c00FFF569%s";
+L["|c00FFFFFF    Tier: %s"] = "|c00FFFFFF    등급: %s";
+L["|cffC41E3AHotkeys are disabled when auction house, mail, shop or bank windows are active!|r"] = "|cffC41E3A경매장, 우편, 상점, 은행 창이 열려 있으면 단축키가 비활성화됩니다!|r";
+L["|cffC41E3AThese settings affect all data imported via TMB and DFT!|r\n\nType |c00A79EFF/gl tmb|r or |c00A79EFF/gl dft|r or click the button below to get started!"] = "|cffC41E3A이 설정은 TMB와 DFT로 가져온 모든 데이터에 영향을 줍니다!|r\n\n|c00A79EFF/gl tmb|r 또는 |c00A79EFF/gl dft|r를 입력하거나 아래 버튼을 눌러 시작하세요!";
+L["|cffFFF569     Apply to|r"] = "|cffFFF569     적용 대상|r";
+L["|cffFFF569Flat g|r"] = "|cffFFF569고정 g|r";
+L["|cffFFF569Increment|r"] = "|cffFFF569입찰 단위|r";
+L["|cffFFF569Level|r"] = "|cffFFF569레벨|r";
+L["|cffFFF569Minimum|r"] = "|cffFFF569최소|r";
+L["|cffFFF569Name|r"] = "|cffFFF569이름|r";
+L["|cffFFF569Percentage|r"] = "|cffFFF569비율|r";

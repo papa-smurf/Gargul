@@ -8,1129 +8,1411 @@
 if (GetLocale() ~= "zhTW") then return; end
 local L = Gargul_L or {};
 
-L["About"] = "關於";
-L["All Settings"] = "所有設定";
-L["Announce"] = "宣告";
-L["Anti Snipe"] = "反狙擊";
-L["\n\nAn Anti Snipe value of 10 means that any bid that comes in with\nless than 10 seconds left will reset the timer back to 10 seconds\n\nYou can leave this empty or set to 0 to disable Anti Snipe completely.\nAnti Snipe values less than 5 are not supported\n\n"] = [[
-
-Anti Snipe 值為 10 表示任何出價
-剩餘時間少於 10 秒會將計時器重設為 10 秒
-
-您可以將此留空或設為 0 以完全停用反狙擊。
-不支援小於 5 的反狙擊值
-
-]];
-L["Are you sure?"] = "你確定嗎？";
-L["\nDon't forget to use Gargul instead\nif you wish to export loot later\n\n\n-- Right-click to disable this window --"] = [[
-不要忘記使用 Gargul 代替
-如果你想稍後再匯出戰利品
-
-
--- 右鍵單擊禁用該視窗 --]];
-L["Auction"] = "拍賣";
-L["Auctioneer"] = "拍賣";
-L["Auctions"] = "拍賣";
-L["Auto"] = "汽車";
-L["Auto Roll"] = "自動Roll";
-L["Enable Auto Roll"] = "啟用自動Roll";
-L["Auto roll is active ( profile: %s )"] = "自動Roll已啟用 ( 配置: %s )";
-L["now supports auto rolling: |c00%s/gl ar|r or |c00%s/gl autoroll|r"] = "Gargul現已支援自動Roll：|c00%s/gl ar|r 或 |c00%s/gl autoroll|r";
-L["You automatically passed on %s"] = "你自動放棄了%s";
-L["You automatically needed on %s"] = "你自動對%s需求了";
-L["You automatically greeded on %s"] = "你自動對%s貪婪了";
-L["Action"] = "操作";
-L["Add"] = "添加";
-L["Add item rules to automatically roll need, greed or pass when a roll is announced. Rules are stored per item ID. When you win an item, its rule is automatically set to pass."] = "添加物品規則，在宣布Roll時自動需求/貪婪/放棄。規則按物品ID存儲。贏得物品後規則自動設為放棄。";
-L["Add item rules to automatically roll need, greed or pass when a Gargul roll is announced (does not work with group loot rolls). Rules are stored per item ID. When you win an item, its rule is automatically set to pass. Shift-click items, drag them into the box below or just start typing to search."] = "添加物品規則，在Gargul宣布Roll時自動需求/貪婪/放棄（不適用於團隊拾取Roll）。規則按物品ID存儲。贏得物品後規則自動設為放棄。Shift+點擊物品或將其拖入下方框內。";
-L["Add rule"] = "添加規則";
-L["4. Automatically roll need, greed or pass based on saved rules! Click below or use |c00A79EFF/gl ar"] = "4. 根據保存的規則自動需求/貪婪/放棄！點擊下方或使用 |c00A79EFF/gl ar";
-L["Automatically roll need, greed or pass based on your saved rules when a Gargul roll is announced. Does not work with group loot rolls. Manage rules via the Auto Roll Rules section or |c00A79EFF/gl autoroll|r"] = "當Gargul宣布Roll時根據保存的規則自動需求/貪婪/放棄。不適用於團隊拾取Roll。通過自動Roll規則或 |c00A79EFF/gl autoroll|r 管理";
-L["No rules yet. Add an item link and choose need, greed or pass."] = "暫無規則。添加物品連結並選擇需求/貪婪/放棄。";
-L["Your rules"] = "您的規則";
-L["Clear all"] = "全部清除";
-L["Remove all rules from this profile"] = "從此配置文件中移除所有規則";
-L["Remove all rules from this profile?"] = "從此配置文件中移除所有規則？";
-L["Item link, ID, or type to search"] = "物品連結或ID";
-L["Manage Auto Roll Rules"] = "管理自動Roll規則";
-L["Invalid item link or ID"] = "無效的物品連結或ID";
-L["(copy)"] = "（副本）";
-L["A profile with that name already exists."] = "已存在同名配置文件。";
-L["Copy profile"] = "複製配置";
-L["Create profile"] = "創建配置";
-L["Delete profile"] = "刪除配置";
-L["Delete profile \"%s\"?"] = "刪除配置 \"%s\"？";
-L["No profile"] = "無配置";
-L["Profile name"] = "配置名稱";
-L["Profile: "] = "配置：";
-L["Rename profile"] = "重命名配置";
-L["Auto award"] = "汽車獎";
-L["Auto trade"] = "汽車貿易";
-L["Available values:"] = "可用值：";
-L["Award"] = "分裝";
-L["Awarded To"] = "裝備分給";
-L["BR: %s"] = "BR：%s";
-L["Price: %s"] = "價格";
-L["Given: yes"] = "給出：是的";
-L["Given: no"] = "給出：沒有";
-L["2nd bid: %s by %s"] = "第二次出價：%s，%s";
-L["You won"] = "你贏了";
-L["Award %s to %s?"] = "將 %s 獎勵給 %s？";
-L["Are you sure you want to disenchant %s? %s boosted roll points will be refunded!"] = "您確定要分解%s嗎？ %s 提升的擲骰點數將會退還！";
-L["In Group"] = "組內";
-L["Award history"] = "分裝紀錄";
-L["Who should %s go to instead?"] = "%s 應該去找誰？";
-L["Type player name here"] = "在此輸入玩家姓名";
-L["or select one below"] = "或選擇以下一項";
-L["Do you want to award %s to a random player?"] = "您想將 %s 獎勵給隨機玩家嗎？";
-L["Drag and drop or shift+click an item in the box on the right"] = "拖放或按住 Shift 鍵點擊右側框中的項目";
-L["(BR: %s)"] = "（BR：%s）";
-L["Disenchanted items:"] = "失望的物品：";
-L["(Given: yes)"] = "（給出：是）";
-L["(Given: no)"] = "（給出：沒有）";
-L["(OS)"] = "(作業系統)";
-L["%s boosted roll points will be refunded!"] = "%s 提升的擲骰點數將會退還！";
-L["Are you sure you want to undo %s awarded to %s?%s"] = "您確定要撤銷授予 %s 的 %s 獎勵嗎？%s"; -- The last %s is the content of L["%s boosted roll points will be refunded!"]
-L["Bag inspection failed: no reports received"] = "袋子檢定失敗：未收到報告";
-L["Inspection finished"] = "檢驗完畢";
-L["Starting inspection..."] = "開始檢查...";
-L["Balance"] = "平衡";
-L["Base"] = "根據";
-L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "無法對資料進行 Base64 解碼。確保按原樣複製/貼上它，而不添加任何其他字元或空格！";
-L["Bid"] = "出價";
-L["Bids"] = "出價";
-L["BOE"] = "裝綁";
-L["1. Auto invite/sort groups from raid signup! Click below or use |c00A79EFF/gl gr"] = "1.從raid註冊中自動邀請/排序群組！點擊下面或使用 |c00A79EFF/gl gr";
-L["2. Reward players for being regulars or going the extra mile! Click below or use |c00A79EFF/gl br"] = "2. 獎勵常客或加倍努力的玩家！點擊下面或使用 |c00A79EFF/gl br";
-L["Gargul has a few tricks up its sleeve that you might not be aware of. Have a looksy!"] = "Gargul 有一些你可能不知道的技巧。來看看吧！";
-L["3. Gargul includes a plus one tracking system! Click below or use |c00A79EFF/gl po"] = "3. Gargul 包含加一追蹤系統！點擊下面或使用 |c00A79EFF/gl po";
-L["Boosted Rolls"] = "額外增加 Roll 點";
-L["BR"] = "BR";
-L["\nAdd how many points for everyone currently in the raid?\n\n|c00BE3333Use the 'Add missing raiders' button first if you want everyone to get points, even those without a boosted roll entry!"] = [[
-為目前團隊中的每個人添加多少積分？
-
-|c00BE3333如果您希望每個人都獲得積分，即使是那些沒有增強卷條目的人，請先使用「新增缺少的襲擊者」按鈕！]];
-L["No point value provided!"] = "不提供積分值！";
-L["Add points to raid"] = "為突襲添加積分";
-L["Add missing raiders"] = "添加缺失的襲擊者";
-L["Aliases"] = "別名";
-L["Apply aliases"] = "應用程式別名";
-L["Boosted Roll Cost:"] = "增加滾動成本：";
-L["Are you sure you want to broadcast your boosted roll data to everyone in your party/raid?"] = "您確定要將增強的擲骰數據廣播給隊伍/團隊中的每個人嗎？";
-L["Nothing to broadcast, import Boosted Rolls data first!"] = "沒什麼好播的，先導入 Boosted Rolls 資料！";
-L["Couldn't process BoostedRolls data received from %s"] = "無法處理從 %s 收到的 BoostedRolls 數據";
-L["Attempting to process incoming BoostedRolls data from %s"] = "正在嘗試處理來自 %s 的傳入 BoostedRolls 數據";
-L["Are you sure you want to clear all boosted roll data?"] = "您確定要清除所有增強滾動資料嗎？";
-L["Delete %s?"] = "刪除%s？";
-L["Are you sure you want to clear your existing boosted roll data and import new data broadcasted by %s?"] = "您確定要清除現有的增強滾動資料並匯入 %s 廣播的新資料嗎？";
-L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"] = "提供的數據無效。確保內容遵循所需的格式並且不包含標題行";
-L["\nHere you can import boosted roll data and aliases from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are optional and may contain aliases for the player.\nHere is an example line:\n\nFoobar,240,Barfoo"] = [[
-在這裡，您可以從 CSV 或 TSV 格式的表格或從 Google 文件表貼上的表格匯入增強捲動資料和別名。
-
-表格至少需要兩列：玩家姓名，後面跟著分數。附加列是可選的，並且可能包含玩家的別名。
-這是一個範例行：
-
-Foobar,240,Barfoo]];
-L["Points"] = "積分";
-L["%s Roll: %s-%s"] = "%s Roll 點：%s-%s";
-L["Reserve"] = "預訂";
-L["\nAre you sure you want to update your existing boosted rolls with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = [[
-您確定要使用 %s 的數據更新現有的強化骰子嗎？
-
-您的最新更新是在 |c00A79EFF%s 上，他們的最新更新是在 |c00A79EFF%s 上。]];
-L["!bonus|!rb|!br"] = "!獎金|!rb|!br";
-L["Broadcast"] = "pod送";
-L["Broadcasting..."] = "廣播...";
-L["You are currently in combat, delaying broadcast"] = "您目前正處於戰鬥狀態，延遲播出";
-L["Broadcast finished!"] = "播出完畢！";
-L["Include awarded items"] = "包括獲獎項目";
-L["Include disenchanted items"] = "包括不再抱持幻想的物品";
-L["Include hidden items"] = "包括隱藏項目";
-L["Include time left"] = "包括剩餘時間";
-L["Broadcast still in progress"] = "播出仍在進行中";
-L["There is nothing to broadcast"] = "沒有什麼好廣播的";
-L["Number of items"] = "東西的個數";
-L["Broadcast ${percentage}%"] = "廣播${percent}%";
-L["Target player (whisper only)"] = "目標玩家（僅低聲）";
-L["Whisper requires a target player"] = "耳語需要目標玩家";
-L["Max trade time left (in minutes)"] = "剩餘最大交易時間（分鐘）";
-L["by"] = "由"; -- As in 'bid BY'
-L["Cancel"] = "取消";
-L["Get support or share ideas on our Discord"] = "在我們的 Discord 上獲取支持或分享想法";
-L["Enable changelog"] = "啟用變更日誌";
-L["Gargul makes handing out loot super easy, click the button below to get started!"] = "Gargul 讓分裝變得超級簡單，點擊下面的按鈕即可開始！";
-L["Open Gargul"] = "開啟 Gargul";
-L["Adjust Scale"] = "調整比例";
-L["Channel"] = "頻道";
-L["Officer"] = "幹部頻道";
-L["Raid Warning"] = "團隊警報(rw)頻道";
-L["Whisper"] = "密語";
-L["CPR"] = "心肺復甦";
-L["Clear"] = "清除"; -- As in clearing a window or data
-L["Close"] = "關閉";
-L["Close on award"] = "分裝時關閉";
-L["Close on start"] = "開始倒數時關閉";
-L["Communication"] = "溝通";
-L["Sent %s of %s bytes"] = "已發送 %s 個字節，共 %s 個位元組";
-L["c"] = "C";
-L["Cut"] = "切";
-L["Cuts"] = "削減";
-L["Can't send mail when the mailbox is closed"] = "郵箱關閉後無法發送郵件";
-L["Multiple mail errors detected, aborting cut distribution"] = "偵測到多個郵件錯誤，中止剪切分發";
-L["You don't owe %s any gold"] = "你不欠%s任何金幣";
-L["Failed to send cut to %s"] = "無法將剪輯發送至 %s";
-L["Mail SENT according to game, but your remaining GOLD DOESN'T MATCH, did something go wrong?"] = "郵件已根據遊戲發送，但您剩餘的金幣不匹配，是不是出了什麼問題？";
-L["Mail History for |c00967FD2%s"] = "|c00967FD2%s 的郵件歷史記錄";
-L["You don't have enough gold to pay %s"] = "您沒有足夠的金幣來支付 %s";
-L["Wait a bit, we're still processing the previous mail"] = "等一下，我們還在處理之前的郵件";
-L["Gargul GDKP: %sg"] = "加古爾 GDKP：%sg";
-L["Sent %sg to %s"] = "已發送 %sg 至 %s";
+L["\n\nAn Anti Snipe value of 10 means that any bid that comes in with\nless than 10 seconds left will reset the timer back to 10 seconds\n\nYou can leave this empty or set to 0 to disable Anti Snipe completely.\nAnti Snipe values less than 5 are not supported\n\n"] = "\n\n防狙擊數值為 10 表示：只要在剩餘不到 10 秒時有人出價，\n計時器就會重設為 10 秒\n\n留空或設為 0 即可完全停用防狙擊。\n不支援小於 5 的防狙擊數值\n\n";
+L["\n\nGargul automatically keeps track of gold traded. As long as players pay\nfor what they bought then you shouldn't ever need this field\n\n'Paid amount' refers to the amount of gold the buyer already traded you.\nThis does not change the actual price of the item!\n\nWarning: only set a value here if the player promises to pay\noutside of the raid or trades the gold from an alt / mail etc!\n\n\n"] = "\n\nGargul 會自動記錄交易的金幣。只要玩家有為購買的物品付款，\n你就不需要使用這個欄位\n\n「已付金額」是指買家已經交易給你的金幣數量。\n這不會改變物品的實際價格！\n\n警告：只有在玩家承諾於團隊之外付款，\n或會用小號／郵件等方式交易金幣時，才在此設定數值！\n\n\n";
+L["\n\nThe total payout can differ slightly from the pot due to rounding differences!\nPlayers currently in the raid can not be edited or removed!\n\nColor explanation:\n|c00F7922E(2000g) Means you owe this person 2000g\n|c00BE3333(3000g) Means this person owes you 3000g\n|c0092FF00(0) Means that you're square\n\nAdjuster explanation:\nWith adjust [g] you can add/deduct gold to a player (use -50 to deduct 50 gold from a player's cut)\nWith adjust [%] you can add/deduct a percentage to a player (use -50 to give players a half cut)\n"] = "\n\n由於四捨五入的差異，總支出可能與獎池略有不同！\n目前在團隊中的玩家無法編輯或移除！\n\n顏色說明：\n|c00F7922E(2000g) 表示你欠這位玩家 2000g\n|c00BE3333(3000g) 表示這位玩家欠你 3000g\n|c0092FF00(0) 表示已經結清\n\n調整說明：\n使用調整 [g] 可為玩家增加／扣除金幣（輸入 -50 即從該玩家的分成中扣除 50 金幣）\n使用調整 [%] 可為玩家增加／扣除百分比（輸入 -50 即讓該玩家只拿一半分成）\n";
+L["\n\nWith multi auctions (or batch auctions) you can auction off as many items as you want at once!\nThis speeds up your raid nights immensely and makes for a seamless experience for your raiders\n\nAll tradable items still in your inventory can automatically be auctioned with 'Fill from inventory'\nGive it a shot!\n\n|c00808080There is but one con: in order for people to partake in a batch auction raiders will need Gargul!\n\n"] = "\n\n使用多重拍賣（批次拍賣），你可以一次拍賣任意數量的物品！\n這能大幅加快團隊進度，讓團員有流暢的體驗\n\n你背包中所有可交易的物品，都能透過「從背包填入」自動加入拍賣\n試試看吧！\n\n|c00808080唯一的缺點：團員必須安裝 Gargul 才能參與批次拍賣！\n\n";
+L["\n\nWith mutators you can give more or less gold to players\nExample: giving 2% extra to tanks is what mutators are for!\n\nNote: Editing or deleting mutators here only changes them for this session\n\n"] = "\n\n使用調整器可以讓玩家獲得更多或更少的金幣\n例如：給坦克額外 2% 就是調整器的用途！\n\n注意：在此編輯或刪除調整器只會影響本次拍賣場次\n\n";
+L["\n\n|c00967FD2GDKP Data (sold %sx)\nLast sold for: %s\nAverage price: %s\nMinimum bid: %s\nIncrement: %s\n\n"] = "\n\n|c00967FD2GDKP 資料（已售出 %sx）\n上次售價：%s\n平均價格：%s\n最低出價：%s\n加價幅度：%s\n\n";
+L["\n\n|c00A79EFFMulti-Auction allows you to start bids on multiple items at once, speeding things up!\nFollow the instructions after creating this session to get started\n\nWith |c00A79EFFSingle-Auction you choose to auction off single items instead or use the queue\n\nSelecting |c00A79EFFMulti-Auction prevents dropped items from being added to the queue\nYou can mix |c00A79EFFMulti-Auction with |c00A79EFFSingle-Auction and the queue but we strongly advise against it\n\n"] = "\n\n|c00A79EFF多重拍賣可讓你同時對多件物品開始競標，大幅提高效率！\n建立此場次後請依照指示操作\n\n使用|c00A79EFF單件拍賣則是逐件拍賣物品，或使用佇列\n\n選擇|c00A79EFF多重拍賣時，掉落的物品不會被加入佇列\n你可以混用|c00A79EFF多重拍賣、|c00A79EFF單件拍賣與佇列，但我們強烈不建議\n\n";
+L["\n%s paid |c00%s%s for\n%s"] = "\n%s 支付了 |c00%s%s，購買\n%s";
+L["\nAdd how many points for everyone currently in the raid?\n\n|c00BE3333Use the 'Add missing raiders' button first if you want everyone to get points, even those without a boosted roll entry!"] = "\n要為目前團隊中的所有人增加多少點數？\n\n|c00BE3333若想讓所有人都獲得點數（包括沒有加成擲骰紀錄的人），請先點擊「新增缺少的團員」按鈕！";
+L["\nAre you sure you want to update your existing PlusOne data with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = "\n確定要用 %s 的資料更新你現有的 +1 資料嗎？\n\n你最後一次更新是在 |c00A79EFF%s，對方是在 |c00A79EFF%s。";
+L["\nAre you sure you want to update your existing boosted rolls with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = "\n確定要用 %s 的資料更新你現有的加成擲骰資料嗎？\n\n你最後一次更新是在 |c00A79EFF%s，對方是在 |c00A79EFF%s。";
+L["\nDon't forget to use Gargul instead\nif you wish to export loot later\n\n\n-- Right-click to disable this window --"] = "\n若之後想匯出戰利品，\n別忘了改用 Gargul\n\n\n-- 按右鍵可停用此視窗 --";
+L["\nExample:\n|c00967FD2SELF,RL,HEALER"] = "\n範例：\n|c00967FD2SELF,RL,HEALER";
+L["\nGargul Item Hotkeys\n\nRoll out: |c00A79EFF%s|r\nAward: |c00A79EFF%s|r\nDisenchant: |c00A79EFF%s|r\n\n\n-- Right-click to disable this window --\n"] = "\nGargul 物品快捷鍵\n\n擲骰：|c00A79EFF%s|r\n分配：|c00A79EFF%s|r\n分解：|c00A79EFF%s|r\n\n\n-- 按右鍵可停用此視窗 --\n";
+L["\nGargul posts chat messages in English (default)\nYou can select a different language in the dropdown below\n\nYour current chat language is '%s', enabling a different language will cause a /reload!\n"] = "\nGargul 預設以英文發送聊天訊息\n你可以在下方下拉選單中選擇其他語言\n\n你目前的聊天語言為「%s」，啟用其他語言會觸發 /reload！\n";
+L["\nHard-reserve information is not available because the soft-reserves\nprovided were not generated using the 'Gargul Export' button on softres.it"] = "\n無法取得硬預留資訊，因為所提供的軟預留\n並非由 softres.it 的「Gargul Export」按鈕產生";
+L["\nHelpful commands:\n- |c00FFF569/gdkp to open this window\n- |c00FFF569/gl ma to open the multi-auction window\n- |c00FFF569/gl au to open the single item auctioneer / queue\n- |c00FFF569/gl pm to set up auto-looting\n\n"] = "\n實用指令：\n- |c00FFF569/gdkp 開啟此視窗\n- |c00FFF569/gl ma 開啟多重拍賣視窗\n- |c00FFF569/gl au 開啟單件拍賣／佇列\n- |c00FFF569/gl pm 設定自動拾取\n\n";
+L["\nHere you can import boosted roll data and aliases from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are optional and may contain aliases for the player.\nHere is an example line:\n\nFoobar,240,Barfoo"] = "\n在這裡你可以匯入 CSV 或 TSV 格式的表格，或從 Google 試算表貼上，以匯入加成擲骰資料與別名。\n\n表格至少需要兩欄：玩家名稱，後面接點數。其他欄位為選填，可填入該玩家的別名。\n以下為範例：\n\nFoobar,240,Barfoo";
+L["\nHere you can import plus one data from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are ignored.\n\nHere is an example line:\n\nFoobar,240\n"] = "\n在這裡你可以匯入 CSV 或 TSV 格式的表格，或從 Google 試算表貼上，以匯入 +1 資料。\n\n表格至少需要兩欄：玩家名稱，後面接點數。其他欄位會被忽略。\n\n以下為範例：\n\nFoobar,240\n";
+L["\nHere you determine which items to include in your multi-auction session\n\nUse the |c00A79EFFFill from inventory button below to add items that can still be traded to the list\nWhenever you clear and re-open this window, your last fill settings will be used to automatically add items\n\n|c00A79EFF%s items to manually add them to the list\n"] = "\n在這裡決定要將哪些物品加入多重拍賣\n\n使用下方的|c00A79EFF從背包填入按鈕，可將仍可交易的物品加入清單\n每次清除並重新開啟此視窗時，都會使用你上次的填入設定自動加入物品\n\n|c00A79EFF%s 物品即可手動加入清單\n";
+L["\nImport GDKP minimum prices and increments.\n\nThe format is as follows: ItemID + minimum or increment are required. (|c00BE3333REQUIRES A HEADER!!):\n\n|c00BE3333ItemID,Minimum,Increment|c00967FD2\n18608,4000,500\n"] = "\n匯入 GDKP 最低價格與加價幅度。\n\n格式如下：必須包含物品ID與最低價或加價幅度。（|c00BE3333必須有標題列！！）：\n\n|c00BE3333ItemID,Minimum,Increment|c00967FD2\n18608,4000,500\n";
+L["\nIn the large edit box below you can provide a roster and: invite everyone, check who's missing, apply groups and assign the tanks.\n\nYou can provide a |c00FFF569Wowhead raid composition link:"] = "\n在下方的大型編輯框中，你可以提供名單，並：邀請所有人、檢查誰缺席、套用分組以及指派坦克。\n\n你可以提供|c00FFF569Wowhead 團隊組成連結：";
+L["\nPot: %s\nManagement cut (%s%%): %sg\nPer player cut (1/%s): %sg\n"] = "\n獎池：%s\n管理分成 (%s%%)：%sg\n每位玩家分成 (1/%s)：%sg\n";
+L["\nShow a full overview of the ledger,\nideal for screenshotting purposes!"] = "\n顯示完整的帳本總覽，\n最適合用來截圖！";
+L["\nThe items you see here are in the master looter's GDKP queue\nYou can remove them, bid on them, and hide unusable items (enable 'Hide unusable items' in the settings in the top-left)\n\nYou can resize the window, move it around, or minimize it. Try it out!\n\nFor loot masters: removing items here will only remove them from your personal queue, not the actual GDKP queue!\n"] = "\n這裡的物品都在主拾取者的 GDKP 佇列中\n你可以移除它們、對它們出價，並隱藏無法使用的物品（在左上角設定中啟用「隱藏無法使用的物品」）\n\n你可以調整視窗大小、移動或最小化。試試看吧！\n\n給拾取負責人：在這裡移除物品只會從你個人的佇列移除，不會影響真正的 GDKP 佇列！\n";
+L["\nThis is an export feature ONLY, there is no point editing any of the values: THEY WON'T BE SAVED!\n\n"] = "\n這僅是匯出功能，編輯任何數值都沒有意義：變更不會被儲存！\n\n";
+L["\nThis window shows all the items that have been awarded on any given date (select one or more dates on the left).\n\nItems can contain the following tags:\n\n|c00A79EFFOS: Awarded for offspec\n|c00A79EFFSR: This item was soft-reserved\n|c00A79EFFWL: This item was wishlisted (Thatsmybis)\n|c00A79EFFPL: This item was priolisted (Thatsmybis, DFT, prio3)\n"] = "\n此視窗顯示在特定日期分配出去的所有物品（在左側選擇一個或多個日期）。\n\n物品可能帶有以下標籤：\n\n|c00A79EFFOS：作為副天賦分配\n|c00A79EFFSR：此物品已被軟預留\n|c00A79EFFWL：此物品在願望清單中 (Thatsmybis)\n|c00A79EFFPL：此物品在優先清單中 (Thatsmybis, DFT, prio3)\n";
+L["\nVisit our Wiki for more info:\n"] = "\n詳細資訊請參閱我們的 Wiki：\n";
+L["\nYou can import player cuts from your own calculations like a google sheet. softres GDKP etc.\n\nThe format is as follows (|c00BE3333INCLUDE THE HEADER!!):\n\n|c00BE3333Player,Gold|c00967FD2\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998\n\n\n"] = "\n你可以匯入自己計算的玩家分成，例如 Google 試算表、softres GDKP 等。\n\n格式如下（|c00BE3333必須包含標題列！！）：\n\n|c00BE3333Player,Gold|c00967FD2\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998\n\n\n";
+L["\nYou need lead or master loot to adjust gold.\nYou can't adjust gold on locked/deleted sessions"] = "\n你需要隊長或主拾取權限才能調整金幣。\n無法調整已鎖定／已刪除場次的金幣";
+L["\nYou need lead or master loot to delete entries.\nYou can't delete entries on locked/deleted sessions"] = "\n你需要隊長或主拾取權限才能刪除紀錄。\n無法刪除已鎖定／已刪除場次的紀錄";
+L["\nYou need lead or master loot to edit entries.\nYou can't edit deleted entries or entries on locked/deleted sessions"] = "\n你需要隊長或主拾取權限才能編輯紀錄。\n無法編輯已刪除的紀錄或已鎖定／已刪除場次的紀錄";
+L["\nYou need lead or master loot to restore entries.\nYou can't restore entries of locked/deleted sessions"] = "\n你需要隊長或主拾取權限才能還原紀錄。\n無法還原已鎖定／已刪除場次的紀錄";
+L["\n|c00%s%s %s pot by %s\nNote: %s"] = "\n|c00%s%s %s 獎池，操作者 %s\n備註：%s";
+L["\n|c00%s%s added to pot by %s\nNote: %s"] = "\n|c00%s%s 已由 %s 加入獎池\n備註：%s";
+L["\n|c0092FF00v%s: the player is up-to-date\n|c00F7922Ev%s: the player needs to update his add-ons\n|c00BE3333%s: the player doesn't have Gargul or is on an unsupported version\n|c00808080%s: the player is offline or is ignoring us!\n|c0000FFFF%s: the player is on our ignore list!\n\n"] = "\n|c0092FF00v%s：玩家的版本為最新\n|c00F7922Ev%s：玩家需要更新插件\n|c00BE3333%s：玩家沒有 Gargul 或版本不受支援\n|c00808080%s：玩家已離線或正在忽略我們！\n|c0000FFFF%s：玩家在我們的忽略名單中！\n\n";
+L["\n|c00967FD2GDKP Session\nSpent by player: %s\nGiven: %s\nReceived: %s\nPlayer cut: %s\n\n%s\n"] = "\n|c00967FD2GDKP 場次\n玩家花費：%s\n給出：%s\n收到：%s\n玩家分成：%s\n\n%s\n";
+L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to the auction queue.\nWant to directly sell an item without bidding? Use |c00A79EFF%s\n\nYou can open the %s window directly by typing |c00A79EFF/gl auction\n\nGargul tracks |c00FF0000ALL gold traded. Don't want a trade to be a part of this GDKP session? Check the \"Exclude from GDKP\" checkbox when trading!\n\n|c00FFF569Did you know?\nAwarded items will automatically be added to the trade window\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = "\n|c00A79EFF%s 背包、拾取視窗中的物品，甚至是聊天中的物品連結，即可將其加入拍賣佇列。\n想直接出售物品而不經競標？請使用 |c00A79EFF%s\n\n你可以直接開啟 %s 視窗，只要輸入 |c00A79EFF/gl auction\n\nGargul 會追蹤|c00FF0000所有交易的金幣。不想讓某筆交易計入此 GDKP 場次？交易時請勾選「排除於 GDKP」！\n\n|c00FFF569你知道嗎？\n分配的物品會自動加入交易視窗\nGargul 也能幫你自動拾取。輸入 |c00A79EFF/gl pm 了解更多\n";
+L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to this auction queue.\nItems in the queue will automatically be auctioned off once your current auction is done. Click the '%s' button to prevent this.\n\nWant Gargul to automatically award or disenchant auctions for you? Open the settings wheel on the left side!\n\n|c00FFF569Did you know?\nYou can move items around with drag and drop\nItems will be remembered, even when you |c00A79EFF/reload\nQueued items are automatically shown to raiders who have Gargul so they can prebid\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = "\n|c00A79EFF%s 背包、拾取視窗中的物品，甚至是聊天中的物品連結，即可將其加入此拍賣佇列。\n目前的拍賣結束後，佇列中的物品會自動開始拍賣。點擊「%s」按鈕可防止此行為。\n\n想讓 Gargul 自動分配或分解拍賣物品？請開啟左側的設定齒輪！\n\n|c00FFF569你知道嗎？\n你可以用拖放來移動物品\n即使 |c00A79EFF/reload 後，物品仍會被保留\n已在佇列中的物品會自動顯示給有 Gargul 的團員，讓他們可以預先出價\nGargul 也能幫你自動拾取。輸入 |c00A79EFF/gl pm 了解更多\n";
+L["\n|c00BE3333!! WARNING !!|r\n\nYou're on a connected realm and are importing player names without\na realm suffix, '%s' for example. This can cause you to send\ncuts and cut mails to the wrong player.\n\nWhen on a connected realm always try to include the realm name of players!\n\nContinue importing?\n"] = "\n|c00BE3333!! 警告 !!|r\n\n你位於連線伺服器，且匯入的玩家名稱\n沒有伺服器後綴，例如「%s」。這可能導致你\n把分成與分成郵件寄給錯誤的玩家。\n\n在連線伺服器時，請盡量包含玩家的伺服器名稱！\n\n要繼續匯入嗎？\n";
+L["\n|c00FFF569Welcome to Gargul!|r\n\nNew? Click |c00A79EFFStart here|r below for a quick tour of GDKP, Softres, auto looting and more.\n\nEverything can be tested without being in a raid!"] = "\n|c00FFF569歡迎使用 Gargul！|r\n\n新手？請點擊下方的|c00A79EFF從這裡開始|r，快速導覽 GDKP、軟預留、自動拾取等功能。\n\n所有功能都可以在不加入團隊的情況下測試！";
+L["\n|c00be3333Deleted by %s\nReason: %s"] = "\n|c00be3333由 %s 刪除\n原因：%s";
+L["  You can find the GDKP hotkeys here"] = "  你可以在這裡找到 GDKP 快捷鍵";
+L["!bonus|!rb|!br"] = "!bonus|!rb|!br";
+L["!plusone|!po|!+1"] = "!plusone|!po|!+1";
+L["!sr|!softres|!softreserve"] = "!sr|!softres|!softreserve";
+L["%"] = "%";
+L["%H:%M"] = "%H:%M";
 L["%Y-%m-%d"] = "%Y-%m-%d";
 L["%Y-%m-%d %H:%M"] = "%Y-%m-%d %H:%M";
+L["%d of %d players protected"] = "%d／%d 位玩家受保護";
+L["%d players:"] = "%d 位玩家：";
 L["%d-%m %H:%M"] = "%d-%m %H:%M";
-L["Delete"] = "刪除";
-L["Details"] = "細節";
-L["DFT"] = "密度泛函理論";
-L["Disable"] = "停用";
-L["https://discord.gg/D3mDhYPVzf"] = "https://discord.gg/D3mDhYPVzf";
-L["Disenchant"] = "分解";
-L["Edit"] = "編輯";
-L["Softres raid"] = "Softres 團隊";
-L["This item was awarded during the following Softres raid"] = "此物品是在以下 Softres 團隊中分配的";
-L["Enable"] = "啟用";
-L["Export"] = "匯出";
-L["Export session"] = "匯出會話";
-L["Are you sure you want to remove your complete reward history table? This deletes ALL loot data and cannot be undone!"] = "您確定要刪除全部的分裝紀錄嗎？這將刪除所有分裝數據並且無法回復！";
-L["Are you sure you want to remove all data for %s? This cannot be undone!"] = "您確定要刪除 %s 的所有資料嗎？這不能被回復！";
-L["\nThis is an export feature ONLY, there is no point editing any of the values: THEY WON'T BE SAVED!\n\n"] = [[
-這只是匯出功能，沒有必要編輯任何值：它們不會被保存！
-
-]];
-L["Fill"] = "充滿";
-L["Final Call"] = "最後呼叫";
-L["Finish"] = "結束";
-L["Format"] = "格式";
-L["Gargul"] = "Gargul";
-L["GDKP"] = "GDKP";
-L["GDKP raids are not allowed in this version of World of Warcraft"] = "此版本的魔獸世界不允許 GDKP";
-L["GDKP Active!"] = "GDKP 啟用！";
-L["Add dropped loot to queue"] = "將掉落的戰利品加入隊列中";
-L["Gold (- for removing gold)"] = "金（- 用於去除金）";
-L["Who pays for this?"] = "誰為此買單？";
-L["Gold needs to be lower/higher than 0"] = "黃金需要低於/高於 0";
-L["Paid for by"] = "付款方式：";
-L["Adjust gold in %s"] = "調整 %s 中的金幣";
-L["You can't give AND receive gold from the same player at the same time"] = "您不能同時向同一玩家給予和接收金幣";
-L["All cuts were mailed!"] = "所有剪輯均已郵寄！";
-L["Disable for disenchanted"] = "因失望而禁用";
-L["Disable in combat"] = "戰鬥中停用";
-L["Auctions"] = "拍賣";
-L["Created by"] = "由...製作";
-L["\n|c00be3333Deleted by %s\nReason: %s"] = [[
-|c00be3333已被 %s 刪除
-原因：%s]];
-L["\n|c00%s%s added to pot by %s\nNote: %s"] = [[
-|c00%s%sg 由 %s 加入彩池中
-注意：%s]];
-L["Won by"] = "獲勝者：";
-L["Set paid amount (read left)"] = "設定支付金額（左讀）";
-L["\n\nGargul automatically keeps track of gold traded. As long as players pay\nfor what they bought then you shouldn't ever need this field\n\n'Paid amount' refers to the amount of gold the buyer already traded you.\nThis does not change the actual price of the item!\n\nWarning: only set a value here if the player promises to pay\noutside of the raid or trades the gold from an alt / mail etc!\n\n\n"] = [[
-
-Gargul 自動追蹤黃金交易。只要玩家付費
-對於他們購買的東西，那麼你不應該需要這個字段
-
-「支付金額」是指買家已經向您交易的黃金數量。
-這不會改變商品的實際價格！
-
-警告：僅當玩家承諾付款時才在此處設定值
-在突襲之外或透過替代/郵件等交易黃金！
-
-
-]];
-L["GDKP Price:"] = "GDKP 價格：";
-L["Award %s to %s for %s?"] = "為 %s 獎勵 %s 給 %s？";
-L["Auto Bid"] = "自動出價";
-L["What's your maximum bid? (Minimum %s|c00FFF569g)"] = "您的最高出價是多少？ （最小 %s|c00FFF569g）";
-L["Bid denied!"] = "投標被拒絕！";
-L["Min bid: %sg   Increment: %sg"] = "最低出價：%sg 增量：%sg";
-L["(max %sg)"] = "（最大 %sg）";
-L["New bid"] = "新出價";
-L["Stop Auto Bid"] = "停止自動出價";
-L["Top bid: %s by %s"] = "最高出價：%s，%s";
-L["Top bid: %s by you"] = "最高出價：%s 由您出價";
-L["Create a new GDKP session"] = "建立新的 GDKP 會話";
-L["Management Cut %"] = "管理層削減%";
-L["Management Cut needs to be empty or between 0 and 99 (no % sign!)"] = "Management Cut 需要為空或介於 0 到 99 之間（沒有 % 符號！）";
-L["Choose a session type!"] = "選擇會話類型！";
-L["Switch to this session"] = "切換到此會話";
-L["\n\n|c00A79EFFMulti-Auction allows you to start bids on multiple items at once, speeding things up!\nFollow the instructions after creating this session to get started\n\nWith |c00A79EFFSingle-Auction you choose to auction off single items instead or use the queue\n\nSelecting |c00A79EFFMulti-Auction prevents dropped items from being added to the queue\nYou can mix |c00A79EFFMulti-Auction with |c00A79EFFSingle-Auction and the queue but we strongly advise against it\n\n"] = [[
-
-|c00A79EFF 多重拍賣允許您一次對多個物品開始出價，從而加快速度！
-建立此會話後請按照說明開始操作
-
-使用 |c00A79EFFSingle-Auction，您可以選擇拍賣單一物品或使用佇列
-
-選擇 |c00A79EFF 多重拍賣可防止將已丟棄的項目添加到隊列中
-您可以將 |c00A79EFFMulti-Auction 與 |c00A79EFFSingle-Auction 和隊列混合使用，但我們強烈建議不要這樣做
-
-]];
-L["Auction type (|c00A79EFFi for more info)"] = "拍賣類型（|c00A79EFFi 以了解更多資訊）";
-L["Multi-Auction"] = "多重拍賣";
-L["Single-Auction"] = "單次拍賣";
-L["Session created. We advise you to /reload regularly so that it's stored properly in case your game crashes!"] = "會話已建立。我們建議您 /reload 以便正確儲存它，以防您的遊戲崩潰！";
-L["Add Raider"] = "新增攻略";
-L["adjust [g]"] = "調整[克]";
-L["adjust [%]"] = "調整 [％]";
-L["Announce the base cut in group chat"] = "在群聊中宣布基地削減";
-L["Are you sure you want to reset all players and calculations? Note: all players no longer in the raid will be removed from the list!"] = "您確定要重置所有玩家和計算嗎？注意：所有不再參與團隊的玩家將從清單中刪除！";
-L["Delete Raider"] = "刪除攻略";
-L["Edit Raider"] = "編輯攻略";
-L["Lock and Pay"] = "鎖定並付款";
-L["Manage gold trades"] = "管理黃金交易";
-L["\n\nWith mutators you can give more or less gold to players\nExample: giving 2% extra to tanks is what mutators are for!\n\nNote: Editing or deleting mutators here only changes them for this session\n\n"] = [[
-
-透過變異器，你可以給玩家更多或更少的金幣
-例如：為坦克提供 2% 的額外獎勵就是變異者的用途！
-
-注意：在此編輯或刪除修改器只會變更此會話的修改器
-
-]];
-L["Not in the raid"] = "不在突襲中";
-L["\n\nThe total payout can differ slightly from the pot due to rounding differences!\nPlayers currently in the raid can not be edited or removed!\n\nColor explanation:\n|c00F7922E(2000g) Means you owe this person 2000g\n|c00BE3333(3000g) Means this person owes you 3000g\n|c0092FF00(0) Means that you're square\n\nAdjuster explanation:\nWith adjust [g] you can add/deduct gold to a player (use -50 to deduct 50 gold from a player's cut)\nWith adjust [%] you can add/deduct a percentage to a player (use -50 to give players a half cut)\n"] = [[
-
-The total payout can differ slightly from the pot due to rounding differences!
-Players currently in the raid can not be edited or removed!
-
-Color explanation:
-|c00F7922E(2000g) Means you owe this person 2000g
-|c00BE3333(3000g) Means this person owes you 3000g
-|c0092FF00(0) Means that you're square
-
-Adjuster explanation:
-With adjust [g] you can add/deduct gold to a player (use -50 to deduct 50 gold from a player's cut)
-With adjust [%] you can add/deduct a percentage to a player (use -50 to give players a half cut)
-]];
-L["%s Raiders | %s With cut | Total payout: %s"] = "%s 攻略 | %s 有切口 |總支出：%sg";
-L["Nothing to import, double check your CSV"] = "無需匯入任何內容，請仔細檢查您的 CSV";
-L["Missing gold for player %s"] = "玩家 %s 缺少金幣";
-L["Missing header, note: it's case-sensitive!"] = "缺少標題，注意：區分大小寫！";
-L["Missing player name"] = "缺少球員姓名";
-L["Delete bid. Auction must be stopped first!"] = "刪除出價。必須先停止拍賣！";
-L["Add a raider to this session"] = "將襲擊者加入此會話";
-L["Custom (create your own format)"] = "自訂（建立您自己的格式）";
-L["Detailed (JSON)"] = "詳細（JSON）";
-L["Share (can be imported by other players)"] = "分享（可以被其他玩家導入）";
-L["Your custom format"] = "您的自訂格式";
-L["Your custom header"] = "您的自訂標頭";
-L["Custom (create your own format)"] = "自訂（建立您自己的格式）";
-L["@PLAYER,@CUT"] = "@玩家，@CUT";
-L["Player,Cut"] = "球員、切入";
-L["date/time at which the session was locked"] = "會話被鎖定的日期/時間";
-L["total gold given to the player"] = "給予玩家的總金幣";
-L["gold mailed to the player"] = "金幣郵寄給玩家";
-L["total gold received from the player"] = "從玩家收到的總金幣";
-L["date/time at which the first item was awarded"] = "第一個項目被授予的日期/時間";
-L["gold traded to the player"] = "交易給玩家的金幣";
-L["@ITEM,@WINNER,@GOLD,@WOWHEAD"] = "@ITEM、@WINNER、@GOLD、@WOWHEAD";
-L["Item,Player,Gold,Wowheadlink"] = "物品、玩家、金幣、Wowheadlink";
-L["Date/time at which the first item was awarded"] = "第一個項目被授予的日期/時間";
-L["The title of the GDKP session"] = "GDKP 會議的標題";
-L["Include disenchanted items"] = "包括不再抱持幻想的物品";
-L["Pot changed"] = "鍋換了";
-L["Gold Trades"] = "黃金交易";
-L["Are you sure? You won't be able to see, or bid on, upcoming items!"] = "你確定嗎？您將無法查看或競價即將推出的商品！";
-L["\n|c00BE3333!! WARNING !!|r\n\nYou're on a connected realm and are importing player names without\na realm suffix, '%s' for example. This can cause you to send\ncuts and cut mails to the wrong player.\n\nWhen on a connected realm always try to include the realm name of players!\n\nContinue importing?\n"] = [[
-|c00BE3333!!警告！！|r
-
-您位於一個連接的領域，並且正在導入玩家姓名，而無需
-領域後綴，例如“%s”。這可能會導致您發送
-將郵件剪切並剪切給錯誤的玩家。
-
-當處於連接的領域時，請始終嘗試包含玩家的領域名稱！
-
-繼續導入嗎？
-]];
-L["This will override any changes you've made to the cut window, are you sure?"] = "這將覆蓋您對剪切視窗所做的任何更改，您確定嗎？";
-L["\nYou can import player cuts from your own calculations like a google sheet. softres GDKP etc.\n\nThe format is as follows (|c00BE3333INCLUDE THE HEADER!!):\n\n|c00BE3333Player,Gold|c00967FD2\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998\n\n\n"] = [[
-您可以從自己的計算中匯入球員剪輯，例如Google表格。軟體 GDKP 等
-
-格式如下（|c00BE3333INCLUDE THE HEADER！！）：
-
-|c00BE3333Player，黃金|c00967FD2
-玩家1,4000
-玩家2,4125
-玩家3,3998
-
-
-]];
-L["\nImport GDKP minimum prices and increments.\n\nThe format is as follows: ItemID + minimum or increment are required. (|c00BE3333REQUIRES A HEADER!!):\n\n|c00BE3333ItemID,Minimum,Increment|c00967FD2\n18608,4000,500\n"] = [[
-導入 GDKP 最低價格和增量。
-
-格式如下：ItemID + 最小值或增量為必填項。 （|c00BE3333需要標頭！！）：
-
-|c00BE3333ItemID，最小值，增量|c00967FD2
-18608,4000,500
-]];
-L["Delete existing price settings? Click yes to delete all price data, no to simply override existing ones with the data you provided here"] = "刪除現有的價格設定？點擊“是”刪除所有價格數據，點擊“否”則使用您在此處提供的數據覆蓋現有價格數據";
-L["Import GDKP Session"] = "導入 GDKP 會話";
-L["Here you can import (and continue) a GDKP session. In order to get a GDKP session from someone they need to export it in |c00FFF569/gdkp where they select the 'Share (can be imported by other players)' format"] = "您可以在此處匯入（並繼續）GDKP 會話。為了從某人那裡獲得 GDKP 會話，他們需要將其匯出到 |c00FFF569/gdkp，其中他們選擇「共享（可以由其他玩家匯入）」格式";
-L["You're about to import a GDKP session created by %s, are you sure?"] = "您即將匯入由 %s 建立的 GDKP 會話，您確定嗎？";
-L["This GDKP session created by %s appears to exist already, do you wish to override it?"] = "%s 建立的 GDKP 會話似乎已存在，您要覆蓋它嗎？";
-L["Invalid data provided for GDKP extension!"] = "為 GDKP 擴充功能提供的資料無效！";
-L["Invalid data provided for GDKP reschedule!"] = "為 GDKP 重新安排提供的資料無效！";
-L["Invalid data provided for GDKP shortening!"] = "為 GDKP 縮短所提供的資料無效！";
-L["Invalid data provided for GDKP auction start!"] = "為 GDKP 拍賣開始提供的數據無效！";
-L["Invalid number provided for 'paid'"] = "為「付費」提供的號碼無效";
-L["Invalid time provided in Auction:reschedule"] = "拍賣中提供的時間無效：重新安排";
-L["\n\n|c00967FD2GDKP Data (sold %sx)\nLast sold for: %s\nAverage price: %s\nMinimum bid: %s\nIncrement: %s\n\n"] = [[
-
-|c00967FD2GDKP 資料（已售出 %sx）
-最後售價：%s
-平均價格：%s
-最低出價：%s
-增量：%s
-
-]];
-L["Balance:   |c0092FF000 ? You're square!  |  |c00BE333330 ? you owe %s 30g  |  |c00F7922E50 ? %s owes you 50g"] = "餘額： |c0092FF000 ？你是方的！ | |c00BE333330 ？你欠 %s 30g | |c00F7922E50 ？ %s欠你50g";
-L["Gold mailed to you by %s"] = "金幣已由 %s 郵寄給您";
-L["Gold paid to %s"] = "金幣支付給%s";
-L["Gold received from %s"] = "從 %s 收到金幣";
-L["Gold %s by"] = "黃金 %s 由"; -- %s = removed or added
-L["Total pot: %sg | Management cut: %sg (%s%%) | To distribute: %sg"] = "總底池：%sg |管理層削減：%sg (%s%%) |分發：%sg";
-L["|c00967FD2%s | By %s%s | On |c00967FD2%s"] = "|c00967FD2%s |作者：%s%s |於 |c00967FD2%s";
-L["The GDKP Session is not available or locked"] = "GDKP 會話不可用或已鎖定";
-L["Mail All"] = "全部郵寄";
-L["No bids on Legendary+ item detected, continue manually!"] = "未偵測到傳奇+物品的出價，請手動繼續！";
-L["Missing content in Auction:start"] = "拍賣中缺少內容：開始";
-L["\n\nWith multi auctions (or batch auctions) you can auction off as many items as you want at once!\nThis speeds up your raid nights immensely and makes for a seamless experience for your raiders\n\nAll tradable items still in your inventory can automatically be auctioned with 'Fill from inventory'\nGive it a shot!\n\n|c00808080There is but one con: in order for people to partake in a batch auction raiders will need Gargul!\n\n"] = [[
-
-透過多重拍賣（或大量拍賣），您可以一次拍賣任意數量的物品！
-這大大加快了你的突襲之夜，並為你的突襲者提供了無縫的體驗
-
-庫存中的所有可交易物品都可以透過「從庫存填充」自動拍賣
-試一試！
-
-|c00808080只有一個缺點：為了讓人們參與批量拍賣，襲擊者需要 Gargul！
-
-]];
-L["You need to have an active (unlocked) GDKP session!"] = "您需要有一個活躍的（解鎖的）GDKP 會話！";
-L["With this window open, %s items to add them to the list or click 'Fill from inventory' below"] = "打開此視窗後，將 %s 件商品添加到清單中或點擊下面的“從庫存填充”"; -- %s holds the add item hotkey (default ALT_CLICK)
-L["Anti snipe in seconds"] = "秒反狙擊";
-L["The anti snipe value needs to be 0 (empty) or >=5"] = "反狙擊值需要為0（空）或>=5";
-L["Go back to the item selector"] = "返回項目選擇器";
-L["Remove all items from the list"] = "從清單中刪除所有項目";
-L["Fill from inventory"] = "從庫存中填充";
-L["Add tradeable items from your inventory to the list"] = "將庫存中的可交易物品加入清單中";
-L["\nHere you determine which items to include in your multi-auction session\n\nUse the |c00A79EFFFill from inventory button below to add items that can still be traded to the list\nWhenever you clear and re-open this window, your last fill settings will be used to automatically add items\n\n|c00A79EFF%s items to manually add them to the list\n"] = [[
-您可以在此處確定要包含在多重拍賣會話中的物品
-
-使用下面的 |c00A79EFFFFill from inventory 按鈕將仍可交易的物品新增至清單中
-每當您清除並重新開啟此視窗時，您最後的填充設定將用於自動新增項目
-
-|c00A79EFF%s 項手動將其新增至清單中
-]];
-L["Next step: check raider's add-on version for compatibility"] = "下一步：檢查 raider 的附加版本的兼容性";
-L["Not everyone is using Gargul, are you sure you want to start the auction?"] = "不是每個人都在使用 Gargul，您確定要開始拍賣嗎？";
-L["Select at least one item for your auction"] = "至少選擇一件物品進行拍賣";
-L["Your Gargul is outdated, we recommend updating before starting a session to prevent issues!"] = "您的 Gargul 已過時，我們建議在開始會話之前進行更新，以防止問題出現！";
-L["Not everyone is up-to-date. If you're experiencing issues, tell your raiders to update!"] = "並不是每個人都是最新的。如果您遇到問題，請告訴您的襲擊者進行更新！";
-L["There is an active multi-auction, items you add here will be added to the existing session. Be mindful of duplicate items!"] = "有一個活躍的多重拍賣，您在此處添加的項目將被添加到現有會話中。請注意重複的項目！";
-L["Search name or iLVL"] = "搜尋名稱或 iLVL";
-L["Supports item names and iLVL e.g. '252', '<252' etc"] = "支援項目名稱和 iLVL，例如「252」、「<252」等";
-L["Active GDKP Session: |c00967FD2%s | By %s%s | On |c00967FD2%s"] = "活動 GDKP 會話： |c00967FD2%s |作者：%s%s |於 |c00967FD2%s";
-L["Auction time in seconds"] = "拍賣時間（秒）";
-L["The auction time in seconds needs to be >= 10"] = "拍賣時間（以秒為單位）需 >= 10";
-L["You left during your GDKP bidding session. In order to resume it you have to provide a new bid time (in seconds) for any unsold items"] = "您在 GDKP 競標期間離開。為了恢復它，您必須為任何未售出的商品提供新的出價時間（以秒為單位）";
-L["With this window open, %s items to add them to the list"] = "開啟此視窗後，將 %s 個項目新增至清單中";
-L["Click the cogwheel icon to manage an auction"] = "點擊齒輪圖標來管理拍賣";
-L["You're already the top bidder on %s"] = "您已經是 %s 的最高出價者";
-L["Bid |c00%s%sg\nBy %s"] = [[
-出價 |c00%s%sg
-作者：%s]];
-L["|c00%sCLOSED\nNo bids"] = [[
-|c00%s已關閉
-沒有出價]];
-L["Minimum: |c00%s%sg\nIncrement: |c00%s%sg"] = [[
-最小值：|c00%s%sg
-增量：|c00%s%sg]];
-L["Items: %s  -  Total sold: %sg  -  Pledged by me: %sg"] = "商品：%s - 售出總量：%sg - 我承諾的：%sg";
-L["Items with bids: %s/%s\nTotal sold: %s\nBought by me: %s\nTotal bid (does not include sold): %s\nBid by me (does not include sold): %s\n"] = [[
-出價項目：%s/%s
-總銷量：%s
-我買的：%s
-總出價（不包括已售出）：%s
-我出價（不包括已售出）：%s
-]];
-L["|c00%sSOLD to%s\nfor |c00%s%s"] = [[
-|c00%s賣給
-%s 代表 |c00%s%sg]];
-L["Bid |c00%s%s\nBy |c0092FF00YOU!"] = [[
-出價 |c00%s%sg
-作者：|c0092FF00YOU！]];
-L["Could not stop auto bidding on %s, try again or /reload!"] = "無法停止 %s 上的自動出價，請重試或/重新加載！";
-L["Auto bid up to a maximum of %sg"] = "自動出價最高可達 %sg";
-L["Auto bid up to the bid you fill in on the left"] = "自動出價，最高可達您在左側填寫的出價";
-L["Stop your auto bid (%sg)"] = "停止自動出價 (%sg)";
-L["Bid on %s could not be confirmed"] = "無法確認 %s 的出價";
-L["Invalid bid or bid is too low! The minimum is %sg"] = "出價無效或出價過低！最小值為 %sg";
-L["Your bid was lowered to %sg to match the auction's increment"] = "為符合拍賣的增量，您的出價已降至 %sg";
-L["You need to wait two seconds between bids on the same item"] = "同一商品的兩次出價之間需要等待兩秒鐘";
-L["Clear bids"] = "明確出價";
-L["Remove all bids from the auction"] = "從拍賣中刪除所有出價";
-L["Close all"] = "關閉所有";
-L["Close ALL auctions?"] = "關閉所有拍賣？";
-L["Close ALL auctions\n\nAuctions with active bids on them will be sold and can not receive new bids!"] = [[
-關閉所有拍賣
-
-具有有效出價的拍賣將被出售，並且無法接受新的出價！
-]];
-L["Close Auction"] = "結束拍賣";
-L["Close the auction. Players can no longer bid but the highest bid remains active"] = "結束拍賣。玩家不能再出價，但最高出價仍然有效";
-L["Remove the item from the auction including its bid details. THIS CAN'T BE UNDONE!"] = "從拍賣中刪除該物品，包括其出價詳細資訊。這無法挽回！";
-L["Disenchant all finished but unsold items?"] = "分解所有已完成但未售出的物品？";
-L["Disenchant unsold items\n\nThis will mark all unsold items as disenchanted and they will not show up in a new multi-auction session"] = [[
-分解未售出的物品
-
-這會將所有未售出的物品標記為幻滅，並且它們不會出現在新的多重拍賣會中
-]];
-L["Favorite this item"] = "收藏該商品";
-L["Give a final call timer of how many seconds?"] = "給最後一個呼叫計時器多少秒？";
-L["The minimum amount of seconds is 5"] = "最小秒數為 5";
-L["Start a final call for this auction by giving a (usually shorter) bid timer"] = "透過提供（通常較短的）出價計時器來開始本次拍賣的最終召集";
-L["Close ALL auctions and wrap up this multi-auction session?"] = "關閉所有拍賣並結束本次多重拍賣？";
-L["Finish Multi-Auction session\n\nThis will close all auctions and announce the total pot in chat\nAuctions with active bids on them will be sold and can not receive new bids!"] = [[
-完成多重拍賣環節
-
-這將關閉所有拍賣並在聊天中公佈總底池
-具有有效出價的拍賣將被出售，並且無法接受新的出價！
-]];
-L["Hide inactive"] = "隱藏非活動狀態";
-L["Hide unusable"] = "隱藏不可用";
-L["Show/Hide finished auctions"] = "顯示/隱藏已完成的拍賣";
-L["Manage Auction"] = "管理拍賣";
-L["Bid the minimum required amount"] = "出價最低要求金額";
-L["Bidding window closed, use |c00A79EFF/gl bid to reopen it!"] = "投標視窗已關閉，請使用 |c00A79EFF/gl bid 重新開啟！";
-L["Announce sales in chat"] = "在聊天中宣布銷售狀況";
-L["Play sound when outbid"] = "出價高於時播放聲音";
-L["More sound options..."] = "更多聲音選項...";
-L["Show all"] = "顯示所有";
-L["Show favorites"] = "顯示收藏夾";
-L["Show inactive"] = "顯示非活動狀態";
-L["Show unusable"] = "顯示不可用";
-L["This item was sold. Use ledger (|c00%s/gdkp) to make changes!"] = "該商品已售出。使用分類帳（|c00%s/gdkp）進行更改！";
-L["Terminate"] = "終止";
-L["Remove all bids and close all auctions?"] = "刪除所有 bidsl 出價並結束所有拍賣？";
-L["Terminate Multi-Auction session\n\nThis will delete all bids on items that haven't sold yet and close all auctions!"] = [[
-終止多重拍賣會話
-
-這將刪除尚未售出的物品的所有出價並關閉所有拍賣！
-]];
-L["Hover over any of the buttons below for more information"] = "將滑鼠懸停在下面的任何按鈕上以獲取更多信息";
-L["Show/Hide items you can't use"] = "顯示/隱藏您無法使用的項目";
-L["Invalid data provided for GDKP auction start!"] = "為 GDKP 拍賣開始提供的數據無效！";
-L["%s bought %s for %s"] = "%s 為 %sg 購買了 %s";
-L["The loot master (%s) is outdated, this can cause bids to fail!"] = "戰利品大師 (%s) 已過時，這可能會導致出價失敗！";
-L["You were outbid!"] = "你的出價被高估了！";
-L["Mutators"] = "變異者";
-L["Add Mutator"] = "新增變異器";
-L["Auto apply to"] = "自動應用於";
-L["Create a new GDKP mutator"] = "建立一個新的 GDKP 變異器";
-L["Delete. Hold shift to bypass confirmation"] = "刪除。按住shift跳過確認";
-L["Edit mutator"] = "編輯突變子";
-L["Flat gold rate [example: 250]"] = "固定黃金匯率 [範例：250]";
-L["The flat rate needs to be a number"] = "統一費率必須是數字";
-L["\nExample:\n|c00967FD2SELF,RL,HEALER"] = [[
-例子：
-|c00967FD2SELF，RL，治療者]];
-L["You can automatically apply this mutator to raiders using keywords:"] = "您可以使用關鍵字自動將此變異器套用至攻擊者：";
-L["Name [example: Tanks]"] = "名稱 [範例：坦克]";
-L["Mutator names can not contains dots (.)"] = "變異器名稱不能包含點 (.)";
-L["Percentage [example: 10]"] = "百分比 [範例：10]";
-L["The percentage needs to be a number"] = "百分比必須是數字";
-L["Store for future sessions"] = "儲存以備將來使用";
-L["Unknown mutator: %s"] = "未知變異子：%s";
-L["User '%s' is not allowed to start auctions"] = "不允許用戶“%s”開始拍賣";
-L["User '%s' is not allowed to stop auctions"] = "不允許使用者「%s」停止拍賣";
-L["User '%s' is not allowed to stop auction: auction invalid"] = "不允許使用者「%s」停止拍賣：拍賣無效";
-L["There's not enough gold to distribute, expect some weird cut calculations!"] = "沒有足夠的黃金可供分配，期待一些奇怪的削減計算！";
-L["No bids!"] = "沒有出價！";
-L["You were outbid!"] = "你的出價被高估了！";
-L["(active)"] = "（積極的）";
-L["\nYou need lead or master loot to adjust gold.\nYou can't adjust gold on locked/deleted sessions"] = [[
-您需要鉛或大師戰利品來調整黃金。
-您無法在鎖定/刪除的會話中調整金幣]];
-L["Add/Remove gold"] = "新增/刪除黃金";
-L["\n%s paid |c00%s%s for\n%s"] = [[
-%s 支付了 |c00%s%s 的費用
-%s]]; -- Player paid 5000g for [Benediction]
-L["\n|c00be3333Deleted by %s\nReason: %s"] = [[
-|c00be3333已被 %s 刪除
-原因：%s]];
-L["(deleted)"] = "（已刪除）";
-L["\nYou need lead or master loot to delete entries.\nYou can't delete entries on locked/deleted sessions"] = [[
-您需要先行或主戰利品才能刪除條目。
-您無法刪除鎖定/已刪除會話中的項目]];
-L["Provide a reason for deleting this entry"] = "提供刪除此條目的原因";
-L["Delete. Hold shift to bypass note"] = "刪除。按住 Shift 鍵可繞過音符";
-L["Sessions with auctions attached to them will be deleted after 48 hours"] = "附帶拍賣的會話將在 48 小時後刪除";
-L["\nYou need lead or master loot to edit entries.\nYou can't edit deleted entries or entries on locked/deleted sessions"] = [[
-您需要引導或掌握戰利品才能編輯條目。
-您無法編輯已刪除的條目或鎖定/刪除的會話中的條目]];
-L["Export a session so others can view session details or even replace you as a loot master"] = "匯出會話，以便其他人可以查看會話詳細信息，甚至取代您作為戰利品大師";
-L["Import a session from another player or account"] = "從其他玩家或帳號匯入會話";
-L["\nShow a full overview of the ledger,\nideal for screenshotting purposes!"] = [[
-顯示分類帳的完整概述，
-非常適合截圖用途！]];
-L["Locking a session means you can't auction items or otherwise change anything until you unlock it, are you sure?"] = "鎖定會話意味著您無法拍賣物品或以其他方式更改任何內容，直到您解鎖它，您確定嗎？";
-L["Lock or unlock the session"] = "鎖定或解鎖會話";
-L["Lock the session for payout"] = "鎖定付款會話";
-L["Multi-auction: auction multiple items at once!"] = "多重拍賣：一次拍賣多個物品！";
-L["added to"] = "添加到";
-L["\n|c00%s%s %s pot by %s\nNote: %s"] = [[
-|c00%s%s %s %s 的鍋
-注意：%s]]; -- i.e. 5000g added to pot by winner Note: I made a booboo
-L["removed from"] = "已經從...刪除";
-L["\nPot: %s\nManagement cut (%s%%): %sg\nPer player cut (1/%s): %sg\n"] = [[
-底池：%s
-管理削減（%s%%）：%sg
-每位玩家削減 (1/%s)：%sg
-]];
-L["\nYou need lead or master loot to restore entries.\nYou can't restore entries of locked/deleted sessions"] = [[
-您需要先行或主戰利品才能恢復條目。
-您無法恢復鎖定/刪除的會話條目]];
-L["By %s%s | On |c00%s%s%s"] = "作者：%s%s |於 |c00%s%s%s"; -- By name<guild> on date
-L["Unlocking and changing the pot or cuts can get really messy, especially if you've already done payouts. Are you sure?"] = "解鎖和更改底池或削減可能會變得非常混亂，特別是如果您已經支付完成。你確定嗎？";
-L["Unlock the session"] = "解鎖會話";
-L["No active GDKP session detected or session is not locked for payout!"] = "未偵測到活動的 GDKP 會話或會話未鎖定付款！";
-L["Increment or minimum can't be lower than .0001!"] = "增量或最小值不能低於 0.0001！";
-L["Invalid 'Increment' provided for item ID '%s'"] = "為項目 ID“%s”提供的“增量”無效";
-L["Invalid 'Minimum' provided for item ID '%s'"] = "為項目 ID“%s”提供的“最小值”無效";
-L["Either minimum or increment is required for item ID: %s"] = "項目 ID 需要最小值或增量：%s";
-L["Missing header, note: it's case-sensitive!"] = "缺少標題，注意：區分大小寫！";
-L["Successfully imported data for %s items"] = "已成功匯入 %s 項數據";
-L["Unknown item ID: %s"] = "未知的項目 ID：%s";
-L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to this auction queue.\nItems in the queue will automatically be auctioned off once your current auction is done. Click the '%s' button to prevent this.\n\nWant Gargul to automatically award or disenchant auctions for you? Open the settings wheel on the left side!\n\n|c00FFF569Did you know?\nYou can move items around with drag and drop\nItems will be remembered, even when you |c00A79EFF/reload\nQueued items are automatically shown to raiders who have Gargul so they can prebid\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = [[
-|c00A79EFF%s 物品在袋子中、戰利品窗口中，甚至在聊天中的連結上，將它們添加到此拍賣隊列中。
-目前拍賣完成後，隊列中的物品將自動拍賣。點擊“%s”按鈕可以防止這種情況發生。
-
-想要 Gargul 會自動為您授予或取消拍賣嗎？打開左側的設定輪！
-
-|c00FFF569你知道嗎？
-您可以透過拖放來移動項目
-即使您|c00A79EFF/重新加載，項目也會被記住
-排隊的物品會自動顯示給擁有 Gargul 的攻擊者，以便他們可以預先出價
-Gargul 還可以為您處理自動搶劫。使用 |c00A79EFF/gl pm 查看
-]];
-L["Hide unusable items"] = "隱藏不可用的物品";
-L["GDKP Session"] = "GDKP 會議";
-L["Editing %s"] = "正在編輯 %s";
-L["Show upcoming items"] = "顯示即將推出的商品";
-L["Stop the auction first!"] = "先停止拍賣吧！";
-L["%s owes you %s"] = "%s欠你%s";
-L["\n|c00967FD2GDKP Session\nSpent by player: %s\nGiven: %s\nReceived: %s\nPlayer cut: %s\n\n%s\n"] = [[
-|c00967FD2GDKP 會議
-玩家花費：%s
-已給：%s
-已收到：%s
-球員切入：%s
-
-%s
-]];
-L["Exclude from GDKP"] = "從 GDKP 中排除";
-L["Gold traded will not be added to amount given or received"] = "交易的黃金不會添加到給予或接收的金額中";
-L["Gold |c00967FD2given to %s"] = "金幣 |c00967FD2 已授予 %s";
-L["Unable to add %s to the trade window. Try adding it manually!"] = "無法將 %s 新增至交易視窗。嘗試手動新增！";
-L["You don't have enough money to pay %s"] = "您沒有足夠的錢來支付 %s";
-L["To give: %s"] = "給予：%s";
-L["To receive: %s"] = "接收：%s";
-L["Gold |c00967FD2received from %s"] = "金幣 |c00967FD2 已從 %s 收到";
-L["Check out Multi Auctions!"] = "看看多重拍賣！";
-L["Follow the steps below to quickly get started with Gargul GDKP!"] = "請依照以下步驟快速開始使用 Gargul GDKP！";
-L["Activate this session by clicking the |c00FFF569Enable button below!"] = "點擊下面的 |c00FFF569Enable 按鈕啟動此會話！";
-L["|c00FFF569%s an item to auction or queue a single item"] = "|c00FFF569%s 一個要拍賣的物品或將單一物品排隊"; -- %s holds the auction item hotkey (default ALT_CLICK)
-L["\nHelpful commands:\n- |c00FFF569/gdkp to open this window\n- |c00FFF569/gl ma to open the multi-auction window\n- |c00FFF569/gl au to open the single item auctioneer / queue\n- |c00FFF569/gl pm to set up auto-looting\n\n"] = [[
-有用的命令：
-- |c00FFF569/gdkp 開啟此窗口
-- |c00FFF569/gl ma 打開多重拍賣窗口
-- |c00FFF569/gl au 打開單品拍賣師/隊列
-- |c00FFF569/gl pm 設定自動搶劫
-
-]];
-L["If all went well then you will see your freshly auctioned item(s) here!"] = "如果一切順利，那麼您將在這裡看到新拍賣的物品！";
-L["Want to auction multiple items at once? Run |c00FFF569/gl ma (or |c00FFF569/gl multiauction) or click the multi-auction icon in the top right of this window!"] = "想同時拍賣多件物品嗎？運行|c00FFF569/gl ma（或|c00FFF569/gl multiauction）或點擊此視窗右上角的multi-auction 圖示！";
-L["Click the |c00FFF569New button below to create your first GDKP session. It will show on the left when created"] = "點擊下面的 |c00FFF569New 按鈕建立您的第一個 GDKP 會話。建立後會顯示在左側";
-L["You're ready to sell items! |c00BE3333Read all the steps below carefully and test them all by yourself (no need to be in a raid) before starting your first GDKP raid!"] = "您已準備好出售物品了！ |c00BE3333在開始您的第一個 GDKP raid 之前，請仔細閱讀以下所有步驟並親自測試它們（無需參加 raid）！";
-L["Want to sell an item without anyone bidding? |c00FFF569%s on an item, pick a winner and set a price!"] = "想要在沒有人出價的情況下出售商品嗎？ |c00FFF569%s 的商品，選出獲勝者並設定價格！";
-L["Getting started"] = "入門";
-L["Unknown itemID in Auction:create: %s"] = "拍賣中的未知 itemID：建立：%s";
-L["Unknown sessionIdentifier in Auction:create: %s"] = "拍賣中未知的會話識別碼：建立：%s";
-L["You owe %s %s"] = "你欠 %s %s";
-L["Given"] = "給定";
-L["g"] = "G";
-L["Group"] = "團體";
-L["Group Manager"] = "集團經理";
-L["Download on CurseForge"] = "在 CurseForge 上下載";
-L["https://addons.wago.io/addons/gargul/versions?stability=stable"] = "https://addons.wago.io/addons/gargul/versions?stability=stable";
-L["Halt"] = "停";
-L["Header"] = "標頭";
-L["v%s. Type |c00967FD2/gl|r or |c00967FD2/gargul|r to get started!"] = "v%s。輸入 |c00967FD2/gl|r 或 |c00967FD2/gargul|r 開始！";
-L["Use |c00%s/gl|r to open Gargul. New to Gargul? Try |c00%s/gl start|r!"] = "Use |c00%s/gl|r to open Gargul. New to Gargul? Try |c00%s/gl start|r!";
-L["Start here"] = "Start here";
-L["Quick start"] = "Quick start";
-L["Back"] = "Back";
-L["Done"] = "Done";
-L["Open GDKP"] = "Open GDKP";
-L["Open Softres"] = "Open Softres";
-L["Set up"] = "Set up";
-L["Gold runs: auction loot, split the pot."] = "Gold runs: auction loot, split the pot.";
-L["Import from softres.it; see reserves on tooltips."] = "Import from softres.it; see reserves on tooltips.";
-L["Send loot to players or disenchanter automatically."] = "Send loot to players or disenchanter automatically.";
-L["Auto need, greed or pass by rules."] = "Auto need, greed or pass by rules.";
-L["Auction loot, split the gold"] = "Auction loot, split the gold";
-L["Auction many items at once -- the fastest way to run GDKP"] = "Auction many items at once -- the fastest way to run GDKP";
-L["Players reserve items before the raid"] = "Players reserve items before the raid";
-L["Funnel loot to the right player without clicking"] = "Funnel loot to the right player without clicking";
-L["Need, greed or pass without lifting a finger"] = "Need, greed or pass without lifting a finger";
-L["Total Pot"] = "Total Pot";
-L["Soft reserved by:"] = "Soft reserved by:";
-L["Soft Reserves"] = "Soft Reserves";
-L["Disenchanter"] = "Disenchanter";
-L["Self"] = "Self";
-L["Master Looter"] = "Master Looter";
-L["Epic weapons"] = "Epic weapons";
-L["Rare armor"] = "Rare armor";
-L["Need"] = "Need";
-L["Greed"] = "Greed";
-L["Auto-rolled Need on"] = "Auto-rolled Need on";
-L["Create a session with |c00FFF569/gdkp|r"] = "Create a session with |c00FFF569/gdkp|r";
-L["Loot drops, you auction it -- gold goes into the pot"] = "Loot drops, you auction it -- gold goes into the pot";
-L["At the end the pot is split among all raiders"] = "At the end the pot is split among all raiders";
-L["Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window"] = "Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window";
-L["All items are auctioned off at once -- raiders bid in real time"] = "All items are auctioned off at once -- raiders bid in real time";
-L["Recommended: auction your entire loot table in one go"] = "Recommended: auction your entire loot table in one go";
-L["Create a raid on |c00FFF569softres.it|r"] = "Create a raid on |c00FFF569softres.it|r";
-L["Import with |c00FFF569/gl sr|r -- data shows on all item tooltips"] = "Import with |c00FFF569/gl sr|r -- data shows on all item tooltips";
-L["Reserved items are highlighted when they drop"] = "Reserved items are highlighted when they drop";
-L["Reservation details are displayed when you hover over an item"] = "Reservation details are displayed when you hover over an item";
-L["Set rules by quality, name or type (e.g. greens to disenchanter)"] = "Set rules by quality, name or type (e.g. greens to disenchanter)";
-L["Hold |c00FFF569Shift|r while looting to temporarily skip rules"] = "Hold |c00FFF569Shift|r while looting to temporarily skip rules";
-L["Works with master loot and group loot"] = "Works with master loot and group loot";
-L["Set up PackMule"] = "Set up PackMule";
-L["Hotkeys"] = "Hotkeys";
-L["Use these on items in your bags or item links in chat"] = "Use these on items in your bags or item links in chat";
-L["Roll / Auction"] = "Roll / Auction";
-L["Award loot"] = "Award loot";
-L["Disenchant"] = "Disenchant";
-L["Works on items in your bags, loot windows, and chat links"] = "Works on items in your bags, loot windows, and chat links";
-L["You can change these hotkeys in |c00FFF569/gl|r -> Shortcut Keys"] = "You can change these hotkeys in |c00FFF569/gl|r -> Shortcut Keys";
-L["Try it right now -- no need to be in a raid!"] = "Try it right now -- no need to be in a raid!";
-L["Shortcut Keys"] = "Shortcut Keys";
-L["Type |c00%s/gl start|r to get back to the quick start guide"] = "Type |c00%s/gl start|r to get back to the quick start guide";
-L["Set up Auto Roll"] = "Set up Auto Roll";
-L["Search for items and assign need, greed or pass per item"] = "Search for items and assign need, greed or pass per item";
-L["When a Gargul roll is announced, your roll happens automatically"] = "When a Gargul roll is announced, your roll happens automatically";
-L["Only works with Gargul rolls, not group loot"] = "Only works with Gargul rolls, not group loot";
-L["Hide"] = "隱藏";
-L["%H:%M"] = "%H:%M";
-L["Visit the URL below to learn more about personalizing Gargul GDKPs"] = "請訪問下面的 URL，以了解有關個性化 Gargul GDKP 的更多信息";
-L["Your logo here? Click for more info!"] = "你的標誌在這裡嗎？點擊了解更多！";
-L["Import"] = "匯入";
-L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"] = "匯入於 |c00A79EFF%s |c00A79EFF%s，更新於 |c00A79EFF%s |c00A79EFF%s";
-L["What kind of data would you like to import?"] = "您想匯入什麼類型的資料？";
-L["Import of boosted roll data successful"] = "匯入成功";
-L["Inc"] = "公司";
-L["Include previously awarded items"] = "包括先前授予的項目";
-L["Include BOEs"] = "包括裝綁";
-L["Include materials (like Abyss Crystals)"] = "包含材料（如深淵水晶）";
-L["Increment"] = "增量";
-L["Info"] = "資訊";
-L["Invalid data supplied"] = "提供的資料無效";
-L["Item"] = "物品";
-L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "無法對資料進行 JSON 解碼。確保按原樣複製/貼上它，而不添加任何其他字元或空格！";
-L["\nGargul Item Hotkeys\n\nRoll out: |c00A79EFF%s|r\nAward: |c00A79EFF%s|r\nDisenchant: |c00A79EFF%s|r\n\n\n-- Right-click to disable this window --\n"] = [[
-Gargul 物品熱鍵
-
-推出： |c00A79EFF%s
-獎項： |c00A79EFF%s
-分解：|c00A79EFF%s
-
-
--- 右鍵單擊禁用該視窗 --
-]];
-L["Ledger"] = "分類帳";
-L["<"] = "<";
-L["You need to be the master looter or have an assist / lead role!"] = "您需要成為分裝者或團隊助理！";
-L["Note: you can change the locale at any time in the settings or via |c00%s/gl locale"] = "注意：您可以隨時在設定中或透過 |c00%s/gl locale 變更區域設定";
-L["Only for this character"] = "僅適用於此角色";
-L["Other characters keep using the account-wide language"] = "其他角色將繼續使用帳號通用的語言";
-L["deDE"] = "deDE"; -- German (Germany)
-L["enUS"] = "enUS"; -- English (United States)
-L["esES"] = "esES"; -- Spanish (Spain)
-L["esMX"] = "esMX"; -- Spanish (Mexico)
-L["frFR"] = "frFR"; -- French (France)
-L["itIT"] = "itIT"; -- Italian (Italy)
-L["koKR"] = "koKR"; -- Korean (Korea)
-L["\nGargul posts chat messages in English (default)\nYou can select a different language in the dropdown below\n\nYour current chat language is '%s', enabling a different language will cause a /reload!\n"] = [[
-Gargul 用英文發布聊天訊息（預設）
-您可以在下面的下拉選單中選擇不同的語言
-
-您目前的聊天語言是“%s”，啟用不同的語言將導致/重新載入！
-]];
-L["Choose a chat language for Gargul"] = "選擇 Gargul 的聊天語言";
-L["ptBR"] = "ptBR"; -- Portuguese (Brazil)
-L["ruRU"] = "ruRU"; -- Russian (Russia)
-L["zhCN"] = "zhCN"; -- Chinese (Simplified, PRC)
-L["zhTW"] = "zhTW"; -- Chinese (Traditional, Taiwan)
-L["You have one or more addons installed that can potentially cause Gargul to misfunction: %s"] = "您安裝了一個或多個插件，可能會導致 Gargul 無法正常工作：%s";
-L["Clear Softres"] = "清除 SR";
-L["Clear TMB"] = "清除 TMB";
-L["/roll for MS or /roll 99 for OS"] = "主天賦需求 /roll，或是副天賦需求 /roll 99";
-L["Import Softres"] = "匯入 SR";
-L["Import TMB"] = "匯入 TMB";
-L["You were given the role of Master Looter"] = "你被賦予了分裝者的角色";
-L["Open this window automatically"] = "自動開啟此視窗";
-L["Loot priorities cleared successfully"] = "裝備優先度已成功清除";
-L["Provide a prio CSV in the following format (1 line per item): id or name > prio1, equalprio > prio2 > etc"] = "提供以下格式的 prio CSV（每項 1 行）：id 或名稱 > prio1、equalprio > prio2 > 等";
-L["Loot priorities imported successfully"] = "裝備優先度匯入成功";
-L["Invalid data provided"] = "提供的資料無效";
-L["Invalid data provided in line: '%s': missing item id or priority"] = "第「%s」行中提供的資料無效：缺少項目 ID 或優先度";
-L["Attempting to process incoming loot priorities from %s"] = "正在嘗試處理來自 %s 的戰利品優先度";
-L["Loot Prio"] = "裝備優先度";
-L["Mail"] = "郵件";
-L["Mailed"] = "郵寄";
-L["Mail cut to players"] = "郵寄給玩家";
-L["MS"] = "主天賦";
-L["Maximize"] = "最大化";
-L["Min"] = "最小";
-L["Awarded loot history"] = "分裝歷史";
-L["GDKP Cuts"] = "GDKP 削減";
-L["Export data"] = "匯出數據";
-L["Open Gargul"] = "打開 Gargul";
-L["Import data"] = "匯入數據";
-L["GDKP Ledger"] = "GDKP 紀錄";
-L["Multiauction"] = "多重拍賣";
-L["Change settings in /gl minimap"] = "更改 /gl 小地圖中的設置";
-L["Minimize"] = "最小化";
-L["Minimize on award"] = "分裝時最小化";
-L["Minimize on start"] = "開始倒數時最小化";
-L["Minimum"] = "最低限度";
-L["Minimum item level"] = "最低物品等級";
-L["Minimum Quality"] = "最低品質";
-L["-10"] = "-10";
+L["%s (%sx)"] = "%s (%sx)";
+L["%s Prio List"] = "%s 優先清單";
+L["%s Raiders | %s With cut | Total payout: %s"] = "%s 位團員 | %s 位有分成 | 總支出：%s";
+L["%s Roll: %s-%s"] = "%s 擲骰：%s-%s";
+L["%s already has the maximum number of: %s"] = "%s 已達到上限：%s";
+L["%s boosted roll points will be refunded!"] = "將退還 %s 點加成擲骰點數！";
+L["%s bought %s for %s"] = "%s 以 %s 購買了 %s";
+L["%s is already running Gargul Master Loot, they have to stop it first"] = "%s 已在使用 Gargul 主拾取，必須先請對方停止";
+L["%s is listed twice on the roster!"] = "%s 在名單中重複出現！";
+L["%s is no longer eligible for: %s"] = "%s 不再符合資格：%s";
+L["%s is out of range (%s)"] = "%s 超出範圍 (%s)";
+L["%s is reachable again"] = "%s 又可以連線了";
+L["%s is trying to start a %s action, but their Gargul is too outdated. Ask them to update!"] = "%s 正嘗試開始 %s 動作，但其 Gargul 版本過舊。請他更新！";
+L["%s left the group, Gargul Master Loot no longer applies to them"] = "%s 已離開隊伍，Gargul 主拾取不再適用於該玩家";
+L["%s owes you %s"] = "%s 欠你 %s";
+L["%s points: %d"] = "%s 點數：%d";
+L["%s to award loot!"] = "%s 來分配戰利品！";
+L["%s to roll out loot!"] = "%s 來擲骰戰利品！";
+L["%s tried to start Gargul Master Loot, but you're already running it"] = "%s 嘗試開始 Gargul 主拾取，但你已在執行中";
+L["%s votes"] = "%s 票";
+L["%s wants to clear all your PlusOne data. Clear all data?"] = "%s 想清除你所有的 +1 資料。要清除所有資料嗎？";
+L["%s wants to start Gargul Master Loot, but your Gargul covers different items. Make sure you both run the latest Gargul"] = "%s 想開始 Gargul 主拾取，但你的 Gargul 涵蓋的物品不同。請確認雙方都使用最新版 Gargul";
+L["%s will be traded to %s. Click to add gold manually instead"] = "%s 將交易給 %s。點擊可改為手動加入金幣";
+L["%s's auto-pass works again"] = "%s 的自動放棄已恢復運作";
+L["%s's bags are full (%s)"] = "%s 的背包已滿 (%s)";
+L["'%s' could be either '%s' or '%s'"] = "「%s」可能是「%s」或「%s」";
+L["(BR: %s)"] = "(加成：%s)";
+L["(Given: no)"] = "(已給予：否)";
+L["(Given: yes)"] = "(已給予：是)";
+L["(OS)"] = "(OS)";
+L["(active)"] = "(啟用中)";
+L["(copy)"] = "(複製)";
+L["(default) Increased: A player with 140 points rolls 41-140"] = "(預設) 遞增：擁有 140 點的玩家擲 41-140";
+L["(deleted)"] = "(已刪除)";
+L["(item given: no)"] = "(物品已給予：否)";
+L["(item given: yes)"] = "(物品已給予：是)";
+L["(max %sg)"] = "(最高 %sg)";
+L["+"] = "+";
+L["+1"] = "+1";
 L["-"] = "-";
+L["-10"] = "-10";
+L["... and %d earlier warnings"] = "... 以及更早的 %d 則警告";
+L["... and %d more"] = "... 以及另外 %d 項";
+L["/roll for MS or /roll 99 for OS"] = "主需請 /roll，副需請 /roll 99";
+L["0"] = "0";
+L["0 - Poor"] = "0 - 粗糙";
+L["0 - Poor (everything)"] = "0 - 粗糙（全部）";
+L["1 - Common"] = "1 - 普通";
+L["1. Auto invite/sort groups from raid signup! Click below or use |c00A79EFF/gl gr"] = "1. 依團隊報名自動邀請／分組！點擊下方或使用 |c00A79EFF/gl gr";
+L["2 - Uncommon"] = "2 - 優秀";
+L["2. Reward players for being regulars or going the extra mile! Click below or use |c00A79EFF/gl br"] = "2. 獎勵常客或額外付出的玩家！點擊下方或使用 |c00A79EFF/gl br";
+L["2nd bid: %s by %s"] = "第二高出價：%s（%s）";
+L["3 - Rare"] = "3 - 精良";
+L["3. Gargul includes a plus one tracking system! Click below or use |c00A79EFF/gl po"] = "3. Gargul 內建 +1 追蹤系統！點擊下方或使用 |c00A79EFF/gl po";
+L["4 - Epic"] = "4 - 史詩";
+L["4. Automatically roll need, greed or pass based on saved rules! Click below or use |c00A79EFF/gl ar"] = "4. 依已儲存的規則自動選擇需求、貪婪或放棄！點擊下方或使用 |c00A79EFF/gl ar";
+L["5 - Legendary"] = "5 - 傳說";
+L["<"] = "<";
+L[">"] = ">";
+L["@ITEM,@WINNER,@GOLD,@WOWHEAD"] = "@ITEM,@WINNER,@GOLD,@WOWHEAD";
+L["@PLAYER,@CUT"] = "@PLAYER,@CUT";
+L["A countdown will be shown in chat when a roll is coming to an end (e.g: you have 5 seconds to roll)"] = "擲骰即將結束時在聊天中顯示倒數（例如：你有 5 秒可擲骰）";
+L["A player with 140 points will /roll 140-140 instead of the default 41-140"] = "擁有 140 點的玩家將擲 /roll 140-140，而非預設的 41-140";
+L["A profile with that name already exists."] = "已存在同名的設定檔。";
+L["A roll is currently in progress"] = "目前正在進行擲骰";
+L["ADVANCED"] = "進階";
+L["About"] = "關於";
+L["Accept"] = "接受";
+L["Accept bids lower than minimum"] = "接受低於最低價的出價";
+L["Accept bids that don't meet the minimum, useful for identifying off spec bids"] = "接受未達最低價的出價，有助於找出副天賦出價";
+L["Accept bids till how long after auction an auction ends?"] = "拍賣結束後多久內仍接受出價？";
+L["Accept rolls till how long after a rolloff ends?"] = "擲骰結束後多久內仍接受擲骰？";
+L["Acknowledge"] = "確認";
+L["Action"] = "動作";
+L["Activate this session by clicking the |c00FFF569Enable button below!"] = "請點擊下方的|c00FFF569啟用按鈕來啟用此場次！";
+L["Active GDKP Session: |c00967FD2%s | By %s%s | On |c00967FD2%s"] = "目前的 GDKP 場次：|c00967FD2%s | 建立者 %s%s | 於 |c00967FD2%s";
+L["Active, the master looter is %s"] = "已啟用，主拾取者為 %s";
+L["Active, you're the master looter"] = "已啟用，你是主拾取者";
+L["Add"] = "新增";
+L["Add Mutator"] = "新增調整器";
+L["Add Raider"] = "新增團員";
+L["Add a +1"] = "新增 +1";
+L["Add a raider to this session"] = "將團員加入此場次";
+L["Add council members by name or guild rank in |c00FFF569/gl|r -> Loot Council"] = "在 |c00FFF569/gl|r -> 戰利品議會 中依名稱或公會階級新增議會成員";
+L["Add dropped loot to queue"] = "將掉落的戰利品加入佇列";
+L["Add item rules to automatically roll need, greed or pass when a Gargul roll is announced (does not work with group loot rolls). Rules are stored per item ID. When you win an item, its rule is automatically set to pass. Shift-click items, drag them into the box below or just start typing to search."] = "新增物品規則，在 Gargul 擲骰公布時自動選擇需求、貪婪或放棄（不適用於隊伍拾取擲骰）。規則依物品ID儲存。贏得物品後，其規則會自動設為放棄。Shift+點擊物品、拖曳到下方框中，或直接輸入搜尋。";
+L["Add item rules to automatically roll need, greed or pass when a roll is announced. Rules are stored per item ID. When you win an item, its rule is automatically set to pass."] = "新增物品規則，在擲骰公布時自動選擇需求、貪婪或放棄。規則依物品ID儲存。贏得物品後，其規則會自動設為放棄。";
+L["Add missing raiders"] = "新增缺少的團員";
+L["Add points to raid"] = "為團隊加點";
+L["Add rule"] = "新增規則";
+L["Add the number of votes to the award message in chat"] = "在聊天的分配訊息中加入票數";
+L["Add tradeable items from your inventory to the list"] = "將背包中可交易的物品加入清單";
+L["Add/Remove gold"] = "增加／扣除金幣";
+L["Adjust Scale"] = "調整縮放";
+L["Adjust gold in %s"] = "調整 %s 的金幣";
+L["Aliases"] = "別名";
+L["All Settings"] = "所有設定";
+L["All cuts were mailed!"] = "所有分成都已寄出！";
+L["All items are auctioned off at once -- raiders bid in real time"] = "所有物品同時拍賣 -- 團員即時出價";
+L["All tanks are assigned"] = "所有坦克都已指派";
+L["Allow invalid bids to trigger anti-snipe"] = "允許無效出價觸發防狙擊";
+L["Also NEED when not lead/assist"] = "非隊長／助理時也選擇需求";
+L["Alt + Click"] = "Alt + 點擊";
+L["Alt + Shift + Click"] = "Alt + Shift + 點擊";
+L["Always"] = "總是";
+L["Always accept when the master looter is in my guild"] = "主拾取者在我的公會時總是接受";
+L["Always announce enchantments"] = "總是公布附魔";
+L["Always show default note instead of item priority"] = "總是顯示預設備註而非物品優先";
+L["Ambience"] = "氛圍";
+L["An item's guild note and item tier are shown on its tooltip"] = "在物品提示中顯示公會備註與物品階級";
+L["Announce"] = "公布";
+L["Announce Master Looter"] = "公布主拾取者";
+L["Announce Trade"] = "公布交易";
+L["Announce all accepted bids in group chat"] = "在隊伍聊天中公布所有接受的出價";
+L["Announce auction start"] = "公布拍賣開始";
+L["Announce bids in /rw instead of /ra. Requires |c00967FD2Announce incoming bids|r to be enabled!|r"] = "以 /rw 而非 /ra 公布出價。需啟用|c00967FD2公布收到的出價|r！|r";
+L["Announce countdown in /rw instead of /ra"] = "以 /rw 而非 /ra 公布倒數";
+L["Announce countdown in raid warning"] = "以團隊警告公布倒數";
+L["Announce countdown only once at the desired seconds before end of roll"] = "僅在擲骰結束前指定秒數時公布一次倒數";
+L["Announce details of dropped loot"] = "公布掉落戰利品的詳情";
+L["Announce details when rolling out loot"] = "擲骰戰利品時公布詳情";
+L["Announce disenchanted items"] = "公布已分解的物品";
+L["Announce dropped loot into your group chat.\n\nNB: In order for loot to be announced you need to be in a group and need to have the master looter role!"] = "在隊伍聊天中公布掉落的戰利品。\n\n注意：必須在隊伍中且擁有主拾取者身分，才會公布戰利品！";
+L["Announce enchantment given in a trade"] = "公布交易中給予的附魔";
+L["Announce enchantment received in a trade"] = "公布交易中收到的附魔";
+L["Announce end of roll"] = "公布擲骰結束";
+L["Announce final call"] = "公布最後叫價";
+L["Announce gold given in a trade"] = "公布交易中給予的金幣";
+L["Announce gold received in a trade"] = "公布交易中收到的金幣";
+L["Announce in Guild chat"] = "在公會頻道公布";
+L["Announce incoming bids"] = "公布收到的出價";
+L["Announce incoming bids in raid warning"] = "以團隊警告公布收到的出價";
+L["Announce items awarded to guildies in your guild chat"] = "在公會頻道公布分配給公會成員的物品";
+L["Announce items given in a trade"] = "公布交易中給予的物品";
+L["Announce items received in a trade"] = "公布交易中收到的物品";
+L["Announce loot to chat"] = "公布戰利品到聊天";
+L["Announce players who roll instead of passing"] = "公布擲骰而未放棄的玩家";
+L["Announce pot after awarding item"] = "分配物品後公布獎池";
+L["Announce priolist details of dropped loot"] = "公布掉落戰利品的優先清單詳情";
+L["Announce priolist details when rolling out loot"] = "擲骰戰利品時公布優先清單詳情";
+L["Announce sales in chat"] = "在聊天中公布銷售";
+L["Announce start of roll"] = "公布擲骰開始";
+L["Announce the base cut in group chat"] = "在隊伍聊天中公布基本分成";
+L["Announce trade details to group or in /say when not in a group"] = "在隊伍中公布交易詳情，不在隊伍時使用 /say";
+L["Announce trades that include enchants regardless of the setting above"] = "無論上方設定為何，一律公布含附魔的交易";
+L["Announce winners in /rw instead of /ra"] = "以 /rw 而非 /ra 公布得主";
+L["Announce wishlist details of dropped loot"] = "公布掉落戰利品的願望清單詳情";
+L["Announce wishlist details when rolling out loot"] = "擲骰戰利品時公布願望清單詳情";
+L["Anti Snipe"] = "防狙擊";
+L["Anti snipe in seconds"] = "防狙擊秒數";
+L["Apply"] = "套用";
+L["Apply Groups"] = "套用分組";
+L["Apply aliases"] = "套用別名";
+L["Are you sure you want to broadcast your TMB data to everyone in your party/raid? NB: EVERYONE can see your TMB data regardless of their permissions on the TMB website!"] = "確定要向隊伍／團隊中的所有人廣播你的 TMB 資料嗎？注意：無論他們在 TMB 網站上的權限為何，所有人都能看到你的 TMB 資料！";
+L["Are you sure you want to broadcast your boosted roll data to everyone in your party/raid?"] = "確定要向隊伍／團隊中的所有人廣播你的加成擲骰資料嗎？";
+L["Are you sure you want to broadcast your plus one data to everyone in your party/raid?"] = "確定要向隊伍／團隊中的所有人廣播你的 +1 資料嗎？";
+L["Are you sure you want to broadcast your softres data to everyone in your party/raid?"] = "確定要向隊伍／團隊中的所有人廣播你的軟預留資料嗎？";
+L["Are you sure you want to clear all boosted roll data?"] = "確定要清除所有加成擲骰資料嗎？";
+L["Are you sure you want to clear all existing soft-reserve data?"] = "確定要清除所有現有的軟預留資料嗎？";
+L["Are you sure you want to clear all plus one data?"] = "確定要清除所有 +1 資料嗎？";
+L["Are you sure you want to clear your existing PlusOne data and import new data broadcasted by %s?"] = "確定要清除現有的 +1 資料，並匯入 %s 廣播的新資料嗎？";
+L["Are you sure you want to clear your existing boosted roll data and import new data broadcasted by %s?"] = "確定要清除現有的加成擲骰資料，並匯入 %s 廣播的新資料嗎？";
+L["Are you sure you want to delete all session data? You will lose ALL auction data. Use with extreme caution!"] = "確定要刪除所有場次資料嗎？你將失去所有拍賣資料。請極度謹慎使用！";
+L["Are you sure you want to disenchant %s? %s boosted roll points will be refunded!"] = "確定要分解 %s 嗎？將退還 %s 點加成擲骰點數！";
+L["Are you sure you want to import new data broadcasted by %s?"] = "確定要匯入 %s 廣播的新資料嗎？";
+L["Are you sure you want to remove all data for %s? This cannot be undone!"] = "確定要移除 %s 的所有資料嗎？此操作無法復原！";
+L["Are you sure you want to remove your complete reward history table? This deletes ALL loot data and cannot be undone!"] = "確定要移除完整的獎勵紀錄表嗎？這會刪除所有戰利品資料且無法復原！";
+L["Are you sure you want to reset all GDKP settings?"] = "確定要重設所有 GDKP 設定嗎？";
+L["Are you sure you want to reset all individual item settings?"] = "確定要重設所有個別物品設定嗎？";
+L["Are you sure you want to reset all of Gargul's settings? This can't be undone!"] = "確定要重設 Gargul 的所有設定嗎？此操作無法復原！";
+L["Are you sure you want to reset all of Gargul's window sizes, positions and scale? This can't be undone!"] = "確定要重設 Gargul 所有視窗的大小、位置與縮放嗎？此操作無法復原！";
+L["Are you sure you want to reset all players and calculations? Note: all players no longer in the raid will be removed from the list!"] = "確定要重設所有玩家與計算嗎？注意：不在團隊中的玩家都會從清單中移除！";
+L["Are you sure you want to start a new roll?\n\nYou still need to award ${item} by selecting a roll and clicking the 'Award' button."] = "確定要開始新的擲骰嗎？\n\n你仍需選擇一個擲骰結果並點擊「分配」按鈕，來分配 ${item}。";
+L["Are you sure you want to undo %s awarded to %s?%s"] = "確定要撤銷 %s 分配給 %s 的紀錄嗎？%s";
+L["Are you sure?"] = "確定嗎？";
+L["Are you sure? You won't be able to see, or bid on, upcoming items!"] = "確定嗎？你將無法看到或競標接下來的物品！";
+L["Ascending"] = "升序";
+L["Ask again"] = "再次詢問";
+L["Ask the group leader to set the loot method to Group Loot before starting Gargul Master Loot"] = "開始 Gargul 主拾取前，請請隊長將拾取方式設為隊伍拾取";
+L["Assign Tanks"] = "指派坦克";
+L["At how many seconds left do you want to start the countdown?"] = "剩餘多少秒時開始倒數？";
+L["At the end the pot is split among all raiders"] = "結束時，獎池由所有團員平分";
+L["Attempting to process incoming BoostedRolls data from %s"] = "正在處理來自 %s 的加成擲骰資料";
+L["Attempting to process incoming PlusOnes data from %s"] = "正在處理來自 %s 的 +1 資料";
+L["Attempting to process incoming Softres data from %s"] = "正在處理來自 %s 的軟預留資料";
+L["Attempting to process incoming TMB data from %s"] = "正在處理來自 %s 的 TMB 資料";
+L["Attempting to process incoming loot priorities from %s"] = "正在處理來自 %s 的戰利品優先資料";
+L["Auction"] = "拍賣";
+L["Auction loot, split the gold"] = "拍賣戰利品，平分金幣";
+L["Auction many items at once -- the fastest way to run GDKP"] = "一次拍賣多件物品 -- 最快的 GDKP 方式";
+L["Auction scale"] = "拍賣縮放";
+L["Auction time in seconds"] = "拍賣時間（秒）";
+L["Auction type (|c00A79EFFi for more info)"] = "拍賣類型（|c00A79EFFi 查看詳情）";
+L["Auctioneer"] = "拍賣師";
+L["Auctions"] = "拍賣";
+L["Auto"] = "自動";
+L["Auto Bid"] = "自動出價";
+L["Auto Roll"] = "自動擲骰";
+L["Auto Roll Rules"] = "自動擲骰規則";
+L["Auto accept from guild members"] = "自動接受公會成員的交易";
+L["Auto apply to"] = "自動套用於";
+L["Auto assign an item to the winner after awarding it through master loot (with boss window still open)"] = "透過主拾取分配物品後（拾取視窗仍開啟時），自動將物品指派給得主";
+L["Auto assign master loot items"] = "自動指派主拾取物品";
+L["Auto award"] = "自動分配";
+L["Auto award an item to the highest bidder when the timer runs out (clicking \"Stop\" during an auction will not trigger this)"] = "計時結束時自動將物品分配給最高出價者（拍賣期間點擊「停止」不會觸發）";
+L["Auto award items"] = "自動分配物品";
+L["Auto bid up to a maximum of %sg"] = "自動出價，上限 %sg";
+L["Auto bid up to the bid you fill in on the left"] = "自動出價至你在左側填入的出價";
+L["Auto confirm loot when in group"] = "在隊伍中自動確認拾取";
+L["Auto confirm loot when solo"] = "單人時自動確認拾取";
+L["Auto loot gold"] = "自動拾取金幣";
+L["Auto name fix: the SR of '%s' is now linked to '%s'"] = "自動修正名稱：「%s」的軟預留現已連結至「%s」";
+L["Auto need, greed or pass by rules."] = "依規則自動選擇需求、貪婪或放棄。";
+L["Auto roll as master looter"] = "擔任主拾取者時自動擲骰";
+L["Auto roll is active ( profile: %s )"] = "自動擲骰已啟用（設定檔：%s）";
+L["Auto roll is off, remember to Need on every item"] = "自動擲骰已關閉，記得對每件物品選擇需求";
+L["Auto trade"] = "自動交易";
+L["Auto trade disenchanter"] = "自動交易給分解者";
+L["Auto trade during combat"] = "戰鬥中自動交易";
+L["Auto trade winner"] = "自動交易給得主";
+L["Auto-pass integrity check failed"] = "自動放棄完整性檢查失敗";
+L["Auto-pass problem: %s"] = "自動放棄問題：%s";
+L["Auto-pass was interrupted"] = "自動放棄被中斷";
+L["Auto-pass works"] = "自動放棄正常運作";
+L["Auto-rolled Need on"] = "已自動選擇需求：";
+L["Auto-sharing enabled: %s"] = "自動分享已啟用：%s";
+L["Autoloot with PackMule"] = "使用 PackMule 自動拾取";
+L["Autolooting"] = "自動拾取";
+L["Automatically Need (or Greed when you can't Need) on every item Gargul Master Loot covers while you're its master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"] = "擔任主拾取者時，對 Gargul 主拾取涵蓋的每件物品自動選擇需求（無法需求時選擇貪婪）。關閉時，Gargul 會在時間結束前提醒你擲骰：其他人都會放棄，因此你不擲的物品無人能得";
+L["Automatically accept incoming broadcasts from %s"] = "自動接受來自 %s 的廣播";
+L["Automatically add drops to queue"] = "自動將掉落物加入佇列";
+L["Automatically add gold you owe"] = "自動加入你欠的金幣";
+L["Automatically close the window after rolling"] = "擲骰後自動關閉視窗";
+L["Automatically roll need, greed or pass based on your saved rules when a Gargul roll is announced. Does not work with group loot rolls. Manage rules via the Auto Roll Rules section or |c00A79EFF/gl autoroll|r"] = "在 Gargul 擲骰公布時，依你儲存的規則自動選擇需求、貪婪或放棄。不適用於隊伍拾取擲骰。可在自動擲骰規則區塊或使用 |c00A79EFF/gl autoroll|r 管理規則";
+L["Automatically share BoostedRolls data with players who join your raid, or when you import new BoostedRolls data"] = "自動與加入團隊的玩家分享加成擲骰資料，或在你匯入新的加成擲骰資料時分享";
+L["Automatically share PlusOnes data with players who join your raid."] = "自動與加入團隊的玩家分享 +1 資料。";
+L["Automatically share data"] = "自動分享資料";
+L["Automatically share data with players (all players or if specified, those listed below) who join your raid or when you import new data"] = "自動與加入團隊的玩家（所有玩家，或僅限下方列出的玩家）分享資料，或在你匯入新資料時分享";
+L["Available values:"] = "可用數值：";
+L["Award"] = "分配";
+L["Award %s to %s for %s?"] = "要將 %s 分配給 %s，價格 %s 嗎？";
+L["Award %s to %s?"] = "要將 %s 分配給 %s 嗎？";
+L["Award an item (default alt+shift+click)"] = "分配物品（預設 alt+shift+點擊）";
+L["Award based on drops without using Gargul UI"] = "不使用 Gargul 介面，依掉落分配";
+L["Award history"] = "分配紀錄";
+L["Award loot"] = "分配戰利品";
+L["Award messages"] = "分配訊息";
+L["Awarded To"] = "分配給";
+L["Awarded loot history"] = "戰利品分配紀錄";
+L["Awarding Loot"] = "分配戰利品";
+L["BOE"] = "拾取綁定";
+L["BR"] = "BR";
+L["BR: %s"] = "BR：%s";
+L["Back"] = "返回";
+L["Bag inspection failed: no reports received"] = "背包檢查失敗：未收到任何回報";
+L["Balance"] = "餘額";
+L["Balance:   |c0092FF000 ? You're square!  |  |c00BE333330 ? you owe %s 30g  |  |c00F7922E50 ? %s owes you 50g"] = "餘額：   |c0092FF000 ? 已結清！  |  |c00BE333330 ? 你欠 %s 30g  |  |c00F7922E50 ? %s 欠你 50g";
+L["Base"] = "基本";
+L["Bid"] = "出價";
+L["Bid denied!"] = "出價被拒絕！";
+L["Bid on %s could not be confirmed"] = "無法確認對 %s 的出價";
+L["Bid the minimum required amount"] = "以最低要求金額出價";
+L["Bid window"] = "出價視窗";
+L["Bid |c00%s%s\nBy %s"] = "出價 |c00%s%s\n出價者 %s";
+L["Bid |c00%s%s\nBy |c0092FF00YOU!"] = "出價 |c00%s%s\n出價者 |c0092FF00你！";
+L["Bid |c00%s%sg\nBy %s"] = "出價 |c00%s%sg\n出價者 %s";
+L["Bidding window closed, use |c00A79EFF/gl bid to reopen it!"] = "出價視窗已關閉，使用 |c00A79EFF/gl bid 重新開啟！";
+L["Bids"] = "出價";
+L["Bids that are too low will still trigger the anti-snipe timer"] = "過低的出價仍會觸發防狙擊計時器";
+L["Block all incoming +1 shared data"] = "封鎖所有收到的 +1 共享資料";
+L["Block shared +1s data from other players in your raid.\nEnabling this also blocks players on your allowed list."] = "封鎖團隊中其他玩家共享的 +1 資料。\n啟用此選項也會封鎖你允許名單中的玩家。";
+L["Block shared data"] = "封鎖共享資料";
+L["Bonus Features"] = "額外功能";
+L["Bonus Roll"] = "獎勵擲骰";
+L["Boosted Roll Cost:"] = "加成擲骰花費：";
+L["Boosted Rolls"] = "加成擲骰";
+L["Boosted rolls"] = "加成擲骰";
+L["Broadcast"] = "廣播";
+L["Broadcast ${percentage}%"] = "廣播 ${percentage}%";
+L["Broadcast finished!"] = "廣播完成！";
+L["Broadcast still in progress"] = "廣播仍在進行中";
+L["Broadcasting..."] = "廣播中...";
+L["By %s%s | On |c00%s%s%s"] = "建立者 %s%s | 於 |c00%s%s%s";
+L["By default Gargul only tracks rolls that follow the rules defined below. If you want to track all rolls then enable this option. The range in which a player rolled will be displayed in the roll tracker window"] = "預設情況下，Gargul 只會追蹤符合下方規則的擲骰。若要追蹤所有擲骰，請啟用此選項。玩家擲骰的範圍會顯示在擲骰追蹤視窗中";
+L["By default Gargul will highlight items by applying an animated border, both in a boss' loot window as well as on items that pop up when group loot is active. The settings below allow you to change this behaviour or disable it entirely."] = "預設情況下，Gargul 會以動畫邊框標示物品，包括首領的拾取視窗，以及隊伍拾取時彈出的物品。下方設定可更改此行為或完全停用。";
+L["Bypass the 'looting this will bind it to you message' when in group"] = "在隊伍中略過「拾取此物品將會綁定」的提示";
+L["Bypass the 'looting this will bind it to you message' when solo"] = "單人時略過「拾取此物品將會綁定」的提示";
+L["CPR"] = "CPR";
+L["Can't find a place for %s, are you trying to put more than 5 people in 1 group?"] = "無法為 %s 找到位置，你是否想在一個小隊放入超過 5 人？";
+L["Can't send mail when the mailbox is closed"] = "郵箱關閉時無法寄信";
+L["Can't sort groups while %s is in combat!"] = "%s 在戰鬥中，無法排序小隊！";
+L["Can't stop roll off, no roll off in progress"] = "無法停止擲骰，目前沒有進行中的擲骰";
+L["Cancel"] = "取消";
+L["Cancelled"] = "已取消";
+L["Change chat message language"] = "更改聊天訊息語言";
+L["Change settings in /gl minimap"] = "在 /gl minimap 更改設定";
+L["Changelog"] = "更新日誌";
+L["Channel"] = "頻道";
+L["Check again"] = "再次檢查";
+L["Check out Multi Auctions!"] = "來看看多重拍賣！";
+L["Checking version ..."] = "正在檢查版本...";
+L["Choose a chat language for Gargul"] = "選擇 Gargul 的聊天語言";
+L["Choose a session type!"] = "選擇場次類型！";
+L["Choosing no imports the Softreserves unchanged"] = "選擇「否」會原封不動匯入軟預留";
+L["Clear"] = "清除";
+L["Clear Raider Data"] = "清除團員資料";
+L["Clear Softres"] = "清除軟預留";
+L["Clear TMB"] = "清除 TMB";
+L["Clear TMB / DFT data. This doesn't affect any data on your raider's machines"] = "清除 TMB / DFT 資料。不會影響團員電腦上的資料";
+L["Clear TMB data for all raiders?"] = "要清除所有團員的 TMB 資料嗎？";
+L["Clear all"] = "全部清除";
+L["Clear bids"] = "清除出價";
+L["Click button, then click your item side of the trade window to add %s"] = "點擊按鈕後，再點擊交易視窗中你這一側的欄位以加入 %s";
+L["Click here to see hard-reserve info"] = "點擊此處查看硬預留資訊";
+L["Click the cogwheel icon to manage an auction"] = "點擊齒輪圖示以管理拍賣";
+L["Click the |c00FFF569New button below to create your first GDKP session. It will show on the left when created"] = "點擊下方的|c00FFF569新增按鈕建立你的第一個 GDKP 場次。建立後會顯示在左側";
+L["Close"] = "關閉";
+L["Close ALL auctions\n\nAuctions with active bids on them will be sold and can not receive new bids!"] = "關閉所有拍賣\n\n已有出價的拍賣將會成交，且無法再接受新的出價！";
+L["Close ALL auctions and wrap up this multi-auction session?"] = "要關閉所有拍賣並結束此多重拍賣場次嗎？";
+L["Close ALL auctions?"] = "要關閉所有拍賣嗎？";
+L["Close Auction"] = "關閉拍賣";
+L["Close after roll"] = "擲骰後關閉";
+L["Close all"] = "全部關閉";
+L["Close on award"] = "分配時關閉";
+L["Close on start"] = "開始時關閉";
+L["Close the auction. Players can no longer bid but the highest bid remains active"] = "關閉拍賣。玩家無法再出價，但最高出價仍然有效";
+L["Cloth"] = "布甲";
+L["Common"] = "普通";
+L["Communication"] = "通訊";
+L["Completely disable queues"] = "完全停用佇列";
+L["Control + Alt + Click"] = "Control + Alt + 點擊";
+L["Control + Alt + Shift + Click"] = "Control + Alt + Shift + 點擊";
+L["Control + Click"] = "Control + 點擊";
+L["Control + Shift + Click"] = "Control + Shift + 點擊";
+L["Copy profile"] = "複製設定檔";
+L["Copy this export as-is and upload it in Softres by clicking the |c00A79EFFImport Result|r button!"] = "請原封不動複製此匯出內容，並在 Softres 點擊|c00A79EFF匯入結果|r按鈕上傳！";
+L["Could not give %s to %s"] = "無法將 %s 給予 %s";
+L["Could not stop auto bidding on %s, try again or /reload!"] = "無法停止對 %s 的自動出價，請重試或 /reload！";
+L["Couldn't process BoostedRolls data received from %s"] = "無法處理從 %s 收到的加成擲骰資料";
+L["Couldn't process Softres data received from %s"] = "無法處理從 %s 收到的軟預留資料";
+L["Couldn't start the roll, please try again"] = "無法開始擲骰，請再試一次";
+L["Council members"] = "議會成員";
+L["Council members can see how many votes each player has"] = "議會成員可以看到每位玩家的票數";
+L["Countdown ONCE"] = "僅倒數一次";
+L["Countdown every 5 seconds starting from (0 to disable)"] = "每 5 秒倒數，從幾秒開始（0 為停用）";
+L["Countdown every second starting from (0 to disable)"] = "每秒倒數，從幾秒開始（0 為停用）";
+L["Countdown on rolls"] = "擲骰倒數";
+L["Create a new GDKP mutator"] = "建立新的 GDKP 調整器";
+L["Create a new GDKP session"] = "建立新的 GDKP 場次";
+L["Create a raid on |c00FFF569softres.it|r"] = "在 |c00FFF569softres.it|r 建立團隊";
+L["Create a session with |c00FFF569/gdkp|r"] = "使用 |c00FFF569/gdkp|r 建立場次";
+L["Create profile"] = "建立設定檔";
+L["Created by"] = "建立者";
+L["Custom (create your own format)"] = "自訂（自行建立格式）";
+L["Cut"] = "分成";
+L["Cuts"] = "分成";
+L["DE"] = "分解";
+L["DFT"] = "DFT";
+L["DFT-Fight-Club (EU date format)"] = "DFT-Fight-Club（歐洲日期格式）";
+L["DFT-Fight-Club (US date format)"] = "DFT-Fight-Club（美國日期格式）";
+L["Date/time at which the first item was awarded"] = "第一件物品分配的日期／時間";
+L["Decline"] = "拒絕";
+L["Dedicated auction off hotkey (default disabled)"] = "專用拍賣快捷鍵（預設停用）";
+L["Dedicated roll out hotkey (default disabled)"] = "專用擲骰快捷鍵（預設停用）";
+L["Default"] = "預設";
+L["Delay in seconds between queued auctions"] = "佇列拍賣之間的延遲（秒）";
+L["Delete"] = "刪除";
+L["Delete %s?"] = "刪除 %s？";
+L["Delete Raider"] = "刪除團員";
+L["Delete bid. Auction must be stopped first!"] = "刪除出價。必須先停止拍賣！";
+L["Delete existing price settings? Click yes to delete all price data, no to simply override existing ones with the data you provided here"] = "要刪除現有的價格設定嗎？按「是」刪除所有價格資料，按「否」則只用你在此提供的資料覆蓋現有資料";
+L["Delete profile"] = "刪除設定檔";
+L["Delete profile \"%s\"?"] = "刪除設定檔「%s」？";
+L["Delete. Hold shift to bypass confirmation"] = "刪除。按住 Shift 可略過確認";
+L["Delete. Hold shift to bypass note"] = "刪除。按住 Shift 可略過備註";
+L["Demo"] = "示範";
+L["Descending"] = "降序";
+L["Detailed (JSON)"] = "詳細（JSON）";
+L["Details"] = "詳情";
+L["Dialog"] = "對話框";
+L["Disable"] = "停用";
+L["Disable for Group Loot when leaving group"] = "離開隊伍時對隊伍拾取停用";
+L["Disable for disenchanted"] = "對已分解物品停用";
+L["Disable in combat"] = "戰鬥中停用";
+L["Disable the award confirmation. Hold shift while clicking award to temporarily enable/disable skipping this confirmation"] = "停用分配確認。點擊分配時按住 Shift 可暫時啟用／停用略過此確認";
+L["Disable when CLM raid is active"] = "CLM 團隊啟用時停用";
+L["Disband raid"] = "解散團隊";
+L["Disband your raid"] = "解散你的團隊";
+L["Disenchant"] = "分解";
+L["Disenchant all finished but unsold items?"] = "要分解所有已結束但未售出的物品嗎？";
+L["Disenchant an item (default ctrl+shift+click)"] = "分解物品（預設 ctrl+shift+點擊）";
+L["Disenchant unsold items\n\nThis will mark all unsold items as disenchanted and they will not show up in a new multi-auction session"] = "分解未售出的物品\n\n這會將所有未售出的物品標記為已分解，且不會出現在新的多重拍賣場次中";
+L["Disenchanted items:"] = "已分解物品：";
+L["Disenchanter"] = "分解者";
+L["Do nothing"] = "不做任何事";
+L["Do you want to award %s to a random player?"] = "要將 %s 分配給隨機玩家嗎？";
+L["Don't show on unusable items"] = "不用於無法使用的物品";
+L["Don't show the window if you can't use the item (lvl / class restriction etc.)"] = "若你無法使用該物品（等級／職業限制等），則不顯示視窗";
+L["Done"] = "完成";
+L["Double click to trade"] = "雙擊以交易";
+L["Download on CurseForge"] = "在 CurseForge 下載";
+L["Drag and drop or shift+click an item in the box on the right"] = "拖放物品或 Shift+點擊物品到右側的框中";
+L["Dropped Loot"] = "掉落戰利品";
+L["Edit"] = "編輯";
+L["Edit Raider"] = "編輯團員";
+L["Edit mutator"] = "編輯調整器";
+L["Editing %s"] = "正在編輯 %s";
+L["Either minimum or increment is required for item ID: %s"] = "物品ID %s 必須提供最低價或加價幅度";
+L["Enable"] = "啟用";
+L["Enable / Disable the hidden items filter"] = "啟用／停用隱藏物品篩選";
+L["Enable Auto Roll"] = "啟用自動擲骰";
+L["Enable boosted rolls"] = "啟用加成擲骰";
+L["Enable changelog"] = "啟用更新日誌";
+L["Enable comm debug output, showing add-on message traffic info in your chatbox."] = "啟用通訊除錯輸出，在聊天框顯示插件訊息流量資訊。";
+L["Enable debug mode, showing debug info in your chatbox. This is only meant for developers actively working on the Gargul add-on"] = "啟用除錯模式，在聊天框顯示除錯資訊。僅供正在開發 Gargul 的開發者使用";
+L["Enable for Group Loot"] = "對隊伍拾取啟用";
+L["Enable for Master Loot"] = "對主拾取啟用";
+L["Enable minimap Icon"] = "啟用小地圖圖示";
+L["Enable or disable all highlighting, regardless of the settings below"] = "啟用或停用所有高亮，不受下方設定影響";
+L["Enable or disable the changelog which displays important update details after updating Gargul"] = "啟用或停用更新日誌，更新 Gargul 後會顯示重要的更新內容";
+L["Enable the master looter window that automatically pops up when you are given the role of master looter. It provides easy access to clearing and importing data"] = "啟用主拾取者視窗，在你被指定為主拾取者時自動彈出，可方便地清除與匯入資料";
+L["Enabled"] = "已啟用";
+L["Enabling this makes sure that TMB/DFT entries on normal mode TOGC/ICC items also show up on their hardmode counterpart (and vice versa!)"] = "啟用後，普通模式 TOGC/ICC 物品的 TMB/DFT 條目也會顯示在其英雄模式對應物品上（反之亦然！）";
+L["Enchantment given"] = "給予的附魔";
+L["Enchantment received"] = "收到的附魔";
+L["Ended by the master looter"] = "由主拾取者結束";
+L["Epic"] = "史詩";
+L["Epic weapons"] = "史詩武器";
+L["Everyone filled out their soft-reserves"] = "所有人都已填寫軟預留";
+L["Everyone who isn't ready yet is still answering the dialog, give them a moment"] = "尚未準備好的人仍在回應對話框，請稍等";
+L["Everyone who's online is opted in"] = "所有在線的人都已選擇加入";
+L["Example to send to yourself when loot master and greed when group looting:\n|c00A79EFFSELF,GREED|r"] = "範例：身為拾取負責人時送給自己，隊伍拾取時選擇貪婪：\n|c00A79EFFSELF,GREED|r";
+L["Exclude from GDKP"] = "排除於 GDKP";
+L["Experimental: addon usage"] = "實驗性：插件使用情況";
+L["Experimental: comm debug mode"] = "實驗性：通訊除錯模式";
+L["Experimental: comm session recorder (for support)"] = "實驗性：通訊場次錄製（用於支援）";
+L["Experimental: debug mode"] = "實驗性：除錯模式";
+L["Export"] = "匯出";
+L["Export a session so others can view session details or even replace you as a loot master"] = "匯出場次，讓其他人可檢視場次詳情，甚至接替你擔任拾取負責人";
+L["Export data"] = "匯出資料";
+L["Export session"] = "匯出場次";
+L["Export your DFT data as per the sheet's instructions. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "依照試算表的說明匯出你的 DFT 資料，然後將內容原封不動貼到下方框中並點擊「匯入」。就這樣！";
+L["Exporting Loot"] = "匯出戰利品";
+L["Failed to connect to LootReserve, contact support (include message below)"] = "無法連線至 LootReserve，請聯絡支援（附上下方訊息）";
+L["Failed to send cut to %s"] = "無法將分成寄給 %s";
+L["Failed to send cut to %s within %s seconds. Please check your remaining gold or Blizzard mail return to determine whether it went through."] = "寄給 %s 的分成未能在 %s 秒內送出。請檢查你剩餘的金幣或暴雪郵件退信，以確認是否已寄出。";
+L["Favorite this item"] = "收藏此物品";
+L["Fill"] = "填入";
+L["Fill from inventory"] = "從背包填入";
+L["Final Call"] = "最後叫價";
+L["Final call jumps to"] = "最後叫價跳至";
+L["Finish"] = "結束";
+L["Finish Multi-Auction session\n\nThis will close all auctions and announce the total pot in chat\nAuctions with active bids on them will be sold and can not receive new bids!"] = "結束多重拍賣場次\n\n這會關閉所有拍賣並在聊天中公布獎池總額\n已有出價的拍賣將會成交，且無法再接受新的出價！";
+L["Finished applying raid roster"] = "團隊名單套用完成";
+L["Fix character names"] = "修正角色名稱";
+L["Fixed rolls"] = "固定擲骰";
+L["Fixed: A player with 140 points rolls 140"] = "固定：擁有 140 點的玩家擲 140";
+L["Flat gold rate [example: 250]"] = "固定金幣費率［例如：250］";
+L["Follow the steps below to quickly get started with Gargul GDKP!"] = "依照以下步驟快速開始使用 Gargul GDKP！";
+L["For group loot use: |c00F7922EPASS|r, |c00F7922EGREED|r, |c00F7922ENEED|r, |c00F7922EIGNORE|r\nNote: group loot rules only work on items that are tradeable after picking them up. |c00F7922ENEED|r by default only works when you have lead/assist (see /gl pm settings)!\n\nFor Master Looting use player names and placeholders:\n|c00F7922ESELF|r - send to yourself\n|c00F7922ERANDOM|r - send to random player\n|c00F7922ERR|r - round robin\n|c00F7922EDE|r - send to disenchanter (/gl sd [mydisenchanter])\n|c00F7922EIGNORE|r - prevent from being auto-looted\nList of players are also supported:\n|c00F7922EPlayer1,Player2,SELF|r - Items will be sent to a random person in this list.\nExample to send an item to the first player who's available in the raid by adding an exclamation mark: |c00F7922E!Player1,!Player2,SELF|r\n"] = "隊伍拾取請使用：|c00F7922EPASS|r、|c00F7922EGREED|r、|c00F7922ENEED|r、|c00F7922EIGNORE|r\n注意：隊伍拾取規則只對拾取後可交易的物品有效。|c00F7922ENEED|r 預設只在你是隊長／助理時有效（參見 /gl pm 設定）！\n\n主拾取請使用玩家名稱與佔位符：\n|c00F7922ESELF|r - 送給自己\n|c00F7922ERANDOM|r - 送給隨機玩家\n|c00F7922ERR|r - 輪流分配\n|c00F7922EDE|r - 送給分解者 (/gl sd [mydisenchanter])\n|c00F7922EIGNORE|r - 防止被自動拾取\n也支援玩家清單：\n|c00F7922EPlayer1,Player2,SELF|r - 物品會送給此清單中的隨機一人。\n範例：在名稱前加驚嘆號，可將物品送給團隊中第一位在場的玩家：|c00F7922E!Player1,!Player2,SELF|r\n";
+L["For: %s"] = "對象：%s";
+L["Format"] = "格式";
+L["Free bag slots: %d"] = "剩餘背包空格：%d";
+L["Funnel loot to the right player without clicking"] = "不用點擊，自動將戰利品送給正確的玩家";
+L["GDKP"] = "GDKP";
+L["GDKP Active!"] = "GDKP 已啟用！";
+L["GDKP Cuts"] = "GDKP 分成";
+L["GDKP Ledger"] = "GDKP 帳本";
+L["GDKP Multiauction"] = "GDKP 多重拍賣";
+L["GDKP Price:"] = "GDKP 價格：";
+L["GDKP Session"] = "GDKP 場次";
+L["GDKP raids are not allowed in this version of World of Warcraft"] = "此版本的魔獸世界不允許 GDKP 團隊";
+L["GG GDKP discord"] = "GG GDKP Discord";
+L["GREED"] = "貪婪";
+L["Gargul"] = "Gargul";
+L["Gargul GDKP: %sg"] = "Gargul GDKP：%sg";
+L["Gargul Group Wiki"] = "Gargul 社群 Wiki";
+L["Gargul Master Loot"] = "Gargul 主拾取";
+L["Gargul Master Loot did not pass on %s: %s. Roll as you normally would."] = "Gargul 主拾取未對 %s 放棄：%s。請照常擲骰。";
+L["Gargul Master Loot ended: %s"] = "Gargul 主拾取已結束：%s";
+L["Gargul Master Loot is active, %s is the master looter"] = "Gargul 主拾取已啟用，主拾取者為 %s";
+L["Gargul Master Loot is active. Everyone auto-passes on tradable loot, you Need everything and hand items out via trades."] = "Gargul 主拾取已啟用。所有人會自動放棄可交易的戰利品，你需求所有物品並透過交易分發。";
+L["Gargul Master Loot is already running, use /gl gml stop to end it"] = "Gargul 主拾取已在執行中，使用 /gl gml stop 來結束";
+L["Gargul Master Loot is already starting, use /gl gml stop to cancel it"] = "Gargul 主拾取正在啟動中，使用 /gl gml stop 來取消";
+L["Gargul Master Loot is not active"] = "Gargul 主拾取未啟用";
+L["Gargul Master Loot passed on %s for you, %s is the master looter. Type /gl gml status for details"] = "Gargul 主拾取已替你放棄 %s，主拾取者為 %s。輸入 /gl gml status 查看詳情";
+L["Gargul Master Loot resumed"] = "Gargul 主拾取已恢復";
+L["Gargul Master Loot session is missing"] = "找不到 Gargul 主拾取場次";
+L["Gargul Master Loot warning"] = "Gargul 主拾取警告";
+L["Gargul Master Loot was not started: %s"] = "Gargul 主拾取未啟動：%s";
+L["Gargul Master Loot: %s %s%s"] = "Gargul 主拾取：%s %s%s";
+L["Gargul Master Loot: asked %d players again"] = "Gargul 主拾取：已再次詢問 %d 位玩家";
+L["Gargul Master Loot: auto roll is off, remember to Need on every item. Everyone else passes, so nobody wins what you don't roll on"] = "Gargul 主拾取：自動擲骰已關閉，記得對每件物品選擇需求。其他人都會放棄，因此你不擲的物品無人能得";
+L["Gargul Master Loot: no pass seen on %s from %s"] = "Gargul 主拾取：未看到 %s 的放棄（%s）";
+L["Gargul Master Loot: not protected yet: %s"] = "Gargul 主拾取：尚未受保護：%s";
+L["Gargul Master Loot: only %d free bag slots left, make room for the items you'll win"] = "Gargul 主拾取：僅剩 %d 個背包空格，請為將贏得的物品騰出空間";
+L["Gargul Master Loot: roll on %s! Everyone else passes, so nobody wins it unless you roll"] = "Gargul 主拾取：請對 %s 擲骰！其他人都會放棄，因此你不擲就無人能得";
+L["Gargul Master Loot: waiting for everyone to accept..."] = "Gargul 主拾取：等待所有人接受...";
+L["Gargul Master Loot: you passed on %s and so does everyone else, nobody wins it"] = "Gargul 主拾取：你放棄了 %s，其他人也是，無人能得";
+L["Gargul Master Loot: your bags are full! Make room right away or you can't receive the items you win"] = "Gargul 主拾取：你的背包已滿！請立刻騰出空間，否則無法收到你贏得的物品";
+L["Gargul can keep track of incoming rolls. By default, Gargul will only track MS and OS rolls (|c00A79EFF/rnd|r or |c00A79EFF/rnd 99|r). The fields below allow you to customize this to your liking. The 'Identifier' is the text shown on the buttons, the 'Priority' field determines how rolls will be sorted in the roll tracking window (priority 1 is the top priority)"] = "Gargul 可以追蹤收到的擲骰。預設只追蹤主需與副需擲骰（|c00A79EFF/rnd|r 或 |c00A79EFF/rnd 99|r）。你可以在下方欄位自訂。「識別名稱」是按鈕上顯示的文字，「優先度」決定擲骰在追蹤視窗中的排序（優先度 1 為最高）";
+L["Gargul comm recorder started. Reproduce the issue, then run |c00%s/gl commtrace|r and share the output."] = "Gargul 通訊錄製已開始。請重現問題，然後執行 |c00%s/gl commtrace|r 並分享輸出內容。";
+L["Gargul comm recorder stopped."] = "Gargul 通訊錄製已停止。";
+L["Gargul comm recorder was automatically turned off (it had been running for a while). Re-enable it in Settings > Advanced if you still need it."] = "Gargul 通訊錄製已自動關閉（已運行一段時間）。若仍需要，請在 設定 > 進階 中重新啟用。";
+L["Gargul comm trace cleared."] = "Gargul 通訊追蹤已清除。";
+L["Gargul has a few tricks up its sleeve that you might not be aware of. Have a looksy!"] = "Gargul 還有一些你可能不知道的小技巧。快來看看吧！";
+L["Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer."] = "Gargul 能免費使用，要感謝我們出色的社群。\n如果你喜歡它，歡迎加入他們。";
+L["Gargul is recruiting, click for more info!"] = "Gargul 正在招募，點擊了解更多！";
+L["Gargul makes handing out loot super easy, click the button below to get started!"] = "Gargul 讓分配戰利品變得超簡單，點擊下方按鈕開始吧！";
+L["Gargul status"] = "Gargul 狀態";
+L["Gargul uses item priorities (if available) when rolling off items. Enabling this means you can use your custom default note instead"] = "Gargul 在擲骰物品時會使用物品優先（若有）。啟用此選項後，你可以改用自訂的預設備註";
+L["Gargul v%s"] = "Gargul v%s";
+L["Gargul will anounce items awarded in raid/party chat"] = "Gargul 會在團隊／隊伍聊天中公布分配的物品";
+L["Gargul windows require a unique and descriptive name!"] = "Gargul 視窗需要獨一無二且具描述性的名稱！";
+L["Gargul_ItemData is not loaded."] = "Gargul_ItemData 未載入。";
+L["Gear"] = "裝備";
+L["Gear known for %s of %s players"] = "已知 %s／%s 位玩家的裝備";
+L["Gear shows up here as soon as players roll on an item"] = "玩家一旦對物品擲骰，裝備就會顯示在這裡";
+L["General"] = "一般";
+L["Get support or share ideas on our Discord"] = "在我們的 Discord 取得支援或分享想法";
+L["Getting started"] = "開始使用";
+L["Give OS items a lower priority"] = "降低副需物品的優先度";
+L["Give a final call timer of how many seconds?"] = "最後叫價計時幾秒？";
+L["Given"] = "已給予";
+L["Given: no"] = "已給予：否";
+L["Given: yes"] = "已給予：是";
+L["Go back to the item selector"] = "返回物品選擇器";
+L["Go back to the loot council settings"] = "返回戰利品議會設定";
+L["Gold %s by"] = "金幣 %s，經手人";
+L["Gold (- for removing gold)"] = "金幣（- 表示扣除金幣）";
+L["Gold Trades"] = "金幣交易";
+L["Gold given"] = "給予的金幣";
+L["Gold mailed to you by %s"] = "%s 寄給你的金幣";
+L["Gold needs to be lower/higher than 0"] = "金幣不能為 0";
+L["Gold paid to %s"] = "已付給 %s 的金幣";
+L["Gold received"] = "收到的金幣";
+L["Gold received from %s"] = "從 %s 收到的金幣";
+L["Gold runs: auction loot, split the pot."] = "金團：拍賣戰利品，平分獎池。";
+L["Gold traded will not be added to amount given or received"] = "交易的金幣不會計入已給予或已收到的金額";
+L["Gold |c00967FD2given to %s"] = "金幣 |c00967FD2給予 %s";
+L["Gold |c00967FD2received from %s"] = "金幣 |c00967FD2收到自 %s";
+L["Greed"] = "貪婪";
+L["Group"] = "隊伍";
+L["Group Manager"] = "隊伍管理";
+L["Guild ranks whose members are part of the council"] = "其成員屬於議會的公會階級";
+L["Guild ranks: join a guild to include entire guild ranks in the council"] = "公會階級：加入公會後，可將整個公會階級納入議會";
+L["Guild runs only"] = "僅限公會團";
+L["Halt"] = "暫停";
+L["Hard-reserved are highlighted\n(red glow)"] = "硬預留會高亮顯示\n（紅色光暈）";
+L["Header"] = "標題";
+L["Heirloom"] = "傳家寶";
+L["Here you can import (and continue) a GDKP session. In order to get a GDKP session from someone they need to export it in |c00FFF569/gdkp where they select the 'Share (can be imported by other players)' format"] = "在這裡你可以匯入（並繼續）GDKP 場次。若要取得他人的 GDKP 場次，對方需在 |c00FFF569/gdkp 中選擇「分享（可由其他玩家匯入）」格式匯出";
+L["Hide"] = "隱藏";
+L["Hide all awarded items"] = "隱藏所有已分配的物品";
+L["Hide disenchanted items"] = "隱藏已分解的物品";
+L["Hide inactive"] = "隱藏非使用中";
+L["Hide items"] = "隱藏物品";
+L["Hide items awarded to self"] = "隱藏分配給自己的物品";
+L["Hide rolls"] = "隱藏擲骰";
+L["Hide unusable"] = "隱藏無法使用";
+L["Hide unusable items"] = "隱藏無法使用的物品";
+L["Hide wishlist info when priority is set"] = "已設定優先時隱藏願望清單資訊";
+L["Highlight items"] = "高亮物品";
+L["Highlight only my own items"] = "僅高亮我自己的物品";
+L["Hold shift to bypass the award confirmation"] = "按住 Shift 可略過分配確認";
+L["Hold shift to show the award confirmation"] = "按住 Shift 可顯示分配確認";
+L["Hold |c00FFF569Shift|r while looting to temporarily skip rules"] = "拾取時按住 |c00FFF569Shift|r 可暫時略過規則";
+L["Hotkeys"] = "快捷鍵";
+L["Hotkeys should only work when I'm in a group"] = "快捷鍵僅在我處於隊伍中時生效";
+L["Hover over any of the buttons below for more information"] = "將滑鼠移到下方任一按鈕上可查看更多資訊";
+L["How should boosted roll points affect a player's roll?"] = "加成擲骰點數該如何影響玩家的擲骰？";
+L["How to use Gargul with ${source}"] = "如何搭配 ${source} 使用 Gargul";
+L["IGNORE"] = "忽略";
+L["If all went well then you will see your freshly auctioned item(s) here!"] = "一切順利的話，你剛拍賣的物品會顯示在這裡！";
+L["If enabled, minimum and increment are remembered for each item. If not, the last minimum/increment you used will remain in place"] = "啟用後，會記住每件物品的最低價與加價幅度。否則會沿用你上次使用的最低價／加價幅度";
+L["If you award an item from your inventory then automatically trade the winner if he's within reach"] = "若你從背包分配物品，且得主在交易範圍內，自動與其交易";
+L["Ignored Items"] = "忽略的物品";
+L["Import"] = "匯入";
+L["Import GDKP Session"] = "匯入 GDKP 場次";
+L["Import Softres"] = "匯入 Softres";
+L["Import TMB"] = "匯入 TMB";
+L["Import a session from another player or account"] = "匯入其他玩家或帳號的場次";
+L["Import data"] = "匯入資料";
+L["Import from softres.it; see reserves on tooltips."] = "從 softres.it 匯入；在提示中查看預留。";
+L["Import item prices and increments"] = "匯入物品價格與加價幅度";
+L["Import of boosted roll data successful"] = "加成擲骰資料匯入成功";
+L["Import of boosted roll data successful, %d/%d line(s) were skipped due to an invalid format"] = "加成擲骰資料匯入成功，%d／%d 行因格式無效而被略過";
+L["Import successful!"] = "匯入成功！";
+L["Import with |c00FFF569/gl sr|r -- data shows on all item tooltips"] = "使用 |c00FFF569/gl sr|r 匯入 -- 資料會顯示在所有物品提示中";
+L["Imported on ${date} at ${time}"] = "匯入於 ${date} ${time}";
+L["Imported on |c00A79EFF%s at |c00A79EFF%s"] = "匯入於 |c00A79EFF%s |c00A79EFF%s";
+L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"] = "匯入於 |c00A79EFF%s |c00A79EFF%s，更新於 |c00A79EFF%s |c00A79EFF%s";
+L["In Group"] = "在隊伍中";
+L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."] = "開始前，你需要先在 softres.it 建立團隊。然後點擊「Addon Export」，選擇「Gargul」，複製資料並貼到下方表單中。";
+L["Inc"] = "加價";
+L["Include BOEs"] = "包含拾取綁定物品";
+L["Include awarded items"] = "包含已分配的物品";
+L["Include disenchanted items"] = "包含已分解的物品";
+L["Include hidden items"] = "包含隱藏的物品";
+L["Include items won with bonus roll"] = "包含以獎勵擲骰贏得的物品";
+L["Include materials (like Abyss Crystals)"] = "包含材料（如深淵水晶）";
+L["Include offspec items"] = "包含副需物品";
+L["Include previously awarded items"] = "包含先前已分配的物品";
+L["Include time left"] = "包含剩餘時間";
+L["Increased max: A player with 140 points rolls 1-140"] = "增加上限：擁有 140 點的玩家擲 1-140";
+L["Increment"] = "加價幅度";
+L["Increment or minimum can't be lower than .0001!"] = "加價幅度或最低價不能低於 .0001！";
+L["Info"] = "資訊";
+L["Inspected gear: less reliable because this player doesn't have Gargul"] = "已檢查的裝備：可信度較低，因為該玩家沒有 Gargul";
+L["Inspection finished"] = "檢查完成";
+L["Invalid 'Increment' provided for item ID '%s'"] = "物品ID「%s」的「加價幅度」無效";
+L["Invalid 'Minimum' provided for item ID '%s'"] = "物品ID「%s」的「最低價」無效";
+L["Invalid CSV provided, the format is: 6948,player1,player2"] = "提供的 CSV 無效，格式為：6948,player1,player2";
+L["Invalid DFT data provided, Export your DFT data as per the sheet's instructions and paste the contents here as-is!"] = "提供的 DFT 資料無效，請依照試算表的說明匯出 DFT 資料，並將內容原封不動貼到這裡！";
+L["Invalid TMB data provided, make sure to click the 'Download' button in the Gargul section and paste the contents here as-is!"] = "提供的 TMB 資料無效，請務必點擊 Gargul 區塊中的「Download」按鈕，並將內容原封不動貼到這裡！";
+L["Invalid TMB or DFT data provided, make sure to paste the export contents here as-is!"] = "提供的 TMB 或 DFT 資料無效，請務必將匯出內容原封不動貼到這裡！";
+L["Invalid bid or bid is too low! The minimum is %sg"] = "出價無效或過低！最低為 %sg";
+L["Invalid data provided"] = "提供的資料無效";
+L["Invalid data provided for GDKP auction start!"] = "GDKP 拍賣開始所提供的資料無效！";
+L["Invalid data provided for GDKP extension!"] = "GDKP 延長所提供的資料無效！";
+L["Invalid data provided for GDKP reschedule!"] = "GDKP 重新排程所提供的資料無效！";
+L["Invalid data provided for GDKP shortening!"] = "GDKP 縮短所提供的資料無效！";
+L["Invalid data provided for roll start!"] = "擲骰開始所提供的資料無效！";
+L["Invalid data provided in line: '%s': missing item id or priority"] = "第「%s」行資料無效：缺少物品ID或優先度";
+L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"] = "提供的資料無效。請確認內容符合所需格式且不含標題列";
+L["Invalid data provided. Make sure to click the 'Gargul Export' button on softres.it and paste the full contents here"] = "提供的資料無效。請務必點擊 softres.it 上的「Gargul Export」按鈕，並將完整內容貼到這裡";
+L["Invalid data supplied"] = "提供的資料無效";
+L["Invalid group data provided, check your format!"] = "提供的分組資料無效，請檢查格式！";
+L["Invalid item link or ID"] = "物品連結或ID無效";
+L["Invalid note provided"] = "提供的備註無效";
+L["Invalid number provided for 'paid'"] = "「已付」提供的數字無效";
+L["Invalid soft-reserve data provided"] = "提供的軟預留資料無效";
+L["Invalid time provided in Auction:reschedule"] = "Auction:reschedule 中提供的時間無效";
+L["Invalid version string provided in Version:addRelease"] = "Version:addRelease 中提供的版本字串無效";
+L["Invite"] = "邀請";
+L["Is this item ignored by PackMule?"] = "此物品是否被 PackMule 忽略？";
+L["Item"] = "物品";
+L["Item Rules"] = "物品規則";
+L["Item link, ID, or type to search"] = "物品連結、ID，或輸入文字搜尋";
+L["Item of interest!"] = "值得注意的物品！";
+L["Item priolist details (LC) of dropped loot are announced in the chat"] = "掉落戰利品的物品優先清單詳情（議會）會在聊天中公布";
+L["Item quality rules"] = "物品品質規則";
+L["Item,Player,Gold,Wowheadlink"] = "Item,Player,Gold,Wowheadlink";
+L["Items Gargul passed on for you: %d"] = "Gargul 替你放棄的物品：%d";
+L["Items awarded using Gargul can be exported to TMB, DFT, or just about any other format you can think of. To export items run |c00A79EFF/gl export|r."] = "使用 Gargul 分配的物品可匯出至 TMB、DFT，或幾乎任何你想得到的格式。要匯出物品，請執行 |c00A79EFF/gl export|r。";
+L["Items given"] = "給予的物品";
+L["Items marked as OS on wishlist or priolist will be put at the bottom of the list"] = "在願望清單或優先清單中標記為副需的物品會排在清單底部";
+L["Items received"] = "收到的物品";
+L["Items that have a character (LC) priority are highlighted\n(orange glow)"] = "有角色（議會）優先的物品會高亮顯示\n（橘色光暈）";
+L["Items will only receive a glow if they are reserved by you or on your TMB list(s)"] = "只有被你預留或在你的 TMB 清單上的物品才會發光";
+L["Items with bids: %s/%s\nTotal sold: %s\nBought by me: %s\nTotal bid (does not include sold): %s\nBid by me (does not include sold): %s\n"] = "有出價的物品：%s/%s\n總成交額：%s\n我購買的：%s\n總出價（不含已售出）：%s\n我的出價（不含已售出）：%s\n";
+L["Items won by %s:"] = "%s 贏得的物品：";
+L["Items: %s  -  Total sold: %sg  -  Pledged by me: %sg"] = "物品：%s  -  總成交額：%sg  -  我的承諾：%sg";
+L["Join the Gargul community on Discord!"] = "加入 Discord 上的 Gargul 社群！";
+L["Join us on discord!\n"] = "加入我們的 Discord！\n";
+L["Kick players that aren't on the roster"] = "踢出不在名單上的玩家";
+L["Kick unwanted players"] = "踢出不想要的玩家";
+L["Leather"] = "皮甲";
+L["Ledger"] = "帳本";
+L["Legendary"] = "傳說";
+L["Let a council vote on who gets the loot"] = "由議會投票決定誰獲得戰利品";
+L["Let a loot council vote on players who roll for an item. Council members get |c00F7922E+|r and |c00F7922E-|r buttons in the roll window, the loot master sees the votes in the roll table. Votes can still come in after the roll timer ended."] = "讓戰利品議會對擲骰的玩家投票。議會成員在擲骰視窗會有 |c00F7922E+|r 與 |c00F7922E-|r 按鈕，拾取負責人可在擲骰表中看到票數。擲骰計時結束後仍可繼續投票。";
+L["Link normal and hard mode ( Heroic ) items"] = "連結普通與困難模式（英雄）物品";
+L["Link normal and hard mode items in TOGC and ICC"] = "連結 TOGC 與 ICC 的普通與困難模式物品";
+L["Lock and Pay"] = "鎖定並付款";
+L["Lock or unlock the session"] = "鎖定或解鎖場次";
+L["Lock the session for payout"] = "鎖定場次以進行發放";
+L["Locking a session means you can't auction items or otherwise change anything until you unlock it, are you sure?"] = "鎖定場次後，在解鎖前你無法拍賣物品或更動任何內容，確定嗎？";
+L["Loot Council"] = "戰利品議會";
+L["Loot Highlighting"] = "戰利品高亮";
+L["Loot Prio"] = "戰利品優先";
+L["Loot council (disabled)"] = "戰利品議會（已停用）";
+L["Loot council (enabled)"] = "戰利品議會（已啟用）";
+L["Loot drops, you auction it -- gold goes into the pot"] = "戰利品掉落，由你拍賣 -- 金幣進入獎池";
+L["Loot error!"] = "拾取錯誤！";
+L["Loot history"] = "戰利品紀錄";
+L["Loot master only: Show GDKP data on item tooltips"] = "僅限拾取負責人：在物品提示中顯示 GDKP 資料";
+L["Loot priorities cleared successfully"] = "戰利品優先已成功清除";
+L["Loot priorities imported successfully"] = "戰利品優先已成功匯入";
+L["Loot threshold: the minimum quality an item needs to be voted on"] = "戰利品門檻：物品需達到的最低品質才會進行投票";
+L["Loot trade timers"] = "戰利品交易計時";
+L["MS"] = "主需";
+L["Magnification scale of the bidder window"] = "出價視窗的放大倍率";
+L["Magnification scale of the roller window"] = "擲骰視窗的放大倍率";
+L["Mail"] = "郵件";
+L["Mail All"] = "全部寄出";
+L["Mail History for |c00967FD2%s"] = "|c00967FD2%s 的郵件紀錄";
+L["Mail SENT according to game, but your remaining GOLD DOESN'T MATCH, did something go wrong?"] = "遊戲顯示郵件已寄出，但你剩餘的金幣不吻合，是否出了問題？";
+L["Mail cut to players"] = "寄分成給玩家";
+L["Mailed"] = "已寄出";
+L["Make a softreserve on softres.it and type |c00A79EFF/gl sr|r in-game to get started!"] = "在 softres.it 建立軟預留，並在遊戲中輸入 |c00A79EFF/gl sr|r 即可開始！";
+L["Make sure that you see all TMB/DFT data when not in a group, perfect for testing!"] = "不在隊伍中時也能看到所有 TMB/DFT 資料，非常適合測試！";
+L["Makes sure you only see the names of players who are actually in your group"] = "確保你只會看到實際在你隊伍中的玩家名稱";
+L["Manage +1"] = "管理 +1";
+L["Manage Auction"] = "管理拍賣";
+L["Manage Auto Roll Rules"] = "管理自動擲骰規則";
+L["Manage gold trades"] = "管理金幣交易";
+L["Management Cut %"] = "管理分成 %";
+L["Management Cut needs to be empty or between 0 and 99 (no % sign!)"] = "管理分成必須留空或介於 0 到 99 之間（不含 % 符號！）";
+L["Master"] = "主要";
+L["Master Loot quality Threshold"] = "主拾取品質門檻";
+L["Master Looter"] = "主拾取者";
+L["Master Looter Popup"] = "主拾取者彈窗";
+L["Master Looting"] = "主拾取";
+L["Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades."] = "透過隊伍拾取進行主拾取：所有人選擇加入，Gargul 會替他們放棄可交易的戰利品，主拾取者需求所有物品並透過交易分發。";
+L["Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades. Start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r."] = "透過隊伍拾取進行主拾取：所有人選擇加入，Gargul 會替他們放棄可交易的戰利品，主拾取者需求所有物品並透過交易分發。可在此、你自己頭像的右鍵選單，或使用 |c00A79EFF/gl gml|r 開始。";
+L["Max trade time left (in minutes)"] = "交易剩餘時間上限（分鐘）";
+L["Maximize"] = "最大化";
+L["Maximum number of active countdown bars"] = "同時顯示的倒數條數量上限";
+L["Maximum number of dropped loot announcement entries"] = "掉落戰利品公告條目的數量上限";
+L["Maximum number of tooltip entries"] = "提示條目的數量上限";
+L["Maximum trade time left before showing (in minutes)"] = "顯示前的交易剩餘時間上限（分鐘）";
+L["Members vote with |c00FFF569+|r and |c00FFF569-|r in the roll window, even after the timer ends"] = "成員在擲骰視窗以 |c00FFF569+|r 與 |c00FFF569-|r 投票，計時結束後仍可投票";
+L["Min"] = "最低";
+L["Min bid: %sg   Increment: %sg"] = "最低出價：%sg   加價幅度：%sg";
+L["Minimap Icon"] = "小地圖圖示";
+L["Minimize"] = "最小化";
+L["Minimize on award"] = "分配時最小化";
+L["Minimize on start"] = "開始時最小化";
+L["Minimum"] = "最低價";
+L["Minimum Quality"] = "最低品質";
+L["Minimum item level"] = "最低物品等級";
+L["Minimum: |c00%s%sg\nIncrement: |c00%s%sg"] = "最低價：|c00%s%sg\n加價幅度：|c00%s%sg";
+L["Minimum: |c00%s%s|r\nIncrement: |c00%s%s|r"] = "最低價：|c00%s%s|r\n加價幅度：|c00%s%s|r";
+L["Missing content in Auction:start"] = "Auction:start 缺少內容";
+L["Missing gold for player %s"] = "玩家 %s 缺少金幣";
+L["Missing header, note: it's case-sensitive!"] = "缺少標題列，注意：區分大小寫！";
+L["Missing player name"] = "缺少玩家名稱";
+L["More sound options..."] = "更多音效選項...";
 L["Move"] = "移動";
 L["Multi-Auction"] = "多重拍賣";
+L["Multi-auction: auction multiple items at once!"] = "多重拍賣：一次拍賣多件物品！";
+L["Multiauction"] = "多重拍賣";
+L["Multiple mail errors detected, aborting cut distribution"] = "偵測到多次郵件錯誤，中止分成發放";
+L["Music"] = "音樂";
+L["Mutator names can not contains dots (.)"] = "調整器名稱不能包含句點 (.)";
+L["Mutators"] = "調整器";
+L["Mutators can be used to give raiders a bonus or penalty based on performance or role for example.\nMutators defined here will automatically be added to all new GDKP sessions\n\n"] = "調整器可用來依表現或職責給予團員獎勵或懲罰。\n在此定義的調整器會自動加入所有新的 GDKP 場次\n\n";
+L["NEED"] = "需求";
+L["NEED on group loot by default only works when you have lead/assist. This setting overrides that, use with caution!"] = "隊伍拾取的需求預設只在你是隊長／助理時有效。此設定會覆蓋該行為，請謹慎使用！";
+L["NOTE"] = "備註";
 L["Name"] = "名稱";
-L["New"] = "新的";
-L["Next"] = "下一個";
+L["Name [example: Tanks]"] = "名稱［例如：坦克］";
+L["Need"] = "需求";
+L["Need more help?"] = "需要更多協助？";
+L["Need, greed or pass without lifting a finger"] = "不費吹灰之力選擇需求、貪婪或放棄";
+L["Never"] = "從不";
+L["New"] = "新增";
+L["New bid"] = "新出價";
+L["New roll"] = "新擲骰";
+L["Next"] = "下一步";
+L["Next step: check raider's add-on version for compatibility"] = "下一步：檢查團員的插件版本是否相容";
 L["No"] = "否";
+L["No Thanks"] = "不用了";
+L["No active GDKP session detected or session is not locked for payout!"] = "未偵測到進行中的 GDKP 場次，或場次尚未鎖定發放！";
+L["No bids on Legendary+ item detected, continue manually!"] = "未偵測到傳說以上物品的出價，請手動繼續！";
+L["No bids!"] = "無人出價！";
+L["No disenchanter set, use /gl sd [mydisenchanter] to set one"] = "尚未設定分解者，使用 /gl sd [mydisenchanter] 來設定";
+L["No gear seen yet"] = "尚未看到裝備";
+L["No hard-reserve info available"] = "沒有硬預留資訊";
+L["No items are hard-reserved"] = "沒有物品被硬預留";
+L["No log entries for this step"] = "此步驟沒有紀錄";
+L["No point value provided!"] = "未提供點數！";
+L["No previous Gargul comm trace available."] = "沒有先前的 Gargul 通訊追蹤。";
+L["No profile"] = "無設定檔";
+L["No response"] = "無回應";
+L["No response:"] = "無回應：";
+L["No rules yet. Add an item link and choose need, greed or pass."] = "尚無規則。請新增物品連結並選擇需求、貪婪或放棄。";
+L["No softres.it URL available, make sure you exported using the 'Gargul Export' button on softres.it!"] = "沒有 softres.it 網址，請確認你是使用 softres.it 上的「Gargul Export」按鈕匯出的！";
+L["No sounds"] = "無音效";
+L["No tanks defined"] = "未定義坦克";
+L["No worn gear available to share"] = "沒有可分享的已穿戴裝備";
+L["No worn gear to compare with this item"] = "沒有可與此物品比較的已穿戴裝備";
 L["None"] = "無";
+L["Not enough gold"] = "金幣不足";
+L["Not everyone is up-to-date. If you're experiencing issues, tell your raiders to update!"] = "並非所有人都是最新版本。若遇到問題，請通知團員更新！";
+L["Not everyone is using Gargul, are you sure you want to start the auction?"] = "並非所有人都在使用 Gargul，確定要開始拍賣嗎？";
+L["Not in the raid"] = "不在團隊中";
 L["Note"] = "備註";
+L["Note: by default NEED only works when you have lead/assist (see setting below)"] = "注意：預設情況下，需求只在你是隊長／助理時有效（參見下方設定）";
+L["Note: you can change the locale at any time in the settings or via |c00%s/gl locale"] = "注意：你可以隨時在設定中，或透過 |c00%s/gl locale 更改語言";
 L["Nothing"] = "無";
-L["When no one bids do:"] = "當無人出價時：";
-L["You don't have officer privileges"] = "你沒有幹部權限";
-L["OS"] = "副天賦";
+L["Nothing to broadcast, import Boosted Rolls data first!"] = "沒有可廣播的內容，請先匯入加成擲骰資料！";
+L["Nothing to import!"] = "沒有可匯入的內容！";
+L["Nothing to import, double check your CSV"] = "沒有可匯入的內容，請再確認你的 CSV";
+L["Notify in case trade fails"] = "交易失敗時通知";
+L["Notify with chat and alert when item of interest drops"] = "值得注意的物品掉落時，以聊天與警示通知";
+L["Number of items"] = "物品數量";
+L["Number of items imported: %s"] = "已匯入的物品數量：%s";
+L["OS"] = "副需";
+L["Officer"] = "幹部";
+L["Offline"] = "離線";
+L["Offline:"] = "離線：";
 L["Ok"] = "確定";
+L["On which channel should Gargul output its sounds (default SFX)"] = "Gargul 應使用哪個頻道輸出音效（預設 SFX）";
+L["On your classicpr.io run click on the 'Gargul Export' button and copy the contents. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "在你的 classicpr.io 團隊中點擊「Gargul Export」按鈕並複製內容。然後將內容原封不動貼到下方框中並點擊「匯入」。就這樣！";
+L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "找不到一個或多個物品。SoftRes 已被清除。請確認你匯入的物品存在於此遊戲版本（經典／SoD／正式服）！";
+L["Only for this character"] = "僅限此角色";
+L["Only show bars when I'm the master looter"] = "僅在我是主拾取者時顯示條";
+L["Only the group leader can remove players from a party"] = "只有隊長可以將玩家移出隊伍";
+L["Only the group leader or an assistant can start Gargul Master Loot"] = "只有隊長或助理可以開始 Gargul 主拾取";
+L["Only the master looter or the group leader can stop Gargul Master Loot"] = "只有主拾取者或隊長可以停止 Gargul 主拾取";
+L["Only use the loot council when enough of the group is in your guild (see threshold below)"] = "僅在隊伍中有足夠成員屬於你的公會時才使用戰利品議會（參見下方門檻）";
+L["Only when I'm the master looter"] = "僅在我是主拾取者時";
+L["Only works with Gargul rolls, not group loot"] = "僅適用於 Gargul 擲骰，不適用於隊伍拾取";
 L["Open"] = "開啟";
-L["Open Auctioneer"] = "公開拍賣師";
-L["Open Multi-Auction"] = "公開多重拍賣";
-L["DE"] = "DE";
-L["GREED"] = "GREED";
-L["IGNORE"] = "IGNORE";
-L["NEED"] = "NEED";
-L["PASS"] = "PASS";
+L["Open Auctioneer"] = "開啟拍賣師";
+L["Open Boosted Rolls Data"] = "開啟加成擲骰資料";
+L["Open Exporter"] = "開啟匯出器";
+L["Open GDKP"] = "開啟 GDKP";
+L["Open Gargul"] = "開啟 Gargul";
+L["Open Multi-Auction"] = "開啟多重拍賣";
+L["Open Plus Ones Data"] = "開啟 +1 資料";
+L["Open Softres"] = "開啟 Softres";
+L["Open master looter window"] = "開啟主拾取者視窗";
+L["Open on faulty command"] = "指令錯誤時開啟";
+L["Open this window automatically"] = "自動開啟此視窗";
+L["Opted in automatically because %s is in your guild (see Gargul settings > Gargul Master Loot)"] = "因為 %s 在你的公會中，已自動選擇加入（參見 Gargul 設定 > Gargul 主拾取）";
+L["Other characters keep using the account-wide language"] = "其他角色仍使用帳號通用的語言";
+L["Outdated:"] = "已過期：";
+L["PASS"] = "放棄";
+L["PL"] = "PL";
+L["PLAYER IGNORED!"] = "玩家已被忽略！";
+L["PLUS1"] = "PLUS1";
+L["PLUS10"] = "PLUS10";
+L["PackMule can auto loot items to any player in your raid. When looting you can hold the shift button to temporarily disable PackMule. |c00A79EFFGROUP LOOT SETTINGS ONLY AFFECT YOURSELF!|r"] = "PackMule 可將物品自動拾取給團隊中的任何玩家。拾取時按住 Shift 鍵可暫時停用 PackMule。|c00A79EFF隊伍拾取設定只影響你自己！|r";
+L["PackMule ignores quest items, recipes, legendaries and many \"special\" items that are not tradeable. These items will always be ignored unless you make a rule for it in the |c00F7922ESpecific item rules|r section of the PackMule Item Rules. Use the field below if you want to double check whether an item is ignored by PackMule!\n\nReport any missing items that should be ignored by default on our Discord server."] = "PackMule 會忽略任務物品、配方、傳說物品以及許多不可交易的「特殊」物品。除非你在 PackMule 物品規則的|c00F7922E特定物品規則|r區塊中為其建立規則，否則這些物品一律會被忽略。若想再確認某物品是否被 PackMule 忽略，請使用下方欄位！\n\n若有應預設忽略卻遺漏的物品，請到我們的 Discord 伺服器回報。";
+L["Paid"] = "已付";
+L["Paid for by"] = "付款者";
+L["Pass"] = "放棄";
+L["Paste your TMB export contents as-is in the box below and click 'Import'"] = "將你的 TMB 匯出內容原封不動貼到下方框中並點擊「匯入」";
+L["Percentage [example: 10]"] = "百分比［例如：10］";
+L["Pick up %s"] = "拾起 %s";
+L["Plate"] = "鎧甲";
+L["Play a sound when an item of interest is rolled out"] = "值得注意的物品開始擲骰時播放音效";
+L["Play sound when outbid"] = "被超越出價時播放音效";
+L["Player"] = "玩家";
+L["Player name"] = "玩家名稱";
+L["Player,Cut"] = "Player,Cut";
+L["Players reserve items before the raid"] = "玩家在團隊前預留物品";
+L["Players tend to misspell their character names on soft-res. Gargul will attempt to fix those when importing soft-reserves"] = "玩家常會在軟預留時拼錯角色名稱。Gargul 會在匯入軟預留時嘗試修正";
+L["Players with the most votes show up on top"] = "票數最多的玩家顯示在最上方";
+L["Please wait a moment before sharing again"] = "請稍候再分享";
+L["Plus Ones"] = "+1 資料";
+L["Points"] = "點數";
+L["Poor"] = "粗糙";
+L["Populating item database..."] = "正在建立物品資料庫...";
+L["Post SR URL"] = "發布 SR 網址";
+L["Post a message in chat when you are given the role of master looter"] = "被指定為主拾取者時在聊天中發送訊息";
+L["Post a message in group chat when someone who opted in rolls on an item instead of passing"] = "已選擇加入的玩家擲骰而未放棄時，在隊伍聊天中發送訊息";
+L["Post a message whenever an item is marked as disenchanted"] = "每當物品被標記為已分解時發送訊息";
+L["Post an announcement in /rw when a roll starts"] = "擲骰開始時以 /rw 發布公告";
+L["Post missing SRs"] = "公布缺少的軟預留";
+L["Pot"] = "獎池";
+L["Pot changed"] = "獎池已變更";
+L["Price"] = "價格";
+L["Price: %s"] = "價格：%s";
+L["Prices"] = "價格";
+L["Prio [%s]"] = "優先 [%s]";
+L["Priority notes available: %s"] = "可用的優先備註：%s";
+L["Profile name"] = "設定檔名稱";
+L["Profile: "] = "設定檔：";
+L["Provide a prio CSV in the following format (1 line per item): id or name > prio1, equalprio > prio2 > etc"] = "請以下列格式提供優先 CSV（每件物品一行）：id 或名稱 > prio1, equalprio > prio2 > 等";
+L["Provide a reason for deleting this entry"] = "請提供刪除此條目的原因";
+L["Queue"] = "佇列";
+L["Queues"] = "佇列";
+L["Quick start"] = "快速開始";
 L["RANDOM"] = "RANDOM";
 L["RR"] = "RR";
-L["SELF"] = "SELF";
-L["Set %s as your disenchanter?"] = "將 %s 設定為你的祛魅者？";
-L["Send %s to %s? Type /gl cd to remove this disenchanter!"] = "將 %s 發送給 %s？輸入 /gl cd 來刪除這個分解器！";
-L["No disenchanter set, use /gl sd [mydisenchanter] to set one"] = "沒有設定分解器，使用 /gl sd [mydisenchanter] 設定一個";
-L["Who is your disenchanter?"] = "誰是你的幻滅者？";
-L["Paid"] = "有薪資的";
-L["Pass"] = "放棄";
-L["%"] = "%";
-L["Player"] = "玩家";
-L["Items won by %s:"] = "%s 贏得的物品：";
-L.PLUS1 = "+1";
-L.PLUS10 = "+10";
-L["Plus Ones"] = "加號";
-L["Add a +1"] = "添加+1";
-L["Are you sure you want to broadcast your plus one data to everyone in your party/raid?"] = "您確定要將您的 +1 數據廣播給您的隊伍/團隊中的每個人嗎？";
-L["Attempting to process incoming PlusOnes data from %s"] = "正在嘗試處理來自 %s 的傳入 +1 數據";
-L["%s wants to clear all your PlusOne data. Clear all data?"] = "%s 想要清除您的所有 +1 資料。清除所有資料？";
-L["Are you sure you want to clear your existing PlusOne data and import new data broadcasted by %s?"] = "您確定要清除現有的 +1 資料並匯入 %s 廣播的新資料嗎？";
-L["Are you sure you want to import new data broadcasted by %s?"] = "您確定要匯入 %s 廣播的新資料嗎？";
-L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"] = "提供的數據無效。確保內容遵循所需的格式並且不包含標題行";
-L["\nHere you can import plus one data from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are ignored.\n\nHere is an example line:\n\nFoobar,240\n"] = [[
-在這裡，您可以從 CSV 或 TSV 格式的表格或從 Google 文件表貼上的資料匯入加一資料。
-
-表格至少需要兩列：玩家姓名，後面跟著分數。附加列將被忽略。
-
-這是一個範例行：
-
-福巴，240
-]];
-L["Automatically accept incoming broadcasts from %s"] = "自動接受來自 %s 的傳入廣播";
-L["Block all incoming +1 shared data"] = "阻止所有傳入的 +1 共享數據";
-L["\nAre you sure you want to update your existing PlusOne data with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = [[
-您確定要使用 %s 中的資料更新現有的 PlusOne 資料嗎？
-
-您的最新更新是在 |c00A79EFF%s 上，他們的最新更新是在 |c00A79EFF%s 上。]];
-L["!plusone|!po|!+1"] = "!plusone|!po|!+1";
-L["+"] = "+";
-L["Pot"] = "鍋";
-L["Price"] = "價格";
-L["PL"] = "PL";
-L["Common"] = "普通";
-L["Epic"] = "史詩";
-L["Heirloom"] = "傳家寶";
-L["Legendary"] = "傳奇";
-L["Poor"] = "劣質";
+L["RRobin"] = "輪流";
+L["Raid Warning"] = "團隊警告";
+L["Raiders"] = "團員";
 L["Rare"] = "精良";
-L["Uncommon"] = "優秀";
-L["Queue"] = "佇列";
-L["Raiders"] = "團隊成員";
-L["Who's Missing"] = "誰失踪了";
-L["Show missing player names"] = "顯示缺少的球員姓名";
-L["Disband raid"] = "解散突襲";
-L["Disband your raid"] = "解散你的攻擊";
-L["%s is listed twice on the roster!"] = "%s 在名冊上被列出兩次！";
-L["a |c00FFF569Raid-Helper export (Use the 'Groups sorted vertically' variant) or a |c00FFF569Gargul group composition CSV:"] = "|c00FFF569Raid-Helper 匯出（使用「垂直排序的群組」變體）或 |c00FFF569Gargul 組組合 CSV：";
-L["\nIn the large edit box below you can provide a roster and: invite everyone, check who's missing, apply groups and assign the tanks.\n\nYou can provide a |c00FFF569Wowhead raid composition link:"] = [[
-在下面的大編輯框中，您可以提供名單並：邀請所有人，檢查誰失踪了，應用組並分配坦克。
-
-您可以提供 |c00FFF569Wowhead raid 組成連結：]];
-L["Gargul Group Wiki"] = "加爾古爾集團維基";
-L["Visit the Gargul group wiki for more info on the raid group format"] = "訪問 Gargul 組 wiki，以了解有關 raid 組格式的更多信息";
-L["The following players are not part of the roster: %s"] = "以下球員不屬於名單：%s";
-L["Invalid group data provided, check your format!"] = "提供的群組資料無效，請檢查您的格式！";
-L["Invite"] = "邀請";
-L["Send invites to players on roster"] = "向名單上的玩家發送邀請";
-L["Can't sort groups while %s is in combat!"] = "當 %s 處於戰鬥狀態時無法對群組進行排序！"; -- %s holds a player name
-L["You need to be in a raid!"] = "你需要參加突襲！";
-L["No tanks defined"] = "沒有定義坦克";
-L["Can't find a place for %s, are you trying to put more than 5 people in 1 group?"] = "找不到 %s 的位置，您是否想將 5 人以上分成 1 組？";
-L["Kick unwanted players"] = "踢掉不需要的球員";
-L["Kick players that aren't on the roster"] = "踢掉不在名單上的球員";
-L["Something went wrong while moving %s"] = "移動 %s 時出了點問題";
-L["Finished applying raid roster"] = "完成申請raid名冊";
-L["Sorting groups"] = "對群組進行排序";
-L["Apply Groups"] = "應用組";
-L["Sort groups based on roster"] = "根據名單對組別進行排序";
-L["Sorting is still in progress, wait a bit!"] = "排序還在進行中，請稍等！";
-L["All tanks are assigned"] = "所有坦克均已分配";
-L["Assign Tanks"] = "分配坦克";
-L["Wowhead Comp Tool"] = "Wowhead 比較工具";
-L["You can visit the wowhead comp tool using the URL down below. After creating your comp you can paste it here or in the large edit field of the Gargul group window"] = "您可以使用下面的 URL 存取 wowhead comp 工具。建立組合後，您可以將其貼到此處或 Gargul 群組視窗的大型編輯欄位中";
-L["Remove bid"] = "刪除出價";
-L["Reset Settings"] = "重新設定";
-L["Are you sure you want to reset all of Gargul's settings? This can't be undone!"] = "您確定要重設 Gargul 的所有設定嗎？這無法挽回！";
-L["Reset Gargul UI"] = "重置 Gargul UI";
-L["Are you sure you want to reset all of Gargul's window sizes, positions and scale? This can't be undone!"] = "您確定要重置 Gargul 的所有視窗大小、位置和比例嗎？這無法挽回！";
-L["Restore"] = "回復";
-L["Resume"] = "回復";
-L[">"] = ">";
-L["Roll"] = "Roll";
-L["Award %s to %s?"] = "將 %s 分給 %s？";
-L["Close on award"] = "分裝時關閉";
-L["Close on start"] = "開始倒數時關閉";
-L["Hold shift to bypass the award confirmation"] = "按住 shift 以略過分裝確認";
-L["Hold shift to show the award confirmation"] = "按住 shift 以顯示分裝確認";
-L["Warning: another identical roll was found which can point to a tie"] = [[
-警告：發現了另一個相同的 roll 點，這可能代表平手
-
-]];
-L["Invalid data provided for roll start!"] = "為開始磁碟區提供的資料無效！";
-L["(BR: %s)"] = "（BR：%s）";
-L["(item given: yes)"] = "（給出的項目：是）";
-L["(item given: no)"] = "（給出的項目：無）";
-L["(OS)"] = "(副天賦)";
-L["NOTE"] = "訊息";
-L["Can't stop roll off, no roll off in progress"] = "無法停止 Roll 裝，無正在進行中的 Roll 裝";
-L["Pass"] = "經過";
-L["rolls: %s"] = "Roll 數：%s";
-L["Open master looter window"] = "打開掠奪大師窗口";
-L["Roll accepted!"] = "接受 Roll 點！";
-L["A roll is currently in progress"] = "目前正在進行 Roll 裝";
-L["Prio [%s]"] = "優先[%s]";
-L["SR [%sx]"] = "SR [%sx]";
-L["Wish [%s]"] = "願望[%s]";
-L["You need to select a player first"] = "您需要先選擇一名玩家";
-L["TIMER (s)"] = "倒數秒數";
-L["You can't use this item!"] = "您不能使用該物品！";
-L["The winner's name is not unique, select the player you'd like to award %s to"] = "獲獎者的名字不是唯一的，請選擇您想要將 %s 獎勵給的玩家";
-L["s"] = "s";
-L["Select / Disable all"] = "選擇/停用全部";
-L["Session"] = "session";
-L["Settings"] = "設定";
-L["Announce incoming bids"] = "宣布收到的投標";
-L["Announce pot after awarding item"] = "獎勵物品後宣布底池";
-L["Announce auction start"] = "宣布拍賣開始";
-L["Announce countdown in raid warning"] = "宣布突襲警告倒數計時";
-L["Announce incoming bids in raid warning"] = "在突襲警告中宣布收到的投標";
-L["Reset Gargul UI"] = "重置 Gargul UI";
-L["Whisper bidder if bid is too low"] = "如果出價太低，則對投標者耳語";
-L["s"] = "s";
-L["Skip"] = "跳過";
-L["Soft-Reserves"] = "軟儲備";
+L["Rare armor"] = "精良護甲";
+L["Recommended: auction your entire loot table in one go"] = "建議：一次拍賣你所有的戰利品";
+L["Record all Gargul add-on communication this session (sends, receives, drops, timing, roll-off starts and queue pressure). Reproduce your issue, then run /gl commtrace to export a report you can share on Discord. Auto-disables after a while."] = "記錄本次場次中所有 Gargul 插件通訊（傳送、接收、遺失、時間、擲骰開始與佇列壓力）。重現問題後，執行 /gl commtrace 匯出報告，並分享到 Discord。一段時間後會自動停用。";
+L["Remember minimum bid and increment for each item"] = "記住每件物品的最低出價與加價幅度";
+L["Remind me to award"] = "提醒我分配";
+L["Remove"] = "移除";
+L["Remove %s from the group?"] = "要將 %s 移出隊伍嗎？";
+L["Remove TMB / DFT data on your raider's machines, useful if you broadcasted data accidentally"] = "移除團員電腦上的 TMB / DFT 資料，適用於不小心廣播資料的情況";
+L["Remove all bids and close all auctions?"] = "要移除所有出價並關閉所有拍賣嗎？";
+L["Remove all bids from the auction"] = "移除拍賣中的所有出價";
+L["Remove all items from the list"] = "移除清單中的所有物品";
+L["Remove all rules from this profile"] = "移除此設定檔中的所有規則";
+L["Remove all rules from this profile?"] = "要移除此設定檔中的所有規則嗎？";
+L["Remove bid"] = "移除出價";
+L["Remove the item from the auction including its bid details. THIS CAN'T BE UNDONE!"] = "將物品連同其出價詳情從拍賣中移除。此操作無法復原！";
+L["Remove them"] = "移除他們";
+L["Rename profile"] = "重新命名設定檔";
+L["Report"] = "回報";
+L["Report outdated results in group chat"] = "在隊伍聊天中回報過期的結果";
+L["Reservation details are displayed when you hover over an item"] = "將滑鼠移到物品上時顯示預留詳情";
+L["Reserve"] = "預留";
+L["Reserved by"] = "預留者";
+L["Reserved items are highlighted when they drop"] = "預留的物品掉落時會高亮顯示";
+L["Reset GDKP session data"] = "重設 GDKP 場次資料";
+L["Reset GDKP settings to default"] = "將 GDKP 設定重設為預設值";
+L["Reset Gargul UI"] = "重設 Gargul 介面";
+L["Reset Settings"] = "重設設定";
+L["Reset all minimum prices and increments"] = "重設所有最低價與加價幅度";
+L["Restore"] = "還原";
+L["Resume"] = "繼續";
+L["Right click to close"] = "按右鍵關閉";
+L["Roll"] = "擲骰";
+L["Roll / Auction"] = "擲骰／拍賣";
+L["Roll Tracking"] = "擲骰追蹤";
+L["Roll Window"] = "擲骰視窗";
+L["Roll accepted!"] = "擲骰已接受！";
+L["Roll out or auction an item (default alt+click)"] = "擲骰或拍賣物品（預設 alt+點擊）";
+L["RollOnLoot was replaced"] = "RollOnLoot 已被取代";
+L["Rolled items are voted on by the loot council"] = "擲骰的物品由戰利品議會投票";
+L["Rolling"] = "擲骰中";
+L["Rolls"] = "擲骰";
+L["Rolls are sorted by votes, award messages and exports show them"] = "擲骰依票數排序，分配訊息與匯出會顯示票數";
+L["SELF"] = "SELF";
+L["SFX"] = "SFX";
 L["SR"] = "SR";
-L["Are you sure you want to broadcast your softres data to everyone in your party/raid?"] = "您確定要將您的軟體資料廣播給您的隊伍/突襲中的每個人嗎？";
-L["Couldn't process Softres data received from %s"] = "無法處理從 %s 收到的 Softres 數據";
-L["Are you sure you want to clear all existing soft-reserve data?"] = "您確定要清除所有現有的軟保留資料嗎？";
-L["Everyone filled out their soft-reserves"] = "每個人都填滿了軟儲備";
-L["\nHard-reserve information is not available because the soft-reserves\nprovided were not generated using the 'Gargul Export' button on softres.it"] = [[
-硬儲備資訊不可用，因為軟儲備
-提供的內容不是使用 softres.it 上的「Gargul Export」按鈕產生的]];
-L["Imported on |c00A79EFF%s at |c00A79EFF%s"] = "導入於 |c00A79EFF%s |c00A79EFF%s";
-L["Auto name fix: the SR of '%s' is now linked to '%s'"] = "自動名稱修復：“%s”的 SR 現在連結到“%s”";
-L["These Softreserves look like misspelled names. Link them to these players in your raid?"] = [[
-這些 Softreserve 看起來是拼錯的名字。
-是否將它們連結到你團隊中的這些玩家？]];
-L["Choosing no imports the Softreserves unchanged"] = "選擇“否”將原樣匯入這些 Softreserve";
-L["'%s' could be either '%s' or '%s'"] = "“%s”可能是“%s”或“%s”";
-L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."] = "為了開始，您首先需要在 softres.it 上建立一個 raid。然後點擊“Addon Export”，選擇“Gargul”，複製資料並將其貼上到下面的表單中。";
-L["Invalid soft-reserve data provided"] = "提供的軟儲備資料無效";
-L["Invalid data provided. Make sure to click the 'Gargul Export' button on softres.it and paste the full contents here"] = "提供的數據無效。確保單擊 softres.it 上的“Gargul Export”按鈕並將完整內容貼到此處";
-L["The PlusOne values provided collide with the ones already present. Do you want to replace your old PlusOne values?"] = "提供的 PlusOne 值與已存在的值發生衝突。您想替換舊的 PlusOne 值嗎？";
-L["The following players did not reserve anything:"] = "以下玩家沒有保留任何東西：";
-L["Soft-reserves imported successfully"] = "軟儲備導入成功";
-L["Import successful!"] = "導入成功！";
-L["Softres Weakaura and CSV data are deprecated, use the Gargul export instead!"] = "Softres Weakaura 和 CSV 資料已棄用，請改用 Gargul 匯出！";
-L["Failed to connect to LootReserve, contact support (include message below)"] = "無法連線到 LootReserve，請聯絡支援人員（包括下面的訊息）";
-L["%s (%sx)"] = "%s (%sx)";
-L["No softres.it URL available, make sure you exported using the 'Gargul Export' button on softres.it!"] = "沒有可用的 softres.it URL，請確保使用 softres.it 上的“Gargul Export”按鈕匯出！";
-L["Click here to see hard-reserve info"] = "點擊此處查看硬預訂信息";
-L["No items are hard-reserved"] = "沒有硬性保留的項目";
-L["No hard-reserve info available"] = "沒有可用的硬性保留訊息";
-L["Post missing SRs"] = "發布缺少的 SR";
-L["Post SR URL"] = "發佈 SR 網址";
-L["This player did not reserve anything!"] = "該玩家沒有保留任何東西！";
-L["%s (%sx)"] = "%s (%sx)";
-L["Attempting to process incoming Softres data from %s"] = "正在嘗試處理來自 %s 的傳入 Softres 數據";
-L["This item is hard-reserved"] = "此商品為硬性保留商品";
-L["For: %s"] = "對於：%s";
-L["|c00CC2743 Note: %s"] = "|c00CC2743 注意：%s";
-L["Reserved by"] = "保留者";
-L["!sr|!softres|!softreserve"] = "!sr|!softres|!softreserve";
-L["Something went wrong!"] = "出了點問題！";
+L["SR [%sx]"] = "SR [%sx]";
+L["Search by item name or player name"] = "依物品名稱或玩家名稱搜尋";
+L["Search for items and assign need, greed or pass per item"] = "搜尋物品並為每件物品指定需求、貪婪或放棄";
+L["Search name or iLVL"] = "搜尋名稱或物品等級";
+L["See the names of those who have an item on their list on tooltips"] = "在提示中查看將物品列入清單的玩家名稱";
+L["See the names of those who have an item prioritized to them (LC) on tooltips"] = "在提示中查看被優先分配該物品（議會）的玩家名稱";
+L["Seen"] = "已見";
+L["Select / Disable all"] = "全選／全部停用";
+L["Select at least one item for your auction"] = "請至少選擇一件物品進行拍賣";
+L["Self"] = "自己";
+L["Send"] = "傳送";
+L["Send %s to %s? Type /gl cd to remove this disenchanter!"] = "要將 %s 送給 %s 嗎？輸入 /gl cd 可移除此分解者！";
+L["Send a whisper to the winner if you couldn't open a trade window with them"] = "無法與得主開啟交易視窗時，密語通知得主";
+L["Send invites to players on roster"] = "邀請名單上的玩家";
+L["Send loot to players or disenchanter automatically."] = "自動將戰利品送給玩家或分解者。";
+L["Sent %s of %s bytes"] = "已傳送 %s／%s 位元組";
+L["Sent %sg to %s"] = "已將 %sg 寄給 %s";
+L["Session"] = "場次";
+L["Session created. We advise you to /reload regularly so that it's stored properly in case your game crashes!"] = "場次已建立。建議你定期 /reload，以免遊戲當機時資料未妥善儲存！";
+L["Sessions with auctions attached to them will be deleted after 48 hours"] = "附有拍賣的場次將在 48 小時後刪除";
+L["Set %s as your disenchanter?"] = "要將 %s 設為你的分解者嗎？";
+L["Set a minimum price and increment per item level. Example: 252 -> 5000 -> 500"] = "依物品等級設定最低價與加價幅度。範例：252 -> 5000 -> 500";
+L["Set paid amount (read left)"] = "設定已付金額（見左側說明）";
+L["Set rules by quality, name or type (e.g. greens to disenchanter)"] = "依品質、名稱或類型設定規則（例如：綠裝給分解者）";
+L["Set up"] = "設定";
+L["Set up Auto Roll"] = "設定自動擲骰";
+L["Set up Loot Council"] = "設定戰利品議會";
+L["Set up PackMule"] = "設定 PackMule";
+L["Settings"] = "設定";
+L["Share (can be imported by other players)"] = "分享（可由其他玩家匯入）";
+L["Share worn gear with the group"] = "與隊伍分享已穿戴裝備";
+L["Shields"] = "盾牌";
+L["Shift + Click"] = "Shift + 點擊";
+L["Shortcut Keys"] = "快捷鍵";
+L["Shortcut Keys reminder"] = "快捷鍵提醒";
+L["Show Softres data on tooltips"] = "在提示中顯示 Softres 資料";
+L["Show a message when logging in"] = "登入時顯示訊息";
+L["Show a reminder when looting an enemy that shows your current shortcut key values"] = "拾取敵人時顯示提醒，列出你目前的快捷鍵設定";
+L["Show add-on memory usage. Warning: may cause FPS drop!"] = "顯示插件記憶體使用量。警告：可能導致 FPS 下降！";
+L["Show all"] = "顯示全部";
+L["Show all entries when in a group and prio3/classicpr.io data is present (|c00A79EFF/gl prio3|r or |c00A79EFF/gl cpr|r)"] = "在隊伍中且有 prio3/classicpr.io 資料時顯示所有條目（|c00A79EFF/gl prio3|r 或 |c00A79EFF/gl cpr|r）";
+L["Show all worn items"] = "顯示所有已穿戴物品";
+L["Show an alert when there's an update. We believe in \"release early, release often\", it allows us to respond to bugs more quickly and limits the severity of issues. Like the add-on? Then updating is the easiest way to support."] = "有更新時顯示提醒。我們信奉「儘早發布、頻繁發布」，這讓我們能更快回應錯誤並降低問題的嚴重性。喜歡這個插件嗎？更新就是最簡單的支持方式。";
+L["Show award reminder"] = "顯示分配提醒";
+L["Show changelog"] = "顯示更新日誌";
+L["Show everything when solo"] = "單人時顯示所有內容";
+L["Show everything when using prio3/classicpr.io"] = "使用 prio3/classicpr.io 時顯示所有內容";
+L["Show favorites"] = "顯示收藏";
+L["Show inactive"] = "顯示非使用中";
+L["Show incoming rolls on the roll window so you can see who rolled what"] = "在擲骰視窗顯示收到的擲骰，讓你看到誰擲了多少";
+L["Show item priority details"] = "顯示物品優先詳情";
+L["Show item tier and note"] = "顯示物品階級與備註";
+L["Show missing player names"] = "顯示缺少的玩家名稱";
+L["Show players in group only"] = "僅顯示隊伍中的玩家";
+L["Show players in raid only"] = "僅顯示團隊中的玩家";
+L["Show raid group"] = "顯示團隊小隊";
+L["Show roll tracker"] = "顯示擲骰追蹤";
+L["Show rolls (keeps UI open)"] = "顯示擲骰（保持介面開啟）";
+L["Show the GDKP bid queue that allows you to prebid on queued items"] = "顯示 GDKP 出價佇列，讓你可預先對佇列中的物品出價";
+L["Show the bid window whenever the master looter starts an auction. This only works if the master looter uses Gargul!"] = "主拾取者開始拍賣時顯示出價視窗。僅在主拾取者使用 Gargul 時有效！";
+L["Show the roll window with timer roll buttons whenever the master looter starts a roll. This only works if the master looter uses Gargul!"] = "主拾取者開始擲骰時顯示附有計時擲骰按鈕的擲骰視窗。僅在主拾取者使用 Gargul 時有效！";
+L["Show timer bars for BoP items that can still be traded for a limited time"] = "為仍可在限時內交易的拾取綁定物品顯示計時條";
+L["Show unusable"] = "顯示無法使用";
+L["Show upcoming items"] = "顯示即將到來的物品";
+L["Show update alert"] = "顯示更新提醒";
+L["Show vote details on award"] = "分配時顯示投票詳情";
+L["Show votes to council members"] = "向議會成員顯示票數";
+L["Show wishlist details"] = "顯示願望清單詳情";
+L["Show/Hide Dates"] = "顯示／隱藏日期";
+L["Show/Hide Queue"] = "顯示／隱藏佇列";
+L["Show/Hide finished auctions"] = "顯示／隱藏已結束的拍賣";
+L["Show/Hide items you can't use"] = "顯示／隱藏你無法使用的物品";
+L["Simulate drop"] = "模擬掉落";
+L["Single-Auction"] = "單件拍賣";
+L["Skip"] = "略過";
+L["Skip award confirmation dialog"] = "略過分配確認對話框";
+L["Skip the opt-in dialog and join Gargul Master Loot right away when the master looter is in your guild"] = "主拾取者在你的公會時，略過加入詢問並直接加入 Gargul 主拾取";
+L["Slash Commands"] = "斜線指令";
+L["Soft Reserves"] = "軟預留";
+L["Soft reserved by:"] = "軟預留者：";
+L["Soft-Reserves"] = "軟預留";
+L["Soft-reserved are highlighted\n(yellow glow)"] = "軟預留會高亮顯示\n（黃色光暈）";
+L["Soft-reserves imported successfully"] = "軟預留匯入成功";
+L["Softres"] = "Softres";
+L["Softres Weakaura and CSV data are deprecated, use the Gargul export instead!"] = "Softres Weakaura 與 CSV 資料已棄用，請改用 Gargul 匯出！";
+L["Softres details of dropped loot are also announced in chat"] = "掉落戰利品的 Softres 詳情也會在聊天中公布";
+L["Softres details will also be included whenever you roll out an item"] = "擲骰物品時也會附上 Softres 詳情";
+L["Softres raid"] = "Softres 團隊";
+L["Softres.it bonus rolls were found. Do you want to clear your existing boosted roll data and import the new bonus rolls?"] = "發現 Softres.it 獎勵擲骰。要清除現有的加成擲骰資料並匯入新的獎勵擲骰嗎？";
+L["Softres: Highlight hard-reserved items"] = "Softres：高亮硬預留的物品";
+L["Softres: Highlight soft-reserved items"] = "Softres：高亮軟預留的物品";
+L["Something went wrong determining a target in 'roundRobinTargetForRule'. Contact support!"] = "在「roundRobinTargetForRule」中決定目標時發生錯誤。請聯絡支援！";
+L["Something went wrong while moving %s"] = "移動 %s 時發生錯誤";
+L["Something went wrong!"] = "發生錯誤！";
+L["Sort by +1"] = "依 +1 排序";
+L["Sort groups based on roster"] = "依名單排序小隊";
+L["Sort rolls by Softres status"] = "依 Softres 狀態排序擲骰";
+L["Sort rolls by TMB wishlist status"] = "依 TMB 願望清單狀態排序擲骰";
+L["Sort rolls by TMB/DFT prio status"] = "依 TMB/DFT 優先狀態排序擲骰";
+L["Sort rolls by votes"] = "依票數排序擲骰";
+L["Sorting groups"] = "正在排序小隊";
+L["Sorting is still in progress, wait a bit!"] = "排序仍在進行中，請稍候！";
+L["Specific item rules"] = "特定物品規則";
 L["Start"] = "開始";
+L["Start Gargul Master Loot"] = "開始 Gargul 主拾取";
+L["Start a final call for this auction by giving a (usually shorter) bid timer"] = "給予（通常較短的）出價計時，開始此拍賣的最後叫價";
+L["Start here"] = "從這裡開始";
+L["Starting inspection..."] = "開始檢查...";
+L["Starting item data population. This may take a while..."] = "開始建立物品資料。這可能需要一段時間...";
+L["Starting: waiting for everyone to accept (%d seconds so far)"] = "啟動中：等待所有人接受（已等待 %d 秒）";
+L["Status"] = "狀態";
 L["Stop"] = "停止";
-L["\\t is replaced by a tab"] = "\\t  is replaced by a tab";
+L["Stop Auto Bid"] = "停止自動出價";
+L["Stop Gargul Master Loot"] = "停止 Gargul 主拾取";
+L["Stop the auction first!"] = "請先停止拍賣！";
+L["Stop your auto bid (%sg)"] = "停止你的自動出價 (%sg)";
+L["Stopped by the master looter or group leader"] = "已由主拾取者或隊長停止";
+L["Stopped by you"] = "已由你停止";
+L["Store for future sessions"] = "儲存供日後場次使用";
+L["Successfully imported data for %s items"] = "成功匯入 %s 件物品的資料";
+L["Support decimals (2 for silver, 4 for copper), |c00FF0000Requires a /reload|r"] = "支援小數（2 位為銀幣，4 位為銅幣），|c00FF0000需要 /reload|r";
+L["Supports item names and iLVL e.g. '252', '<252' etc"] = "支援物品名稱與物品等級，例如「252」、「<252」等";
+L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers tradable %s or better items (your loot threshold), except legendaries, recipes, quest items and pets."] = "要將拾取方式切換為隊伍拾取並開始 Gargul 主拾取嗎？涵蓋可交易的 %s 或更高品質物品（你的拾取門檻），但不包括傳說物品、配方、任務物品與寵物。";
+L["Switch to this session"] = "切換到此場次";
+L["TIMER (s)"] = "計時（秒）";
 L["TMB"] = "TMB";
-L["Time"] = "時間";
-L["Title"] = "標題";
-L["TMB, DFT or PRIO3"] = "TMB、DFT 或 PRIO3";
-L["Are you sure you want to broadcast your TMB data to everyone in your party/raid? NB: EVERYONE can see your TMB data regardless of their permissions on the TMB website!"] = "您確定要將 TMB 資料廣播給隊伍/團隊中的每個人嗎？注意：每個人都可以看到您的 TMB 數據，無論其在 TMB 網站上的權限如何！";
-L["Attempting to process incoming TMB data from %s"] = "正在嘗試處理來自 %s 的傳入 TMB 數據";
-L["Are you sure you want to clear all plus one data?"] = "您確定要清除所有加一資料嗎？";
-L["Clear Raider Data"] = "清除襲擊者數據";
-L["Clear TMB data for all raiders?"] = "清除所有襲擊者的 TMB 資料？";
-L["Auto-sharing enabled: %s"] = "自動共享已啟用：%s";
-L["On your classicpr.io run click on the 'Gargul Export' button and copy the contents. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "在您的 classicpr.io 運行中點擊「Gargul Export」按鈕並複製內容。然後將內容原樣貼到下面的框中，然後按一下「匯入」。就是這樣！";
-L["Imported on ${date} at ${time}"] = "於 ${date} ${time} 導入";
-L["Export your DFT data as per the sheet's instructions. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "依照工作表的說明匯出 DFT 資料。然後將內容原樣貼到下面的框中，然後按一下「匯入」。就是這樣！";
-L["Invalid CSV provided, the format is: 6948,player1,player2"] = "提供的 CSV 無效，格式為：6948,player1,player2";
-L["Invalid DFT data provided, Export your DFT data as per the sheet's instructions and paste the contents here as-is!"] = "提供的 DFT 數據無效，請按照工作表的說明匯出您的 DFT 數據，然後按原樣將內容貼到此處！";
-L["Invalid TMB data provided, make sure to click the 'Download' button in the Gargul section and paste the contents here as-is!"] = "提供的 TMB 資料無效，請務必點擊 Gargul 部分中的「下載」按鈕並將內容原樣貼到此處！";
-L["Invalid TMB or DFT data provided, make sure to paste the export contents here as-is!"] = "提供的 TMB 或 DFT 資料無效，請確保將匯出內容按原樣貼到此處！";
-L["Priority notes available: %s"] = "可用的優先註釋：%s";
-L["Number of items imported: %s"] = "導入的項目數：%s";
-L["The following players have no %s entries:"] = "以下玩家沒有 %s 條目："; -- %s can be TMB/DFT/CPR
-L["How to use Gargul with ${source}"] = "如何將 Gargul 與 ${source} 結合使用";
-L["https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS"] = "https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS";
-L["Paste your TMB export contents as-is in the box below and click 'Import'"] = "將 TMB 匯出內容按原樣貼上到下面的框中，然後按一下“匯入”";
-L["There's no one in your group to broadcast to"] = "您的群組中沒有人可以向其廣播";
-L["TMB data synced"] = "TMB 資料已同步";
-L["|c00FFFFFF    Note: |c00FFF569%s"] = "|c00FFFFFF 註： |c00FFF569%s";
-L["(OS)"] = "(作業系統)";
-L["%s Prio List"] = "%s 優先列表"; -- %s can be TMB/DFT/CPR
-L["|c00FFFFFF    Tier: %s"] = "|c00FFFFFF 等級：%s";
+L["TMB Data"] = "TMB 資料";
 L["TMB Wish List"] = "TMB 願望清單";
-L["Show/Hide Dates"] = "顯示/隱藏日期";
-L["Show/Hide Queue"] = "顯示/隱藏佇列";
-L["%s to award loot!"] = "%s 獎勵戰利品！";
-L["%s to roll out loot!"] = "%s 推出戰利品！";
-L["Hide all awarded items"] = "隱藏所有得獎物品";
-L["Hide disenchanted items"] = "隱藏不再抱持幻想的物品";
-L["Hide items awarded to self"] = "隱藏獎勵給自己的物品";
-L["Announce Trade"] = "公告交易";
-L["Announce trade details to group or in /say when not in a group"] = "向群組公佈交易詳情，或在/不在群組中時公佈交易詳情";
+L["TMB and DFT"] = "TMB 與 DFT";
+L["TMB data synced"] = "TMB 資料已同步";
+L["TMB wishlist details will also be included whenever you roll out an item"] = "擲骰物品時也會附上 TMB 願望清單詳情";
+L["TMB, DFT or PRIO3"] = "TMB、DFT 或 PRIO3";
+L["TMB/DFT priolist details will also be included whenever you roll out an item"] = "擲骰物品時也會附上 TMB/DFT 優先清單詳情";
+L["TMB/DFT: Highlight LC items"] = "TMB/DFT：高亮議會物品";
+L["TMB/DFT: Highlight wishlisted items"] = "TMB/DFT：高亮願望清單物品";
+L["Take back your vote for this player"] = "收回你對此玩家的投票";
+L["Target player (whisper only)"] = "目標玩家（僅限密語）";
+L["Terminate"] = "終止";
+L["Terminate Multi-Auction session\n\nThis will delete all bids on items that haven't sold yet and close all auctions!"] = "終止多重拍賣場次\n\n這會刪除尚未售出物品的所有出價並關閉所有拍賣！";
+L["Test Runner"] = "測試執行器";
+L["Thank You"] = "謝謝";
+L["Thanks for considering becoming a Patron of Gargul!"] = "感謝你考慮成為 Gargul 的 Patron！";
+L["Thanks for considering supporting Gargul on Ko-fi!"] = "感謝你考慮在 Ko-fi 上支持 Gargul！";
+L["Thatsmybis TMB (default)"] = "Thatsmybis TMB（預設）";
+L["Thatsmybis TMB with player realm"] = "Thatsmybis TMB（含玩家伺服器）";
+L["The GDKP Session is not available or locked"] = "GDKP 場次不存在或已鎖定";
+L["The Gargul comm recorder hasn't captured anything yet. Enable it in Settings > Advanced, reproduce the issue, then try again."] = "Gargul 通訊錄製尚未擷取到任何內容。請在 設定 > 進階 中啟用，重現問題後再試一次。";
+L["The PlusOne values provided collide with the ones already present. Do you want to replace your old PlusOne values?"] = "提供的 +1 數值與現有數值衝突。要取代你舊有的 +1 數值嗎？";
+L["The anti snipe value needs to be 0 (empty) or >=5"] = "防狙擊數值必須為 0（留空）或 >=5";
+L["The auction time in seconds needs to be >= 10"] = "拍賣時間（秒）必須 >= 10";
+L["The auto-pass listener was removed"] = "自動放棄監聽器已移除";
+L["The flat rate needs to be a number"] = "固定費率必須是數字";
+L["The following players are not part of the roster: %s"] = "以下玩家不在名單中：%s";
+L["The following players did not reserve anything:"] = "以下玩家沒有預留任何物品：";
+L["The following players have no %s entries:"] = "以下玩家沒有 %s 條目：";
+L["The format in which awarded loot should be exported"] = "分配戰利品的匯出格式";
+L["The group or loot method changed"] = "隊伍或拾取方式已變更";
+L["The heartbeat was stopped"] = "心跳已停止";
+L["The loot master (%s) is outdated, this can cause bids to fail!"] = "拾取負責人 (%s) 的版本過舊，可能導致出價失敗！";
+L["The loot method changed"] = "拾取方式已變更";
+L["The loot method didn't change to Group Loot, Gargul Master Loot was not started"] = "拾取方式未變更為隊伍拾取，Gargul 主拾取未啟動";
+L["The master looter ended Gargul Master Loot while you were away"] = "你離開期間，主拾取者結束了 Gargul 主拾取";
+L["The master looter is not in the group"] = "主拾取者不在隊伍中";
+L["The master looter left the group"] = "主拾取者已離開隊伍";
+L["The master looter never confirmed the start"] = "主拾取者從未確認開始";
+L["The master looter no longer has lead or assist"] = "主拾取者不再擁有隊長或助理權限";
+L["The master looter started a new session"] = "主拾取者開始了新的場次";
+L["The minimum amount of seconds is 5"] = "最少秒數為 5";
+L["The minimum quality an item should have in order to be announced in chat"] = "物品在聊天中公布所需的最低品質";
+L["The minimum quality an item should have in order to be automatically awarded using the setting above"] = "物品透過上方設定自動分配所需的最低品質";
+L["The percentage needs to be a number"] = "百分比必須是數字";
+L["The slider below affects how tightly auctions are packed together in the |c00967FD2/gdkp|r overview"] = "下方滑桿會影響 |c00967FD2/gdkp|r 總覽中拍賣的排列緊密程度";
+L["The title of the GDKP session"] = "GDKP 場次的標題";
+L["The winner's name is not unique, select the player you'd like to award %s to"] = "得主名稱不唯一，請選擇要將 %s 分配給哪位玩家";
+L["There are many shorthand slash commands available in Gargul to help speed up your instance runs. Keep in mind that you can use both /gl and /gargul as a prefix for the commands and their shorthands listed below!\n"] = "Gargul 提供許多簡短的斜線指令，幫助你加快副本進度。請記住，下列指令及其簡寫都可以使用 /gl 或 /gargul 作為前綴！\n";
+L["There are no rolls to show"] = "沒有可顯示的擲骰";
+L["There is an active multi-auction, items you add here will be added to the existing session. Be mindful of duplicate items!"] = "目前有進行中的多重拍賣，你在此新增的物品會加入現有場次。請留意重複的物品！";
+L["There is nothing to broadcast"] = "沒有可廣播的內容";
+L["There's no one in your group to broadcast to"] = "你的隊伍中沒有可廣播的對象";
+L["There's not enough gold to distribute, expect some weird cut calculations!"] = "金幣不足以分配，分成計算可能會有些奇怪！";
+L["These Softreserves look like misspelled names. Link them to these players in your raid?"] = "這些軟預留看起來像是拼錯的名稱。要將它們連結到團隊中的這些玩家嗎？";
+L["These players are not ready:"] = "以下玩家尚未準備好：";
+L["This GDKP session created by %s appears to exist already, do you wish to override it?"] = "%s 建立的此 GDKP 場次似乎已存在，要覆蓋嗎？";
+L["This icon indicates that the item was already awarded"] = "此圖示表示該物品已被分配";
+L["This icon indicates that the item was marked for disenchantment"] = "此圖示表示該物品已被標記為分解";
+L["This item is hard-reserved"] = "此物品為硬預留";
+L["This item was awarded during the following Softres raid"] = "此物品在以下 Softres 團隊中被分配";
+L["This item was sold. Use ledger (|c00%s/gdkp) to make changes!"] = "此物品已售出。請使用帳本 (|c00%s/gdkp) 進行變更！";
+L["This player did not reserve anything!"] = "此玩家沒有預留任何物品！";
+L["This will clear all your +1 data. Continue?"] = "這會清除你所有的 +1 資料。要繼續嗎？";
+L["This will override any changes you've made to the cut window, are you sure?"] = "這會覆蓋你在分成視窗中所做的任何變更，確定嗎？";
+L["This window will automatically open if you try to run a command that doesn't exist"] = "若你嘗試執行不存在的指令，此視窗會自動開啟";
+L["Time"] = "時間";
+L["Timer bars"] = "計時條";
+L["Timer needs to be 5 seconds or more"] = "計時必須為 5 秒或以上";
+L["Title"] = "標題";
+L["To give: %s"] = "待給予：%s";
+L["To receive: %s"] = "待收到：%s";
+L["Top bid: %s by %s"] = "最高出價：%s（%s）";
+L["Top bid: %s by you"] = "最高出價：%s（你）";
+L["Total Pot"] = "獎池總額";
+L["Total pot: %sg | Management cut: %sg (%s%%) | To distribute: %sg"] = "獎池總額：%sg | 管理分成：%sg (%s%%) | 待分配：%sg";
+L["Track all rolls"] = "追蹤所有擲骰";
+L["Track bonus loot (MoP+)"] = "追蹤獎勵戰利品 (MoP+)";
+L["Track items won by players using their bonus roll"] = "追蹤玩家使用獎勵擲骰贏得的物品";
+L["Tracking Gargul's CPU usage. Type /gl perf again to stop and see the results"] = "正在追蹤 Gargul 的 CPU 使用量。再次輸入 /gl perf 即可停止並查看結果";
+L["Trade Announcements"] = "交易公告";
+L["Trade timer bars will turn black and get one of the icons listed below when processed\n\n"] = "交易計時條處理後會變黑，並顯示下列其中一個圖示\n\n";
+L["Try again in a couple seconds!"] = "請幾秒後再試！";
+L["Try it right now -- no need to be in a raid!"] = "立刻試試看 -- 不需要在團隊中！";
 L["Tutorial"] = "教學";
-L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to the auction queue.\nWant to directly sell an item without bidding? Use |c00A79EFF%s\n\nYou can open the %s window directly by typing |c00A79EFF/gl auction\n\nGargul tracks |c00FF0000ALL gold traded. Don't want a trade to be a part of this GDKP session? Check the \"Exclude from GDKP\" checkbox when trading!\n\n|c00FFF569Did you know?\nAwarded items will automatically be added to the trade window\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = [[
-|c00A79EFF%s 物品在袋子中、戰利品窗口中，甚至在聊天中的連結上，將它們添加到拍賣隊列中。
-想要無需出價直接販售商品嗎？使用 |c00A79EFF%s
-
-您可以輸入 |c00A79EFF/gl 拍賣直接開啟 %s 窗口
-
-Gargul 追蹤 |c00FF0000 所有黃金交易。不希望交易成為此 GDKP 會議的一部分嗎？交易時勾選「從GDKP中排除」複選框！
-
-|c00FFF569你知道嗎？
-獲獎物品將自動添加到交易窗口
-Gargul 還可以為您處理自動搶劫。使用 |c00A79EFF/gl pm 查看
-]];
-L["\nThis window shows all the items that have been awarded on any given date (select one or more dates on the left).\n\nItems can contain the following tags:\n\n|c00A79EFFOS: Awarded for offspec\n|c00A79EFFSR: This item was soft-reserved\n|c00A79EFFWL: This item was wishlisted (Thatsmybis)\n|c00A79EFFPL: This item was priolisted (Thatsmybis, DFT, prio3)\n"] = [[
-此視窗顯示在任何給定日期已授予的所有項目（在左側選擇一個或多個日期）。
-
-項目可以包含以下標籤：
-
-|c00A79EFFOS：因不合格而獲獎
-|c00A79EFFSR：此項目已軟保留
-|c00A79EFFWL：此項目已列入願望清單（Thatsmybis）
-|c00A79EFFPL：此專案已列入優先順序（Thatsmybis、DFT、prio3）
-]];
-L["\nThe items you see here are in the master looter's GDKP queue\nYou can remove them, bid on them, and hide unusable items (enable 'Hide unusable items' in the settings in the top-left)\n\nYou can resize the window, move it around, or minimize it. Try it out!\n\nFor loot masters: removing items here will only remove them from your personal queue, not the actual GDKP queue!\n"] = [[
-您在這裡看到的物品位於主盜賊的 GDKP 隊列中
-您可以刪除它們、對它們出價以及隱藏不可用的項目（在左上角的設定中啟用「隱藏不可用的項目」）
-
-您可以調整視窗大小、移動視窗或最小化視窗。試試看！
-
-對於戰利品大師：在這裡刪除物品只會將它們從您的個人隊列中刪除，而不是實際的 GDKP 隊列中！
-]];
-L["Need more help?"] = "需要更多幫助嗎？";
-L["Type"] = "類型"; -- As in type of roll or type of item
-L["unknown"] = "未知";
-L["Unknown comm action '%s', make sure to update Gargul!"] = "未知的通訊操作“%s”，請務必更新 Gargul！";
+L["Type"] = "類型";
+L["Type player name here"] = "在此輸入玩家名稱";
+L["Type |c00%s/gl start|r to get back to the quick start guide"] = "輸入 |c00%s/gl start|r 可回到快速入門指南";
+L["Type |c00A79EFF/gl gdkp|r or simply |c00A79EFF/gdkp|r or click the button below to get started!"] = "輸入 |c00A79EFF/gl gdkp|r 或直接輸入 |c00A79EFF/gdkp|r，或點擊下方按鈕開始！";
+L["Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window"] = "輸入 |c00FFF569/gl ma|r，或使用 GDKP 視窗中的多重拍賣圖示";
+L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "無法解碼 JSON 資料。請確認你是原封不動複製貼上，沒有加入任何額外字元或空白！";
+L["Unable to add %s to the trade window. Try adding it manually!"] = "無法將 %s 加入交易視窗。請嘗試手動加入！";
+L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "無法解碼 base64 資料。請確認你是原封不動複製貼上，沒有加入任何額外字元或空白！";
+L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"] = "無法以 zlib 壓縮資料。請透過 https://discord.gg/D3mDhYPVzf 聯絡支援";
+L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "無法以 zlib 解壓縮資料。請確認你是原封不動複製貼上，沒有加入任何額外字元或空白！";
+L["Uncommon"] = "優秀";
+L["Undo"] = "復原";
+L["Unknown comm action '%s', make sure to update Gargul!"] = "未知的通訊動作「%s」，請務必更新 Gargul！";
+L["Unknown item ID: %s"] = "未知的物品ID：%s";
+L["Unknown itemID in Auction:create: %s"] = "Auction:create 中有未知的 itemID：%s";
+L["Unknown mutator: %s"] = "未知的調整器：%s";
+L["Unknown sessionIdentifier in Auction:create: %s"] = "Auction:create 中有未知的 sessionIdentifier：%s";
 L["Unlock"] = "解鎖";
-L["Update Gargul!"] = "更新 Gargul！";
-L["v"] = "v";
-L["Report"] = "報告";
-L["Report outdated results in group chat"] = "在群組聊天中報告過時的結果";
-L["Gargul status"] = "Gargul 狀態";
-L["Checking version ..."] = "檢查版本...";
-L["\n|c0092FF00v%s: the player is up-to-date\n|c00F7922Ev%s: the player needs to update his add-ons\n|c00BE3333%s: the player doesn't have Gargul or is on an unsupported version\n|c00808080%s: the player is offline or is ignoring us!\n|c0000FFFF%s: the player is on our ignore list!\n\n"] = [[
-|c0092FF00v%s：播放器是最新的
-|c00F7922Ev%s：玩家需要更新他的附加元件
-|c00BE3333%s：玩家沒有 Gargul 或使用不支援的版本
-|c00808080%s：玩家離線或忽略我們！
-|c0000FFFF%s：該玩家在我們的忽略清單中！
-
-]];
-L["PLAYER IGNORED!"] = "玩家被忽略！";
-L["Offline"] = "離線";
-L["No response"] = "沒有反應";
-L["No response:"] = "沒有反應：";
-L["Offline:"] = "離線：";
-L["Outdated:"] = "過時的：";
-L["Up-to-date:"] = "最新：";
-L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago and |c00%s/reload|r!"] = "您的 Gargul 版本過舊，無法與他人協作。請透過 CurseForge/Wago 更新後 |c00%s/reload|r！";
-L["%s is trying to start a %s action, but their Gargul is too outdated. Ask them to update!"] = "%s 正在嘗試啟動 %s 操作，但其 Gargul 版本過舊，請讓對方更新！";
-L["Invalid version string provided in Version:addRelease"] = "Version:addRelease 中提供的版本字串無效";
-L["Update Gargul!"] = "更新 Gargul！";
-L["|c00%sGargul is now updated to |c00%sv%s"] = "|c00%sGargul 現已更新為 |c00%sv%s";
-L["|c00A79EFFv%s is available on CurseForge/Wago. You can update without closing your game, just be sure to |c00%s/reload|r!"] = "|c00A79EFFv%s 可在 CurseForge/Wago 上使用。您可以在不關閉遊戲的情況下進行更新，只需確保 /reload ！";
-L["Wait %s more seconds before you retry"] = "再重試之前請再等 %s 秒";
-L["Window"] = "視窗";
-L["Gargul v%s"] = "Gargul v%s";
-L["Window Scale"] = "窗秤";
+L["Unlock the session"] = "解鎖場次";
+L["Unlocking and changing the pot or cuts can get really messy, especially if you've already done payouts. Are you sure?"] = "解鎖並更動獎池或分成可能會變得非常混亂，尤其是你已經發放過的話。確定嗎？";
+L["Unusable"] = "無法使用";
+L["Up-to-date:"] = "最新版本：";
+L["Update Gargul!"] = "請更新 Gargul！";
+L["Use /rw instead of /ra when announcing dropped loot"] = "公布掉落戰利品時使用 /rw 而非 /ra";
+L["Use raid warning"] = "使用團隊警告";
+L["Use these on items in your bags or item links in chat"] = "對背包中的物品或聊天中的物品連結使用這些";
+L["Use |c00%s/gl|r to open Gargul. New to Gargul? Try |c00%s/gl start|r!"] = "使用 |c00%s/gl|r 開啟 Gargul。剛開始使用？試試 |c00%s/gl start|r！";
+L["User '%s' is not allowed to start auctions"] = "使用者「%s」不被允許開始拍賣";
+L["User '%s' is not allowed to stop auction: auction invalid"] = "使用者「%s」不被允許停止拍賣：拍賣無效";
+L["User '%s' is not allowed to stop auctions"] = "使用者「%s」不被允許停止拍賣";
+L["Version check"] = "版本檢查";
+L["Visit the Gargul group wiki for more info on the raid group format"] = "前往 Gargul 社群 Wiki，了解更多團隊分組格式的資訊";
+L["Visit the URL below to learn more about personalizing Gargul GDKPs"] = "前往下方網址，了解更多個人化 Gargul GDKP 的資訊";
+L["Vote for this player"] = "投票給此玩家";
+L["Voted for this player by:"] = "投票給此玩家的人：";
+L["Votes"] = "票數";
+L["Votes left: %s of %s"] = "剩餘票數：%s／%s";
+L["WELCOME"] = "歡迎";
 L["WL"] = "WL";
+L["Wait %s more seconds before you retry"] = "請再等 %s 秒後重試";
+L["Wait a bit, we're still processing the previous mail"] = "請稍候，我們仍在處理上一封郵件";
+L["Waiting for the master looter to confirm the start"] = "等待主拾取者確認開始";
+L["Want to auction multiple items at once? Run |c00FFF569/gl ma (or |c00FFF569/gl multiauction) or click the multi-auction icon in the top right of this window!"] = "想一次拍賣多件物品？執行 |c00FFF569/gl ma（或 |c00FFF569/gl multiauction），或點擊此視窗右上角的多重拍賣圖示！";
+L["Want to export items won via group loot? Want to use the native WoW UI when master looting? Enable this! Items awarded this way will only be broadcasted to others when master loot is active and you are the master looter or when group loot is active and you are the raid/party leader!"] = "想匯出透過隊伍拾取贏得的物品？想在主拾取時使用魔獸世界原生介面？啟用這個！以此方式分配的物品，只會在主拾取啟用且你是主拾取者，或隊伍拾取啟用且你是團長／隊長時，才會廣播給其他人！";
+L["Want to sell an item without anyone bidding? |c00FFF569%s on an item, pick a winner and set a price!"] = "想在無人出價的情況下出售物品？|c00FFF569%s 該物品，選擇得主並設定價格！";
+L["Warning: another identical roll was found which can point to a tie"] = "警告：發現另一個相同的擲骰結果，可能代表平手";
+L["Welcome message"] = "歡迎訊息";
+L["What kind of data would you like to import?"] = "你想匯入哪種資料？";
+L["What's your maximum bid? (Minimum %s|c00FFF569g)"] = "你的最高出價是多少？（最低 %s|c00FFF569g）";
+L["When I have lead/assist"] = "當我是隊長／助理時";
+L["When a Gargul roll is announced, your roll happens automatically"] = "Gargul 擲骰公布時，自動為你擲骰";
+L["When an item drops that you reserved or have otherwise marked, a chat message and alert pop up"] = "當你預留或標記的物品掉落時，會彈出聊天訊息與警示";
+L["When assigning loot without using Gargul a reminder is shown to use Gargul instead in order to make exporting loot possible"] = "不使用 Gargul 分配戰利品時，顯示提醒請你改用 Gargul，以便匯出戰利品";
+L["When double clicking loot trade timers for example, attempt to trade with your current target or add the item to an active trade window (will not work from bags)"] = "例如雙擊戰利品交易計時時，嘗試與你目前的目標交易，或將物品加入進行中的交易視窗（無法從背包使用）";
+L["When enabled you post an announcement in /rw when a roll has ended"] = "啟用後，擲骰結束時會以 /rw 發布公告";
+L["When enabled, the boosted roll button will be displayed in the rolling window and boosted rolls will be tracked"] = "啟用後，擲骰視窗會顯示加成擲骰按鈕，並追蹤加成擲骰";
+L["When in a group you only see players who are there with you on item tooltips and dropped loot announcements"] = "在隊伍中時，物品提示與掉落戰利品公告只會顯示與你同隊的玩家";
+L["When in a group/raid"] = "在隊伍／團隊中時";
+L["When more than one raid group is present, show a player's raid group on tooltips"] = "存在多個團隊小隊時，在提示中顯示玩家所屬的小隊";
+L["When no one bids do:"] = "無人出價時：";
+L["When obtaining items that have time left to trade, Gargul can show timer to let you know when an item's trade window is coming to an end. You can use these bars to directly roll out or award loot!"] = "取得仍有交易時間的物品時，Gargul 可顯示計時條，讓你知道物品的交易時間何時結束。你可以直接用這些條來擲骰或分配戰利品！";
+L["When should Gargul announce traded items and/or gold?\n\n|cffC41E3ANote: gold trades are always announced when you have an active GDKP session!|r"] = "Gargul 何時應公布交易的物品和／或金幣？\n\n|cffC41E3A注意：有進行中的 GDKP 場次時，金幣交易一律會公布！|r";
+L["Whisper"] = "密語";
+L["Whisper a gold to give or receive message"] = "密語通知給予或收到金幣";
+L["Whisper bidder if bid is too low"] = "出價過低時密語出價者";
+L["Whisper command"] = "密語指令";
+L["Whisper requires a target player"] = "密語需要目標玩家";
+L["Who is your disenchanter?"] = "誰是你的分解者？";
+L["Who pays for this?"] = "誰來付款？";
+L["Who should %s go to instead?"] = "%s 應改給誰？";
+L["Who's Missing"] = "缺少誰";
+L["Window"] = "視窗";
+L["Window Scale"] = "視窗縮放";
+L["Winner including realm if from different realm"] = "得主（來自不同伺服器時包含伺服器）";
+L["Wish [%s]"] = "願望 [%s]";
+L["Wishlist details of dropped loot are announced in the chat"] = "掉落戰利品的願望清單詳情會在聊天中公布";
+L["Wishlisted items are highlighted\n(white glow)"] = "願望清單物品會高亮顯示\n（白色光暈）";
+L["With boosted rolls you can modify the individual rolling range of the players in your raid by giving them points. Giving a player 140 points for example will make them roll 40-140 instead of 1-100, increasing their odds of winning an item.\n\nThis is a perfect tool for those who'd like to take attendance, items soft-reserved in the past, or any other form of \"effort\" into account when rolling out items!"] = "使用加成擲骰，你可以給予團員點數來調整其個別擲骰範圍。例如給玩家 140 點，他就會擲 40-140 而非 1-100，提高贏得物品的機率。\n\n對於想把出席率、過去的軟預留，或任何其他形式的「付出」納入擲骰考量的人來說，這是完美的工具！";
+L["With plus ones you can keep track of how many items have been awarded to each player. Players with a lower plus one value can be given a higher priority on rolls to help equalize loot distribution amongst players"] = "使用 +1，你可以追蹤每位玩家已獲得多少件物品。+1 數值較低的玩家在擲骰時可獲得較高優先，有助於平均分配戰利品";
+L["With this window open, %s items to add them to the list"] = "開啟此視窗時，%s 物品即可將其加入清單";
+L["With this window open, %s items to add them to the list or click 'Fill from inventory' below"] = "開啟此視窗時，%s 物品即可將其加入清單，或點擊下方的「從背包填入」";
+L["Won by"] = "得主";
+L["Works on items in your bags, loot windows, and chat links"] = "適用於背包中的物品、拾取視窗與聊天連結";
+L["Works with master loot and group loot"] = "同時適用於主拾取與隊伍拾取";
+L["Worn gear is coming in, type %s to see who's wearing what"] = "正在接收已穿戴的裝備，輸入 %s 查看誰穿了什麼";
+L["Wowhead Comp Tool"] = "Wowhead 組合工具";
 L["Yes"] = "是";
-L["You disabled GDKP queues"] = "您禁用了 GDKP 佇列";
-L["0"] = "0";
-L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"] = "無法使用 zlib 壓縮資料。透過 https://discord.gg/D3mDhYPVzf 聯繫支援人員";
-L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "無法解壓縮 zlib 資料。確保按原樣複製/貼上它，而不添加任何其他字元或空格！";
-
-L["Thank You"] = "Thank You";
-L["Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer."] = "Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer.";
-L["Thanks for considering supporting Gargul on Ko-fi!"] = "Thanks for considering supporting Gargul on Ko-fi!";
-L["Thanks for considering becoming a Patron of Gargul!"] = "Thanks for considering becoming a Patron of Gargul!";
-L["Join the Gargul community on Discord!"] = "Join the Gargul community on Discord!";
+L["You already added %s to the trade window"] = "你已將 %s 加入交易視窗";
+L["You are currently in combat, delaying broadcast"] = "你目前在戰鬥中，延遲廣播";
+L["You are giving: %s to %s"] = "你正在將 %s 給予 %s";
+L["You automatically greeded on %s"] = "你已自動對 %s 選擇貪婪";
+L["You automatically needed on %s"] = "你已自動對 %s 選擇需求";
+L["You automatically passed on %s"] = "你已自動對 %s 選擇放棄";
+L["You can automatically apply this mutator to raiders using\none or multiple (comma-separated) keywords in the 'Apply to' fields below:"] = "你可以在下方的「套用於」欄位使用\n一個或多個（以逗號分隔）關鍵字，自動將此調整器套用到團員：";
+L["You can automatically apply this mutator to raiders using keywords:"] = "你可以使用關鍵字自動將此調整器套用到團員：";
+L["You can change these hotkeys in |c00FFF569/gl|r -> Shortcut Keys"] = "你可以在 |c00FFF569/gl|r -> 快捷鍵 中更改這些快捷鍵";
+L["You can change this later in Gargul's settings under Gargul Master Loot"] = "你之後可以在 Gargul 設定的 Gargul 主拾取中更改";
+L["You can visit the wowhead comp tool using the URL down below. After creating your comp you can paste it here or in the large edit field of the Gargul group window"] = "你可以透過下方網址使用 Wowhead 組合工具。建立組合後，可貼在這裡或 Gargul 團隊視窗的大型編輯欄位中";
+L["You can't change the loot method while in combat"] = "戰鬥中無法更改拾取方式";
+L["You can't give AND receive gold from the same player at the same time"] = "你無法同時與同一位玩家給予並收到金幣";
+L["You can't use this item!"] = "你無法使用此物品！";
+L["You disabled GDKP queues"] = "你已停用 GDKP 佇列";
+L["You don't have enough gold to pay %s"] = "你的金幣不足以支付 %s";
+L["You don't have enough money to pay %s"] = "你的金錢不足以支付 %s";
+L["You don't have officer privileges"] = "你沒有幹部權限";
+L["You don't owe %s any gold"] = "你不欠 %s 任何金幣";
+L["You have %s on prio!"] = "你在 %s 的優先清單上！";
+L["You have %s on wishlist!"] = "你在 %s 的願望清單上！";
+L["You have one or more addons installed that can potentially cause Gargul to misfunction: %s"] = "你安裝了一個或多個可能導致 Gargul 異常的插件：%s";
+L["You left during your GDKP bidding session. In order to resume it you have to provide a new bid time (in seconds) for any unsold items"] = "你在 GDKP 競標期間離開了。若要繼續，你必須為任何未售出的物品提供新的出價時間（秒）";
+L["You left the group"] = "你已離開隊伍";
+L["You need assist to use raid warnings!"] = "你需要助理權限才能使用團隊警告！";
+L["You need to be in a group to use Gargul Master Loot"] = "你必須在隊伍中才能使用 Gargul 主拾取";
+L["You need to be in a raid!"] = "你必須在團隊中！";
+L["You need to be the master looter or have an assist / lead role!"] = "你必須是主拾取者，或擁有助理／隊長身分！";
+L["You need to have an active (unlocked) GDKP session!"] = "你必須有一個進行中（未鎖定）的 GDKP 場次！";
+L["You need to select a player first"] = "請先選擇一位玩家";
+L["You need to wait two seconds between bids on the same item"] = "對同一件物品出價需間隔兩秒";
+L["You opted in to Gargul Master Loot: Gargul now passes on tradable loot for you"] = "你已加入 Gargul 主拾取：Gargul 現在會替你放棄可交易的戰利品";
+L["You owe %s %s"] = "你欠 %s %s";
+L["You reserved %s!"] = "你預留了 %s！";
+L["You were given the role of Master Looter"] = "你被指定為主拾取者";
+L["You were outbid!"] = "你被超越出價了！";
+L["You will only see an item's wishlist details if no priority (LC) is set for it"] = "只有在物品未設定優先（議會）時，才會看到其願望清單詳情";
+L["You won"] = "你贏得了";
+L["You're about to import a GDKP session created by %s, are you sure?"] = "你即將匯入 %s 建立的 GDKP 場次，確定嗎？";
+L["You're already in %s's Gargul Master Loot session"] = "你已在 %s 的 Gargul 主拾取場次中";
+L["You're already the top bidder on %s"] = "你已是 %s 的最高出價者";
+L["You're no longer in a group"] = "你已不在隊伍中";
+L["You're ready to sell items! |c00BE3333Read all the steps below carefully and test them all by yourself (no need to be in a raid) before starting your first GDKP raid!"] = "你已準備好出售物品了！|c00BE3333在開始你的第一個 GDKP 團隊前，請仔細閱讀下方所有步驟，並自行測試一遍（不需要在團隊中）！";
+L["You're the only one in the group"] = "隊伍中只有你一人";
+L["Your Gargul is outdated, we recommend updating before starting a session to prevent issues!"] = "你的 Gargul 版本過舊，建議在開始場次前更新以避免問題！";
+L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago and |c00%s/reload|r!"] = "你的 Gargul 版本過舊，無法與他人配合。請透過 CurseForge/Wago 更新並 |c00%s/reload|r！";
+L["Your bid was lowered to %sg to match the auction's increment"] = "你的出價已降至 %sg，以符合拍賣的加價幅度";
+L["Your custom format"] = "你的自訂格式";
+L["Your custom header"] = "你的自訂標題";
+L["Your logo here? Click for more info!"] = "想在這裡放你的標誌？點擊了解更多！";
+L["Your rules"] = "你的規則";
+L["\\t is replaced by a tab"] = "\\t 會被替換為 Tab 字元";
+L["a |c00FFF569Raid-Helper export (Use the 'Groups sorted vertically' variant) or a |c00FFF569Gargul group composition CSV:"] = "|c00FFF569Raid-Helper 匯出（請使用「Groups sorted vertically」版本）或 |c00FFF569Gargul 團隊組成 CSV：";
+L["added to"] = "加入";
+L["adjust [%]"] = "調整 [%]";
+L["adjust [g]"] = "調整 [g]";
+L["auto-pass problem: %s"] = "自動放棄問題：%s";
+L["by"] = "由";
+L["c"] = "c";
+L["covers different items than you, you both need the latest Gargul"] = "涵蓋的物品與你不同，雙方都需要最新版 Gargul";
+L["date/time at which the first item was awarded"] = "第一件物品分配的日期／時間";
+L["date/time at which the session was locked"] = "場次鎖定的日期／時間";
+L["deDE"] = "deDE";
+L["declined"] = "已拒絕";
+L["enUS"] = "enUS";
+L["esES"] = "esES";
+L["esMX"] = "esMX";
+L["frFR"] = "frFR";
+L["g"] = "g";
+L["gold mailed to the player"] = "寄給玩家的金幣";
+L["gold traded to the player"] = "交易給玩家的金幣";
+L["had not opted in"] = "未加入";
+L["has a Gargul version that's too old"] = "的 Gargul 版本過舊";
+L["has not answered the dialog yet"] = "尚未回應對話框";
+L["has not responded (no Gargul, or too old a version?)"] = "未回應（沒有 Gargul，或版本過舊？）";
+L["https://addons.wago.io/addons/gargul/versions?stability=stable"] = "https://addons.wago.io/addons/gargul/versions?stability=stable";
+L["https://discord.gg/D3mDhYPVzf"] = "https://discord.gg/D3mDhYPVzf";
+L["https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS"] = "https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS";
+L["ignored"] = "已忽略";
+L["is already in another Gargul Master Loot session"] = "已在另一個 Gargul 主拾取場次中";
+L["is offline"] = "已離線";
+L["itIT"] = "itIT";
+L["koKR"] = "koKR";
+L["logged out or reloaded without coming back (Gargul disabled?)"] = "已登出或重新載入後未回來（Gargul 已停用？）";
+L["logged out or reloading"] = "已登出或正在重新載入";
+L["no pass seen"] = "未看到放棄";
+L["no pass seen (if they did pass, Gargul may not recognize your loot messages)"] = "未看到放棄（若對方確實放棄了，Gargul 可能無法辨識你的拾取訊息）";
+L["no sign of Gargul for %d seconds (disabled or removed?)"] = "%d 秒內未發現 Gargul（已停用或移除？）";
+L["no sign of Gargul lately"] = "近期未發現 Gargul";
+L["not ignored"] = "未忽略";
+L["now"] = "現在";
+L["now supports auto rolling: |c00%s/gl ar|r or |c00%s/gl autoroll|r"] = "現已支援自動擲骰：|c00%s/gl ar|r 或 |c00%s/gl autoroll|r";
+L["or select one below"] = "或從下方選擇";
+L["protected"] = "已受保護";
+L["ptBR"] = "ptBR";
+L["removed from"] = "移出";
+L["reported a pass, but none was seen"] = "回報已放棄，但未看到放棄";
+L["rolled %s instead of passing"] = "擲出了 %s 而非放棄";
+L["rolls: %s"] = "擲骰：%s";
+L["ruRU"] = "ruRU";
+L["s"] = "s";
+L["something"] = "某物";
+L["the master looter is not in the group"] = "主拾取者不在隊伍中";
+L["the master looter is offline"] = "主拾取者已離線";
+L["the master looter is out of range"] = "主拾取者超出範圍";
+L["their Gargul skipped the pass: %s"] = "其 Gargul 跳過了放棄：%s";
+L["total gold given to the player"] = "給予玩家的金幣總額";
+L["total gold received from the player"] = "從玩家收到的金幣總額";
+L["unknown"] = "未知";
+L["v"] = "v";
+L["v%s. Type |c00967FD2/gl|r or |c00967FD2/gargul|r to get started!"] = "v%s。輸入 |c00967FD2/gl|r 或 |c00967FD2/gargul|r 開始使用！";
+L["zhCN"] = "zhCN";
+L["zhTW"] = "zhTW";
+L["|c00%sCLOSED\nNo bids"] = "|c00%s已關閉\n無人出價";
+L["|c00%sGargul Master Loot|r\n\n%s wants to master loot via group loot.\n\nIf you accept, Gargul passes on tradable loot for you automatically and %s is warned whenever that stops working. There is no way to switch it off while it's active, other than leaving the group.\n\nDo you accept?"] = "|c00%sGargul 主拾取|r\n\n%s 想透過隊伍拾取進行主拾取。\n\n若你接受，Gargul 會自動替你放棄可交易的戰利品，且每當此功能失效時會通知 %s。啟用期間除了離開隊伍之外，無法關閉。\n\n是否接受？";
+L["|c00%sGargul is now updated to |c00%sv%s"] = "|c00%sGargul 現已更新至 |c00%sv%s";
+L["|c00%sSOLD to%s\nfor |c00%s%s"] = "|c00%s已售出給%s\n價格 |c00%s%s";
+L["|c00967FD2%s | By %s%s | On |c00967FD2%s"] = "|c00967FD2%s | 建立者 %s%s | 於 |c00967FD2%s";
+L["|c00A79EFFv%s is available on CurseForge/Wago. You can update without closing your game, just be sure to |c00%s/reload|r!"] = "|c00A79EFFv%s 已在 CurseForge/Wago 上架。你可以不關閉遊戲直接更新，只要記得 |c00%s/reload|r！";
+L["|c00CC2743 Note: %s"] = "|c00CC2743 注意：%s";
+L["|c00F7922Eand higher|r to"] = "|c00F7922E及以上|r 至";
+L["|c00F7922Eand lower|r to"] = "|c00F7922E及以下|r 至";
+L["|c00FFF569%s an item to auction or queue a single item"] = "|c00FFF569%s 物品即可拍賣，或將單件物品加入佇列";
+L["|c00FFF569Choose a sound that plays when you're outbid|r"] = "|c00FFF569選擇被超越出價時播放的音效|r";
+L["|c00FFF569Default action when no one bids on a queued auction|r"] = "|c00FFF569無人出價佇列拍賣時的預設動作|r";
+L["|c00FFF569Minimum quality of items to automatically add to queue|r"] = "|c00FFF569自動加入佇列的物品最低品質|r";
+L["|c00FFF569Set a default increment|r"] = "|c00FFF569設定預設加價幅度|r";
+L["|c00FFF569Set a default minimum bid|r"] = "|c00FFF569設定預設最低出價|r";
+L["|c00FFFFFF    Note: |c00FFF569%s"] = "|c00FFFFFF    備註：|c00FFF569%s";
+L["|c00FFFFFF    Tier: %s"] = "|c00FFFFFF    階級：%s";
+L["|cffC41E3AHotkeys are disabled when auction house, mail, shop or bank windows are active!|r"] = "|cffC41E3A拍賣行、郵件、商店或銀行視窗開啟時，快捷鍵會停用！|r";
+L["|cffC41E3AThese settings affect all data imported via TMB and DFT!|r\n\nType |c00A79EFF/gl tmb|r or |c00A79EFF/gl dft|r or click the button below to get started!"] = "|cffC41E3A這些設定會影響所有透過 TMB 與 DFT 匯入的資料！|r\n\n輸入 |c00A79EFF/gl tmb|r 或 |c00A79EFF/gl dft|r，或點擊下方按鈕開始！";
+L["|cffFFF569     Apply to|r"] = "|cffFFF569     套用於|r";
+L["|cffFFF569Flat g|r"] = "|cffFFF569固定 g|r";
+L["|cffFFF569Increment|r"] = "|cffFFF569加價幅度|r";
+L["|cffFFF569Level|r"] = "|cffFFF569等級|r";
+L["|cffFFF569Minimum|r"] = "|cffFFF569最低價|r";
+L["|cffFFF569Name|r"] = "|cffFFF569名稱|r";
+L["|cffFFF569Percentage|r"] = "|cffFFF569百分比|r";

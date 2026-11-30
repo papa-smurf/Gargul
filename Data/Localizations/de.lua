@@ -5,1128 +5,1411 @@
 if (GetLocale() ~= "deDE") then return; end
 local L = Gargul_L or {};
 
-L["About"] = "Über";
-L["All Settings"] = "Alle Einstellungen";
-L["Announce"] = "Bekannt geben";
-L["Anti Snipe"] = "Anti-Snipe";
-L["\n\nAn Anti Snipe value of 10 means that any bid that comes in with\nless than 10 seconds left will reset the timer back to 10 seconds\n\nYou can leave this empty or set to 0 to disable Anti Snipe completely.\nAnti Snipe values less than 5 are not supported\n\n"] = [[
-
-Ein Anti-Snipe-Wert von 10 bedeutet, dass jedes eingehende Gebot mit
-weniger als 10 Sekunden verbleibend auf einen Timer von 10 Sekunden zurückgesetzt wird.
-
-Du kannst dieses Feld leer lassen oder auf 0 setzen, um Anti-Snipe vollständig zu deaktivieren.
-Anti-Snipe-Werte unter 5 werden nicht unterstützt
-
-]];
-L["Are you sure?"] = "Bist du sicher?";
-L["\nDon't forget to use Gargul instead\nif you wish to export loot later\n\n\n-- Right-click to disable this window --"] = [[
-Vergiss nicht, stattdessen Gargul zu verwenden
-wenn du die Beute später exportieren möchtest
-
-
--- Klick mit der rechten Maustaste, um dieses Fenster zu deaktivieren --]];
-L["Auction"] = "Auktion";
-L["Auctioneer"] = "Auktionator";
-L["Auctions"] = "Auktionen";
-L["Action"] = "Aktion";
-L["Add"] = "Hinzufügen";
-L["Add item rules to automatically roll need, greed or pass when a roll is announced. Rules are stored per item ID. When you win an item, its rule is automatically set to pass."] = "Füge Gegenstandsregeln hinzu, um automatisch Need, Greed oder Pass zu würfeln. Regeln werden pro Gegenstands-ID gespeichert. Beim Gewinnen wird die Regel automatisch auf Pass gesetzt.";
-L["Add item rules to automatically roll need, greed or pass when a Gargul roll is announced (does not work with group loot rolls). Rules are stored per item ID. When you win an item, its rule is automatically set to pass. Shift-click items, drag them into the box below or just start typing to search."] = "Füge Gegenstandsregeln hinzu, um automatisch Need, Greed oder Pass zu würfeln, wenn ein Gargul-Wurf angekündigt wird (funktioniert nicht mit Gruppenloot-Würfen). Regeln werden pro Gegenstands-ID gespeichert. Beim Gewinnen wird die Regel automatisch auf Pass gesetzt. Shift-Klick auf Gegenstände oder ziehe sie in das Feld unten.";
-L["Add rule"] = "Regel hinzufügen";
-L["Auto"] = "Auto";
-L["Auto Roll"] = "Auto-Wurf";
-L["Enable Auto Roll"] = "Auto-Wurf aktivieren";
-L["Auto roll is active ( profile: %s )"] = "Auto-Wurf aktiv ( Profil: %s )";
-L["You automatically passed on %s"] = "Du hast automatisch auf %s gepasst";
-L["You automatically needed on %s"] = "Du hast automatisch Need auf %s gewürfelt";
-L["You automatically greeded on %s"] = "Du hast automatisch Greed auf %s gewürfelt";
-L["Auto award"] = "Auto-Verleihung";
-L["Automatically roll need, greed or pass based on your saved rules when a Gargul roll is announced. Does not work with group loot rolls. Manage rules via the Auto Roll Rules section or |c00A79EFF/gl autoroll|r"] = "Würfle automatisch Need, Greed oder Pass basierend auf deinen Regeln, wenn ein Gargul-Wurf angekündigt wird. Funktioniert nicht mit Gruppenloot-Würfen. Regeln unter Auto Roll Rules oder |c00A79EFF/gl autoroll|r verwalten.";
-L["now supports auto rolling: |c00%s/gl ar|r or |c00%s/gl autoroll|r"] = "Gargul unterstützt jetzt automatisches Würfeln: |c00%s/gl ar|r oder |c00%s/gl autoroll|r";
-L["4. Automatically roll need, greed or pass based on saved rules! Click below or use |c00A79EFF/gl ar"] = "4. Automatisch Need, Greed oder Pass würfeln! Klick unten oder |c00A79EFF/gl ar";
-L["Auto trade"] = "Autohandel";
-L["Available values:"] = "Verfügbare Werte:";
-L["Award"] = "Verleihen";
-L["Awarded To"] = "Ausgezeichnet für";
-L["BR: %s"] = "BR: %s";
-L["Price: %s"] = "Preise";
-L["Given: yes"] = "Gegeben: ja";
-L["Given: no"] = "Gegeben: nein";
-L["2nd bid: %s by %s"] = "2. Gebot: %s von %s";
-L["You won"] = "Du hast gewonnen";
-L["Award %s to %s?"] = "%s an %s verleihen?";
-L["Are you sure you want to disenchant %s? %s boosted roll points will be refunded!"] = "Bist du sicher, dass du %s entzaubern möchtest? %s geboostete Rollpunkte werden zurückerstattet!";
-L["In Group"] = "In einer Gruppe";
-L["Award history"] = "Verleihungsverlauf";
-L["Who should %s go to instead?"] = "Zu wem sollte %s stattdessen gehen?";
-L["Type player name here"] = "Gib hier den Namen des Spielers ein";
-L["or select one below"] = "oder wähle unten einen aus";
-L["Do you want to award %s to a random player?"] = "Möchtest du %s an einen zufälligen Spieler verleihen?";
-L["Drag and drop or shift+click an item in the box on the right"] = "Zieh ein Element per Drag-and-Drop oder bei gedrückter Umschalttaste in das Feld rechts";
-L["(BR: %s)"] = "(BR: %s)";
-L["Disenchanted items:"] = "Entzauberte Gegenstände:";
-L["(Given: yes)"] = "(Gegeben: ja)";
-L["(Given: no)"] = "(Gegeben: nein)";
-L["(OS)"] = "(Betriebssystem)";
-L["%s boosted roll points will be refunded!"] = "%s geboostete Rollpunkte werden zurückerstattet!";
-L["Are you sure you want to undo %s awarded to %s?%s"] = "Bist du sicher, dass du %s, das %s zugeteilt wurde, rückgängig machen möchtest?%s"; -- The last %s is the content of L["%s boosted roll points will be refunded!"]
-L["Bag inspection failed: no reports received"] = "Tascheninspektion fehlgeschlagen: Keine Berichte erhalten";
-L["Inspection finished"] = "Inspektion beendet";
-L["Starting inspection..."] = "Inspektion beginnt...";
-L["Balance"] = "Saldo";
-L["Base"] = "Basis";
-L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Die Base64-Dekodierung der Daten ist nicht möglich. Stell sicher, dass du es unverändert kopiert/eingefügt hast, ohne zusätzliche Zeichen oder Leerzeichen hinzuzufügen!";
-L["Bid"] = "Bieten";
-L["Bids"] = "Gebote";
-L["BOE"] = "BOE";
-L["1. Auto invite/sort groups from raid signup! Click below or use |c00A79EFF/gl gr"] = "1. Gruppen automatisch aus der Raid-Anmeldung einladen/sortieren! Klick unten oder verwende |c00A79EFF/gl gr";
-L["2. Reward players for being regulars or going the extra mile! Click below or use |c00A79EFF/gl br"] = "2. Belohne Spieler dafür, dass sie Stammspieler sind oder die Extrameile gehen! Klick unten oder verwende |c00A79EFF/gl br";
-L["Gargul has a few tricks up its sleeve that you might not be aware of. Have a looksy!"] = "Gargul hat ein paar Tricks auf Lager, die dir vielleicht nicht bewusst sind. Schau mal rein!";
-L["3. Gargul includes a plus one tracking system! Click below or use |c00A79EFF/gl po"] = "3. Gargul beinhaltet ein Plus-One-Tracking-System! Klick unten oder verwende |c00A79EFF/gl po";
-L["Boosted Rolls"] = "Boosted Rolls";
-L["BR"] = "BR";
-L["\nAdd how many points for everyone currently in the raid?\n\n|c00BE3333Use the 'Add missing raiders' button first if you want everyone to get points, even those without a boosted roll entry!"] = [[
-Wie viele Punkte addierst du für alle, die derzeit am Raid teilnehmen?
-
-|c00BE3333Verwende zuerst die Schaltfläche „Fehlende Raider hinzufügen“, wenn du möchtest, dass jeder Punkte erhält, auch diejenigen ohne einen Boosted-Rolls-Eintrag!]];
-L["No point value provided!"] = "Kein Punktewert angegeben!";
-L["No rules yet. Add an item link and choose need, greed or pass."] = "Noch keine Regeln. Füge einen Gegenstandslink hinzu und wähle Need, Greed oder Pass.";
-L["Add points to raid"] = "Füge dem Raid Punkte hinzu";
-L["Add missing raiders"] = "Fehlende Raider hinzufügen";
-L["Aliases"] = "Aliase";
-L["Apply aliases"] = "Aliase anwenden";
-L["Boosted Roll Cost:"] = "Erhöhte Rollkosten:";
-L["Are you sure you want to broadcast your boosted roll data to everyone in your party/raid?"] = "Bist du sicher, dass du deine Boosted-Rolls-Daten an alle in deiner Gruppe/deinem Raid übertragen möchtest?";
-L["Nothing to broadcast, import Boosted Rolls data first!"] = "Nichts zum Senden, importiere zuerst die Boosted-Rolls-Daten!";
-L["Couldn't process BoostedRolls data received from %s"] = "Die von %s empfangenen Boosted-Rolls-Daten konnten nicht verarbeitet werden";
-L["Attempting to process incoming BoostedRolls data from %s"] = "Es wird versucht, eingehende Boosted-Rolls-Daten von %s zu verarbeiten";
-L["Are you sure you want to clear all boosted roll data?"] = "Bist du sicher, dass du alle Boosted-Roll-Daten löschen möchtest?";
-L["Delete %s?"] = "%s löschen?";
-L["(copy)"] = "(Kopie)";
-L["A profile with that name already exists."] = "Ein Profil mit diesem Namen existiert bereits.";
-L["Copy profile"] = "Profil kopieren";
-L["Create profile"] = "Profil erstellen";
-L["Delete profile"] = "Profil löschen";
-L["Delete profile \"%s\"?"] = "Profil \"%s\" löschen?";
-L["No profile"] = "Kein Profil";
-L["Profile name"] = "Profilname";
-L["Profile: "] = "Profil: ";
-L["Rename profile"] = "Profil umbenennen";
-L["Are you sure you want to clear your existing boosted roll data and import new data broadcasted by %s?"] = "Bist du sicher, dass du deine bestehenden Boosted-Roll-Daten löschen und neue, von %s gesendete Daten importieren möchtest?";
-L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"] = "Ungültige Daten angegeben. Stell sicher, dass der Inhalt dem erforderlichen Format entspricht und keine Kopfzeile enthalten ist";
-L["\nHere you can import boosted roll data and aliases from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are optional and may contain aliases for the player.\nHere is an example line:\n\nFoobar,240,Barfoo"] = [[
-Hier kannst du Boosted-Roll-Daten und Aliase aus einer Tabelle im CSV- oder TSV-Format importieren oder aus einem Google Docs-Blatt einfügen.
-
-Die Tabelle benötigt mindestens zwei Spalten: Den Spielernamen gefolgt von der Punktzahl. Zusätzliche Spalten sind optional und können Aliase für den Player enthalten.
-Hier ist eine Beispielzeile:
-
-Foobar,240,Barfoo]];
-L["Points"] = "Punkte";
-L["%s Roll: %s-%s"] = "%s Wurf: %s-%s";
-L["Reserve"] = "Reserviert";
-L["\nAre you sure you want to update your existing boosted rolls with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = [[
-Bist du sicher, dass du deine bestehenden Boosted-Rolls-Daten von %s aktualisieren möchten?
-
-Dein letztes Update war |c00A79EFF%s, ihres |c00A79EFF%s.]];
+L["\n\nAn Anti Snipe value of 10 means that any bid that comes in with\nless than 10 seconds left will reset the timer back to 10 seconds\n\nYou can leave this empty or set to 0 to disable Anti Snipe completely.\nAnti Snipe values less than 5 are not supported\n\n"] = "\n\nEin Anti-Snipe-Wert von 10 bedeutet, dass jedes Gebot, das mit\nweniger als 10 Sekunden Restzeit eingeht, den Timer auf 10 Sekunden zurücksetzt\n\nDu kannst das Feld leer lassen oder auf 0 setzen, um Anti-Snipe komplett zu deaktivieren.\nAnti-Snipe-Werte unter 5 werden nicht unterstützt\n\n";
+L["\n\nGargul automatically keeps track of gold traded. As long as players pay\nfor what they bought then you shouldn't ever need this field\n\n'Paid amount' refers to the amount of gold the buyer already traded you.\nThis does not change the actual price of the item!\n\nWarning: only set a value here if the player promises to pay\noutside of the raid or trades the gold from an alt / mail etc!\n\n\n"] = "\n\nGargul erfasst gehandeltes Gold automatisch. Solange Spieler bezahlen,\nwas sie gekauft haben, brauchst du dieses Feld nie\n\n„Bezahlter Betrag“ ist die Goldmenge, die dir der Käufer bereits gehandelt hat.\nDer eigentliche Preis des Gegenstands ändert sich dadurch nicht!\n\nAchtung: Trag hier nur einen Wert ein, wenn der Spieler außerhalb des Raids\nzahlt oder das Gold per Twink / Post usw. schickt!\n\n\n";
+L["\n\nThe total payout can differ slightly from the pot due to rounding differences!\nPlayers currently in the raid can not be edited or removed!\n\nColor explanation:\n|c00F7922E(2000g) Means you owe this person 2000g\n|c00BE3333(3000g) Means this person owes you 3000g\n|c0092FF00(0) Means that you're square\n\nAdjuster explanation:\nWith adjust [g] you can add/deduct gold to a player (use -50 to deduct 50 gold from a player's cut)\nWith adjust [%] you can add/deduct a percentage to a player (use -50 to give players a half cut)\n"] = "\n\nDie Gesamtauszahlung kann wegen Rundungsdifferenzen leicht vom Pot abweichen!\nSpieler, die gerade im Raid sind, können nicht bearbeitet oder entfernt werden!\n\nFarberklärung:\n|c00F7922E(2000g) Du schuldest dieser Person 2000g\n|c00BE3333(3000g) Diese Person schuldet dir 3000g\n|c0092FF00(0) Ihr seid quitt\n\nErklärung zur Anpassung:\nMit Anpassen [g] kannst du einem Spieler Gold hinzufügen/abziehen (-50 zieht 50 Gold vom Anteil ab)\nMit Anpassen [%] kannst du einem Spieler einen Prozentsatz hinzufügen/abziehen (-50 gibt einen halben Anteil)\n";
+L["\n\nWith multi auctions (or batch auctions) you can auction off as many items as you want at once!\nThis speeds up your raid nights immensely and makes for a seamless experience for your raiders\n\nAll tradable items still in your inventory can automatically be auctioned with 'Fill from inventory'\nGive it a shot!\n\n|c00808080There is but one con: in order for people to partake in a batch auction raiders will need Gargul!\n\n"] = "\n\nMit Mehrfachauktionen (Batch-Auktionen) kannst du beliebig viele Gegenstände auf einmal versteigern!\nDas beschleunigt eure Raidabende enorm und sorgt für ein reibungsloses Erlebnis\n\nAlle handelbaren Gegenstände in deinem Inventar können automatisch mit „Aus Inventar füllen“ versteigert werden\nProbier es aus!\n\n|c00808080Es gibt nur einen Nachteil: Damit Raider an einer Mehrfachauktion teilnehmen können, brauchen sie Gargul!\n\n";
+L["\n\nWith mutators you can give more or less gold to players\nExample: giving 2% extra to tanks is what mutators are for!\n\nNote: Editing or deleting mutators here only changes them for this session\n\n"] = "\n\nMit Mutatoren kannst du Spielern mehr oder weniger Gold geben\nBeispiel: 2 % extra für Tanks, dafür sind Mutatoren da!\n\nHinweis: Mutatoren hier zu bearbeiten oder zu löschen gilt nur für diese Sitzung\n\n";
+L["\n\n|c00967FD2GDKP Data (sold %sx)\nLast sold for: %s\nAverage price: %s\nMinimum bid: %s\nIncrement: %s\n\n"] = "\n\n|c00967FD2GDKP-Daten (%sx verkauft)\nZuletzt verkauft für: %s\nDurchschnittspreis: %s\nMindestgebot: %s\nSchritt: %s\n\n";
+L["\n\n|c00A79EFFMulti-Auction allows you to start bids on multiple items at once, speeding things up!\nFollow the instructions after creating this session to get started\n\nWith |c00A79EFFSingle-Auction you choose to auction off single items instead or use the queue\n\nSelecting |c00A79EFFMulti-Auction prevents dropped items from being added to the queue\nYou can mix |c00A79EFFMulti-Auction with |c00A79EFFSingle-Auction and the queue but we strongly advise against it\n\n"] = "\n\n|c00A79EFFMehrfachauktion lässt dich Gebote für mehrere Gegenstände gleichzeitig starten und beschleunigt so alles!\nFolge nach dem Erstellen dieser Sitzung den Anweisungen\n\nBei |c00A79EFFEinzelauktion versteigerst du stattdessen einzelne Gegenstände oder nutzt die Warteschlange\n\nWenn du |c00A79EFFMehrfachauktion wählst, landen gedroppte Gegenstände nicht in der Warteschlange\nDu kannst |c00A79EFFMehrfachauktion mit |c00A79EFFEinzelauktion und der Warteschlange mischen, wir raten aber dringend davon ab\n\n";
+L["\n%s paid |c00%s%s for\n%s"] = "\n%s hat |c00%s%s bezahlt für\n%s";
+L["\nAdd how many points for everyone currently in the raid?\n\n|c00BE3333Use the 'Add missing raiders' button first if you want everyone to get points, even those without a boosted roll entry!"] = "\nWie viele Punkte sollen alle aktuellen Raidmitglieder bekommen?\n\n|c00BE3333Nutze zuerst „Fehlende Raider hinzufügen“, wenn wirklich jeder Punkte bekommen soll, auch ohne Boosted-Roll-Eintrag!";
+L["\nAre you sure you want to update your existing PlusOne data with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = "\nBist du sicher, dass du deine vorhandenen PlusOne-Daten mit den Daten von %s aktualisieren willst?\n\nDein letztes Update war am |c00A79EFF%s, ihres am |c00A79EFF%s.";
+L["\nAre you sure you want to update your existing boosted rolls with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = "\nBist du sicher, dass du deine vorhandenen Boosted Rolls mit den Daten von %s aktualisieren willst?\n\nDein letztes Update war am |c00A79EFF%s, ihres am |c00A79EFF%s.";
+L["\nDon't forget to use Gargul instead\nif you wish to export loot later\n\n\n-- Right-click to disable this window --"] = "\nVergiss nicht, stattdessen Gargul zu benutzen,\nwenn du die Beute später exportieren willst\n\n\n-- Rechtsklick, um dieses Fenster zu deaktivieren --";
+L["\nExample:\n|c00967FD2SELF,RL,HEALER"] = "\nBeispiel:\n|c00967FD2SELF,RL,HEALER";
+L["\nGargul Item Hotkeys\n\nRoll out: |c00A79EFF%s|r\nAward: |c00A79EFF%s|r\nDisenchant: |c00A79EFF%s|r\n\n\n-- Right-click to disable this window --\n"] = "\nGargul-Gegenstands-Hotkeys\n\nWürfeln: |c00A79EFF%s|r\nVergeben: |c00A79EFF%s|r\nEntzaubern: |c00A79EFF%s|r\n\n\n-- Rechtsklick, um dieses Fenster zu deaktivieren --\n";
+L["\nGargul posts chat messages in English (default)\nYou can select a different language in the dropdown below\n\nYour current chat language is '%s', enabling a different language will cause a /reload!\n"] = "\nGargul schreibt Chatnachrichten auf Englisch (Standard)\nIm Dropdown unten kannst du eine andere Sprache wählen\n\nDeine aktuelle Chatsprache ist „%s“. Eine andere Sprache zu aktivieren löst ein /reload aus!\n";
+L["\nHard-reserve information is not available because the soft-reserves\nprovided were not generated using the 'Gargul Export' button on softres.it"] = "\nHard-Reserve-Infos sind nicht verfügbar, weil die bereitgestellten\nSoft-Reserves nicht mit dem Button „Gargul Export“ auf softres.it erstellt wurden";
+L["\nHelpful commands:\n- |c00FFF569/gdkp to open this window\n- |c00FFF569/gl ma to open the multi-auction window\n- |c00FFF569/gl au to open the single item auctioneer / queue\n- |c00FFF569/gl pm to set up auto-looting\n\n"] = "\nNützliche Befehle:\n- |c00FFF569/gdkp öffnet dieses Fenster\n- |c00FFF569/gl ma öffnet das Mehrfachauktions-Fenster\n- |c00FFF569/gl au öffnet den Einzel-Auktionator / die Warteschlange\n- |c00FFF569/gl pm richtet das automatische Plündern ein\n\n";
+L["\nHere you can import boosted roll data and aliases from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are optional and may contain aliases for the player.\nHere is an example line:\n\nFoobar,240,Barfoo"] = "\nHier kannst du Boosted-Roll-Daten und Aliase aus einer Tabelle im CSV- oder TSV-Format oder aus einem Google-Docs-Sheet importieren.\n\nDie Tabelle braucht mindestens zwei Spalten: den Spielernamen, gefolgt von der Punktzahl. Weitere Spalten sind optional und können Aliase des Spielers enthalten.\nBeispielzeile:\n\nFoobar,240,Barfoo";
+L["\nHere you can import plus one data from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are ignored.\n\nHere is an example line:\n\nFoobar,240\n"] = "\nHier kannst du Plus-One-Daten aus einer Tabelle im CSV- oder TSV-Format oder aus einem Google-Docs-Sheet importieren.\n\nDie Tabelle braucht mindestens zwei Spalten: den Spielernamen, gefolgt von der Punktzahl. Weitere Spalten werden ignoriert.\n\nBeispielzeile:\n\nFoobar,240\n";
+L["\nHere you determine which items to include in your multi-auction session\n\nUse the |c00A79EFFFill from inventory button below to add items that can still be traded to the list\nWhenever you clear and re-open this window, your last fill settings will be used to automatically add items\n\n|c00A79EFF%s items to manually add them to the list\n"] = "\nHier legst du fest, welche Gegenstände in deine Mehrfachauktion kommen\n\nMit dem Button |c00A79EFFAus Inventar füllen unten fügst du Gegenstände hinzu, die noch handelbar sind\nWenn du dieses Fenster leerst und neu öffnest, werden Gegenstände automatisch mit deinen letzten Fülleinstellungen hinzugefügt\n\n|c00A79EFF%s Gegenstände, um sie manuell zur Liste hinzuzufügen\n";
+L["\nImport GDKP minimum prices and increments.\n\nThe format is as follows: ItemID + minimum or increment are required. (|c00BE3333REQUIRES A HEADER!!):\n\n|c00BE3333ItemID,Minimum,Increment|c00967FD2\n18608,4000,500\n"] = "\nGDKP-Mindestpreise und -Schritte importieren.\n\nDas Format ist: ItemID + Minimum oder Schritt sind erforderlich. (|c00BE3333KOPFZEILE ERFORDERLICH!!):\n\n|c00BE3333ItemID,Minimum,Increment|c00967FD2\n18608,4000,500\n";
+L["\nIn the large edit box below you can provide a roster and: invite everyone, check who's missing, apply groups and assign the tanks.\n\nYou can provide a |c00FFF569Wowhead raid composition link:"] = "\nIm großen Textfeld unten kannst du eine Aufstellung eingeben und: alle einladen, prüfen, wer fehlt, Gruppen anwenden und die Tanks zuweisen.\n\nDu kannst einen |c00FFF569Wowhead-Raidaufstellungs-Link angeben:";
+L["\nPot: %s\nManagement cut (%s%%): %sg\nPer player cut (1/%s): %sg\n"] = "\nPot: %s\nVerwaltungsanteil (%s%%): %sg\nAnteil pro Spieler (1/%s): %sg\n";
+L["\nShow a full overview of the ledger,\nideal for screenshotting purposes!"] = "\nZeigt eine vollständige Übersicht des Kontobuchs,\nideal für Screenshots!";
+L["\nThe items you see here are in the master looter's GDKP queue\nYou can remove them, bid on them, and hide unusable items (enable 'Hide unusable items' in the settings in the top-left)\n\nYou can resize the window, move it around, or minimize it. Try it out!\n\nFor loot masters: removing items here will only remove them from your personal queue, not the actual GDKP queue!\n"] = "\nDie Gegenstände hier befinden sich in der GDKP-Warteschlange des Plündermeisters\nDu kannst sie entfernen, darauf bieten und unbrauchbare Gegenstände ausblenden („Unbrauchbare Gegenstände ausblenden“ in den Einstellungen oben links)\n\nDu kannst die Fenstergröße ändern, es verschieben oder minimieren. Probier es aus!\n\nFür Plündermeister: Hier entfernte Gegenstände verschwinden nur aus deiner persönlichen Warteschlange, nicht aus der echten GDKP-Warteschlange!\n";
+L["\nThis is an export feature ONLY, there is no point editing any of the values: THEY WON'T BE SAVED!\n\n"] = "\nDies ist NUR ein Export, es bringt nichts, Werte zu bearbeiten: SIE WERDEN NICHT GESPEICHERT!\n\n";
+L["\nThis window shows all the items that have been awarded on any given date (select one or more dates on the left).\n\nItems can contain the following tags:\n\n|c00A79EFFOS: Awarded for offspec\n|c00A79EFFSR: This item was soft-reserved\n|c00A79EFFWL: This item was wishlisted (Thatsmybis)\n|c00A79EFFPL: This item was priolisted (Thatsmybis, DFT, prio3)\n"] = "\nDieses Fenster zeigt alle Gegenstände, die an einem bestimmten Datum vergeben wurden (wähle links ein oder mehrere Daten).\n\nGegenstände können folgende Tags tragen:\n\n|c00A79EFFOS: Für Zweitspezi vergeben\n|c00A79EFFSR: Dieser Gegenstand war soft-reserviert\n|c00A79EFFWL: Dieser Gegenstand stand auf einer Wunschliste (Thatsmybis)\n|c00A79EFFPL: Dieser Gegenstand stand auf einer Prioliste (Thatsmybis, DFT, prio3)\n";
+L["\nVisit our Wiki for more info:\n"] = "\nBesuche unser Wiki für mehr Infos:\n";
+L["\nYou can import player cuts from your own calculations like a google sheet. softres GDKP etc.\n\nThe format is as follows (|c00BE3333INCLUDE THE HEADER!!):\n\n|c00BE3333Player,Gold|c00967FD2\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998\n\n\n"] = "\nDu kannst Spieleranteile aus eigenen Berechnungen importieren, z. B. aus einem Google Sheet, softres GDKP usw.\n\nDas Format ist (|c00BE3333KOPFZEILE MITSENDEN!!):\n\n|c00BE3333Player,Gold|c00967FD2\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998\n\n\n";
+L["\nYou need lead or master loot to adjust gold.\nYou can't adjust gold on locked/deleted sessions"] = "\nZum Anpassen von Gold brauchst du Gruppenleiter- oder Plündermeister-Rechte.\nIn gesperrten/gelöschten Sitzungen kann kein Gold angepasst werden";
+L["\nYou need lead or master loot to delete entries.\nYou can't delete entries on locked/deleted sessions"] = "\nZum Löschen von Einträgen brauchst du Gruppenleiter- oder Plündermeister-Rechte.\nIn gesperrten/gelöschten Sitzungen können keine Einträge gelöscht werden";
+L["\nYou need lead or master loot to edit entries.\nYou can't edit deleted entries or entries on locked/deleted sessions"] = "\nZum Bearbeiten von Einträgen brauchst du Gruppenleiter- oder Plündermeister-Rechte.\nGelöschte Einträge oder Einträge in gesperrten/gelöschten Sitzungen können nicht bearbeitet werden";
+L["\nYou need lead or master loot to restore entries.\nYou can't restore entries of locked/deleted sessions"] = "\nZum Wiederherstellen von Einträgen brauchst du Gruppenleiter- oder Plündermeister-Rechte.\nEinträge gesperrter/gelöschter Sitzungen können nicht wiederhergestellt werden";
+L["\n|c00%s%s %s pot by %s\nNote: %s"] = "\n|c00%s%s %s Pot von %s\nNotiz: %s";
+L["\n|c00%s%s added to pot by %s\nNote: %s"] = "\n|c00%s%s von %s zum Pot hinzugefügt\nNotiz: %s";
+L["\n|c0092FF00v%s: the player is up-to-date\n|c00F7922Ev%s: the player needs to update his add-ons\n|c00BE3333%s: the player doesn't have Gargul or is on an unsupported version\n|c00808080%s: the player is offline or is ignoring us!\n|c0000FFFF%s: the player is on our ignore list!\n\n"] = "\n|c0092FF00v%s: Der Spieler ist auf dem neuesten Stand\n|c00F7922Ev%s: Der Spieler muss seine Add-ons aktualisieren\n|c00BE3333%s: Der Spieler hat kein Gargul oder eine nicht unterstützte Version\n|c00808080%s: Der Spieler ist offline oder ignoriert uns!\n|c0000FFFF%s: Der Spieler steht auf unserer Ignorierliste!\n\n";
+L["\n|c00967FD2GDKP Session\nSpent by player: %s\nGiven: %s\nReceived: %s\nPlayer cut: %s\n\n%s\n"] = "\n|c00967FD2GDKP-Sitzung\nAusgegeben vom Spieler: %s\nGegeben: %s\nErhalten: %s\nSpieleranteil: %s\n\n%s\n";
+L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to the auction queue.\nWant to directly sell an item without bidding? Use |c00A79EFF%s\n\nYou can open the %s window directly by typing |c00A79EFF/gl auction\n\nGargul tracks |c00FF0000ALL gold traded. Don't want a trade to be a part of this GDKP session? Check the \"Exclude from GDKP\" checkbox when trading!\n\n|c00FFF569Did you know?\nAwarded items will automatically be added to the trade window\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = "\n|c00A79EFF%s Gegenstände in Taschen, Beutefenstern oder sogar auf Links im Chat, um sie zur Auktionswarteschlange hinzuzufügen.\nDu willst einen Gegenstand direkt ohne Bieten verkaufen? Nutze |c00A79EFF%s\n\nDas %s-Fenster öffnest du direkt mit |c00A79EFF/gl auction\n\nGargul erfasst |c00FF0000ALLES gehandelte Gold. Soll ein Handel nicht Teil dieser GDKP-Sitzung sein? Setz beim Handeln den Haken bei „Vom GDKP ausschließen“!\n\n|c00FFF569Wusstest du schon?\nVergebene Gegenstände werden automatisch ins Handelsfenster gelegt\nGargul kann auch das automatische Plündern für dich übernehmen. Probier es mit |c00A79EFF/gl pm\n";
+L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to this auction queue.\nItems in the queue will automatically be auctioned off once your current auction is done. Click the '%s' button to prevent this.\n\nWant Gargul to automatically award or disenchant auctions for you? Open the settings wheel on the left side!\n\n|c00FFF569Did you know?\nYou can move items around with drag and drop\nItems will be remembered, even when you |c00A79EFF/reload\nQueued items are automatically shown to raiders who have Gargul so they can prebid\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = "\n|c00A79EFF%s Gegenstände in Taschen, Beutefenstern oder sogar auf Links im Chat, um sie zu dieser Auktionswarteschlange hinzuzufügen.\nGegenstände in der Warteschlange werden automatisch versteigert, sobald deine aktuelle Auktion vorbei ist. Klick auf „%s“, um das zu verhindern.\n\nSoll Gargul Auktionen automatisch vergeben oder entzaubern? Öffne das Zahnrad auf der linken Seite!\n\n|c00FFF569Wusstest du schon?\nDu kannst Gegenstände per Drag & Drop verschieben\nGegenstände bleiben erhalten, auch nach einem |c00A79EFF/reload\nGegenstände in der Warteschlange werden Raidern mit Gargul automatisch angezeigt, damit sie vorab bieten können\nGargul kann auch das automatische Plündern für dich übernehmen. Probier es mit |c00A79EFF/gl pm\n";
+L["\n|c00BE3333!! WARNING !!|r\n\nYou're on a connected realm and are importing player names without\na realm suffix, '%s' for example. This can cause you to send\ncuts and cut mails to the wrong player.\n\nWhen on a connected realm always try to include the realm name of players!\n\nContinue importing?\n"] = "\n|c00BE3333!! WARNUNG !!|r\n\nDu bist auf einem verbundenen Realm und importierst Spielernamen ohne\nRealm-Zusatz, z. B. „%s“. Dadurch könntest du Anteile\nund Anteilspost an den falschen Spieler schicken.\n\nAuf einem verbundenen Realm solltest du immer den Realmnamen der Spieler angeben!\n\nImport fortsetzen?\n";
+L["\n|c00FFF569Welcome to Gargul!|r\n\nNew? Click |c00A79EFFStart here|r below for a quick tour of GDKP, Softres, auto looting and more.\n\nEverything can be tested without being in a raid!"] = "\n|c00FFF569Willkommen bei Gargul!|r\n\nNeu hier? Klick unten auf |c00A79EFFHier starten|r für eine kurze Tour durch GDKP, Softres, automatisches Plündern und mehr.\n\nAlles lässt sich testen, ohne in einem Raid zu sein!";
+L["\n|c00be3333Deleted by %s\nReason: %s"] = "\n|c00be3333Gelöscht von %s\nGrund: %s";
+L["  You can find the GDKP hotkeys here"] = "  Die GDKP-Hotkeys findest du hier";
 L["!bonus|!rb|!br"] = "!bonus|!rb|!br";
-L["Broadcast"] = "Übertragung";
-L["Broadcasting..."] = "Sende Übertragung...";
-L["You are currently in combat, delaying broadcast"] = "Du befindest dich derzeit im Kampf und verzögerst die Übertragung";
-L["Broadcast finished!"] = "Übertragung beendet!";
-L["Include awarded items"] = "Beziehe verliehene Gegenstände mit ein";
-L["Include disenchanted items"] = "Schließe entzauberte Gegenstände ein";
-L["Include hidden items"] = "Schließe ausgeblendete Gegenstände ein";
-L["Include time left"] = "Berücksichtige die verbleibende Zeit";
-L["Broadcast still in progress"] = "Die Übertragung läuft noch";
-L["There is nothing to broadcast"] = "Es gibt nichts zu senden";
-L["Number of items"] = "Anzahl der Gegenstände";
-L["Broadcast ${percentage}%"] = "Übertragung ${percentage}%";
-L["Target player (whisper only)"] = "Zielspieler (nur Flüstern)";
-L["Whisper requires a target player"] = "Flüstern erfordert einen Zielspieler";
-L["Max trade time left (in minutes)"] = "Maximal verbleibende Handelszeit (in Minuten)";
-L["by"] = "von"; -- As in 'bid BY'
-L["Cancel"] = "Abbrechen";
-L["Get support or share ideas on our Discord"] = "Suche dir Hilfe oder teile deine Ideen auf unserem Discord";
-L["Enable changelog"] = "Änderungsprotokoll aktivieren";
-L["Gargul makes handing out loot super easy, click the button below to get started!"] = "Gargul macht das Verteilen von Beute ganz einfach. Klick auf die Schaltfläche unten, um loszulegen!";
-L["Open Gargul"] = "Öffne Gargul";
-L["Adjust Scale"] = "Maßstab anpassen";
-L["Channel"] = "Kanal";
-L["Officer"] = "Offizier";
-L["Raid Warning"] = "Raid-Warnung";
-L["Whisper"] = "Flüstern";
-L["CPR"] = "CPR";
-L["Clear"] = "Leeren"; -- As in clearing a window or data
-L["Clear all"] = "Alle löschen";
-L["Close"] = "Schließen";
-L["Close on award"] = "Bei Verleihung schließen";
-L["Close on start"] = "Beim Starten schließen";
-L["Communication"] = "Kommunikation";
-L["Sent %s of %s bytes"] = "%s von %s Bytes wurden gesendet";
-L["c"] = "C";
-L["Cut"] = "Anteil";
-L["Cuts"] = "Anteile";
-L["Can't send mail when the mailbox is closed"] = "Es kann keine Post gesendet werden, wenn der Briefkasten geschlossen ist";
-L["Multiple mail errors detected, aborting cut distribution"] = "Es wurden mehrere Post-Fehler festgestellt, wodurch die Verteilung der Anteile abgebrochen wurde";
-L["You don't owe %s any gold"] = "Du schuldest %s kein Gold";
-L["Failed to send cut to %s"] = "Der Anteil konnte nicht an %s gesendet werden";
-L["Mail SENT according to game, but your remaining GOLD DOESN'T MATCH, did something go wrong?"] = "Die Post wurde laut Spiel GESENDET, aber dein verbleibendes Gold stimmt nicht überein. Ist etwas schief gelaufen?";
-L["Mail History for |c00967FD2%s"] = "Post-Verlauf für |c00967FD2%s";
-L["You don't have enough gold to pay %s"] = "Du hast nicht genug Gold, um %s zu bezahlen";
-L["Wait a bit, we're still processing the previous mail"] = "Warte etwas, wir bearbeiten noch die vorherige Post";
-L["Gargul GDKP: %sg"] = "Gargul GDKP: %sg";
-L["Sent %sg to %s"] = "%sg an %s gesendet";
+L["!plusone|!po|!+1"] = "!plusone|!po|!+1";
+L["!sr|!softres|!softreserve"] = "!sr|!softres|!softreserve";
+L["%"] = "%";
+L["%H:%M"] = "%H:%M";
 L["%Y-%m-%d"] = "%Y-%m-%d";
 L["%Y-%m-%d %H:%M"] = "%Y-%m-%d %H:%M";
+L["%d of %d players protected"] = "%d von %d Spielern geschützt";
+L["%d players:"] = "%d Spieler:";
 L["%d-%m %H:%M"] = "%d-%m %H:%M";
-L["Delete"] = "Löschen";
-L["Details"] = "Details";
-L["DFT"] = "DFT";
-L["Disable"] = "Deaktivieren";
-L["https://discord.gg/D3mDhYPVzf"] = "https://discord.gg/D3mDhYPVzf";
-L["Disenchant"] = "Entzaubern";
-L["Edit"] = "Bearbeiten";
-L["Softres raid"] = "Softres-Raid";
-L["This item was awarded during the following Softres raid"] = "Dieser Gegenstand wurde während des folgenden Softres-Raids vergeben";
-L["Enable"] = "Aktivieren";
-L["Export"] = "Export";
-L["Export session"] = "Sitzungsexport";
-L["Are you sure you want to remove your complete reward history table? This deletes ALL loot data and cannot be undone!"] = "Bist du sicher, dass du deinen vollständigen Verleihungsverlauf entfernen möchtest? Dadurch werden ALLE Beutedaten gelöscht und können nicht rückgängig gemacht werden!";
-L["Are you sure you want to remove all data for %s? This cannot be undone!"] = "Bist du sicher, dass du alle Daten für %s entfernen möchtest? Das kann nicht rückgängig gemacht werden!";
-L["\nThis is an export feature ONLY, there is no point editing any of the values: THEY WON'T BE SAVED!\n\n"] = [[
-Dies ist NUR eine Exportfunktion. Es macht keinen Sinn, die Werte zu bearbeiten: SIE WERDEN NICHT GESPEICHERT!
-
-]];
-L["Fill"] = "Füllen";
-L["Final Call"] = "Letzter Aufruf";
-L["Finish"] = "Beenden";
-L["Format"] = "Format";
-L["Gargul"] = "Gargul";
-L["GDKP"] = "GDKP";
-L["GDKP raids are not allowed in this version of World of Warcraft"] = "GDKP-Raids sind in dieser Version von World of Warcraft nicht erlaubt";
-L["GDKP Active!"] = "GDKP Aktiv!";
-L["Add dropped loot to queue"] = "Füge neu gedroppte Beute zur Warteschlange hinzu";
-L["Gold (- for removing gold)"] = "Gold (- zum Entfernen von Gold)";
-L["Who pays for this?"] = "Wer bezahlt das?";
-L["Gold needs to be lower/higher than 0"] = "Gold muss niedriger/höher als 0 sein";
-L["Paid for by"] = "Bezahlt von";
-L["Adjust gold in %s"] = "Gold in %s anpassen";
-L["You can't give AND receive gold from the same player at the same time"] = "Du kannst nicht gleichzeitig demselben Spieler Gold geben UND erhalten";
-L["All cuts were mailed!"] = "Alle Anteile wurden per Post verschickt!";
-L["Disable for disenchanted"] = "Deaktivieren für entzauberte Gegenstände";
-L["Disable in combat"] = "Im Kampf deaktivieren";
-L["Auctions"] = "Auktionen";
-L["Created by"] = "Erstellt von";
-L["\n|c00be3333Deleted by %s\nReason: %s"] = [[
-|c00be3333Gelöscht von %s
-Gründe dafür]];
-L["\n|c00%s%s added to pot by %s\nNote: %s"] = [[
-|c00%s%sg von %s zum Pott hinzugefügt
-Anmerkungen]];
-L["Won by"] = "Gewonnen von";
-L["Set paid amount (read left)"] = "Bezahlten Betrag festlegen (siehe links)";
-L["\n\nGargul automatically keeps track of gold traded. As long as players pay\nfor what they bought then you shouldn't ever need this field\n\n'Paid amount' refers to the amount of gold the buyer already traded you.\nThis does not change the actual price of the item!\n\nWarning: only set a value here if the player promises to pay\noutside of the raid or trades the gold from an alt / mail etc!\n\n\n"] = [[
-
-Gargul behält automatisch den Überblick über das gehandelte Gold. Solange die Spieler für das zahlen, was sie gekauft haben, solltest du dieses Feld niemals benötigen
-
-„Bezahlter Betrag“ bezieht sich auf die Goldmenge, die dir der Käufer bereits im Handel gegeben hat.
-Der tatsächliche Preis des Gegenstandes ändert sich dadurch nicht!
-
-Achtung: Leg hier nur einen Wert fest, wenn der Spieler eine Zahlung außerhalb des Raids verspricht
-oder das Gold von einem Alt / per Post usw. handelt!
-
-
-]];
-L["GDKP Price:"] = "GDKP-Preis:";
-L["Award %s to %s for %s?"] = "%s an %s für %s verleihen?";
-L["Auto Bid"] = "Auto Bieten";
-L["What's your maximum bid? (Minimum %s|c00FFF569g)"] = "Wie hoch ist dein Höchstgebot? (Minimum %s|c00FFF569g)";
-L["Bid denied!"] = "Gebot abgelehnt!";
-L["Min bid: %sg   Increment: %sg"] = "Mindestgebot: %sg Inkrement: %sg";
-L["(max %sg)"] = "(maximal %sg)";
-L["New bid"] = "Neues Gebot";
-L["Stop Auto Bid"] = "Stop Auto";
-L["Top bid: %s by %s"] = "Höchstgebot: %s von %s";
-L["Top bid: %s by you"] = "Höchstgebot: %s von Dir";
-L["Create a new GDKP session"] = "Erstell eine neue GDKP-Sitzung";
-L["Management Cut %"] = "Managementanteil %";
-L["Management Cut needs to be empty or between 0 and 99 (no % sign!)"] = "Managementanteil muss leer sein oder zwischen 0 und 99 liegen (kein %-Zeichen!)";
-L["Choose a session type!"] = "Wähl einen Sitzungstyp!";
-L["Switch to this session"] = "Wechsel zu dieser Sitzung";
-L["\n\n|c00A79EFFMulti-Auction allows you to start bids on multiple items at once, speeding things up!\nFollow the instructions after creating this session to get started\n\nWith |c00A79EFFSingle-Auction you choose to auction off single items instead or use the queue\n\nSelecting |c00A79EFFMulti-Auction prevents dropped items from being added to the queue\nYou can mix |c00A79EFFMulti-Auction with |c00A79EFFSingle-Auction and the queue but we strongly advise against it\n\n"] = [[
-
-|c00A79EFFMehrfachauktion ermöglicht es dir, Gebote für mehrere Gegenstände gleichzeitig abzugeben, was die Sache beschleunigt!
-Befolge die Anweisungen nach dem Erstellen dieser Sitzung, um zu beginnen
-
-Mit |c00A79EFFEinzelauktion kannst du stattdessen einzelne Gegenstände versteigern oder die Warteschlange benutzen
-
-Durch die Auswahl von |c00A79EFFMehrfachauktion wird verhindert, dass gedroppte Gegenstände zur Warteschlange hinzugefügt werden
-Du kannst |c00A79EFFMehrfachauktion mit |c00A79EFFEinzelauktion und der Warteschlange kombinieren, wir raten jedoch dringend davon ab
-
-]];
-L["Auction type (|c00A79EFFi for more info)"] = "Auktionstyp (|c00A79EFFi für weitere Informationen)";
-L["Multi-Auction"] = "Mehrfachauktion";
-L["Single-Auction"] = "Einzelauktion";
-L["Session created. We advise you to /reload regularly so that it's stored properly in case your game crashes!"] = "Sitzung erstellt. Wir empfehlen dir, /reload zu verwenden, damit es vernünfitg gespeichert wird, falls dein Spiel abstürzt!";
-L["Add Raider"] = "Raider hinzufügen";
-L["adjust [g]"] = "anpassen [g]";
-L["adjust [%]"] = "anpassen [%]";
-L["Announce the base cut in group chat"] = "Kündige den Basisanteil im Gruppenchat an";
-L["Are you sure you want to reset all players and calculations? Note: all players no longer in the raid will be removed from the list!"] = "Bist du sicher, dass du alle Spieler und Berechnungen zurücksetzen möchtest? Hinweis: Alle Spieler, die nicht mehr am Raid teilnehmen, werden aus der Liste entfernt!";
-L["Delete Raider"] = "Raider löschen";
-L["Edit Raider"] = "Raider bearbeiten";
-L["Lock and Pay"] = "Abschließen und bezahlen";
-L["Manage gold trades"] = "Verwalte Goldhandel";
-L["\n\nWith mutators you can give more or less gold to players\nExample: giving 2% extra to tanks is what mutators are for!\n\nNote: Editing or deleting mutators here only changes them for this session\n\n"] = [[
-
-Mit Mutatoren kannst du den Spielern mehr oder weniger Gold geben
-Beispiel: Mutatoren sind dafür gedacht, Tanks 2 % mehr zu geben!
-
-Hinweis: Wenn Sie Mutatoren hier bearbeiten oder löschen, werden sie nur für diese Sitzung geändert
-
-]];
-L["Not in the raid"] = "Nicht im Raid";
-L["\n\nThe total payout can differ slightly from the pot due to rounding differences!\nPlayers currently in the raid can not be edited or removed!\n\nColor explanation:\n|c00F7922E(2000g) Means you owe this person 2000g\n|c00BE3333(3000g) Means this person owes you 3000g\n|c0092FF00(0) Means that you're square\n\nAdjuster explanation:\nWith adjust [g] you can add/deduct gold to a player (use -50 to deduct 50 gold from a player's cut)\nWith adjust [%] you can add/deduct a percentage to a player (use -50 to give players a half cut)\n"] = [[
-
-Die Gesamtauszahlung kann aufgrund von Rundungsdifferenzen geringfügig vom Pott abweichen!
-Spieler, die sich derzeit im Raid befinden, können nicht bearbeitet oder entfernt werden!
-
-Color explanation:
-|c00F7922E(2000g) Bedeutet du schuldest dieser Person 2000g
-|c00BE3333(3000g) Bedeutet diese Person schuldet dir 3000g
-|c0092FF00(0) Bedeutet ihr seid quitt
-
-Erklärung der Anpassungen:
-Mit Anpassen [g] kannst du einem Spieler Gold hinzufügen/abziehen (verwende -50, um 50 Gold vom Anteil eines Spielers abzuziehen).
-Mit Anpassen [%] kannst du einem Spieler einen Prozentsatz hinzufügen/abziehen (verwende -50, um den Spielern einen halben Anteil zu geben).
-]];
-L["%s Raiders | %s With cut | Total payout: %s"] = "%s Raiders | %s Mit Anteil | Gesamtauszahlung: %sg";
-L["Nothing to import, double check your CSV"] = "Es gibt nichts zu importieren. Überprüfe deine CSV-Datei noch einmal";
-L["Missing gold for player %s"] = "Es fehlt Gold für Spieler %s";
-L["Missing header, note: it's case-sensitive!"] = "Fehlender Header, Hinweis: Groß-/Kleinschreibung wird beachtet!";
-L["Missing player name"] = "Fehlender Spielername";
-L["Delete bid. Auction must be stopped first!"] = "Gebot löschen. Die Auktion muss zuerst gestoppt werden!";
-L["Add a raider to this session"] = "Füge dieser Sitzung einen Raider hinzu";
-L["Custom (create your own format)"] = "Benutzerdefiniert (erstell dein eigenes Format)";
-L["Detailed (JSON)"] = "Detailliert (JSON)";
-L["Share (can be imported by other players)"] = "Teilen (kann von anderen Spielern importiert werden)";
-L["Your custom format"] = "Dein individuelles Format";
-L["Your rules"] = "Deine Regeln";
-L["Remove all rules from this profile"] = "Alle Regeln aus diesem Profil entfernen";
-L["Remove all rules from this profile?"] = "Alle Regeln aus diesem Profil entfernen?";
-L["Your custom header"] = "Dein benutzerdefinierter Header";
-L["Custom (create your own format)"] = "Benutzerdefiniert (erstell dein eigenes Format)";
-L["@PLAYER,@CUT"] = "@PLAYER,@CUT";
-L["Player,Cut"] = "Spieler, Anteil";
-L["date/time at which the session was locked"] = "Datum/Uhrzeit, zu der die Sitzung gesperrt wurde";
-L["total gold given to the player"] = "Gesamtgold, das dem Spieler gegeben wurde";
-L["gold mailed to the player"] = "Gold wird dem Spieler per Post zugesandt";
-L["total gold received from the player"] = "Gesamtgold, das der Spieler erhalten hat";
-L["date/time at which the first item was awarded"] = "Datum/Uhrzeit der Verleihung des ersten Gegenstandes";
-L["gold traded to the player"] = "Gold wird an den Spieler gehandelt";
-L["@ITEM,@WINNER,@GOLD,@WOWHEAD"] = "@ITEM,@WINNER,@GOLD,@WOWHEAD";
-L["Item link, ID, or type to search"] = "Gegenstandslink oder ID";
-L["Item,Player,Gold,Wowheadlink"] = "Gegenstand, Spieler, Gold, Wowheadlink";
-L["Date/time at which the first item was awarded"] = "Datum/Uhrzeit der Verleihung des ersten Gegenstandes";
-L["The title of the GDKP session"] = "Der Titel der GDKP-Sitzung";
-L["Include disenchanted items"] = "Schließe entzauberte Gegenstände mit ein";
-L["Pot changed"] = "Pott gewechselt";
-L["Gold Trades"] = "Goldhandel";
-L["Are you sure? You won't be able to see, or bid on, upcoming items!"] = "Bist du sicher? Du kannst kommende Gegenstände nicht sehen oder darauf bieten!";
-L["\n|c00BE3333!! WARNING !!|r\n\nYou're on a connected realm and are importing player names without\na realm suffix, '%s' for example. This can cause you to send\ncuts and cut mails to the wrong player.\n\nWhen on a connected realm always try to include the realm name of players!\n\nContinue importing?\n"] = [[
-|c00BE3333!! ACHTUNG !!|r
-
-Du befindest dich auf einem verbundenen Realm und importierst Spielernamen ohne
-einen Bereichssuffix, zum Beispiel „%s“. Dies kann dazu führen, dass du
-Anteile und Post mit Anteilen an den falschen Spieler sendest.
-
-Wenn du dich auf einem verbundenen Realm befindest, versuch immer, den Realmnamen der Spieler anzugeben!
-
-Mit dem Import fortfahren?
-]];
-L["This will override any changes you've made to the cut window, are you sure?"] = "Dadurch werden alle Änderungen überschrieben, die du am Anteilfenster vorgenommen hast. Bist du sicher?";
-L["\nYou can import player cuts from your own calculations like a google sheet. softres GDKP etc.\n\nThe format is as follows (|c00BE3333INCLUDE THE HEADER!!):\n\n|c00BE3333Player,Gold|c00967FD2\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998\n\n\n"] = [[
-Du kannst Spieleranteile aus deinen eigenen Berechnungen wie einem Google Sheet importieren. Softres GDKP usw.
-
-Das Format ist wie folgt (|c00BE3333INCLUDE THE HEADER!!):
-
-|c00BE3333Player,Gold|c00967FD2
-Spieler1.4000
-Spieler2,4125
-Spieler3.3998
-
-
-]];
-L["\nImport GDKP minimum prices and increments.\n\nThe format is as follows: ItemID + minimum or increment are required. (|c00BE3333REQUIRES A HEADER!!):\n\n|c00BE3333ItemID,Minimum,Increment|c00967FD2\n18608,4000,500\n"] = [[
-Importiere GDKP-Mindestpreise und -inkremente.
-
-Das Format ist wie folgt: ItemID + Minimum oder Inkrement sind erforderlich. (|c00BE3333ERFORDERT EINEN HEADER!!):
-
-|c00BE3333ItemID,Minimum,Inkrement|c00967FD2
-18608.4000.500
-]];
-L["Delete existing price settings? Click yes to delete all price data, no to simply override existing ones with the data you provided here"] = "Vorhandene Preiseinstellungen löschen? Klick auf „Ja“, um alle Preisdaten zu löschen, und auf „Nein“, um vorhandene einfach mit den von dir hier angegebenen Daten zu überschreiben";
-L["Import GDKP Session"] = "GDKP-Sitzung importieren";
-L["Here you can import (and continue) a GDKP session. In order to get a GDKP session from someone they need to export it in |c00FFF569/gdkp where they select the 'Share (can be imported by other players)' format"] = "Hier kannst du eine GDKP-Sitzung importieren (und fortsetzen). Um eine GDKP-Sitzung von jemandem zu erhalten, muss er sie in |c00FFF569/gdkp exportieren und dort das Format „Teilen (kann von anderen Spielern importiert werden)“ auswählen";
-L["You're about to import a GDKP session created by %s, are you sure?"] = "Du bist dabei, eine von %s erstellte GDKP-Sitzung zu importieren. Bist du sicher?";
-L["This GDKP session created by %s appears to exist already, do you wish to override it?"] = "Diese von %s erstellte GDKP-Sitzung scheint bereits zu existieren. Möchtest du sie überschreiben?";
-L["Invalid data provided for GDKP extension!"] = "Ungültige Daten für die GDKP-Erweiterung angegeben!";
-L["Invalid data provided for GDKP reschedule!"] = "Ungültige Daten für GDKP-Umplanung angegeben!";
-L["Invalid data provided for GDKP shortening!"] = "Ungültige Daten zur GDKP-Verkürzung angegeben!";
-L["Invalid data provided for GDKP auction start!"] = "Ungültige Daten für GDKP-Auktionsstart angegeben!";
-L["Invalid number provided for 'paid'"] = "Ungültige Nummer für „bezahlt“ angegeben";
-L["Invalid time provided in Auction:reschedule"] = "In „Auktion: Umplanung“ wurde eine ungültige Zeit angegeben";
-L["\n\n|c00967FD2GDKP Data (sold %sx)\nLast sold for: %s\nAverage price: %s\nMinimum bid: %s\nIncrement: %s\n\n"] = [[
-
-|c00967FD2GDKP Daten (verkauft %sx)
-Zuletzt verkauft für: %s
-Durchschnittspreis: %s
-Mindestgebot: %s
-Anteile
-
-]];
-L["Balance:   |c0092FF000 ? You're square!  |  |c00BE333330 ? you owe %s 30g  |  |c00F7922E50 ? %s owes you 50g"] = "Saldo: |c0092FF000 ? Du bist quitt! | |c00BE333330 ? Du schuldest %s 30g | |c00F7922E50 ? %s schuldet dir 50g";
-L["Gold mailed to you by %s"] = "Gold wurde dir von %s zugesandt";
-L["Gold paid to %s"] = "Gold wurde an %s gezahlt";
-L["Gold received from %s"] = "Gold von %s erhalten";
-L["Gold %s by"] = "Gold %s von"; -- %s = removed or added
-L["Total pot: %sg | Management cut: %sg (%s%%) | To distribute: %sg"] = "Gesamtpott: %sg | Managementanteil: %sg (%s%%) | Zu verteilen: %sg";
-L["|c00967FD2%s | By %s%s | On |c00967FD2%s"] = "|c00967FD2%s | Von %s%s | Am |c00967FD2%s";
-L["The GDKP Session is not available or locked"] = "Die GDKP-Sitzung ist nicht verfügbar oder gesperrt";
-L["Mail All"] = "Sende Post an alle";
-L["No bids on Legendary+ item detected, continue manually!"] = "Keine Gebote für Legendary+-Artikel gefunden, manuell fortfahren!";
-L["Missing content in Auction:start"] = "Fehlender Inhalt in Auktion:Start";
-L["\n\nWith multi auctions (or batch auctions) you can auction off as many items as you want at once!\nThis speeds up your raid nights immensely and makes for a seamless experience for your raiders\n\nAll tradable items still in your inventory can automatically be auctioned with 'Fill from inventory'\nGive it a shot!\n\n|c00808080There is but one con: in order for people to partake in a batch auction raiders will need Gargul!\n\n"] = [[
-
-Mit Mehrfachauktionen (oder Batch-Auktionen) kannst du so viele Gegenstände auf einmal versteigern, wie du möchtest!
-Dies beschleunigt deine Raidabende enorm und sorgt für ein nahtloses Erlebnis für deine Raider
-
-Alle handelbaren Gegenstände, die sich noch in deinem Inventar befinden, können automatisch mit „Aus Inventar füllen“ versteigert werden.
-Versuch es einmal!
-
-|c00808080Es gibt nur einen Nachteil: Damit Raider an einer Mehrfachauktion teilnehmen können, brauchen sie Gargul!
-
-]];
-L["You need to have an active (unlocked) GDKP session!"] = "Du benötigst eine aktive (entsperrte) GDKP-Sitzung!";
-L["With this window open, %s items to add them to the list or click 'Fill from inventory' below"] = "Wenn dieses Fenster geöffnet ist, füge %s Gegenstände zur Liste hinzu oder klick unten auf „Aus Inventar füllen“."; -- %s holds the add item hotkey (default ALT_CLICK)
-L["Anti snipe in seconds"] = "Anti-Snipe in Sekunden";
-L["The anti snipe value needs to be 0 (empty) or >=5"] = "Der Anti-Snipe-Wert muss 0 (leer) oder >=5 sein";
-L["Go back to the item selector"] = "Geh zurück zur Gegenstandsauswahl";
-L["Remove all items from the list"] = "Entferne alle Elemente aus der Liste";
-L["Fill from inventory"] = "Aus Inventar füllen";
-L["Add tradeable items from your inventory to the list"] = "Füge handelbare Gegenstände aus deinem Inventar zur Liste hinzu";
-L["\nHere you determine which items to include in your multi-auction session\n\nUse the |c00A79EFFFill from inventory button below to add items that can still be traded to the list\nWhenever you clear and re-open this window, your last fill settings will be used to automatically add items\n\n|c00A79EFF%s items to manually add them to the list\n"] = [[
-Hier legst du fest, welche Artikel du in deine Multiauktionssitzung aufnehmen möchtest
-
-Benutze die Schaltfläche |c00A79EFFAus Inventar füllen unten, um Gegenstände, die noch gehandelt werden können, zur Liste hinzuzufügen
-Wenn du dieses Fenster löschst und erneut öffnest, werden deine letzten Fülleinstellungen zum automatischen Hinzufügen von Gegenständen verwendet
-
-|c00A79EFF%s Gegenstände um sie manuell zur Liste hinzuzufügen
-]];
-L["Next step: check raider's add-on version for compatibility"] = "Nächster Schritt: Überprüfe die Add-on-Version der Raider auf Kompatibilität";
-L["Not everyone is using Gargul, are you sure you want to start the auction?"] = "Nicht jeder nutzt Gargul. Bist du sicher, dass du die Auktion starten möchtest?";
-L["Select at least one item for your auction"] = "Wähle mindestens einen Gegenstand für deine Auktion aus";
-L["Your Gargul is outdated, we recommend updating before starting a session to prevent issues!"] = "Dein Gargul ist veraltet. Wir empfehlen dir das Addon vor Beginn einer Sitzung zu aktualisieren, um Probleme zu vermeiden!";
-L["Not everyone is up-to-date. If you're experiencing issues, tell your raiders to update!"] = "Nicht jeder ist auf dem neuesten Stand. Wenn bei dir Probleme auftreten, forde deine Raider auf, ein Update durchzuführen!";
-L["There is an active multi-auction, items you add here will be added to the existing session. Be mindful of duplicate items!"] = "Es gibt eine aktive Mehrfachauktion. Die hier hinzugefügten Gegenstände werden der bestehenden Sitzung hinzugefügt. Achte auf doppelte Artikel!";
-L["Search name or iLVL"] = "Suche Name oder iLVL";
-L["Supports item names and iLVL e.g. '252', '<252' etc"] = "Unterstützt Gegenstandsnamen und iLVL, z. B. '252', '<252' usw";
-L["Active GDKP Session: |c00967FD2%s | By %s%s | On |c00967FD2%s"] = "Aktive GDKP-Sitzung: |c00967FD2%s | Von %s%s | Am |c00967FD2%s";
-L["Auction time in seconds"] = "Auktionszeit in Sekunden";
-L["The auction time in seconds needs to be >= 10"] = "Die Auktionszeit in Sekunden muss >= 10 sein";
-L["You left during your GDKP bidding session. In order to resume it you have to provide a new bid time (in seconds) for any unsold items"] = "Du bist während deiner GDKP-Gebotssitzung gegangen. Um sie fortzusetzen, musst du für alle nicht verkauften Gegenstände eine neue Gebotszeit (in Sekunden) angeben";
-L["With this window open, %s items to add them to the list"] = "Wenn dieses Fenster geöffnet ist, füge %s Gegenstände der Liste hinzu";
-L["Click the cogwheel icon to manage an auction"] = "Klick auf das Zahnradsymbol, um eine Auktion zu verwalten";
-L["You're already the top bidder on %s"] = "Du bist bereits der Höchstbietende für %s";
-L["Bid |c00%s%sg\nBy %s"] = [[
-Gebot |c00%s%sg
-Von %s]];
-L["|c00%sCLOSED\nNo bids"] = [[
-|c00%sGESCHLOSSEN
-Keine Gebote]];
-L["Minimum: |c00%s%sg\nIncrement: |c00%s%sg"] = [[
-Minimum: |c00%s%sg
-Inkrement: |c00%s%sg]];
-L["Items: %s  -  Total sold: %sg  -  Pledged by me: %sg"] = "Gegenstände: %s – Insgesamt verkauft: %sg – Von mir zugesichert: %sg";
-L["Items with bids: %s/%s\nTotal sold: %s\nBought by me: %s\nTotal bid (does not include sold): %s\nBid by me (does not include sold): %s\n"] = [[
-Gegenstände mit Geboten: %s/%s
-Insgesamt verkauft: %s
-Von mir gekauft: %s
-Gesamtgebot (ohne Verkauf): %s
-Von mir geboten (ohne Verkauf): %s
-]];
-L["|c00%sSOLD to%s\nfor |c00%s%s"] = [[
-|c00%sVERKAUFT an
-%s für |c00%s%sg]];
-L["Bid |c00%s%s\nBy |c0092FF00YOU!"] = [[
-Gebot |c00%s%sg
-Von |c0092FF00DIR!]];
-L["Could not stop auto bidding on %s, try again or /reload!"] = "Das automatische Bieten für %s konnte nicht gestoppt werden. Versuche es erneut oder /reload!";
-L["Auto bid up to a maximum of %sg"] = "Automatisches Gebot bis maximal %sg";
-L["Auto bid up to the bid you fill in on the left"] = "Automatisches Gebot bis zu dem Gebot, das du links eingibst";
-L["Stop your auto bid (%sg)"] = "Stoppe dein automatisches Gebot (%sg)";
-L["Bid on %s could not be confirmed"] = "Das Gebot für %s konnte nicht bestätigt werden";
-L["Invalid bid or bid is too low! The minimum is %sg"] = "Ungültiges oder zu niedriges Gebot! Das Minimum ist %sg";
-L["Your bid was lowered to %sg to match the auction's increment"] = "Dein Gebot wurde auf %sg gesenkt, um zum Inkrement der Auktion zu passen";
-L["You need to wait two seconds between bids on the same item"] = "Zwischen Geboten für denselben Gegenstand musst du zwei Sekunden warten";
-L["Clear bids"] = "Leere Gebote";
-L["Remove all bids from the auction"] = "Entferne alle Gebote aus der Auktion";
-L["Close all"] = "Alle abschließen";
-L["Close ALL auctions?"] = "ALLE Auktionen abschließen?";
-L["Close ALL auctions\n\nAuctions with active bids on them will be sold and can not receive new bids!"] = [[
-Schließen Sie ALLE Auktionen ab
-
-Auktionen mit aktiven Geboten werden verkauft und können keine neuen Gebote erhalten!
-]];
-L["Close Auction"] = "Auktion abschließen";
-L["Close the auction. Players can no longer bid but the highest bid remains active"] = "Schließe die Auktion ab. Spieler können nicht mehr bieten, aber das Höchstgebot bleibt aktiv";
-L["Remove the item from the auction including its bid details. THIS CAN'T BE UNDONE!"] = "Entferne den Gegenstand einschließlich seiner Gebotsdetails aus der Auktion. DAS KANN NICHT RÜCKGÄNGIG GEMACHT WERDEN!";
-L["Disenchant all finished but unsold items?"] = "Alle fertigen, aber nicht verkauften Gegenstände entzaubern?";
-L["Disenchant unsold items\n\nThis will mark all unsold items as disenchanted and they will not show up in a new multi-auction session"] = [[
-Entzaubere nicht verkaufte Gegenstände
-
-Dadurch werden alle nicht verkauften Gegenstände als entzaubert markiert und in einer neuen Mehrfachauktionssitzung nicht angezeigt
-]];
-L["Favorite this item"] = "Favorisiere diesen Gegenstand";
-L["Give a final call timer of how many seconds?"] = "Gib einen letzten Aufruf- Timer von wie vielen Sekunden an?";
-L["The minimum amount of seconds is 5"] = "Die Mindestanzahl an Sekunden beträgt 5";
-L["Start a final call for this auction by giving a (usually shorter) bid timer"] = "Starte einen letzten Aufruf für diese Auktion, indem du einen (normalerweise kürzeren) Gebotstimer angibst";
-L["Close ALL auctions and wrap up this multi-auction session?"] = "ALLE Auktionen abschließen und diese Mehrfachauktionssitzung abschließen?";
-L["Finish Multi-Auction session\n\nThis will close all auctions and announce the total pot in chat\nAuctions with active bids on them will be sold and can not receive new bids!"] = [[
-Beende die Mehrfachauktionssitzung
-
-Dadurch werden alle Auktionen abgeschlossen und der gesamte Pott im Chat bekannt gegeben
-Auktionen mit aktiven Geboten werden verkauft und können keine neuen Gebote erhalten!
-]];
-L["Hide inactive"] = "Inaktive ausblenden";
-L["Hide unusable"] = "Unbrauchbare ausblenden";
-L["Show/Hide finished auctions"] = "Abgeschlossene Auktionen ein-/ausblenden";
-L["Manage Auto Roll Rules"] = "Auto-Wurf-Regeln verwalten";
-L["Manage Auction"] = "Auktion verwalten";
-L["Bid the minimum required amount"] = "Biete den erforderlichen Mindestbetrag";
-L["Bidding window closed, use |c00A79EFF/gl bid to reopen it!"] = "Gebotsfenster geschlossen, mit |c00A79EFF/gl-Gebot wieder öffnen!";
-L["Announce sales in chat"] = "Kündige verkaufte Gegenstände im Chat an";
-L["Play sound when outbid"] = "Ton abgespielen wenn überboten";
-L["More sound options..."] = "Weitere Tonoptionen...";
-L["Show all"] = "Zeige alles";
-L["Show favorites"] = "Favoriten anzeigen";
-L["Show inactive"] = "Inaktive anzeigen";
-L["Show unusable"] = "Unbrauchbare anzeigen";
-L["This item was sold. Use ledger (|c00%s/gdkp) to make changes!"] = "Dieser Artikel wurde verkauft. Verwende das Register (|c00%s/gdkp), um Änderungen vorzunehmen!";
-L["Terminate"] = "Abbrechen";
-L["Remove all bids and close all auctions?"] = "Alle Gebote/Gebote entfernen und alle Auktionen schließen?";
-L["Terminate Multi-Auction session\n\nThis will delete all bids on items that haven't sold yet and close all auctions!"] = [[
-Brich die Mehrfachauktionssitzung ab
-
-Dadurch werden alle Gebote auf Gegenstände, die noch nicht verkauft wurden, gelöscht und alle Auktionen geschlossen!
-]];
-L["Hover over any of the buttons below for more information"] = "Bewege den Mauszeiger über die Knöpfe für weitere Informationen";
-L["Show/Hide items you can't use"] = "Gegenstände anzeigen/ausblenden, die du nicht verwenden kannst";
-L["Invalid data provided for GDKP auction start!"] = "Ungültige Daten für GDKP-Auktionsstart angegeben!";
-L["%s bought %s for %s"] = "%s hat %s für %sg gekauft";
-L["The loot master (%s) is outdated, this can cause bids to fail!"] = "Der Plündermeister (%s) ist veraltet, dies kann dazu führen, dass Gebote fehlschlagen!";
-L["You were outbid!"] = "Du wurdest überboten!";
-L["Mutators"] = "Mutatoren";
-L["Add Mutator"] = "Mutator hinzufügen";
-L["Auto apply to"] = "Automatisch anwenden auf";
-L["Create a new GDKP mutator"] = "Erstelle einen neuen GDKP-Mutator";
-L["Delete. Hold shift to bypass confirmation"] = "Löschen. Halte die Umschalttaste gedrückt, um die Bestätigung zu umgehen";
-L["Edit mutator"] = "Mutator bearbeiten";
-L["Flat gold rate [example: 250]"] = "Pauschaler Goldpreis [Beispiel: 250]";
-L["The flat rate needs to be a number"] = "Bei der Pauschale muss es sich um eine Zahl handeln";
-L["\nExample:\n|c00967FD2SELF,RL,HEALER"] = [[
-Beispiel:
-|c00967FD2SELF,RL,HEALER]];
-L["You can automatically apply this mutator to raiders using keywords:"] = "Du kannst diesen Mutator mithilfe von Schlüsselwörtern automatisch auf Raider anwenden:";
-L["Name [example: Tanks]"] = "Name [Beispiel: Heiler]";
-L["Mutator names can not contains dots (.)"] = "Mutatornamen dürfen keine Punkte (.) enthalten.";
-L["Percentage [example: 10]"] = "Prozentsatz [Beispiel: 10]";
-L["The percentage needs to be a number"] = "Der Prozentsatz muss eine Zahl sein";
-L["Store for future sessions"] = "Für zukünftige Sitzungen speichern";
-L["Unknown mutator: %s"] = "Unbekannter Mutator: %s";
-L["User '%s' is not allowed to start auctions"] = "Benutzer „%s“ ist nicht berechtigt, Auktionen zu starten";
-L["User '%s' is not allowed to stop auctions"] = "Benutzer „%s“ ist nicht berechtigt, Auktionen zu stoppen";
-L["User '%s' is not allowed to stop auction: auction invalid"] = "Benutzer „%s“ darf die Auktion nicht stoppen: Auktion ungültig";
-L["There's not enough gold to distribute, expect some weird cut calculations!"] = "Es gibt nicht genug Gold zum Verteilen, rechne mit seltsamen Anteilsberechnungen!";
-L["No bids!"] = "Keine Gebote!";
-L["You were outbid!"] = "Du wurdest überboten!";
-L["(active)"] = "(aktiv)";
-L["\nYou need lead or master loot to adjust gold.\nYou can't adjust gold on locked/deleted sessions"] = [[
-Zum Anpassen von Gold musst du Anführer oder Plündermeister sein.
-Du kannst Gold für gesperrte/gelöschte Sitzungen nicht anpassen]];
-L["Add/Remove gold"] = "Gold hinzufügen/entfernen";
-L["\n%s paid |c00%s%s for\n%s"] = [[
-%s hat |c00%s%s bezahlt für
-%s]]; -- Player paid 5000g for [Benediction]
-L["\n|c00be3333Deleted by %s\nReason: %s"] = [[
-|c00be3333Gelöscht von %s
-Gründe dafür]];
-L["(deleted)"] = "(gelöscht)";
-L["\nYou need lead or master loot to delete entries.\nYou can't delete entries on locked/deleted sessions"] = [[
-Zum Löschen von Einträgen musst du Anführer oder Plündermeister sein.
-Du kannst keine Einträge in gesperrten/gelöschten Sitzungen löschen]];
-L["Provide a reason for deleting this entry"] = "Gib einen Grund für das Löschen dieses Eintrags an";
-L["Delete. Hold shift to bypass note"] = "Löschen. Halte die Umschalttaste gedrückt, um die Notiz zu umgehen";
-L["Sessions with auctions attached to them will be deleted after 48 hours"] = "Sitzungen mit angehängten Auktionen werden nach 48 Stunden gelöscht";
-L["\nYou need lead or master loot to edit entries.\nYou can't edit deleted entries or entries on locked/deleted sessions"] = [[
-Um Einträge zu bearbeiten musst du Anführer oder Plündermeister sein.
-Du kannst gelöschte Einträge oder Einträge in gesperrten/gelöschten Sitzungen nicht bearbeiten]];
-L["Export a session so others can view session details or even replace you as a loot master"] = "Exportiere eine Sitzung, damit andere Spieler Sitzungsdetails sehen oder dich sogar als Plündermeister ersetzen können";
-L["Import a session from another player or account"] = "Importiere eine Sitzung von einem anderen Spieler oder Konto";
-L["\nShow a full overview of the ledger,\nideal for screenshotting purposes!"] = [[
-Zeige eine vollständige Übersicht über das Register an.
-Ideal für Screenshotzwecke!]];
-L["Locking a session means you can't auction items or otherwise change anything until you unlock it, are you sure?"] = "Wenn du eine Sitzung sperrst, kannst du keine Gegenstände versteigern oder auf andere Weise etwas ändern, bis du die Sitzung entsperrst. Bist du sicher?";
-L["Lock or unlock the session"] = "Sperre oder entsperre die Sitzung";
-L["Lock the session for payout"] = "Sperre die Sitzung für die Auszahlung";
-L["Multi-auction: auction multiple items at once!"] = "Mehrfachauktion: Versteigere mehrere Gegenstände gleichzeitig!";
-L["added to"] = "hinzugefügt zu";
-L["\n|c00%s%s %s pot by %s\nNote: %s"] = [[
-|c00%s%s %s Pott von %s
-Anmerkungen]]; -- i.e. 5000g added to pot by winner Note: I made a booboo
-L["removed from"] = "entfernt von";
-L["\nPot: %s\nManagement cut (%s%%): %sg\nPer player cut (1/%s): %sg\n"] = [[
-Pott: %s
-Managementanteil (%s%%): %sg
-Pro Spieleranteil (1/%s): %sg
-]];
-L["\nYou need lead or master loot to restore entries.\nYou can't restore entries of locked/deleted sessions"] = [[
-Um Einträge wiederherzustellen musst du Anführer oder Plündermeister sein.
-Einträge gesperrter/gelöschter Sitzungen können nicht wiederhergestellt werden]];
-L["By %s%s | On |c00%s%s%s"] = "Von %s%s | Am |c00%s%s%s"; -- By name<guild> on date
-L["Unlocking and changing the pot or cuts can get really messy, especially if you've already done payouts. Are you sure?"] = "Das Freischalten und Ändern des Potts oder der Anteile kann sehr chaotisch werden, insbesondere wenn du bereits Auszahlungen vorgenommen hast. Bist du sicher?";
-L["Unlock the session"] = "Entsperre die Sitzung";
-L["No active GDKP session detected or session is not locked for payout!"] = "Keine aktive GDKP-Sitzung erkannt oder Sitzung ist nicht für die Auszahlung gesperrt!";
-L["Increment or minimum can't be lower than .0001!"] = "Inkrement bzw. Minimum darf nicht kleiner als .0001 sein!";
-L["Invalid 'Increment' provided for item ID '%s'"] = "Ungültiges „Inkrement“ für Gegenstand-ID „%s“ angegeben";
-L["Invalid 'Minimum' provided for item ID '%s'"] = "Ungültiges „Minimum“ für Gegenstand-ID „%s“ angegeben";
-L["Either minimum or increment is required for item ID: %s"] = "Für die Gegenstand-ID %s ist entweder ein Minimum oder ein Inkrement erforderlich";
-L["Missing header, note: it's case-sensitive!"] = "Fehlender Header, Hinweis: Groß-/Kleinschreibung wird beachtet!";
-L["Successfully imported data for %s items"] = "Daten für %s Gegenstand erfolgreich importiert";
-L["Unknown item ID: %s"] = "Unbekannte Gegenstand-ID: %s";
-L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to this auction queue.\nItems in the queue will automatically be auctioned off once your current auction is done. Click the '%s' button to prevent this.\n\nWant Gargul to automatically award or disenchant auctions for you? Open the settings wheel on the left side!\n\n|c00FFF569Did you know?\nYou can move items around with drag and drop\nItems will be remembered, even when you |c00A79EFF/reload\nQueued items are automatically shown to raiders who have Gargul so they can prebid\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = [[
-|c00A79EFF%s Gegenstände in Taschen, Beutefenstern oder sogar auf Links in deinem Chat, um sie dieser Auktionswarteschlange hinzuzufügen.
-Gegenstände in der Warteschlange werden automatisch versteigert, sobald deine aktuelle Auktion abgeschlossen ist. Klick auf die Schaltfläche „%s“, um dies zu verhindern.
-
-Möchtest du, dass Gargul Auktionen automatisch für dich verleiht oder entzaubert? Öffne das Einstellungsrad auf der linken Seite!
-
-|c00FFF569Wusstest du schon?
-Du kannst Gegenstände per Drag & Drop verschieben
-Gegenstände werden gespeichert, auch wenn du |c00A79EFF/neu lädst
-In der Warteschlange befindliche Gegenstände werden Raidern, die über Gargul verfügen, automatisch angezeigt, damit sie vorab bieten können
-Gargul kann auch das automatische Plündern für dich übernehmen. Probier es mit |c00A79EFF/gl pm aus
-]];
-L["Hide unusable items"] = "Blende unbrauchbare Gegenstände aus";
-L["GDKP Session"] = "GDKP-Sitzung";
-L["Editing %s"] = "%s wird bearbeitet";
-L["Show upcoming items"] = "Kommende Gegenstände anzeigen";
-L["Stop the auction first!"] = "Stoppe zuerst die Auktion!";
+L["%s (%sx)"] = "%s (%sx)";
+L["%s Prio List"] = "%s-Prioliste";
+L["%s Raiders | %s With cut | Total payout: %s"] = "%s Raider | %s mit Anteil | Gesamtauszahlung: %s";
+L["%s Roll: %s-%s"] = "%s-Wurf: %s-%s";
+L["%s already has the maximum number of: %s"] = "%s hat bereits die maximale Anzahl von: %s";
+L["%s boosted roll points will be refunded!"] = "%s Boosted-Roll-Punkte werden erstattet!";
+L["%s bought %s for %s"] = "%s hat %s für %s gekauft";
+L["%s is already running Gargul Master Loot, they have to stop it first"] = "%s führt bereits Gargul-Plündermeister aus, die Person muss es zuerst beenden";
+L["%s is listed twice on the roster!"] = "%s steht zweimal in der Aufstellung!";
+L["%s is no longer eligible for: %s"] = "%s ist nicht mehr berechtigt für: %s";
+L["%s is out of range (%s)"] = "%s ist außer Reichweite (%s)";
+L["%s is reachable again"] = "%s ist wieder erreichbar";
+L["%s is trying to start a %s action, but their Gargul is too outdated. Ask them to update!"] = "%s versucht eine %s-Aktion zu starten, aber Gargul ist zu veraltet. Bitte um ein Update!";
+L["%s left the group, Gargul Master Loot no longer applies to them"] = "%s hat die Gruppe verlassen, Gargul-Plündermeister gilt nicht mehr für diese Person";
 L["%s owes you %s"] = "%s schuldet dir %s";
-L["\n|c00967FD2GDKP Session\nSpent by player: %s\nGiven: %s\nReceived: %s\nPlayer cut: %s\n\n%s\n"] = [[
-|c00967FD2GDKP Sitzung
-Von Spieler ausgegeben: %s
-Gegeben: %s
-Empfangen: %s
-Spieleranteil: %s
-
-%s
-]];
-L["Exclude from GDKP"] = "Aus GDKP ausschließen";
-L["Gold traded will not be added to amount given or received"] = "Das gehandelte Gold wird nicht zum gegebenen oder erhaltenen Betrag addiert";
-L["Gold |c00967FD2given to %s"] = "Gold |c00967FD2an %s übergeben";
-L["Unable to add %s to the trade window. Try adding it manually!"] = "%s konnte nicht zum Handelsfenster hinzugefügt werden. Versuch es manuell hinzuzufügen!";
-L["You don't have enough money to pay %s"] = "Du hast nicht genug Geld, um %s zu bezahlen";
-L["To give: %s"] = "Zu geben: %s";
-L["To receive: %s"] = "Zu empfangen: %s";
-L["Gold |c00967FD2received from %s"] = "Gold |c00967FD2erhalten von %s";
-L["Check out Multi Auctions!"] = "Schau dir sich Mehrfachauktionen an!";
-L["Follow the steps below to quickly get started with Gargul GDKP!"] = "Befolge die folgenden Schritte, um schnell mit Gargul GDKP zu beginnen!";
-L["Activate this session by clicking the |c00FFF569Enable button below!"] = "Aktiviere diese Sitzung, indem du unten auf die Schaltfläche |c00FFF569Enable klickst!";
-L["|c00FFF569%s an item to auction or queue a single item"] = "|c00FFF569%s einen Gegenstand, um einen einzelnen Gegenstand zu versteigern oder in die Warteschlange zu stellen"; -- %s holds the auction item hotkey (default ALT_CLICK)
-L["\nHelpful commands:\n- |c00FFF569/gdkp to open this window\n- |c00FFF569/gl ma to open the multi-auction window\n- |c00FFF569/gl au to open the single item auctioneer / queue\n- |c00FFF569/gl pm to set up auto-looting\n\n"] = [[
-Hilfreiche Befehle:
-- |c00FFF569/gdkp, um dieses Fenster zu öffnen
-- |c00FFF569/gl ma, um das Fenster für mehrere Auktionen zu öffnen
-- |c00FFF569/gl au, um den Auktionator / die Warteschlange für einzelne Gegenstände zu öffnen
-- |c00FFF569/gl pm, um automatisches Plündern einzurichten
-
-]];
-L["If all went well then you will see your freshly auctioned item(s) here!"] = "Wenn alles gut gelaufen ist, siehst du hier deine frisch versteigerten Gegenstände!";
-L["Want to auction multiple items at once? Run |c00FFF569/gl ma (or |c00FFF569/gl multiauction) or click the multi-auction icon in the top right of this window!"] = "Möchtest du mehrere Artikel gleichzeitig versteigern? Führe |c00FFF569/gl ma (oder |c00FFF569/gl Multiauction) aus oder klick auf das Mehrfachauktionssymbol oben rechts in diesem Fenster!";
-L["Click the |c00FFF569New button below to create your first GDKP session. It will show on the left when created"] = "Klick unten auf die Schaltfläche |c00FFF569Neu, um deine erste GDKP-Sitzung zu erstellen. Nach der Erstellung wird es links angezeigt";
-L["You're ready to sell items! |c00BE3333Read all the steps below carefully and test them all by yourself (no need to be in a raid) before starting your first GDKP raid!"] = "Du bist bereit Gegenstände zu verkaufen! |c00BE3333Lies alle Schritte unten sorgfältig durch und teste sie alle selbst (Du musst nicht an einem Raid teilnehmen), bevor du deinen ersten GDKP-Raid startest!";
-L["Want to sell an item without anyone bidding? |c00FFF569%s on an item, pick a winner and set a price!"] = "Möchtest du einen Gegenstand verkaufen, ohne dass jemand bietet? |c00FFF569%s auf einen Gegenstand, wähle einen Gewinner aus und lege einen Preis fest!";
-L["Getting started"] = "Erste Schritte";
-L["Unknown itemID in Auction:create: %s"] = "Unbekannte Gegenstand-ID in Auktion:create: %s";
-L["Unknown sessionIdentifier in Auction:create: %s"] = "Unbekannter SessionIdentifier in Auction:create: %s";
-L["You owe %s %s"] = "Du schuldest %s %s";
-L["Given"] = "Gegeben";
-L["g"] = "G";
-L["Group"] = "Gruppe";
-L["Group Manager"] = "Gruppenleiter";
-L["Download on CurseForge"] = "Auf CurseForge herunterladen";
-L["https://addons.wago.io/addons/gargul/versions?stability=stable"] = "https://addons.wago.io/addons/gargul/versions?stability=stable";
-L["Halt"] = "Halten";
-L["Header"] = "Header";
-L["v%s. Type |c00967FD2/gl|r or |c00967FD2/gargul|r to get started!"] = "v%s. Gib |c00967FD2/gl|r oder |c00967FD2/gargul|r ein, um loszulegen!";
-L["Use |c00%s/gl|r to open Gargul. New to Gargul? Try |c00%s/gl start|r!"] = "Nutze |c00%s/gl|r, um Gargul zu öffnen. Neu bei Gargul? Probiere |c00%s/gl start|r!";
-L["Start here"] = "Hier starten";
-L["Quick start"] = "Schnellstart";
-L["Back"] = "Zurück";
-L["Done"] = "Fertig";
-L["Open GDKP"] = "GDKP öffnen";
-L["Open Softres"] = "Softres öffnen";
-L["Set up"] = "Einrichten";
-L["Gold runs: auction loot, split the pot."] = "Goldruns: Loot versteigern, Top teilen.";
-L["Import from softres.it; see reserves on tooltips."] = "Von softres.it importieren; Reserven in Tooltips anzeigen.";
-L["Send loot to players or disenchanter automatically."] = "Loot automatisch an Spieler oder Entzauberer senden.";
-L["Auto need, greed or pass by rules."] = "Automatisch Need, Greed oder Pass nach Regeln.";
-L["Auction loot, split the gold"] = "Loot versteigern, Gold aufteilen";
-L["Auction many items at once -- the fastest way to run GDKP"] = "Viele Gegenstände gleichzeitig versteigern -- der schnellste Weg für GDKP";
-L["Players reserve items before the raid"] = "Spieler reservieren Gegenstände vor dem Raid";
-L["Funnel loot to the right player without clicking"] = "Loot automatisch an den richtigen Spieler verteilen";
-L["Need, greed or pass without lifting a finger"] = "Need, Greed oder Pass ohne einen Finger zu rühren";
-L["Total Pot"] = "Gesamtpott";
-L["Soft reserved by:"] = "Soft-reserviert von:";
-L["Soft Reserves"] = "Soft-Reservierungen";
-L["Disenchanter"] = "Entzauberer";
-L["Self"] = "Selbst";
-L["Master Looter"] = "Plündermeister";
-L["Epic weapons"] = "Epische Waffen";
-L["Rare armor"] = "Seltene Rüstung";
-L["Need"] = "Need";
-L["Greed"] = "Greed";
-L["Auto-rolled Need on"] = "Automatisch Need gewürfelt auf";
-L["Create a session with |c00FFF569/gdkp|r"] = "Erstelle eine Sitzung mit |c00FFF569/gdkp|r";
-L["Loot drops, you auction it -- gold goes into the pot"] = "Loot fällt, du versteigerst es -- Gold kommt in den Pott";
-L["At the end the pot is split among all raiders"] = "Am Ende wird der Pott unter allen Raidern aufgeteilt";
-L["Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window"] = "Gib |c00FFF569/gl ma|r ein oder nutze das Multi-Auktionssymbol im GDKP-Fenster";
-L["All items are auctioned off at once -- raiders bid in real time"] = "Alle Gegenstände werden gleichzeitig versteigert -- Raider bieten in Echtzeit";
-L["Recommended: auction your entire loot table in one go"] = "Empfohlen: die gesamte Loot-Tabelle auf einmal versteigern";
-L["Create a raid on |c00FFF569softres.it|r"] = "Erstelle einen Raid auf |c00FFF569softres.it|r";
-L["Import with |c00FFF569/gl sr|r -- data shows on all item tooltips"] = "Importiere mit |c00FFF569/gl sr|r -- Daten erscheinen in allen Tooltips";
-L["Reserved items are highlighted when they drop"] = "Reservierte Gegenstände werden beim Drop hervorgehoben";
-L["Reservation details are displayed when you hover over an item"] = "Reservierungsdetails werden angezeigt, wenn du über einen Gegenstand fährst";
-L["Set rules by quality, name or type (e.g. greens to disenchanter)"] = "Regeln nach Qualität, Name oder Typ festlegen (z.B. Grüne an Entzauberer)";
-L["Hold |c00FFF569Shift|r while looting to temporarily skip rules"] = "Halte |c00FFF569Shift|r beim Plündern, um Regeln vorübergehend zu überspringen";
-L["Works with master loot and group loot"] = "Funktioniert mit Meisterplünderer und Gruppenplünderer";
-L["Set up PackMule"] = "PackMule einrichten";
-L["Hotkeys"] = "Hotkeys";
-L["Use these on items in your bags or item links in chat"] = "Verwende diese auf Gegenstände in deinen Taschen oder Gegenstandslinks im Chat";
-L["Roll / Auction"] = "Würfeln / Versteigern";
-L["Award loot"] = "Loot vergeben";
-L["Disenchant"] = "Entzaubern";
-L["Works on items in your bags, loot windows, and chat links"] = "Funktioniert auf Gegenstände in Taschen, Loot-Fenstern und Chat-Links";
-L["You can change these hotkeys in |c00FFF569/gl|r -> Shortcut Keys"] = "Du kannst diese Hotkeys ändern unter |c00FFF569/gl|r -> Shortcut Keys";
-L["Try it right now -- no need to be in a raid!"] = "Probiere es jetzt aus -- kein Raid nötig!";
-L["Shortcut Keys"] = "Tastenkürzel";
-L["Type |c00%s/gl start|r to get back to the quick start guide"] = "Gib |c00%s/gl start|r ein, um zur Schnellstart-Anleitung zurückzukehren";
-L["Set up Auto Roll"] = "Auto Roll einrichten";
-L["Search for items and assign need, greed or pass per item"] = "Gegenstände suchen und Need, Greed oder Pass pro Gegenstand zuweisen";
-L["When a Gargul roll is announced, your roll happens automatically"] = "Wenn ein Gargul-Wurf angekündigt wird, würfelst du automatisch";
-L["Only works with Gargul rolls, not group loot"] = "Funktioniert nur mit Gargul-Würfen, nicht mit Gruppenloot";
-L["Hide"] = "Ausblenden";
-L["%H:%M"] = "%HM";
-L["Visit the URL below to learn more about personalizing Gargul GDKPs"] = "Besuche die URL unten, um mehr über die Personalisierung von Gargul GDKPs zu erfahren";
-L["Your logo here? Click for more info!"] = "Dein Logo hier? Klick für weitere Informationen!";
-L["Import"] = "Importieren";
-L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"] = "Importiert am |c00A79EFF%s um |c00A79EFF%s, Aktualisiert am |c00A79EFF%s um |c00A79EFF%s";
-L["What kind of data would you like to import?"] = "Welche Art von Daten möchtest du importieren?";
-L["Import of boosted roll data successful"] = "Import der Boosted-Rolls-Daten erfolgreich";
-L["Inc"] = "Inc";
-L["Include previously awarded items"] = "Beziehe zuvor verliehene Gegenstände mit ein";
-L["Include BOEs"] = "BOE einbeziehen";
-L["Include materials (like Abyss Crystals)"] = "Materialien einschließen (wie Kristalle der Leere)";
-L["Increment"] = "Inkrement";
-L["Info"] = "Info";
-L["Invalid data supplied"] = "Ungültige Daten angegeben";
-L["Item"] = "Gegenstand";
-L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "JSON-Dekodierung der Daten ist nicht möglich. Stell sicher, dass du es unverändert kopiert/eingefügt hast, ohne zusätzliche Zeichen oder Leerzeichen hinzuzufügen!";
-L["\nGargul Item Hotkeys\n\nRoll out: |c00A79EFF%s|r\nAward: |c00A79EFF%s|r\nDisenchant: |c00A79EFF%s|r\n\n\n-- Right-click to disable this window --\n"] = [[
-Gargul-Hotkeys für Gegenstände
-
-Rollen: |c00A79EFF%s
-Verleihen: |c00A79EFF%s
-Entzaubern: |c00A79EFF%s
-
-
--- Klick mit der rechten Maustaste, um dieses Fenster zu deaktivieren --
-]];
-L["Ledger"] = "Register";
-L["<"] = "<";
-L["You need to be the master looter or have an assist / lead role!"] = "Du musst der Plündermeister sein oder eine Assistenz-/Anführerrolle übernehmen!";
-L["Note: you can change the locale at any time in the settings or via |c00%s/gl locale"] = "Hinweis: Du kannst deine Region jederzeit in den Einstellungen oder über |c00%s/gl Region ändern";
-L["Only for this character"] = "Nur für diesen Charakter";
-L["Other characters keep using the account-wide language"] = "Andere Charaktere verwenden weiterhin die accountweite Sprache";
-L["deDE"] = "deDE"; -- German (Germany)
-L["enUS"] = "enUS"; -- English (United States)
-L["esES"] = "esES"; -- Spanish (Spain)
-L["esMX"] = "esMX"; -- Spanish (Mexico)
-L["frFR"] = "frFR"; -- French (France)
-L["itIT"] = "itIT"; -- Italian (Italy)
-L["koKR"] = "koKR"; -- Korean (Korea)
-L["\nGargul posts chat messages in English (default)\nYou can select a different language in the dropdown below\n\nYour current chat language is '%s', enabling a different language will cause a /reload!\n"] = [[
-Gargul postet Chatnachrichten auf Englisch (Standard)
-Du kannst im Dropdown-Menü unten eine andere Sprache auswählen
-
-Deine aktuelle Chat-Sprache ist „%s“. Das Aktivieren einer anderen Sprache führt zu einem /reload!
-]];
-L["Choose a chat language for Gargul"] = "Wähle eine Chat-Sprache für Gargul";
-L["ptBR"] = "ptBR"; -- Portuguese (Brazil)
-L["ruRU"] = "ruRU"; -- Russian (Russia)
-L["zhCN"] = "zhCN"; -- Chinese (Simplified, PRC)
-L["zhTW"] = "zhTW"; -- Chinese (Traditional, Taiwan)
-L["You have one or more addons installed that can potentially cause Gargul to misfunction: %s"] = "Du hast ein oder mehrere Add-ons installiert, die möglicherweise zu Fehlfunktionen von Gargul führen können: %s";
-L["Clear Softres"] = "Softres löschen";
-L["Clear TMB"] = "TMB löschen";
+L["%s points: %d"] = "%s Punkte: %d";
+L["%s to award loot!"] = "%s, um Beute zu vergeben!";
+L["%s to roll out loot!"] = "%s, um Beute auszuwürfeln!";
+L["%s tried to start Gargul Master Loot, but you're already running it"] = "%s hat versucht, Gargul-Plündermeister zu starten, aber du führst es bereits aus";
+L["%s votes"] = "%s Stimmen";
+L["%s wants to clear all your PlusOne data. Clear all data?"] = "%s möchte alle deine PlusOne-Daten löschen. Alle Daten löschen?";
+L["%s wants to start Gargul Master Loot, but your Gargul covers different items. Make sure you both run the latest Gargul"] = "%s möchte Gargul-Plündermeister starten, aber dein Gargul deckt andere Gegenstände ab. Stellt sicher, dass ihr beide das neueste Gargul nutzt";
+L["%s will be traded to %s. Click to add gold manually instead"] = "%s wird an %s gehandelt. Klick, um stattdessen Gold manuell hinzuzufügen";
+L["%s's auto-pass works again"] = "Das Auto-Passen von %s funktioniert wieder";
+L["%s's bags are full (%s)"] = "Die Taschen von %s sind voll (%s)";
+L["'%s' could be either '%s' or '%s'"] = "„%s“ könnte entweder „%s“ oder „%s“ sein";
+L["(BR: %s)"] = "(BR: %s)";
+L["(Given: no)"] = "(Gegeben: nein)";
+L["(Given: yes)"] = "(Gegeben: ja)";
+L["(OS)"] = "(OS)";
+L["(active)"] = "(aktiv)";
+L["(copy)"] = "(Kopie)";
+L["(default) Increased: A player with 140 points rolls 41-140"] = "(Standard) Erhöht: Ein Spieler mit 140 Punkten würfelt 41-140";
+L["(deleted)"] = "(gelöscht)";
+L["(item given: no)"] = "(Gegenstand gegeben: nein)";
+L["(item given: yes)"] = "(Gegenstand gegeben: ja)";
+L["(max %sg)"] = "(max. %sg)";
+L["+"] = "+";
+L["+1"] = "+1";
+L["-"] = "-";
+L["-10"] = "-10";
+L["... and %d earlier warnings"] = "... und %d frühere Warnungen";
+L["... and %d more"] = "... und %d weitere";
 L["/roll for MS or /roll 99 for OS"] = "/roll für MS oder /roll 99 für OS";
+L["0"] = "0";
+L["0 - Poor"] = "0 - Schlecht";
+L["0 - Poor (everything)"] = "0 - Schlecht (alles)";
+L["1 - Common"] = "1 - Gewöhnlich";
+L["1. Auto invite/sort groups from raid signup! Click below or use |c00A79EFF/gl gr"] = "1. Gruppen automatisch aus der Raid-Anmeldung einladen/sortieren! Klick unten oder nutze |c00A79EFF/gl gr";
+L["2 - Uncommon"] = "2 - Ungewöhnlich";
+L["2. Reward players for being regulars or going the extra mile! Click below or use |c00A79EFF/gl br"] = "2. Belohne Spieler fürs regelmäßige Dabeisein oder besonderen Einsatz! Klick unten oder nutze |c00A79EFF/gl br";
+L["2nd bid: %s by %s"] = "2. Gebot: %s von %s";
+L["3 - Rare"] = "3 - Selten";
+L["3. Gargul includes a plus one tracking system! Click below or use |c00A79EFF/gl po"] = "3. Gargul hat ein Plus-One-System! Klick unten oder nutze |c00A79EFF/gl po";
+L["4 - Epic"] = "4 - Episch";
+L["4. Automatically roll need, greed or pass based on saved rules! Click below or use |c00A79EFF/gl ar"] = "4. Automatisch Need, Greed oder Pass nach gespeicherten Regeln würfeln! Klick unten oder nutze |c00A79EFF/gl ar";
+L["5 - Legendary"] = "5 - Legendär";
+L["<"] = "<";
+L[">"] = ">";
+L["@ITEM,@WINNER,@GOLD,@WOWHEAD"] = "@ITEM,@WINNER,@GOLD,@WOWHEAD";
+L["@PLAYER,@CUT"] = "@PLAYER,@CUT";
+L["A countdown will be shown in chat when a roll is coming to an end (e.g: you have 5 seconds to roll)"] = "Wenn ein Wurf bald endet, wird im Chat ein Countdown angezeigt (z. B. du hast noch 5 Sekunden zum Würfeln)";
+L["A player with 140 points will /roll 140-140 instead of the default 41-140"] = "Ein Spieler mit 140 Punkten würfelt /roll 140-140 statt des Standards 41-140";
+L["A profile with that name already exists."] = "Ein Profil mit diesem Namen existiert bereits.";
+L["A roll is currently in progress"] = "Es läuft gerade ein Wurf";
+L["ADVANCED"] = "ERWEITERT";
+L["About"] = "Info";
+L["Accept"] = "Annehmen";
+L["Accept bids lower than minimum"] = "Gebote unter Minimum akzeptieren";
+L["Accept bids that don't meet the minimum, useful for identifying off spec bids"] = "Gebote unter dem Minimum akzeptieren, nützlich um Zweitspezi-Gebote zu erkennen";
+L["Accept bids till how long after auction an auction ends?"] = "Gebote bis wie lange nach Auktionsende akzeptieren?";
+L["Accept rolls till how long after a rolloff ends?"] = "Würfe bis wie lange nach Wurfende akzeptieren?";
+L["Acknowledge"] = "Bestätigen";
+L["Action"] = "Aktion";
+L["Activate this session by clicking the |c00FFF569Enable button below!"] = "Aktiviere diese Sitzung, indem du unten auf |c00FFF569Aktivieren klickst!";
+L["Active GDKP Session: |c00967FD2%s | By %s%s | On |c00967FD2%s"] = "Aktive GDKP-Sitzung: |c00967FD2%s | Von %s%s | Am |c00967FD2%s";
+L["Active, the master looter is %s"] = "Aktiv, der Plündermeister ist %s";
+L["Active, you're the master looter"] = "Aktiv, du bist der Plündermeister";
+L["Add"] = "Hinzufügen";
+L["Add Mutator"] = "Mutator hinzufügen";
+L["Add Raider"] = "Raider hinzufügen";
+L["Add a +1"] = "+1 hinzufügen";
+L["Add a raider to this session"] = "Füge dieser Sitzung einen Raider hinzu";
+L["Add council members by name or guild rank in |c00FFF569/gl|r -> Loot Council"] = "Füge Council-Mitglieder per Name oder Gildenrang unter |c00FFF569/gl|r -> Loot Council hinzu";
+L["Add dropped loot to queue"] = "Gedroppte Beute zur Warteschlange hinzufügen";
+L["Add item rules to automatically roll need, greed or pass when a Gargul roll is announced (does not work with group loot rolls). Rules are stored per item ID. When you win an item, its rule is automatically set to pass. Shift-click items, drag them into the box below or just start typing to search."] = "Füge Gegenstandsregeln hinzu, um automatisch Need, Greed oder Pass zu würfeln, wenn ein Gargul-Wurf angekündigt wird (funktioniert nicht mit Gruppenbeute-Würfen). Regeln werden pro Gegenstands-ID gespeichert. Wenn du einen Gegenstand gewinnst, wird seine Regel automatisch auf Pass gesetzt. Shift-Klick auf Gegenstände, zieh sie in das Feld unten oder tippe einfach los, um zu suchen.";
+L["Add item rules to automatically roll need, greed or pass when a roll is announced. Rules are stored per item ID. When you win an item, its rule is automatically set to pass."] = "Füge Gegenstandsregeln hinzu, um automatisch Need, Greed oder Pass zu würfeln, wenn ein Wurf angekündigt wird. Regeln werden pro Gegenstands-ID gespeichert. Wenn du einen Gegenstand gewinnst, wird seine Regel automatisch auf Pass gesetzt.";
+L["Add missing raiders"] = "Fehlende Raider hinzufügen";
+L["Add points to raid"] = "Punkte an Raid vergeben";
+L["Add rule"] = "Regel hinzufügen";
+L["Add the number of votes to the award message in chat"] = "Anzahl der Stimmen an die Vergabenachricht im Chat anhängen";
+L["Add tradeable items from your inventory to the list"] = "Handelbare Gegenstände aus deinem Inventar zur Liste hinzufügen";
+L["Add/Remove gold"] = "Gold hinzufügen/entfernen";
+L["Adjust Scale"] = "Skalierung";
+L["Adjust gold in %s"] = "Gold in %s anpassen";
+L["Aliases"] = "Aliase";
+L["All Settings"] = "Alle Einstellungen";
+L["All cuts were mailed!"] = "Alle Anteile wurden per Post verschickt!";
+L["All items are auctioned off at once -- raiders bid in real time"] = "Alle Gegenstände werden gleichzeitig versteigert -- Raider bieten in Echtzeit";
+L["All tanks are assigned"] = "Alle Tanks sind zugewiesen";
+L["Allow invalid bids to trigger anti-snipe"] = "Ungültige Gebote lösen Anti-Snipe aus";
+L["Also NEED when not lead/assist"] = "Auch NEED, wenn kein Leiter/Assistent";
+L["Alt + Click"] = "Alt + Klick";
+L["Alt + Shift + Click"] = "Alt + Shift + Klick";
+L["Always"] = "Immer";
+L["Always accept when the master looter is in my guild"] = "Immer annehmen, wenn der Plündermeister in meiner Gilde ist";
+L["Always announce enchantments"] = "Verzauberungen immer ankündigen";
+L["Always show default note instead of item priority"] = "Immer Standardnotiz statt Gegenstandspriorität zeigen";
+L["Ambience"] = "Ambiente";
+L["An item's guild note and item tier are shown on its tooltip"] = "Gildennotiz und Gegenstandsstufe eines Gegenstands werden in dessen Tooltip angezeigt";
+L["Announce"] = "Ankündigen";
+L["Announce Master Looter"] = "Plündermeister ankündigen";
+L["Announce Trade"] = "Handel ankündigen";
+L["Announce all accepted bids in group chat"] = "Alle akzeptierten Gebote im Gruppenchat ankündigen";
+L["Announce auction start"] = "Auktionsstart ankündigen";
+L["Announce bids in /rw instead of /ra. Requires |c00967FD2Announce incoming bids|r to be enabled!|r"] = "Gebote in /rw statt /ra ankündigen. Erfordert, dass |c00967FD2Eingehende Gebote ankündigen|r aktiviert ist!|r";
+L["Announce countdown in /rw instead of /ra"] = "Countdown in /rw statt /ra ankündigen";
+L["Announce countdown in raid warning"] = "Countdown in der Schlachtzugswarnung ankündigen";
+L["Announce countdown only once at the desired seconds before end of roll"] = "Countdown nur einmal zur gewünschten Sekunde vor Wurfende ankündigen";
+L["Announce details of dropped loot"] = "Details gedroppter Beute ankündigen";
+L["Announce details when rolling out loot"] = "Details beim Auswürfeln von Beute ankündigen";
+L["Announce disenchanted items"] = "Entzauberte Gegenstände ankündigen";
+L["Announce dropped loot into your group chat.\n\nNB: In order for loot to be announced you need to be in a group and need to have the master looter role!"] = "Gedroppte Beute im Gruppenchat ankündigen.\n\nHinweis: Damit Beute angekündigt wird, musst du in einer Gruppe sein und die Rolle des Plündermeisters haben!";
+L["Announce enchantment given in a trade"] = "In einem Handel gegebene Verzauberung ankündigen";
+L["Announce enchantment received in a trade"] = "In einem Handel erhaltene Verzauberung ankündigen";
+L["Announce end of roll"] = "Wurfende ankündigen";
+L["Announce final call"] = "Letzten Aufruf ankündigen";
+L["Announce gold given in a trade"] = "In einem Handel gegebenes Gold ankündigen";
+L["Announce gold received in a trade"] = "In einem Handel erhaltenes Gold ankündigen";
+L["Announce in Guild chat"] = "Im Gildenchat ankündigen";
+L["Announce incoming bids"] = "Eingehende Gebote ankündigen";
+L["Announce incoming bids in raid warning"] = "Eingehende Gebote in der Schlachtzugswarnung ankündigen";
+L["Announce items awarded to guildies in your guild chat"] = "An Gildenmitglieder vergebene Gegenstände im Gildenchat ankündigen";
+L["Announce items given in a trade"] = "In einem Handel gegebene Gegenstände ankündigen";
+L["Announce items received in a trade"] = "In einem Handel erhaltene Gegenstände ankündigen";
+L["Announce loot to chat"] = "Beute im Chat ankündigen";
+L["Announce players who roll instead of passing"] = "Spieler ankündigen, die würfeln statt zu passen";
+L["Announce pot after awarding item"] = "Pot nach Vergabe eines Gegenstands ankündigen";
+L["Announce priolist details of dropped loot"] = "Prioliste-Details gedroppter Beute ankündigen";
+L["Announce priolist details when rolling out loot"] = "Prioliste-Details beim Auswürfeln von Beute ankündigen";
+L["Announce sales in chat"] = "Verkäufe im Chat ankündigen";
+L["Announce start of roll"] = "Wurfbeginn ankündigen";
+L["Announce the base cut in group chat"] = "Den Basisanteil im Gruppenchat ankündigen";
+L["Announce trade details to group or in /say when not in a group"] = "Handelsdetails an die Gruppe oder per /say ankündigen, wenn du in keiner Gruppe bist";
+L["Announce trades that include enchants regardless of the setting above"] = "Handel mit Verzauberungen unabhängig von der Einstellung oben ankündigen";
+L["Announce winners in /rw instead of /ra"] = "Gewinner in /rw statt /ra ankündigen";
+L["Announce wishlist details of dropped loot"] = "Wunschlisten-Details gedroppter Beute ankündigen";
+L["Announce wishlist details when rolling out loot"] = "Wunschlisten-Details beim Auswürfeln von Beute ankündigen";
+L["Anti Snipe"] = "Anti-Snipe";
+L["Anti snipe in seconds"] = "Anti-Snipe in Sekunden";
+L["Apply"] = "Anwenden";
+L["Apply Groups"] = "Gruppen anwenden";
+L["Apply aliases"] = "Aliase anwenden";
+L["Are you sure you want to broadcast your TMB data to everyone in your party/raid? NB: EVERYONE can see your TMB data regardless of their permissions on the TMB website!"] = "Bist du sicher, dass du deine TMB-Daten an alle in deiner Gruppe/deinem Raid senden willst? Hinweis: JEDER kann deine TMB-Daten sehen, unabhängig von seinen Rechten auf der TMB-Website!";
+L["Are you sure you want to broadcast your boosted roll data to everyone in your party/raid?"] = "Bist du sicher, dass du deine Boosted-Roll-Daten an alle in deiner Gruppe/deinem Raid senden willst?";
+L["Are you sure you want to broadcast your plus one data to everyone in your party/raid?"] = "Bist du sicher, dass du deine Plus-One-Daten an alle in deiner Gruppe/deinem Raid senden willst?";
+L["Are you sure you want to broadcast your softres data to everyone in your party/raid?"] = "Bist du sicher, dass du deine Softres-Daten an alle in deiner Gruppe/deinem Raid senden willst?";
+L["Are you sure you want to clear all boosted roll data?"] = "Bist du sicher, dass du alle Boosted-Roll-Daten löschen willst?";
+L["Are you sure you want to clear all existing soft-reserve data?"] = "Bist du sicher, dass du alle vorhandenen Soft-Reserve-Daten löschen willst?";
+L["Are you sure you want to clear all plus one data?"] = "Bist du sicher, dass du alle Plus-One-Daten löschen willst?";
+L["Are you sure you want to clear your existing PlusOne data and import new data broadcasted by %s?"] = "Bist du sicher, dass du deine vorhandenen PlusOne-Daten löschen und die neuen, von %s gesendeten Daten importieren willst?";
+L["Are you sure you want to clear your existing boosted roll data and import new data broadcasted by %s?"] = "Bist du sicher, dass du deine vorhandenen Boosted-Roll-Daten löschen und die neuen, von %s gesendeten Daten importieren willst?";
+L["Are you sure you want to delete all session data? You will lose ALL auction data. Use with extreme caution!"] = "Bist du sicher, dass du alle Sitzungsdaten löschen willst? Du verlierst ALLE Auktionsdaten. Mit äußerster Vorsicht verwenden!";
+L["Are you sure you want to disenchant %s? %s boosted roll points will be refunded!"] = "Bist du sicher, dass du %s entzaubern willst? %s Boosted-Roll-Punkte werden erstattet!";
+L["Are you sure you want to import new data broadcasted by %s?"] = "Bist du sicher, dass du die neuen, von %s gesendeten Daten importieren willst?";
+L["Are you sure you want to remove all data for %s? This cannot be undone!"] = "Bist du sicher, dass du alle Daten für %s entfernen willst? Das kann nicht rückgängig gemacht werden!";
+L["Are you sure you want to remove your complete reward history table? This deletes ALL loot data and cannot be undone!"] = "Bist du sicher, dass du deinen gesamten Vergabeverlauf entfernen willst? Das löscht ALLE Beutedaten und kann nicht rückgängig gemacht werden!";
+L["Are you sure you want to reset all GDKP settings?"] = "Bist du sicher, dass du alle GDKP-Einstellungen zurücksetzen willst?";
+L["Are you sure you want to reset all individual item settings?"] = "Bist du sicher, dass du alle einzelnen Gegenstandseinstellungen zurücksetzen willst?";
+L["Are you sure you want to reset all of Gargul's settings? This can't be undone!"] = "Bist du sicher, dass du alle Einstellungen von Gargul zurücksetzen willst? Das kann nicht rückgängig gemacht werden!";
+L["Are you sure you want to reset all of Gargul's window sizes, positions and scale? This can't be undone!"] = "Bist du sicher, dass du alle Fenstergrößen, -positionen und die Skalierung von Gargul zurücksetzen willst? Das kann nicht rückgängig gemacht werden!";
+L["Are you sure you want to reset all players and calculations? Note: all players no longer in the raid will be removed from the list!"] = "Bist du sicher, dass du alle Spieler und Berechnungen zurücksetzen willst? Hinweis: Alle Spieler, die nicht mehr im Raid sind, werden aus der Liste entfernt!";
+L["Are you sure you want to start a new roll?\n\nYou still need to award ${item} by selecting a roll and clicking the 'Award' button."] = "Bist du sicher, dass du einen neuen Wurf starten willst?\n\nDu musst ${item} noch vergeben, indem du einen Wurf auswählst und auf „Vergeben“ klickst.";
+L["Are you sure you want to undo %s awarded to %s?%s"] = "Bist du sicher, dass du die Vergabe von %s an %s rückgängig machen willst?%s";
+L["Are you sure?"] = "Bist du sicher?";
+L["Are you sure? You won't be able to see, or bid on, upcoming items!"] = "Bist du sicher? Du kannst kommende Gegenstände weder sehen noch darauf bieten!";
+L["Ascending"] = "Aufsteigend";
+L["Ask again"] = "Erneut fragen";
+L["Ask the group leader to set the loot method to Group Loot before starting Gargul Master Loot"] = "Bitte den Gruppenleiter, die Beuteverteilung vor dem Start von Gargul-Plündermeister auf Gruppenbeute zu stellen";
+L["Assign Tanks"] = "Tanks zuweisen";
+L["At how many seconds left do you want to start the countdown?"] = "Bei wie vielen verbleibenden Sekunden soll der Countdown starten?";
+L["At the end the pot is split among all raiders"] = "Am Ende wird der Pot unter allen Raidern aufgeteilt";
+L["Attempting to process incoming BoostedRolls data from %s"] = "Versuche, eingehende Boosted-Rolls-Daten von %s zu verarbeiten";
+L["Attempting to process incoming PlusOnes data from %s"] = "Versuche, eingehende PlusOne-Daten von %s zu verarbeiten";
+L["Attempting to process incoming Softres data from %s"] = "Versuche, eingehende Softres-Daten von %s zu verarbeiten";
+L["Attempting to process incoming TMB data from %s"] = "Versuche, eingehende TMB-Daten von %s zu verarbeiten";
+L["Attempting to process incoming loot priorities from %s"] = "Versuche, eingehende Beuteprioritäten von %s zu verarbeiten";
+L["Auction"] = "Auktion";
+L["Auction loot, split the gold"] = "Beute versteigern, Gold teilen";
+L["Auction many items at once -- the fastest way to run GDKP"] = "Viele Gegenstände gleichzeitig versteigern -- der schnellste Weg für GDKP";
+L["Auction scale"] = "Auktionsskalierung";
+L["Auction time in seconds"] = "Auktionsdauer in Sekunden";
+L["Auction type (|c00A79EFFi for more info)"] = "Auktionstyp (|c00A79EFFi für Infos)";
+L["Auctioneer"] = "Auktionator";
+L["Auctions"] = "Auktionen";
+L["Auto"] = "Auto";
+L["Auto Bid"] = "Auto-Gebot";
+L["Auto Roll"] = "Auto-Wurf";
+L["Auto Roll Rules"] = "Auto-Wurf-Regeln";
+L["Auto accept from guild members"] = "Von Gildenmitgliedern automatisch annehmen";
+L["Auto apply to"] = "Automatisch anwenden auf";
+L["Auto assign an item to the winner after awarding it through master loot (with boss window still open)"] = "Gegenstand nach der Vergabe per Plündermeister automatisch dem Gewinner zuweisen (bei noch offenem Bossfenster)";
+L["Auto assign master loot items"] = "Plündermeister-Gegenstände automatisch zuweisen";
+L["Auto award"] = "Auto-Vergabe";
+L["Auto award an item to the highest bidder when the timer runs out (clicking \"Stop\" during an auction will not trigger this)"] = "Gegenstand automatisch an den Höchstbietenden vergeben, wenn der Timer abläuft (ein Klick auf „Stopp“ während einer Auktion löst das nicht aus)";
+L["Auto award items"] = "Gegenstände automatisch vergeben";
+L["Auto bid up to a maximum of %sg"] = "Auto-Gebot bis maximal %sg";
+L["Auto bid up to the bid you fill in on the left"] = "Auto-Gebot bis zu dem Gebot, das du links einträgst";
+L["Auto confirm loot when in group"] = "Beute in der Gruppe automatisch bestätigen";
+L["Auto confirm loot when solo"] = "Beute solo automatisch bestätigen";
+L["Auto loot gold"] = "Gold automatisch plündern";
+L["Auto name fix: the SR of '%s' is now linked to '%s'"] = "Automatische Namenskorrektur: Die SR von „%s“ ist jetzt mit „%s“ verknüpft";
+L["Auto need, greed or pass by rules."] = "Automatisch Need, Greed oder Pass nach Regeln.";
+L["Auto roll as master looter"] = "Als Plündermeister automatisch würfeln";
+L["Auto roll is active ( profile: %s )"] = "Auto-Wurf aktiv ( Profil: %s )";
+L["Auto roll is off, remember to Need on every item"] = "Auto-Wurf ist aus, denk daran, bei jedem Gegenstand Need zu würfeln";
+L["Auto trade"] = "Auto-Handel";
+L["Auto trade disenchanter"] = "Entzauberer automatisch handeln";
+L["Auto trade during combat"] = "Im Kampf automatisch handeln";
+L["Auto trade winner"] = "Gewinner automatisch handeln";
+L["Auto-pass integrity check failed"] = "Integritätsprüfung für Auto-Pass fehlgeschlagen";
+L["Auto-pass problem: %s"] = "Auto-Pass-Problem: %s";
+L["Auto-pass was interrupted"] = "Auto-Pass wurde unterbrochen";
+L["Auto-pass works"] = "Auto-Pass funktioniert";
+L["Auto-rolled Need on"] = "Automatisch Need gewürfelt auf";
+L["Auto-sharing enabled: %s"] = "Automatisches Teilen aktiviert: %s";
+L["Autoloot with PackMule"] = "Autoplündern mit PackMule";
+L["Autolooting"] = "Autoplündern";
+L["Automatically Need (or Greed when you can't Need) on every item Gargul Master Loot covers while you're its master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"] = "Automatisch Need (oder Greed, wenn du kein Need würfeln kannst) auf jeden Gegenstand würfeln, den Gargul-Plündermeister abdeckt, solange du Plündermeister bist. Ist das aus, erinnert Gargul dich ans Würfeln, bevor die Zeit abläuft: Alle anderen passen, also gewinnt niemand, worauf du nicht würfelst";
+L["Automatically accept incoming broadcasts from %s"] = "Eingehende Broadcasts von %s automatisch annehmen";
+L["Automatically add drops to queue"] = "Drops automatisch zur Warteschlange hinzufügen";
+L["Automatically add gold you owe"] = "Geschuldetes Gold automatisch hinzufügen";
+L["Automatically close the window after rolling"] = "Fenster nach dem Würfeln automatisch schließen";
+L["Automatically roll need, greed or pass based on your saved rules when a Gargul roll is announced. Does not work with group loot rolls. Manage rules via the Auto Roll Rules section or |c00A79EFF/gl autoroll|r"] = "Würfle automatisch Need, Greed oder Pass nach deinen gespeicherten Regeln, wenn ein Gargul-Wurf angekündigt wird. Funktioniert nicht mit Gruppenbeute-Würfen. Verwalte Regeln im Bereich Auto-Wurf-Regeln oder mit |c00A79EFF/gl autoroll|r";
+L["Automatically share BoostedRolls data with players who join your raid, or when you import new BoostedRolls data"] = "BoostedRolls-Daten automatisch mit Spielern teilen, die deinem Raid beitreten oder wenn du neue BoostedRolls-Daten importierst";
+L["Automatically share PlusOnes data with players who join your raid."] = "PlusOnes-Daten automatisch mit Spielern teilen, die deinem Raid beitreten.";
+L["Automatically share data"] = "Daten automatisch teilen";
+L["Automatically share data with players (all players or if specified, those listed below) who join your raid or when you import new data"] = "Daten automatisch mit Spielern teilen (allen oder, falls angegeben, denen in der Liste unten), die deinem Raid beitreten oder wenn du neue Daten importierst";
+L["Available values:"] = "Verfügbare Werte:";
+L["Award"] = "Vergeben";
+L["Award %s to %s for %s?"] = "%s an %s für %s vergeben?";
+L["Award %s to %s?"] = "%s an %s vergeben?";
+L["Award an item (default alt+shift+click)"] = "Gegenstand vergeben (Standard Alt+Shift+Klick)";
+L["Award based on drops without using Gargul UI"] = "Anhand von Drops vergeben, ohne die Gargul-Oberfläche";
+L["Award history"] = "Vergabeverlauf";
+L["Award loot"] = "Beute vergeben";
+L["Award messages"] = "Vergabenachrichten";
+L["Awarded To"] = "Vergeben an";
+L["Awarded loot history"] = "Verlauf vergebener Beute";
+L["Awarding Loot"] = "Beute vergeben";
+L["BOE"] = "BoE";
+L["BR"] = "BR";
+L["BR: %s"] = "BR: %s";
+L["Back"] = "Zurück";
+L["Bag inspection failed: no reports received"] = "Taschenprüfung fehlgeschlagen: keine Berichte erhalten";
+L["Balance"] = "Saldo";
+L["Balance:   |c0092FF000 ? You're square!  |  |c00BE333330 ? you owe %s 30g  |  |c00F7922E50 ? %s owes you 50g"] = "Saldo:   |c0092FF000 ? Ihr seid quitt!  |  |c00BE333330 ? du schuldest %s 30g  |  |c00F7922E50 ? %s schuldet dir 50g";
+L["Base"] = "Basis";
+L["Bid"] = "Bieten";
+L["Bid denied!"] = "Gebot abgelehnt!";
+L["Bid on %s could not be confirmed"] = "Das Gebot auf %s konnte nicht bestätigt werden";
+L["Bid the minimum required amount"] = "Den erforderlichen Mindestbetrag bieten";
+L["Bid window"] = "Gebotsfenster";
+L["Bid |c00%s%s\nBy %s"] = "Gebot |c00%s%s\nVon %s";
+L["Bid |c00%s%s\nBy |c0092FF00YOU!"] = "Gebot |c00%s%s\nVon |c0092FF00DIR!";
+L["Bid |c00%s%sg\nBy %s"] = "Gebot |c00%s%sg\nVon %s";
+L["Bidding window closed, use |c00A79EFF/gl bid to reopen it!"] = "Gebotsfenster geschlossen, öffne es mit |c00A79EFF/gl bid erneut!";
+L["Bids"] = "Gebote";
+L["Bids that are too low will still trigger the anti-snipe timer"] = "Zu niedrige Gebote lösen trotzdem den Anti-Snipe-Timer aus";
+L["Block all incoming +1 shared data"] = "Alle eingehenden geteilten +1-Daten blockieren";
+L["Block shared +1s data from other players in your raid.\nEnabling this also blocks players on your allowed list."] = "Geteilte +1-Daten anderer Spieler in deinem Raid blockieren.\nAußerdem werden dadurch auch Spieler auf deiner Erlaubnisliste blockiert.";
+L["Block shared data"] = "Geteilte Daten blockieren";
+L["Bonus Features"] = "Bonusfunktionen";
+L["Bonus Roll"] = "Bonuswurf";
+L["Boosted Roll Cost:"] = "Kosten Boosted Roll:";
+L["Boosted Rolls"] = "Boosted Rolls";
+L["Boosted rolls"] = "Boosted Rolls";
+L["Broadcast"] = "Broadcast";
+L["Broadcast ${percentage}%"] = "Broadcast ${percentage}%";
+L["Broadcast finished!"] = "Broadcast beendet!";
+L["Broadcast still in progress"] = "Broadcast läuft noch";
+L["Broadcasting..."] = "Sende Broadcast...";
+L["By %s%s | On |c00%s%s%s"] = "Von %s%s | Am |c00%s%s%s";
+L["By default Gargul only tracks rolls that follow the rules defined below. If you want to track all rolls then enable this option. The range in which a player rolled will be displayed in the roll tracker window"] = "Standardmäßig erfasst Gargul nur Würfe, die den unten festgelegten Regeln folgen. Aktiviere diese Option, um alle Würfe zu erfassen. Der Bereich, in dem ein Spieler gewürfelt hat, wird im Wurf-Tracker-Fenster angezeigt";
+L["By default Gargul will highlight items by applying an animated border, both in a boss' loot window as well as on items that pop up when group loot is active. The settings below allow you to change this behaviour or disable it entirely."] = "Standardmäßig hebt Gargul Gegenstände mit einem animierten Rahmen hervor, sowohl im Beutefenster eines Bosses als auch bei Gegenständen, die bei aktiver Gruppenbeute aufpoppen. Mit den Einstellungen unten kannst du das ändern oder komplett abschalten.";
+L["Bypass the 'looting this will bind it to you message' when in group"] = "Die Meldung „Beim Plündern wird dieser Gegenstand an dich gebunden“ in der Gruppe überspringen";
+L["Bypass the 'looting this will bind it to you message' when solo"] = "Die Meldung „Beim Plündern wird dieser Gegenstand an dich gebunden“ solo überspringen";
+L["CPR"] = "CPR";
+L["Can't find a place for %s, are you trying to put more than 5 people in 1 group?"] = "Für %s ist kein Platz zu finden, versuchst du mehr als 5 Leute in 1 Gruppe zu stecken?";
+L["Can't send mail when the mailbox is closed"] = "Post kann nicht gesendet werden, solange der Briefkasten geschlossen ist";
+L["Can't sort groups while %s is in combat!"] = "Gruppen können nicht sortiert werden, solange %s im Kampf ist!";
+L["Can't stop roll off, no roll off in progress"] = "Würfeln kann nicht gestoppt werden, es läuft keins";
+L["Cancel"] = "Abbrechen";
+L["Cancelled"] = "Abgebrochen";
+L["Change chat message language"] = "Sprache der Chatnachrichten ändern";
+L["Change settings in /gl minimap"] = "Einstellungen unter /gl minimap ändern";
+L["Changelog"] = "Änderungsprotokoll";
+L["Channel"] = "Kanal";
+L["Check again"] = "Erneut prüfen";
+L["Check out Multi Auctions!"] = "Schau dir Mehrfachauktionen an!";
+L["Checking version ..."] = "Prüfe Version ...";
+L["Choose a chat language for Gargul"] = "Chatsprache für Gargul wählen";
+L["Choose a session type!"] = "Wähle einen Sitzungstyp!";
+L["Choosing no imports the Softreserves unchanged"] = "Bei „Nein“ werden die Soft-Reserves unverändert importiert";
+L["Clear"] = "Leeren";
+L["Clear Raider Data"] = "Raiderdaten leeren";
+L["Clear Softres"] = "Softres leeren";
+L["Clear TMB"] = "TMB leeren";
+L["Clear TMB / DFT data. This doesn't affect any data on your raider's machines"] = "TMB-/DFT-Daten leeren. Das betrifft keine Daten auf den Rechnern deiner Raider";
+L["Clear TMB data for all raiders?"] = "TMB-Daten für alle Raider leeren?";
+L["Clear all"] = "Alles leeren";
+L["Clear bids"] = "Gebote leeren";
+L["Click button, then click your item side of the trade window to add %s"] = "Klick auf den Button, dann auf deine Seite des Handelsfensters, um %s hinzuzufügen";
+L["Click here to see hard-reserve info"] = "Hier klicken für Hard-Reserve-Infos";
+L["Click the cogwheel icon to manage an auction"] = "Klick auf das Zahnrad, um eine Auktion zu verwalten";
+L["Click the |c00FFF569New button below to create your first GDKP session. It will show on the left when created"] = "Klick unten auf |c00FFF569Neu, um deine erste GDKP-Sitzung zu erstellen. Sie erscheint nach dem Erstellen links";
+L["Close"] = "Schließen";
+L["Close ALL auctions\n\nAuctions with active bids on them will be sold and can not receive new bids!"] = "ALLE Auktionen schließen\n\nAuktionen mit aktiven Geboten werden verkauft und können keine neuen Gebote mehr erhalten!";
+L["Close ALL auctions and wrap up this multi-auction session?"] = "ALLE Auktionen schließen und diese Mehrfachauktion abschließen?";
+L["Close ALL auctions?"] = "ALLE Auktionen schließen?";
+L["Close Auction"] = "Auktion schließen";
+L["Close after roll"] = "Nach Wurf schließen";
+L["Close all"] = "Alle schließen";
+L["Close on award"] = "Bei Vergabe schließen";
+L["Close on start"] = "Bei Start schließen";
+L["Close the auction. Players can no longer bid but the highest bid remains active"] = "Die Auktion schließen. Spieler können nicht mehr bieten, aber das höchste Gebot bleibt aktiv";
+L["Cloth"] = "Stoff";
+L["Common"] = "Gewöhnlich";
+L["Communication"] = "Kommunikation";
+L["Completely disable queues"] = "Warteschlangen komplett deaktivieren";
+L["Control + Alt + Click"] = "Strg + Alt + Klick";
+L["Control + Alt + Shift + Click"] = "Strg + Alt + Shift + Klick";
+L["Control + Click"] = "Strg + Klick";
+L["Control + Shift + Click"] = "Strg + Shift + Klick";
+L["Copy profile"] = "Profil kopieren";
+L["Copy this export as-is and upload it in Softres by clicking the |c00A79EFFImport Result|r button!"] = "Kopiere diesen Export unverändert und lade ihn bei Softres hoch, indem du auf den Button |c00A79EFFImport Result|r klickst!";
+L["Could not give %s to %s"] = "%s konnte nicht an %s gegeben werden";
+L["Could not stop auto bidding on %s, try again or /reload!"] = "Auto-Gebot auf %s konnte nicht gestoppt werden, versuche es erneut oder /reload!";
+L["Couldn't process BoostedRolls data received from %s"] = "BoostedRolls-Daten von %s konnten nicht verarbeitet werden";
+L["Couldn't process Softres data received from %s"] = "Softres-Daten von %s konnten nicht verarbeitet werden";
+L["Couldn't start the roll, please try again"] = "Der Wurf konnte nicht gestartet werden, bitte versuche es erneut";
+L["Council members"] = "Council-Mitglieder";
+L["Council members can see how many votes each player has"] = "Council-Mitglieder sehen, wie viele Stimmen jeder Spieler hat";
+L["Countdown ONCE"] = "Countdown EINMAL";
+L["Countdown every 5 seconds starting from (0 to disable)"] = "Countdown alle 5 Sekunden ab (0 = aus)";
+L["Countdown every second starting from (0 to disable)"] = "Countdown jede Sekunde ab (0 = aus)";
+L["Countdown on rolls"] = "Countdown bei Würfen";
+L["Create a new GDKP mutator"] = "Neuen GDKP-Mutator erstellen";
+L["Create a new GDKP session"] = "Neue GDKP-Sitzung erstellen";
+L["Create a raid on |c00FFF569softres.it|r"] = "Erstelle einen Raid auf |c00FFF569softres.it|r";
+L["Create a session with |c00FFF569/gdkp|r"] = "Erstelle eine Sitzung mit |c00FFF569/gdkp|r";
+L["Create profile"] = "Profil erstellen";
+L["Created by"] = "Erstellt von";
+L["Custom (create your own format)"] = "Benutzerdefiniert (eigenes Format erstellen)";
+L["Cut"] = "Anteil";
+L["Cuts"] = "Anteile";
+L["DE"] = "DE";
+L["DFT"] = "DFT";
+L["DFT-Fight-Club (EU date format)"] = "DFT-Fight-Club (EU-Datumsformat)";
+L["DFT-Fight-Club (US date format)"] = "DFT-Fight-Club (US-Datumsformat)";
+L["Date/time at which the first item was awarded"] = "Datum/Uhrzeit, zu der der erste Gegenstand vergeben wurde";
+L["Decline"] = "Ablehnen";
+L["Dedicated auction off hotkey (default disabled)"] = "Eigener Hotkey fürs Versteigern (standardmäßig aus)";
+L["Dedicated roll out hotkey (default disabled)"] = "Eigener Hotkey fürs Auswürfeln (standardmäßig aus)";
+L["Default"] = "Standard";
+L["Delay in seconds between queued auctions"] = "Verzögerung in Sekunden zwischen Auktionen in der Warteschlange";
+L["Delete"] = "Löschen";
+L["Delete %s?"] = "%s löschen?";
+L["Delete Raider"] = "Raider löschen";
+L["Delete bid. Auction must be stopped first!"] = "Gebot löschen. Die Auktion muss zuerst gestoppt werden!";
+L["Delete existing price settings? Click yes to delete all price data, no to simply override existing ones with the data you provided here"] = "Vorhandene Preiseinstellungen löschen? „Ja“ löscht alle Preisdaten, „Nein“ überschreibt vorhandene einfach mit den hier angegebenen Daten";
+L["Delete profile"] = "Profil löschen";
+L["Delete profile \"%s\"?"] = "Profil „%s“ löschen?";
+L["Delete. Hold shift to bypass confirmation"] = "Löschen. Shift gedrückt halten, um die Bestätigung zu überspringen";
+L["Delete. Hold shift to bypass note"] = "Löschen. Shift gedrückt halten, um die Notiz zu überspringen";
+L["Demo"] = "Demo";
+L["Descending"] = "Absteigend";
+L["Detailed (JSON)"] = "Detailliert (JSON)";
+L["Details"] = "Details";
+L["Dialog"] = "Dialog";
+L["Disable"] = "Deaktivieren";
+L["Disable for Group Loot when leaving group"] = "Für Gruppenbeute deaktivieren, wenn die Gruppe verlassen wird";
+L["Disable for disenchanted"] = "Für entzauberte deaktivieren";
+L["Disable in combat"] = "Im Kampf deaktivieren";
+L["Disable the award confirmation. Hold shift while clicking award to temporarily enable/disable skipping this confirmation"] = "Vergabebestätigung deaktivieren. Halte Shift beim Klick auf Vergeben, um das Überspringen vorübergehend ein-/auszuschalten";
+L["Disable when CLM raid is active"] = "Deaktivieren, wenn ein CLM-Raid aktiv ist";
+L["Disband raid"] = "Raid auflösen";
+L["Disband your raid"] = "Deinen Raid auflösen";
+L["Disenchant"] = "Entzaubern";
+L["Disenchant all finished but unsold items?"] = "Alle beendeten, aber unverkauften Gegenstände entzaubern?";
+L["Disenchant an item (default ctrl+shift+click)"] = "Gegenstand entzaubern (Standard Strg+Shift+Klick)";
+L["Disenchant unsold items\n\nThis will mark all unsold items as disenchanted and they will not show up in a new multi-auction session"] = "Unverkaufte Gegenstände entzaubern\n\nDadurch werden alle unverkauften Gegenstände als entzaubert markiert und erscheinen nicht in einer neuen Mehrfachauktion";
+L["Disenchanted items:"] = "Entzauberte Gegenstände:";
+L["Disenchanter"] = "Entzauberer";
+L["Do nothing"] = "Nichts tun";
+L["Do you want to award %s to a random player?"] = "Möchtest du %s an einen zufälligen Spieler vergeben?";
+L["Don't show on unusable items"] = "Bei unbrauchbaren Gegenständen nicht zeigen";
+L["Don't show the window if you can't use the item (lvl / class restriction etc.)"] = "Fenster nicht anzeigen, wenn du den Gegenstand nicht benutzen kannst (Stufe / Klassenbeschränkung usw.)";
+L["Done"] = "Fertig";
+L["Double click to trade"] = "Doppelklick zum Handeln";
+L["Download on CurseForge"] = "Auf CurseForge herunterladen";
+L["Drag and drop or shift+click an item in the box on the right"] = "Zieh einen Gegenstand in das Feld rechts oder Shift-Klick darauf";
+L["Dropped Loot"] = "Gedroppte Beute";
+L["Edit"] = "Bearbeiten";
+L["Edit Raider"] = "Raider bearbeiten";
+L["Edit mutator"] = "Mutator bearbeiten";
+L["Editing %s"] = "Bearbeite %s";
+L["Either minimum or increment is required for item ID: %s"] = "Für Gegenstands-ID %s ist entweder ein Minimum oder ein Schritt erforderlich";
+L["Enable"] = "Aktivieren";
+L["Enable / Disable the hidden items filter"] = "Filter für ausgeblendete Gegenstände ein-/ausschalten";
+L["Enable Auto Roll"] = "Auto-Wurf aktivieren";
+L["Enable boosted rolls"] = "Boosted Rolls aktivieren";
+L["Enable changelog"] = "Änderungsprotokoll aktivieren";
+L["Enable comm debug output, showing add-on message traffic info in your chatbox."] = "Comm-Debug-Ausgabe aktivieren, zeigt Infos zum Add-on-Nachrichtenverkehr im Chat.";
+L["Enable debug mode, showing debug info in your chatbox. This is only meant for developers actively working on the Gargul add-on"] = "Debug-Modus aktivieren, zeigt Debug-Infos im Chat. Nur für Entwickler gedacht, die aktiv am Gargul-Add-on arbeiten";
+L["Enable for Group Loot"] = "Für Gruppenbeute aktivieren";
+L["Enable for Master Loot"] = "Für Plündermeister aktivieren";
+L["Enable minimap Icon"] = "Minikarten-Symbol aktivieren";
+L["Enable or disable all highlighting, regardless of the settings below"] = "Jede Hervorhebung ein- oder ausschalten, unabhängig von den Einstellungen unten";
+L["Enable or disable the changelog which displays important update details after updating Gargul"] = "Das Änderungsprotokoll ein- oder ausschalten, das nach einem Gargul-Update wichtige Details anzeigt";
+L["Enable the master looter window that automatically pops up when you are given the role of master looter. It provides easy access to clearing and importing data"] = "Das Plündermeister-Fenster aktivieren, das automatisch erscheint, wenn du Plündermeister wirst. Es bietet schnellen Zugriff aufs Leeren und Importieren von Daten";
+L["Enabled"] = "Aktiviert";
+L["Enabling this makes sure that TMB/DFT entries on normal mode TOGC/ICC items also show up on their hardmode counterpart (and vice versa!)"] = "Stellt sicher, dass TMB-/DFT-Einträge für Gegenstände aus TOGC/ICC im normalen Modus auch beim Heroisch-Pendant erscheinen (und umgekehrt!)";
+L["Enchantment given"] = "Verzauberung gegeben";
+L["Enchantment received"] = "Verzauberung erhalten";
+L["Ended by the master looter"] = "Vom Plündermeister beendet";
+L["Epic"] = "Episch";
+L["Epic weapons"] = "Epische Waffen";
+L["Everyone filled out their soft-reserves"] = "Alle haben ihre Soft-Reserves eingetragen";
+L["Everyone who isn't ready yet is still answering the dialog, give them a moment"] = "Wer noch nicht bereit ist, beantwortet noch den Dialog, gib ihnen einen Moment";
+L["Everyone who's online is opted in"] = "Alle Spieler, die online sind, nehmen teil";
+L["Example to send to yourself when loot master and greed when group looting:\n|c00A79EFFSELF,GREED|r"] = "Beispiel: als Plündermeister an dich selbst senden und bei Gruppenbeute Greed würfeln:\n|c00A79EFFSELF,GREED|r";
+L["Exclude from GDKP"] = "Vom GDKP ausschließen";
+L["Experimental: addon usage"] = "Experimentell: Add-on-Nutzung";
+L["Experimental: comm debug mode"] = "Experimentell: Comm-Debug-Modus";
+L["Experimental: comm session recorder (for support)"] = "Experimentell: Comm-Sitzungsrekorder (für Support)";
+L["Experimental: debug mode"] = "Experimentell: Debug-Modus";
+L["Export"] = "Exportieren";
+L["Export a session so others can view session details or even replace you as a loot master"] = "Exportiere eine Sitzung, damit andere die Details einsehen oder dich sogar als Plündermeister ersetzen können";
+L["Export data"] = "Daten exportieren";
+L["Export session"] = "Sitzung exportieren";
+L["Export your DFT data as per the sheet's instructions. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "Exportiere deine DFT-Daten gemäß der Anleitung im Sheet. Füge den Inhalt anschließend unverändert ins Feld unten ein und klick auf „Importieren“. Das war's!";
+L["Exporting Loot"] = "Beute exportieren";
+L["Failed to connect to LootReserve, contact support (include message below)"] = "Verbindung zu LootReserve fehlgeschlagen, kontaktiere den Support (mit der Nachricht unten)";
+L["Failed to send cut to %s"] = "Anteil konnte nicht an %s gesendet werden";
+L["Failed to send cut to %s within %s seconds. Please check your remaining gold or Blizzard mail return to determine whether it went through."] = "Anteil konnte nicht innerhalb von %s Sekunden an %s gesendet werden. Prüfe dein restliches Gold oder die Rücksendung per Blizzard-Post, um festzustellen, ob es angekommen ist.";
+L["Favorite this item"] = "Diesen Gegenstand favorisieren";
+L["Fill"] = "Füllen";
+L["Fill from inventory"] = "Aus Inventar füllen";
+L["Final Call"] = "Letzter Aufruf";
+L["Final call jumps to"] = "Letzter Aufruf springt auf";
+L["Finish"] = "Beenden";
+L["Finish Multi-Auction session\n\nThis will close all auctions and announce the total pot in chat\nAuctions with active bids on them will be sold and can not receive new bids!"] = "Mehrfachauktion beenden\n\nDadurch werden alle Auktionen geschlossen und der Gesamtpot im Chat angekündigt\nAuktionen mit aktiven Geboten werden verkauft und können keine neuen Gebote mehr erhalten!";
+L["Finished applying raid roster"] = "Raid-Aufstellung angewendet";
+L["Fix character names"] = "Charakternamen korrigieren";
+L["Fixed rolls"] = "Feste Würfe";
+L["Fixed: A player with 140 points rolls 140"] = "Fest: Ein Spieler mit 140 Punkten würfelt 140";
+L["Flat gold rate [example: 250]"] = "Pauschaler Goldbetrag [Beispiel: 250]";
+L["Follow the steps below to quickly get started with Gargul GDKP!"] = "Folge den Schritten unten, um schnell mit Gargul GDKP loszulegen!";
+L["For group loot use: |c00F7922EPASS|r, |c00F7922EGREED|r, |c00F7922ENEED|r, |c00F7922EIGNORE|r\nNote: group loot rules only work on items that are tradeable after picking them up. |c00F7922ENEED|r by default only works when you have lead/assist (see /gl pm settings)!\n\nFor Master Looting use player names and placeholders:\n|c00F7922ESELF|r - send to yourself\n|c00F7922ERANDOM|r - send to random player\n|c00F7922ERR|r - round robin\n|c00F7922EDE|r - send to disenchanter (/gl sd [mydisenchanter])\n|c00F7922EIGNORE|r - prevent from being auto-looted\nList of players are also supported:\n|c00F7922EPlayer1,Player2,SELF|r - Items will be sent to a random person in this list.\nExample to send an item to the first player who's available in the raid by adding an exclamation mark: |c00F7922E!Player1,!Player2,SELF|r\n"] = "Für Gruppenbeute: |c00F7922EPASS|r, |c00F7922EGREED|r, |c00F7922ENEED|r, |c00F7922EIGNORE|r\nHinweis: Gruppenbeute-Regeln funktionieren nur bei Gegenständen, die nach dem Aufheben handelbar sind. |c00F7922ENEED|r funktioniert standardmäßig nur, wenn du Leiter/Assistent bist (siehe /gl pm Einstellungen)!\n\nFür Plündermeister nutze Spielernamen und Platzhalter:\n|c00F7922ESELF|r - an dich selbst senden\n|c00F7922ERANDOM|r - an zufälligen Spieler senden\n|c00F7922ERR|r - reihum\n|c00F7922EDE|r - an Entzauberer senden (/gl sd [meinentzauberer])\n|c00F7922EIGNORE|r - nicht automatisch plündern\nSpielerlisten werden ebenfalls unterstützt:\n|c00F7922EPlayer1,Player2,SELF|r - Gegenstände gehen an eine zufällige Person aus dieser Liste.\nBeispiel, um einen Gegenstand an den ersten Spieler zu senden, der im Raid verfügbar ist, per Ausrufezeichen: |c00F7922E!Player1,!Player2,SELF|r\n";
+L["For: %s"] = "Für: %s";
+L["Format"] = "Format";
+L["Free bag slots: %d"] = "Freie Taschenplätze: %d";
+L["Funnel loot to the right player without clicking"] = "Beute ohne Klicken an den richtigen Spieler leiten";
+L["GDKP"] = "GDKP";
+L["GDKP Active!"] = "GDKP aktiv!";
+L["GDKP Cuts"] = "GDKP-Anteile";
+L["GDKP Ledger"] = "GDKP-Kontobuch";
+L["GDKP Multiauction"] = "GDKP-Mehrfachauktion";
+L["GDKP Price:"] = "GDKP-Preis:";
+L["GDKP Session"] = "GDKP-Sitzung";
+L["GDKP raids are not allowed in this version of World of Warcraft"] = "GDKP-Raids sind in dieser Version von World of Warcraft nicht erlaubt";
+L["GG GDKP discord"] = "GG GDKP Discord";
+L["GREED"] = "GREED";
+L["Gargul"] = "Gargul";
+L["Gargul GDKP: %sg"] = "Gargul GDKP: %sg";
+L["Gargul Group Wiki"] = "Gargul-Gruppen-Wiki";
+L["Gargul Master Loot"] = "Gargul Plündermeister";
+L["Gargul Master Loot did not pass on %s: %s. Roll as you normally would."] = "Gargul Plündermeister hat bei %s nicht gepasst: %s. Würfle wie gewohnt.";
+L["Gargul Master Loot ended: %s"] = "Gargul Plündermeister beendet: %s";
+L["Gargul Master Loot is active, %s is the master looter"] = "Gargul Plündermeister ist aktiv, %s ist der Plündermeister";
+L["Gargul Master Loot is active. Everyone auto-passes on tradable loot, you Need everything and hand items out via trades."] = "Gargul Plündermeister ist aktiv. Alle passen automatisch bei handelbarer Beute, du würfelst auf alles Need und verteilst Gegenstände per Handel.";
+L["Gargul Master Loot is already running, use /gl gml stop to end it"] = "Gargul Plündermeister läuft bereits, beende es mit /gl gml stop";
+L["Gargul Master Loot is already starting, use /gl gml stop to cancel it"] = "Gargul Plündermeister startet bereits, brich es mit /gl gml stop ab";
+L["Gargul Master Loot is not active"] = "Gargul Plündermeister ist nicht aktiv";
+L["Gargul Master Loot passed on %s for you, %s is the master looter. Type /gl gml status for details"] = "Gargul Plündermeister hat bei %s für dich gepasst, %s ist der Plündermeister. Tippe /gl gml status für Details";
+L["Gargul Master Loot resumed"] = "Gargul Plündermeister fortgesetzt";
+L["Gargul Master Loot session is missing"] = "Gargul-Plündermeister-Sitzung fehlt";
+L["Gargul Master Loot warning"] = "Gargul Plündermeister Warnung";
+L["Gargul Master Loot was not started: %s"] = "Gargul Plündermeister wurde nicht gestartet: %s";
+L["Gargul Master Loot: %s %s%s"] = "Gargul Plündermeister: %s %s%s";
+L["Gargul Master Loot: asked %d players again"] = "Gargul Plündermeister: %d Spieler erneut gefragt";
+L["Gargul Master Loot: auto roll is off, remember to Need on every item. Everyone else passes, so nobody wins what you don't roll on"] = "Gargul Plündermeister: Auto-Wurf ist aus, denk daran, bei jedem Gegenstand Need zu würfeln. Alle anderen passen, also gewinnt niemand, worauf du nicht würfelst";
+L["Gargul Master Loot: no pass seen on %s from %s"] = "Gargul Plündermeister: kein Pass bei %s von %s gesehen";
+L["Gargul Master Loot: not protected yet: %s"] = "Gargul Plündermeister: noch nicht geschützt: %s";
+L["Gargul Master Loot: only %d free bag slots left, make room for the items you'll win"] = "Gargul Plündermeister: nur noch %d freie Taschenplätze, schaffe Platz für die Gegenstände, die du gewinnst";
+L["Gargul Master Loot: roll on %s! Everyone else passes, so nobody wins it unless you roll"] = "Gargul Plündermeister: Würfle auf %s! Alle anderen passen, also gewinnt es niemand, wenn du nicht würfelst";
+L["Gargul Master Loot: waiting for everyone to accept..."] = "Gargul Plündermeister: warte darauf, dass alle zustimmen...";
+L["Gargul Master Loot: you passed on %s and so does everyone else, nobody wins it"] = "Gargul Plündermeister: Du hast bei %s gepasst und alle anderen auch, niemand gewinnt es";
+L["Gargul Master Loot: your bags are full! Make room right away or you can't receive the items you win"] = "Gargul Plündermeister: Deine Taschen sind voll! Schaffe sofort Platz, sonst kannst du gewonnene Gegenstände nicht erhalten";
+L["Gargul can keep track of incoming rolls. By default, Gargul will only track MS and OS rolls (|c00A79EFF/rnd|r or |c00A79EFF/rnd 99|r). The fields below allow you to customize this to your liking. The 'Identifier' is the text shown on the buttons, the 'Priority' field determines how rolls will be sorted in the roll tracking window (priority 1 is the top priority)"] = "Gargul kann eingehende Würfe verfolgen. Standardmäßig erfasst Gargul nur MS- und OS-Würfe (|c00A79EFF/rnd|r oder |c00A79EFF/rnd 99|r). Mit den Feldern unten kannst du das nach Belieben anpassen. Der „Bezeichner“ ist der Text auf den Buttons, das Feld „Priorität“ bestimmt, wie Würfe im Wurf-Tracker-Fenster sortiert werden (Priorität 1 ist die höchste)";
+L["Gargul comm recorder started. Reproduce the issue, then run |c00%s/gl commtrace|r and share the output."] = "Gargul-Comm-Rekorder gestartet. Stelle das Problem nach, führe dann |c00%s/gl commtrace|r aus und teile die Ausgabe.";
+L["Gargul comm recorder stopped."] = "Gargul-Comm-Rekorder gestoppt.";
+L["Gargul comm recorder was automatically turned off (it had been running for a while). Re-enable it in Settings > Advanced if you still need it."] = "Der Gargul-Comm-Rekorder wurde automatisch ausgeschaltet (er lief eine Weile). Aktiviere ihn unter Einstellungen > Erweitert erneut, falls du ihn noch brauchst.";
+L["Gargul comm trace cleared."] = "Gargul-Comm-Trace geleert.";
+L["Gargul has a few tricks up its sleeve that you might not be aware of. Have a looksy!"] = "Gargul hat ein paar Tricks auf Lager, die du vielleicht noch nicht kennst. Schau mal rein!";
+L["Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer."] = "Gargul ist dank unserer großartigen Community kostenlos.\nÜberleg dir, ihr beizutreten, wenn dir gefällt, was es bietet.";
+L["Gargul is recruiting, click for more info!"] = "Gargul sucht Verstärkung, klick für mehr Infos!";
+L["Gargul makes handing out loot super easy, click the button below to get started!"] = "Gargul macht das Verteilen von Beute super einfach, klick unten auf den Button, um loszulegen!";
+L["Gargul status"] = "Gargul-Status";
+L["Gargul uses item priorities (if available) when rolling off items. Enabling this means you can use your custom default note instead"] = "Gargul nutzt beim Auswürfeln von Gegenständen deren Prioritäten (falls vorhanden). Wenn du das aktivierst, kannst du stattdessen deine eigene Standardnotiz verwenden";
+L["Gargul v%s"] = "Gargul v%s";
+L["Gargul will anounce items awarded in raid/party chat"] = "Gargul kündigt vergebene Gegenstände im Raid-/Gruppenchat an";
+L["Gargul windows require a unique and descriptive name!"] = "Gargul-Fenster brauchen einen eindeutigen, aussagekräftigen Namen!";
+L["Gargul_ItemData is not loaded."] = "Gargul_ItemData ist nicht geladen.";
+L["Gear"] = "Ausrüstung";
+L["Gear known for %s of %s players"] = "Ausrüstung bekannt für %s von %s Spielern";
+L["Gear shows up here as soon as players roll on an item"] = "Ausrüstung erscheint hier, sobald Spieler auf einen Gegenstand würfeln";
+L["General"] = "Allgemein";
+L["Get support or share ideas on our Discord"] = "Hol dir Support oder teile Ideen auf unserem Discord";
+L["Getting started"] = "Erste Schritte";
+L["Give OS items a lower priority"] = "OS-Gegenständen niedrigere Priorität geben";
+L["Give a final call timer of how many seconds?"] = "Wie viele Sekunden soll der Timer für den letzten Aufruf laufen?";
+L["Given"] = "Gegeben";
+L["Given: no"] = "Gegeben: nein";
+L["Given: yes"] = "Gegeben: ja";
+L["Go back to the item selector"] = "Zurück zur Gegenstandsauswahl";
+L["Go back to the loot council settings"] = "Zurück zu den Loot-Council-Einstellungen";
+L["Gold %s by"] = "Gold %s von";
+L["Gold (- for removing gold)"] = "Gold (- zum Abziehen von Gold)";
+L["Gold Trades"] = "Goldhandel";
+L["Gold given"] = "Gold gegeben";
+L["Gold mailed to you by %s"] = "Gold per Post von %s erhalten";
+L["Gold needs to be lower/higher than 0"] = "Gold muss kleiner/größer als 0 sein";
+L["Gold paid to %s"] = "Gold an %s gezahlt";
+L["Gold received"] = "Gold erhalten";
+L["Gold received from %s"] = "Gold von %s erhalten";
+L["Gold runs: auction loot, split the pot."] = "Gold-Runs: Beute versteigern, den Pot teilen.";
+L["Gold traded will not be added to amount given or received"] = "Gehandeltes Gold wird nicht zum gegebenen oder erhaltenen Betrag addiert";
+L["Gold |c00967FD2given to %s"] = "Gold |c00967FD2gegeben an %s";
+L["Gold |c00967FD2received from %s"] = "Gold |c00967FD2erhalten von %s";
+L["Greed"] = "Greed";
+L["Group"] = "Gruppe";
+L["Group Manager"] = "Gruppenverwaltung";
+L["Guild ranks whose members are part of the council"] = "Gildenränge, deren Mitglieder zum Council gehören";
+L["Guild ranks: join a guild to include entire guild ranks in the council"] = "Gildenränge: Tritt einer Gilde bei, um ganze Gildenränge in den Council aufzunehmen";
+L["Guild runs only"] = "Nur Gildenruns";
+L["Halt"] = "Stopp";
+L["Hard-reserved are highlighted\n(red glow)"] = "Hard-Reserves werden hervorgehoben\n(rotes Leuchten)";
+L["Header"] = "Kopfzeile";
+L["Heirloom"] = "Erbstück";
+L["Here you can import (and continue) a GDKP session. In order to get a GDKP session from someone they need to export it in |c00FFF569/gdkp where they select the 'Share (can be imported by other players)' format"] = "Hier kannst du eine GDKP-Sitzung importieren (und fortsetzen). Um eine GDKP-Sitzung von jemandem zu bekommen, muss die Person sie unter |c00FFF569/gdkp exportieren und dort das Format „Teilen (kann von anderen Spielern importiert werden)“ wählen";
+L["Hide"] = "Ausblenden";
+L["Hide all awarded items"] = "Alle vergebenen Gegenstände ausblenden";
+L["Hide disenchanted items"] = "Entzauberte Gegenstände ausblenden";
+L["Hide inactive"] = "Inaktive ausblenden";
+L["Hide items"] = "Gegenstände ausblenden";
+L["Hide items awarded to self"] = "An mich selbst vergebene Gegenstände ausblenden";
+L["Hide rolls"] = "Würfe ausblenden";
+L["Hide unusable"] = "Unbrauchbare ausblenden";
+L["Hide unusable items"] = "Unbrauchbare Gegenstände ausblenden";
+L["Hide wishlist info when priority is set"] = "Wunschlisten-Info ausblenden, wenn eine Priorität gesetzt ist";
+L["Highlight items"] = "Gegenstände hervorheben";
+L["Highlight only my own items"] = "Nur meine eigenen Gegenstände hervorheben";
+L["Hold shift to bypass the award confirmation"] = "Shift gedrückt halten, um die Vergabebestätigung zu überspringen";
+L["Hold shift to show the award confirmation"] = "Shift gedrückt halten, um die Vergabebestätigung anzuzeigen";
+L["Hold |c00FFF569Shift|r while looting to temporarily skip rules"] = "Halte |c00FFF569Shift|r beim Plündern gedrückt, um Regeln vorübergehend zu überspringen";
+L["Hotkeys"] = "Hotkeys";
+L["Hotkeys should only work when I'm in a group"] = "Hotkeys sollen nur in einer Gruppe funktionieren";
+L["Hover over any of the buttons below for more information"] = "Fahre mit der Maus über die Buttons unten für mehr Infos";
+L["How should boosted roll points affect a player's roll?"] = "Wie sollen Boosted-Roll-Punkte den Wurf eines Spielers beeinflussen?";
+L["How to use Gargul with ${source}"] = "So nutzt du Gargul mit ${source}";
+L["IGNORE"] = "IGNORE";
+L["If all went well then you will see your freshly auctioned item(s) here!"] = "Wenn alles geklappt hat, siehst du hier deine frisch versteigerten Gegenstände!";
+L["If enabled, minimum and increment are remembered for each item. If not, the last minimum/increment you used will remain in place"] = "Wenn aktiviert, werden Minimum und Schritt für jeden Gegenstand gespeichert. Sonst bleiben das zuletzt verwendete Minimum bzw. der letzte Schritt bestehen";
+L["If you award an item from your inventory then automatically trade the winner if he's within reach"] = "Wenn du einen Gegenstand aus deinem Inventar vergibst, handle automatisch mit dem Gewinner, wenn er in Reichweite ist";
+L["Ignored Items"] = "Ignorierte Gegenstände";
+L["Import"] = "Importieren";
+L["Import GDKP Session"] = "GDKP-Sitzung importieren";
 L["Import Softres"] = "Softres importieren";
 L["Import TMB"] = "TMB importieren";
-L["You were given the role of Master Looter"] = "Dir wurde die Rolle des Plündermeisterd übertragen";
-L["Open this window automatically"] = "Dieses Fenster automatisch öffnen";
-L["Loot priorities cleared successfully"] = "Beuteprioritäten erfolgreich gelöscht";
-L["Provide a prio CSV in the following format (1 line per item): id or name > prio1, equalprio > prio2 > etc"] = "Gib eine Prio-CSV im folgenden Format an (1 Zeile pro Element): id or name > prio1, equalprio > prio2 > usw";
-L["Loot priorities imported successfully"] = "Beuteprioritäten erfolgreich importiert";
-L["Invalid data provided"] = "Ungültige Daten angegeben";
-L["Invalid data provided in line: '%s': missing item id or priority"] = "Ungültige Daten in Zeile: „%s“: Gegenstand-ID oder Priorität fehlt";
-L["Attempting to process incoming loot priorities from %s"] = "Es wird versucht, eingehende Beuteprioritäten von %s zu verarbeiten";
-L["Loot Prio"] = "Beuteprioritäten";
-L["Mail"] = "Post";
-L["Mailed"] = "Per Post verschickt";
-L["Mail cut to players"] = "Post mit Anteilen an Spieler";
-L["MS"] = "MS";
-L["Maximize"] = "Maximieren";
-L["Min"] = "Minimum";
-L["Awarded loot history"] = "Verliehener Beuteverlauf";
-L["GDKP Cuts"] = "GDKP-Anteile";
-L["Export data"] = "Daten exportieren";
-L["Open Gargul"] = "Öffne Gargul";
+L["Import a session from another player or account"] = "Eine Sitzung von einem anderen Spieler oder Account importieren";
 L["Import data"] = "Daten importieren";
-L["GDKP Ledger"] = "GDKP-Register";
-L["Multiauction"] = "Mehrfachauktion";
-L["Change settings in /gl minimap"] = "Ändere die Einstellungen in der /gl-Minikarte";
-L["Minimize"] = "Minimieren";
-L["Minimize on award"] = "Bei Verleihung minimieren";
-L["Minimize on start"] = "Beim Start minimieren";
-L["Minimum"] = "Minimum";
-L["Minimum item level"] = "Mindestartikelstufe";
-L["Minimum Quality"] = "Mindestqualität";
-L["-10"] = "-10";
-L["-"] = "-";
-L["Move"] = "Bewegen";
-L["Multi-Auction"] = "Mehrfachauktion";
-L["Name"] = "Name";
-L["New"] = "Neu";
-L["Next"] = "Nächste";
-L["No"] = "Nein";
-L["None"] = "Kein";
-L["Note"] = "Notiz";
-L["Nothing"] = "Nichts";
-L["When no one bids do:"] = "Wenn niemand bietet, tue Folgendes:";
-L["You don't have officer privileges"] = "Du hast keine Offiziersprivilegien";
-L["OS"] = "OS";
-L["Ok"] = "OK";
-L["Open"] = "Offen";
-L["Open Auctioneer"] = "Auktionator öffnen";
-L["Open Multi-Auction"] = "Öffne eine Mehrfachauktion";
-L["DE"] = "DE";
-L["GREED"] = "GREED";
-L["IGNORE"] = "IGNORE";
-L["NEED"] = "NEED";
-L["PASS"] = "PASS";
-L["RANDOM"] = "RANDOM";
-L["RR"] = "RR";
-L["SELF"] = "SELF";
-L["Set %s as your disenchanter?"] = "%s als Entzauberer festlegen?";
-L["Send %s to %s? Type /gl cd to remove this disenchanter!"] = "%s an %s senden? Gib /gl cd ein, um diesen Entzauberer zu entfernen!";
-L["No disenchanter set, use /gl sd [mydisenchanter] to set one"] = "Kein Entzauberer festgelegt, verwende /gl sd [mydisenchanter], um einen festzulegen";
-L["Who is your disenchanter?"] = "Wer ist dein Entzauberer?";
-L["Paid"] = "Bezahlt";
-L["Pass"] = "Passen";
-L["%"] = "%";
-L["Player"] = "Spieler";
-L["Items won by %s:"] = "Von %s gewonnene Gegenstände:";
-L.PLUS1 = "+1";
-L.PLUS10 = "+10";
-L["Plus Ones"] = "PlusOne Punkte";
-L["Add a +1"] = "Füge +1 hinzu";
-L["Are you sure you want to broadcast your plus one data to everyone in your party/raid?"] = "Bist du sicher, dass du deine PlusOne-Daten an alle in deiner Gruppe/deinem Raid übertragen möchtest?";
-L["Attempting to process incoming PlusOnes data from %s"] = "Es wird versucht, eingehende PlusOne-Daten von %s zu verarbeiten";
-L["%s wants to clear all your PlusOne data. Clear all data?"] = "%s möchte alle deine PlusOne-Daten löschen. Alle Daten löschen?";
-L["Are you sure you want to clear your existing PlusOne data and import new data broadcasted by %s?"] = "Bist du sicher, dass du deine vorhandenen PlusOne-Daten löschen und neue, von %s gesendete Daten importieren möchtest?";
-L["Are you sure you want to import new data broadcasted by %s?"] = "Bist du sicher, dass du neue, von %s gesendete Daten importieren möchtest?";
-L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"] = "Ungültige Daten angegeben. Stell sicher, dass der Inhalt dem erforderlichen Format entspricht und keine Kopfzeile enthalten ist";
-L["\nHere you can import plus one data from a table in CSV or TSV format or pasted from a Google Docs Sheet.\n\nThe table needs at least two columns: The player name followed by the amount of points. Additional columns are ignored.\n\nHere is an example line:\n\nFoobar,240\n"] = [[
-Hier kansst du PlusOne-Daten aus einer Tabelle im CSV- oder TSV-Format importieren oder aus einem Google Docs-Blatt einfügen.
-
-Die Tabelle benötigt mindestens zwei Spalten: Den Spielernamen gefolgt von der Punktzahl. Zusätzliche Spalten werden ignoriert.
-
-Hier ist eine Beispielzeile:
-
-Foobar,240
-]];
-L["Automatically accept incoming broadcasts from %s"] = "Eingehende Broadcasts von %s automatisch akzeptieren";
-L["Block all incoming +1 shared data"] = "Blockiere alle eingehenden +1 geteilten Daten";
-L["\nAre you sure you want to update your existing PlusOne data with data from %s?\n\nYour latest update was on |c00A79EFF%s, theirs on |c00A79EFF%s."] = [[
-Bist du sicher, dass du deine vorhandenen PlusOne-Daten mit Daten von %s aktualisieren möchten?
-
-Dein letztes Update war auf |c00A79EFF%s, ihres auf |c00A79EFF%s.]];
-L["!plusone|!po|!+1"] = "!plusone|!po|!+1";
-L["+"] = "+";
-L["Pot"] = "Pott";
-L["Price"] = "Preis";
-L["PL"] = "PL";
-L["Common"] = "Gewöhnlich";
-L["Epic"] = "Episch";
-L["Heirloom"] = "Erbstück";
-L["Legendary"] = "Legendär";
-L["Poor"] = "Schlecht";
-L["Rare"] = "Selten";
-L["Uncommon"] = "Außergewöhnlich";
-L["Queue"] = "Warteschlange";
-L["Raiders"] = "Raiders";
-L["Who's Missing"] = "Wer fehlt";
-L["Show missing player names"] = "Fehlende Spielernamen anzeigen";
-L["Disband raid"] = "Raid auflösen";
-L["Disband your raid"] = "Löse deinen Raid auf";
-L["%s is listed twice on the roster!"] = "%s ist zweimal im Kader aufgeführt!";
-L["a |c00FFF569Raid-Helper export (Use the 'Groups sorted vertically' variant) or a |c00FFF569Gargul group composition CSV:"] = "ein |c00FFF569Raid-Helper-Export (Verwende die Variante „Vertikal sortierte Gruppen“) oder eine |c00FFF569Gargul-Gruppenzusammensetzungs-CSV:";
-L["\nIn the large edit box below you can provide a roster and: invite everyone, check who's missing, apply groups and assign the tanks.\n\nYou can provide a |c00FFF569Wowhead raid composition link:"] = [[
-Im großen Bearbeitungsfeld unten kannst du ein Kader erstellen und: alle einladen, überprüfen, wer fehlt, Gruppen erstellen und die Tanks zuweisen.
-
-Du kannst einen Link zur |c00FFF569Wowhead-Raid-Zusammensetzung bereitstellen:]];
-L["Gargul Group Wiki"] = "Wiki der Gargul-Gruppe";
-L["Visit the Gargul group wiki for more info on the raid group format"] = "Weitere Informationen zum Raid-Gruppenformat finden Sie im Gargul-Gruppen-Wiki";
-L["The following players are not part of the roster: %s"] = "Die folgenden Spieler sind nicht Teil des Kaders: %s";
-L["Invalid group data provided, check your format!"] = "Ungültige Gruppendaten angegeben. Überprüfe dein Format!";
-L["Invite"] = "Einladen";
-L["Send invites to players on roster"] = "Sende Einladungen an Spieler im Kader";
-L["Can't sort groups while %s is in combat!"] = "Gruppen können nicht sortiert werden, während %s im Kampf ist!"; -- %s holds a player name
-L["You need to be in a raid!"] = "Du musst in einem Raid sein!";
-L["No tanks defined"] = "Keine Tanks definiert";
-L["Can't find a place for %s, are you trying to put more than 5 people in 1 group?"] = "Du kannst keinen Platz für %s finden. Versuchst du mehr als 5 Personen in eine Gruppe einzuteilen?";
-L["Kick unwanted players"] = "Kicke unerwünschte Spieler";
-L["Kick players that aren't on the roster"] = "Kicke Spieler, die nicht im Kader stehen";
-L["Something went wrong while moving %s"] = "Beim Verschieben von %s ist ein Fehler aufgetreten";
-L["Finished applying raid roster"] = "Die Anwendung des Raid-Kaders ist abgeschlossen";
-L["Sorting groups"] = "Gruppen sortieren";
-L["Apply Groups"] = "Gruppen anwenden";
-L["Sort groups based on roster"] = "Sortiere Gruppen nach Kader";
-L["Sorting is still in progress, wait a bit!"] = "Die Sortierung ist noch im Gange, warte noch ein wenig!";
-L["All tanks are assigned"] = "Alle Tanks sind zugewiesen";
-L["Assign Tanks"] = "Weise Tanks zu";
-L["Wowhead Comp Tool"] = "Wowhead Comp-Tool";
-L["You can visit the wowhead comp tool using the URL down below. After creating your comp you can paste it here or in the large edit field of the Gargul group window"] = "Du kannst das Wowhead-Comp-Tool über die unten stehende URL besuchen. Nachdem du deine Komposition erstellt hast, kannst du sie hier oder in das große Bearbeitungsfeld des Gargul-Gruppenfensters einfügen";
-L["Remove bid"] = "Gebot entfernen";
-L["Reset Settings"] = "Einstellungen zurücksetzen";
-L["Are you sure you want to reset all of Gargul's settings? This can't be undone!"] = "Bist du sicher, dass du alle Einstellungen von Gargul zurücksetzen möchtest? Es kann nicht rückgängig gemacht werden!";
-L["Reset Gargul UI"] = "Gargul-Benutzeroberfläche zurücksetzen";
-L["Are you sure you want to reset all of Gargul's window sizes, positions and scale? This can't be undone!"] = "Bist du sicher, dass du alle Fenstergrößen, -positionen und -skalen von Gargul zurücksetzen möchten? Es kann nicht rückgängig gemacht werden!";
-L["Restore"] = "Wiederherstellen";
-L["Resume"] = "Fortsetzen";
-L[">"] = ">";
-L["Roll"] = "Rollen";
-L["Award %s to %s?"] = "%s an %s verleihen?";
-L["Close on award"] = "Bei Verleihung schließen";
-L["Close on start"] = "Beim Start schließen";
-L["Hold shift to bypass the award confirmation"] = "Halte die Umschalttaste gedrückt, um die Verleihungsbestätigung zu umgehen";
-L["Hold shift to show the award confirmation"] = "Halte die Umschalttaste gedrückt, um die Verleihungsbestätigung anzuzeigen";
-L["Warning: another identical roll was found which can point to a tie"] = [[
-Warnung: Es wurde ein weiterer identischer Wurf gefunden, der auf ein Unentschieden hinweisen kann
-
-]];
-L["Invalid data provided for roll start!"] = "Ungültige Daten für Würfelstart angegeben!";
-L["Invalid item link or ID"] = "Ungültiger Gegenstandslink oder ID";
-L["(BR: %s)"] = "(BR: %s)";
-L["(item given: yes)"] = "(Gegenstand gegeben: ja)";
-L["(item given: no)"] = "(Gegenstand gegeben: nein)";
-L["(OS)"] = "(OS)";
-L["NOTE"] = "NOTIZ";
-L["Can't stop roll off, no roll off in progress"] = "Das Würfeln kann nicht gestoppt werden, da kein Würfeln im Gange ist";
-L["Pass"] = "Passen";
-L["rolls: %s"] = "rollt: %s";
-L["Open master looter window"] = "Öffne das Plündermeisterfenster";
-L["Roll accepted!"] = "Wurf angenommen!";
-L["A roll is currently in progress"] = "Derzeit wird gewürfelt";
-L["Prio [%s]"] = "Priorität [%s]";
-L["SR [%sx]"] = "SR [%sx]";
-L["Wish [%s]"] = "Wunschliste [%s]";
-L["You need to select a player first"] = "Du musst zuerst einen Spieler auswählen";
-L["TIMER (s)"] = "TIMER (s)";
-L["You can't use this item!"] = "Du kannst diesen Gegenstand nicht verwenden!";
-L["The winner's name is not unique, select the player you'd like to award %s to"] = "Der Name des Gewinners ist nicht eindeutig. Wähle den Spieler aus, dem du %s verleihen möchtest";
-L["s"] = "S";
-L["Select / Disable all"] = "Alle auswählen/deaktivieren";
-L["Session"] = "Sitzung";
-L["Settings"] = "Einstellungen";
-L["Announce incoming bids"] = "Gib eingehende Gebote bekannt";
-L["Announce pot after awarding item"] = "Gib den Pott nach der Vergabe des Gegenstands bekannt";
-L["Announce auction start"] = "Auktionsstart bekannt geben";
-L["Announce countdown in raid warning"] = "Countdown in der Raid-Warnung ankündigen";
-L["Announce incoming bids in raid warning"] = "Kündige eingehende Gebote in der Raid-Warnung an";
-L["Reset Gargul UI"] = "Gargul-Benutzeroberfläche zurücksetzen";
-L["Whisper bidder if bid is too low"] = "Flüster Bieter, wenn das Gebot zu niedrig ist";
-L["s"] = "S";
-L["Skip"] = "Überspringen";
-L["Soft-Reserves"] = "Soft-Reserve";
-L["SR"] = "SR";
-L["Are you sure you want to broadcast your softres data to everyone in your party/raid?"] = "bist du sicher, dass du deine Softres-Daten an alle Mitglieder deiner Gruppe/deines Raids übertragen möchtest?";
-L["Couldn't process Softres data received from %s"] = "Die von %s empfangenen Softres-Daten konnten nicht verarbeitet werden";
-L["Are you sure you want to clear all existing soft-reserve data?"] = "Bist du sicher, dass du alle vorhandenen Soft-Reserv-Daten löschen möchtest?";
-L["Everyone filled out their soft-reserves"] = "Jeder hat sein Soft-Reserve eingefüllt";
-L["\nHard-reserve information is not available because the soft-reserves\nprovided were not generated using the 'Gargul Export' button on softres.it"] = [[
-Informationen zu Hard-Reserves sind aufgrund der Soft-Reserves nicht verfügbar
-Die bereitgestellten Dateien wurden nicht über die Schaltfläche „Gargul Export“ auf softres.it generiert]];
-L["Imported on |c00A79EFF%s at |c00A79EFF%s"] = "Importiert am |c00A79EFF%s um |c00A79EFF%s";
-L["Auto name fix: the SR of '%s' is now linked to '%s'"] = "Automatische Namenskorrektur: Die SR von „%s“ ist jetzt mit „%s“ verknüpft.";
-L["These Softreserves look like misspelled names. Link them to these players in your raid?"] = [[
-Diese Softreserves sehen nach falsch geschriebenen Namen aus.
-Mit diesen Spielern in deinem Raid verknüpfen?]];
-L["Choosing no imports the Softreserves unchanged"] = "Bei „Nein“ werden die Softreserves unverändert importiert";
-L["'%s' could be either '%s' or '%s'"] = "Bei „%s“ könnte es sich entweder um „%s“ oder „%s“ handeln";
-L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."] = "Um zu beginnen, musst du zunächst einen Raid auf softres.it erstellen. Klick anschließend auf „Addon Export“, wähle „Gargul“, kopiere die Daten und füge sie in das untenstehende Formular ein.";
-L["Invalid soft-reserve data provided"] = "Es wurden ungültige Soft-Reserve-Daten bereitgestellt";
-L["Invalid data provided. Make sure to click the 'Gargul Export' button on softres.it and paste the full contents here"] = "Ungültige Daten angegeben. Klick auf die Schaltfläche „Gargul Export“ auf softres.it und füge den gesamten Inhalt hier ein";
-L["The PlusOne values provided collide with the ones already present. Do you want to replace your old PlusOne values?"] = "Die bereitgestellten PlusOne-Werte kollidieren mit den bereits vorhandenen. Möchtest du deine alten PlusOne-Werte ersetzen?";
-L["The following players did not reserve anything:"] = "Die folgenden Spieler haben nichts reserviert:";
-L["Soft-reserves imported successfully"] = "Soft-Reserves erfolgreich importiert";
+L["Import from softres.it; see reserves on tooltips."] = "Von softres.it importieren; Reservierungen in Tooltips sehen.";
+L["Import item prices and increments"] = "Gegenstandspreise und Schritte importieren";
+L["Import of boosted roll data successful"] = "Import der Boosted-Roll-Daten erfolgreich";
+L["Import of boosted roll data successful, %d/%d line(s) were skipped due to an invalid format"] = "Import der Boosted-Roll-Daten erfolgreich, %d/%d Zeile(n) wegen ungültigem Format übersprungen";
 L["Import successful!"] = "Import erfolgreich!";
-L["Softres Weakaura and CSV data are deprecated, use the Gargul export instead!"] = "Softres Weakaura- und CSV-Daten sind veraltet. Verwende stattdessen den Gargul-Export!";
-L["Failed to connect to LootReserve, contact support (include message below)"] = "Verbindung zu LootReserve konnte nicht hergestellt werden. Wende dich an den Support (füge die Nachricht unten ein).";
-L["%s (%sx)"] = "%s (%sx)";
-L["No softres.it URL available, make sure you exported using the 'Gargul Export' button on softres.it!"] = "Keine softres.it-URL verfügbar. Stell sicher, dass du den Export über die Schaltfläche „Gargul Export“ auf softres.it durchgeführt hast!";
-L["Click here to see hard-reserve info"] = "Klick hier, um Informationen zur Festreserve anzuzeigen";
-L["No items are hard-reserved"] = "Es sind keine Gegenstände hard-reserved";
-L["No hard-reserve info available"] = "Keine Informationen zu hard-reserve verfügbar";
-L["Post missing SRs"] = "Poste fehlende SRs";
-L["Post SR URL"] = "SR-URL posten";
-L["This player did not reserve anything!"] = "Dieser Spieler hat nichts reserviert!";
-L["%s (%sx)"] = "%s (%sx)";
-L["Attempting to process incoming Softres data from %s"] = "Es wird versucht, eingehende Softres-Daten von %s zu verarbeiten";
-L["This item is hard-reserved"] = "Dieser Artikel ist hard-reserved";
-L["For: %s"] = "Für: %s";
-L["|c00CC2743 Note: %s"] = "|c00CC2743 Hinweis: %s";
-L["Reserved by"] = "Reserviert von";
-L["!sr|!softres|!softreserve"] = "!sr|!softres|!softreserve";
-L["Something went wrong!"] = "Etwas ist schief gelaufen!";
-L["Start"] = "Start";
-L["Stop"] = "Stoppen";
-L["\\t is replaced by a tab"] = "\\t wird ersetzt durch Tabulatortaste";
-L["TMB"] = "TMB";
-L["Time"] = "Zeit";
-L["Title"] = "Titel";
-L["TMB, DFT or PRIO3"] = "TMB, DFT oder PRIO3";
-L["Are you sure you want to broadcast your TMB data to everyone in your party/raid? NB: EVERYONE can see your TMB data regardless of their permissions on the TMB website!"] = "Bist du sicher, dass du deine TMB-Daten an alle Mitglieder deiner Gruppe/deines Raids übertragen möchtest? Hinweis: JEDER kann deine TMB-Daten sehen, unabhängig von seinen Berechtigungen auf der TMB-Website!";
-L["Attempting to process incoming TMB data from %s"] = "Es wird versucht, eingehende TMB-Daten von %s zu verarbeiten";
-L["Are you sure you want to clear all plus one data?"] = "Bist du sicher, dass du alle PlusOne-Daten löschen möchtest?";
-L["Clear Raider Data"] = "Raider-Daten löschen";
-L["Clear TMB data for all raiders?"] = "TMB-Daten für alle Raider löschen?";
-L["Auto-sharing enabled: %s"] = "Automatisches Teilen aktiviert: %s";
-L["On your classicpr.io run click on the 'Gargul Export' button and copy the contents. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "Klick bei deinem classicpr.io-Lauf auf die Schaltfläche „Gargul Export“ und kopiere den Inhalt. Füge anschließend den Inhalt unverändert in das Feld unten ein und klick auf „Importieren“. Das ist es!";
+L["Import with |c00FFF569/gl sr|r -- data shows on all item tooltips"] = "Import mit |c00FFF569/gl sr|r -- Daten erscheinen in allen Gegenstands-Tooltips";
 L["Imported on ${date} at ${time}"] = "Importiert am ${date} um ${time}";
-L["Export your DFT data as per the sheet's instructions. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "Exportiere deine DFT-Daten gemäß den Anweisungen auf dem Sheet. Füge anschließend den Inhalt unverändert in das Feld unten ein und klick auf „Importieren“. Das ist es!";
-L["Invalid CSV provided, the format is: 6948,player1,player2"] = "Es wurde eine ungültige CSV-Datei bereitgestellt. Das Format lautet: 6948,Spieler1,Spieler2";
-L["Invalid DFT data provided, Export your DFT data as per the sheet's instructions and paste the contents here as-is!"] = "Es wurden ungültige DFT-Daten bereitgestellt. Exportiere deine DFT-Daten gemäß den Anweisungen auf dem Sheet und füge den Inhalt unverändert hier ein!";
-L["Invalid TMB data provided, make sure to click the 'Download' button in the Gargul section and paste the contents here as-is!"] = "Es wurden ungültige TMB-Daten bereitgestellt. Klick auf die Schaltfläche „Herunterladen“ im Gargul-Bereich und füge den Inhalt unverändert hier ein!";
-L["Invalid TMB or DFT data provided, make sure to paste the export contents here as-is!"] = "Es wurden ungültige TMB- oder DFT-Daten bereitgestellt. Stell sicher, dass du die Exportinhalte unverändert hier einfügst!";
-L["Priority notes available: %s"] = "Prioritätsnotizen verfügbar: %s";
-L["Number of items imported: %s"] = "Anzahl der importierten Gegenstände: %s";
-L["The following players have no %s entries:"] = "Die folgenden Spieler haben keine %s Einträge:"; -- %s can be TMB/DFT/CPR
-L["How to use Gargul with ${source}"] = "So verwendest du Gargul mit ${source}";
-L["https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS"] = "https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS";
-L["Paste your TMB export contents as-is in the box below and click 'Import'"] = "Füge den Inhalt deines TMB-Exports unverändert in das Feld unten ein und klick auf „Importieren“.";
-L["There's no one in your group to broadcast to"] = "Es gibt niemanden in deiner Gruppe, an den du senden können";
-L["TMB data synced"] = "TMB-Daten synchronisiert";
-L["|c00FFFFFF    Note: |c00FFF569%s"] = "|c00FFFFFF Hinweis: |c00FFF569%s";
-L["(OS)"] = "(OS)";
-L["%s Prio List"] = "%s Prio-Liste"; -- %s can be TMB/DFT/CPR
-L["|c00FFFFFF    Tier: %s"] = "|c00FFFFFF Tier: %s";
-L["TMB Wish List"] = "TMB-Wunschliste";
-L["Show/Hide Dates"] = "Daten ein-/ausblenden";
-L["Show/Hide Queue"] = "Warteschlange ein-/ausblenden";
-L["%s to award loot!"] = "%s, um Beute zu verleihen!";
-L["%s to roll out loot!"] = "%s um um Beute zu würfeln!";
-L["Hide all awarded items"] = "Alle verliehenen Gegenstände ausblenden";
-L["Hide disenchanted items"] = "Blende entzauberte Gegenstände aus";
-L["Hide items awarded to self"] = "Selbst verliehene Gegenstände ausblenden";
-L["Announce Trade"] = "Handel ankündigen";
-L["Announce trade details to group or in /say when not in a group"] = "Gib Handelsdetails der Gruppe oder in /say bekannt, wenn du nicht in einer Gruppe bist";
-L["Tutorial"] = "Tutorial";
-L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to the auction queue.\nWant to directly sell an item without bidding? Use |c00A79EFF%s\n\nYou can open the %s window directly by typing |c00A79EFF/gl auction\n\nGargul tracks |c00FF0000ALL gold traded. Don't want a trade to be a part of this GDKP session? Check the \"Exclude from GDKP\" checkbox when trading!\n\n|c00FFF569Did you know?\nAwarded items will automatically be added to the trade window\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"] = [[
-|c00A79EFF%s Gegenstände in Taschen, Beutefenstern oder sogar auf Links in deinem Chat, um sie zur Auktionswarteschlange hinzuzufügen.
-Möchtest du einen Gegenstand direkt verkaufen, ohne zu bieten? Verwende |c00A79EFF%s
-
-Du kannst das %s-Fenster direkt öffnen, indem du |c00A79EFF/gl Auktion eingibst
-
-Gargul verfolgt |c00FF0000ALL gehandeltes Gold. Möchtest du nicht, dass ein Handel Teil dieser GDKP-Sitzung ist? Aktiviere beim Handel das Kontrollkästchen „Vom GDKP ausschließen“!
-
-|c00FFF569Wusstest du schon?
-Verliehene Gegenstände werden automatisch zum Handelsfenster hinzugefügt
-Gargul kann auch das automatische Plündern für dich übernehmen. Probier es mit |c00A79EFF/gl pm aus
-]];
-L["\nThis window shows all the items that have been awarded on any given date (select one or more dates on the left).\n\nItems can contain the following tags:\n\n|c00A79EFFOS: Awarded for offspec\n|c00A79EFFSR: This item was soft-reserved\n|c00A79EFFWL: This item was wishlisted (Thatsmybis)\n|c00A79EFFPL: This item was priolisted (Thatsmybis, DFT, prio3)\n"] = [[
-In diesem Fenster werden alle Gegenstände angezeigt, die an einem bestimmten Datum verliehen wurden (wähle links ein oder mehrere Daten aus).
-
-Gegenstände können die folgenden Tags enthalten:
-
-|c00A79EFFOS: Verliehen für Offspec
-|c00A79EFFSR: Dieser Gegenstand war Soft-Reserved
-|c00A79EFFWL: Dieser Gegenstand war auf einer Wunschliste (Thatsmybis)
-|c00A79EFFPL: Dieser Gegenstand war auf einer Prio-Liste (Thatsmybis, DFT, prio3)
-]];
-L["\nThe items you see here are in the master looter's GDKP queue\nYou can remove them, bid on them, and hide unusable items (enable 'Hide unusable items' in the settings in the top-left)\n\nYou can resize the window, move it around, or minimize it. Try it out!\n\nFor loot masters: removing items here will only remove them from your personal queue, not the actual GDKP queue!\n"] = [[
-Die Gegenstände, die du hier siehst, befinden sich in der GDKP-Warteschlange des Plündermeisters
-Du kannst sie entfernen, darauf bieten und unbrauchbare Gegenstände ausblenden (aktiviere „Unbrauchbare Gegenstände ausblenden“ in den Einstellungen oben links).
-
-Du kannst die Größe des Fensters ändern, es verschieben oder minimieren. Versuch es!
-
-Für Plündermeister: Wenn du Gegenstände hier entfernst, werden sie nur aus deiner persönlichen Warteschlange entfernt, nicht aus der tatsächlichen GDKP-Warteschlange!
-]];
-L["Need more help?"] = "Benötigst du mehr Hilfe?";
-L["Type"] = "Typ"; -- As in type of roll or type of item
-L["unknown"] = "Unbekannt";
-L["Unknown comm action '%s', make sure to update Gargul!"] = "Unbekannte Kommunikationsaktion „%s“, aktualisiere unbedingt Gargul!";
-L["Unlock"] = "Freischalten";
-L["Update Gargul!"] = "Aktualisiere Gargul!";
-L["v"] = "v";
-L["Report"] = "Bericht";
-L["Report outdated results in group chat"] = "Veraltete Ergebnisse im Gruppenchat melden";
-L["Gargul status"] = "Gargul-Status";
-L["Checking version ..."] = "Version wird geprüft...";
-L["\n|c0092FF00v%s: the player is up-to-date\n|c00F7922Ev%s: the player needs to update his add-ons\n|c00BE3333%s: the player doesn't have Gargul or is on an unsupported version\n|c00808080%s: the player is offline or is ignoring us!\n|c0000FFFF%s: the player is on our ignore list!\n\n"] = [[
-|c0092FF00v%s: Der Spieler ist auf dem neuesten Stand
-|c00F7922Ev%s: Der Spieler muss seine Add-ons aktualisieren
-|c00BE3333%s: Der Spieler verfügt nicht über Gargul oder nutzt eine nicht unterstützte Version
-|c00808080%s: Der Spieler ist offline oder ignoriert uns!
-|c0000FFFF%s: Der Spieler steht auf unserer Ignorierliste!
-
-]];
-L["PLAYER IGNORED!"] = "SPIELER IGNORIERT!";
-L["Offline"] = "Offline";
+L["Imported on |c00A79EFF%s at |c00A79EFF%s"] = "Importiert am |c00A79EFF%s um |c00A79EFF%s";
+L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"] = "Importiert am |c00A79EFF%s um |c00A79EFF%s, aktualisiert am |c00A79EFF%s um |c00A79EFF%s";
+L["In Group"] = "In Gruppe";
+L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."] = "Zum Start musst du zuerst einen Raid auf softres.it erstellen. Klick danach auf „Addon Export“, wähle „Gargul“, kopiere die Daten und füge sie unten ins Formular ein.";
+L["Inc"] = "Schr.";
+L["Include BOEs"] = "BoEs einschließen";
+L["Include awarded items"] = "Vergebene Gegenstände einschließen";
+L["Include disenchanted items"] = "Entzauberte Gegenstände einschließen";
+L["Include hidden items"] = "Ausgeblendete Gegenstände einschließen";
+L["Include items won with bonus roll"] = "Mit Bonuswurf gewonnene Gegenstände einschließen";
+L["Include materials (like Abyss Crystals)"] = "Materialien einschließen (z. B. Abyssalkristalle)";
+L["Include offspec items"] = "Zweitspezi-Gegenstände einschließen";
+L["Include previously awarded items"] = "Zuvor vergebene Gegenstände einschließen";
+L["Include time left"] = "Restzeit einschließen";
+L["Increased max: A player with 140 points rolls 1-140"] = "Erhöhtes Maximum: Ein Spieler mit 140 Punkten würfelt 1-140";
+L["Increment"] = "Schritt";
+L["Increment or minimum can't be lower than .0001!"] = "Schritt oder Minimum darf nicht unter .0001 liegen!";
+L["Info"] = "Info";
+L["Inspected gear: less reliable because this player doesn't have Gargul"] = "Inspizierte Ausrüstung: weniger zuverlässig, da dieser Spieler Gargul nicht hat";
+L["Inspection finished"] = "Inspektion abgeschlossen";
+L["Invalid 'Increment' provided for item ID '%s'"] = "Ungültiger „Schritt“ für Gegenstands-ID „%s“ angegeben";
+L["Invalid 'Minimum' provided for item ID '%s'"] = "Ungültiges „Minimum“ für Gegenstands-ID „%s“ angegeben";
+L["Invalid CSV provided, the format is: 6948,player1,player2"] = "Ungültige CSV angegeben, das Format ist: 6948,player1,player2";
+L["Invalid DFT data provided, Export your DFT data as per the sheet's instructions and paste the contents here as-is!"] = "Ungültige DFT-Daten angegeben. Exportiere deine DFT-Daten gemäß der Anleitung im Sheet und füge den Inhalt unverändert hier ein!";
+L["Invalid TMB data provided, make sure to click the 'Download' button in the Gargul section and paste the contents here as-is!"] = "Ungültige TMB-Daten angegeben. Klick im Gargul-Bereich auf den Button „Download“ und füge den Inhalt unverändert hier ein!";
+L["Invalid TMB or DFT data provided, make sure to paste the export contents here as-is!"] = "Ungültige TMB- oder DFT-Daten angegeben. Füge den Exportinhalt unverändert hier ein!";
+L["Invalid bid or bid is too low! The minimum is %sg"] = "Ungültiges oder zu niedriges Gebot! Das Minimum ist %sg";
+L["Invalid data provided"] = "Ungültige Daten angegeben";
+L["Invalid data provided for GDKP auction start!"] = "Ungültige Daten für den GDKP-Auktionsstart angegeben!";
+L["Invalid data provided for GDKP extension!"] = "Ungültige Daten für die GDKP-Verlängerung angegeben!";
+L["Invalid data provided for GDKP reschedule!"] = "Ungültige Daten für die GDKP-Neuansetzung angegeben!";
+L["Invalid data provided for GDKP shortening!"] = "Ungültige Daten für die GDKP-Verkürzung angegeben!";
+L["Invalid data provided for roll start!"] = "Ungültige Daten für den Wurfstart angegeben!";
+L["Invalid data provided in line: '%s': missing item id or priority"] = "Ungültige Daten in Zeile: „%s“: Gegenstands-ID oder Priorität fehlt";
+L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"] = "Ungültige Daten angegeben. Achte darauf, dass der Inhalt dem erforderlichen Format folgt und keine Kopfzeile enthalten ist";
+L["Invalid data provided. Make sure to click the 'Gargul Export' button on softres.it and paste the full contents here"] = "Ungültige Daten angegeben. Klick auf softres.it auf den Button „Gargul Export“ und füge den vollständigen Inhalt hier ein";
+L["Invalid data supplied"] = "Ungültige Daten übergeben";
+L["Invalid group data provided, check your format!"] = "Ungültige Gruppendaten angegeben, prüfe dein Format!";
+L["Invalid item link or ID"] = "Ungültiger Gegenstandslink oder ungültige ID";
+L["Invalid note provided"] = "Ungültige Notiz angegeben";
+L["Invalid number provided for 'paid'"] = "Ungültige Zahl für „bezahlt“ angegeben";
+L["Invalid soft-reserve data provided"] = "Ungültige Soft-Reserve-Daten angegeben";
+L["Invalid time provided in Auction:reschedule"] = "Ungültige Zeit in Auction:reschedule angegeben";
+L["Invalid version string provided in Version:addRelease"] = "Ungültige Versionszeichenfolge in Version:addRelease angegeben";
+L["Invite"] = "Einladen";
+L["Is this item ignored by PackMule?"] = "Wird dieser Gegenstand von PackMule ignoriert?";
+L["Item"] = "Gegenstand";
+L["Item Rules"] = "Gegenstandsregeln";
+L["Item link, ID, or type to search"] = "Gegenstandslink, ID oder Suchbegriff";
+L["Item of interest!"] = "Interessanter Gegenstand!";
+L["Item priolist details (LC) of dropped loot are announced in the chat"] = "Prioliste-Details (LC) gedroppter Gegenstände werden im Chat angekündigt";
+L["Item quality rules"] = "Regeln nach Gegenstandsqualität";
+L["Item,Player,Gold,Wowheadlink"] = "Item,Player,Gold,Wowheadlink";
+L["Items Gargul passed on for you: %d"] = "Gegenstände, bei denen Gargul für dich gepasst hat: %d";
+L["Items awarded using Gargul can be exported to TMB, DFT, or just about any other format you can think of. To export items run |c00A79EFF/gl export|r."] = "Mit Gargul vergebene Gegenstände lassen sich nach TMB, DFT oder in fast jedes andere denkbare Format exportieren. Zum Exportieren nutze |c00A79EFF/gl export|r.";
+L["Items given"] = "Gegebene Gegenstände";
+L["Items marked as OS on wishlist or priolist will be put at the bottom of the list"] = "Gegenstände, die auf Wunsch- oder Priolisten als OS markiert sind, kommen ans Ende der Liste";
+L["Items received"] = "Erhaltene Gegenstände";
+L["Items that have a character (LC) priority are highlighted\n(orange glow)"] = "Gegenstände mit Charakter-Priorität (LC) werden hervorgehoben\n(oranges Leuchten)";
+L["Items will only receive a glow if they are reserved by you or on your TMB list(s)"] = "Gegenstände leuchten nur, wenn du sie reserviert hast oder sie auf deiner TMB-Liste/deinen TMB-Listen stehen";
+L["Items with bids: %s/%s\nTotal sold: %s\nBought by me: %s\nTotal bid (does not include sold): %s\nBid by me (does not include sold): %s\n"] = "Gegenstände mit Geboten: %s/%s\nGesamt verkauft: %s\nVon mir gekauft: %s\nGesamtgebot (ohne Verkauftes): %s\nMein Gebot (ohne Verkauftes): %s\n";
+L["Items won by %s:"] = "Von %s gewonnene Gegenstände:";
+L["Items: %s  -  Total sold: %sg  -  Pledged by me: %sg"] = "Gegenstände: %s  -  Gesamt verkauft: %sg  -  Von mir zugesagt: %sg";
+L["Join the Gargul community on Discord!"] = "Tritt der Gargul-Community auf Discord bei!";
+L["Join us on discord!\n"] = "Besuche uns auf Discord!\n";
+L["Kick players that aren't on the roster"] = "Spieler kicken, die nicht in der Aufstellung stehen";
+L["Kick unwanted players"] = "Unerwünschte Spieler kicken";
+L["Leather"] = "Leder";
+L["Ledger"] = "Kontobuch";
+L["Legendary"] = "Legendär";
+L["Let a council vote on who gets the loot"] = "Einen Council über die Beuteverteilung abstimmen lassen";
+L["Let a loot council vote on players who roll for an item. Council members get |c00F7922E+|r and |c00F7922E-|r buttons in the roll window, the loot master sees the votes in the roll table. Votes can still come in after the roll timer ended."] = "Lass einen Loot Council über Spieler abstimmen, die auf einen Gegenstand würfeln. Council-Mitglieder bekommen im Wurffenster die Buttons |c00F7922E+|r und |c00F7922E-|r, der Plündermeister sieht die Stimmen in der Wurftabelle. Stimmen können auch nach Ablauf des Wurf-Timers noch eingehen.";
+L["Link normal and hard mode ( Heroic ) items"] = "Normale und heroische Gegenstände verknüpfen";
+L["Link normal and hard mode items in TOGC and ICC"] = "Normale und heroische Gegenstände in TOGC und ICC verknüpfen";
+L["Lock and Pay"] = "Sperren und bezahlen";
+L["Lock or unlock the session"] = "Sitzung sperren oder entsperren";
+L["Lock the session for payout"] = "Sitzung für die Auszahlung sperren";
+L["Locking a session means you can't auction items or otherwise change anything until you unlock it, are you sure?"] = "Wenn du eine Sitzung sperrst, kannst du bis zum Entsperren keine Gegenstände versteigern oder sonst etwas ändern. Bist du sicher?";
+L["Loot Council"] = "Loot Council";
+L["Loot Highlighting"] = "Beute-Hervorhebung";
+L["Loot Prio"] = "Beute-Prio";
+L["Loot council (disabled)"] = "Loot Council (deaktiviert)";
+L["Loot council (enabled)"] = "Loot Council (aktiviert)";
+L["Loot drops, you auction it -- gold goes into the pot"] = "Beute droppt, du versteigerst sie -- das Gold geht in den Pot";
+L["Loot error!"] = "Beutefehler!";
+L["Loot history"] = "Beuteverlauf";
+L["Loot master only: Show GDKP data on item tooltips"] = "Nur Plündermeister: GDKP-Daten in Gegenstands-Tooltips zeigen";
+L["Loot priorities cleared successfully"] = "Beute-Prioritäten erfolgreich geleert";
+L["Loot priorities imported successfully"] = "Beute-Prioritäten erfolgreich importiert";
+L["Loot threshold: the minimum quality an item needs to be voted on"] = "Beuteschwelle: die Mindestqualität, ab der über einen Gegenstand abgestimmt wird";
+L["Loot trade timers"] = "Handelstimer für Beute";
+L["MS"] = "MS";
+L["Magnification scale of the bidder window"] = "Vergrößerungsfaktor des Bieterfensters";
+L["Magnification scale of the roller window"] = "Vergrößerungsfaktor des Würfelfensters";
+L["Mail"] = "Post";
+L["Mail All"] = "Alle senden";
+L["Mail History for |c00967FD2%s"] = "Postverlauf für |c00967FD2%s";
+L["Mail SENT according to game, but your remaining GOLD DOESN'T MATCH, did something go wrong?"] = "Post laut Spiel GESENDET, aber dein verbleibendes GOLD STIMMT NICHT, ist etwas schiefgelaufen?";
+L["Mail cut to players"] = "Anteile per Post an Spieler senden";
+L["Mailed"] = "Gesendet";
+L["Make a softreserve on softres.it and type |c00A79EFF/gl sr|r in-game to get started!"] = "Erstelle eine Softreserve auf softres.it und tippe im Spiel |c00A79EFF/gl sr|r, um loszulegen!";
+L["Make sure that you see all TMB/DFT data when not in a group, perfect for testing!"] = "Du siehst alle TMB-/DFT-Daten auch ohne Gruppe, ideal zum Testen!";
+L["Makes sure you only see the names of players who are actually in your group"] = "Du siehst nur die Namen von Spielern, die wirklich in deiner Gruppe sind";
+L["Manage +1"] = "+1 verwalten";
+L["Manage Auction"] = "Auktion verwalten";
+L["Manage Auto Roll Rules"] = "Auto-Wurf-Regeln verwalten";
+L["Manage gold trades"] = "Goldhandel verwalten";
+L["Management Cut %"] = "Verwaltungsanteil %";
+L["Management Cut needs to be empty or between 0 and 99 (no % sign!)"] = "Der Verwaltungsanteil muss leer sein oder zwischen 0 und 99 liegen (ohne %-Zeichen!)";
+L["Master"] = "Master";
+L["Master Loot quality Threshold"] = "Qualitätsschwelle für Plündermeister";
+L["Master Looter"] = "Plündermeister";
+L["Master Looter Popup"] = "Plündermeister-Popup";
+L["Master Looting"] = "Plündermeister";
+L["Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades."] = "Plündermeister über Gruppenbeute: Alle nehmen teil, Gargul passt für sie bei handelbarer Beute, der Plündermeister würfelt auf alles Need und verteilt Gegenstände per Handel.";
+L["Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades. Start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r."] = "Plündermeister über Gruppenbeute: Alle nehmen teil, Gargul passt für sie bei handelbarer Beute, der Plündermeister würfelt auf alles Need und verteilt Gegenstände per Handel. Starte es hier, über das Rechtsklickmenü deines eigenen Portraits oder mit |c00A79EFF/gl gml|r.";
+L["Max trade time left (in minutes)"] = "Max. verbleibende Handelszeit (in Minuten)";
+L["Maximize"] = "Maximieren";
+L["Maximum number of active countdown bars"] = "Maximale Anzahl aktiver Countdown-Leisten";
+L["Maximum number of dropped loot announcement entries"] = "Maximale Anzahl von Einträgen der Beute-Ankündigung";
+L["Maximum number of tooltip entries"] = "Maximale Anzahl von Tooltip-Einträgen";
+L["Maximum trade time left before showing (in minutes)"] = "Maximale verbleibende Handelszeit für die Anzeige (in Minuten)";
+L["Members vote with |c00FFF569+|r and |c00FFF569-|r in the roll window, even after the timer ends"] = "Mitglieder stimmen im Wurffenster mit |c00FFF569+|r und |c00FFF569-|r ab, auch nach Ablauf des Timers";
+L["Min"] = "Min";
+L["Min bid: %sg   Increment: %sg"] = "Min. Gebot: %sg   Schritt: %sg";
+L["Minimap Icon"] = "Minikarten-Symbol";
+L["Minimize"] = "Minimieren";
+L["Minimize on award"] = "Bei Vergabe minimieren";
+L["Minimize on start"] = "Bei Start minimieren";
+L["Minimum"] = "Minimum";
+L["Minimum Quality"] = "Mindestqualität";
+L["Minimum item level"] = "Mindest-Gegenstandsstufe";
+L["Minimum: |c00%s%sg\nIncrement: |c00%s%sg"] = "Minimum: |c00%s%sg\nSchritt: |c00%s%sg";
+L["Minimum: |c00%s%s|r\nIncrement: |c00%s%s|r"] = "Minimum: |c00%s%s|r\nSchritt: |c00%s%s|r";
+L["Missing content in Auction:start"] = "Fehlender Inhalt in Auction:start";
+L["Missing gold for player %s"] = "Gold für Spieler %s fehlt";
+L["Missing header, note: it's case-sensitive!"] = "Kopfzeile fehlt, Hinweis: Groß-/Kleinschreibung beachten!";
+L["Missing player name"] = "Spielername fehlt";
+L["More sound options..."] = "Weitere Soundoptionen...";
+L["Move"] = "Verschieben";
+L["Multi-Auction"] = "Mehrfachauktion";
+L["Multi-auction: auction multiple items at once!"] = "Mehrfachauktion: mehrere Gegenstände gleichzeitig versteigern!";
+L["Multiauction"] = "Mehrfachauktion";
+L["Multiple mail errors detected, aborting cut distribution"] = "Mehrere Postfehler erkannt, Anteilsverteilung wird abgebrochen";
+L["Music"] = "Musik";
+L["Mutator names can not contains dots (.)"] = "Mutatornamen dürfen keine Punkte (.) enthalten";
+L["Mutators"] = "Mutatoren";
+L["Mutators can be used to give raiders a bonus or penalty based on performance or role for example.\nMutators defined here will automatically be added to all new GDKP sessions\n\n"] = "Mit Mutatoren kannst du Raidern z. B. je nach Leistung oder Rolle einen Bonus oder Malus geben.\nHier definierte Mutatoren werden automatisch allen neuen GDKP-Sitzungen hinzugefügt\n\n";
+L["NEED"] = "NEED";
+L["NEED on group loot by default only works when you have lead/assist. This setting overrides that, use with caution!"] = "NEED bei Gruppenbeute funktioniert standardmäßig nur, wenn du Leiter/Assistent bist. Diese Einstellung hebt das auf, mit Vorsicht benutzen!";
+L["NOTE"] = "NOTIZ";
+L["Name"] = "Name";
+L["Name [example: Tanks]"] = "Name [Beispiel: Tanks]";
+L["Need"] = "Need";
+L["Need more help?"] = "Brauchst du mehr Hilfe?";
+L["Need, greed or pass without lifting a finger"] = "Need, Greed oder Pass ohne einen Finger zu rühren";
+L["Never"] = "Nie";
+L["New"] = "Neu";
+L["New bid"] = "Neues Gebot";
+L["New roll"] = "Neuer Wurf";
+L["Next"] = "Weiter";
+L["Next step: check raider's add-on version for compatibility"] = "Nächster Schritt: Add-on-Version der Raider auf Kompatibilität prüfen";
+L["No"] = "Nein";
+L["No Thanks"] = "Nein danke";
+L["No active GDKP session detected or session is not locked for payout!"] = "Keine aktive GDKP-Sitzung erkannt oder die Sitzung ist nicht für die Auszahlung gesperrt!";
+L["No bids on Legendary+ item detected, continue manually!"] = "Keine Gebote auf den legendären+ Gegenstand erkannt, mach manuell weiter!";
+L["No bids!"] = "Keine Gebote!";
+L["No disenchanter set, use /gl sd [mydisenchanter] to set one"] = "Kein Entzauberer festgelegt, lege mit /gl sd [meinentzauberer] einen fest";
+L["No gear seen yet"] = "Noch keine Ausrüstung gesehen";
+L["No hard-reserve info available"] = "Keine Hard-Reserve-Infos verfügbar";
+L["No items are hard-reserved"] = "Keine Gegenstände sind hart reserviert";
+L["No log entries for this step"] = "Keine Protokolleinträge für diesen Schritt";
+L["No point value provided!"] = "Kein Punktwert angegeben!";
+L["No previous Gargul comm trace available."] = "Kein früherer Gargul-Comm-Trace verfügbar.";
+L["No profile"] = "Kein Profil";
 L["No response"] = "Keine Antwort";
 L["No response:"] = "Keine Antwort:";
+L["No rules yet. Add an item link and choose need, greed or pass."] = "Noch keine Regeln. Füge einen Gegenstandslink hinzu und wähle Need, Greed oder Pass.";
+L["No softres.it URL available, make sure you exported using the 'Gargul Export' button on softres.it!"] = "Keine softres.it-URL verfügbar, achte darauf, dass du mit dem Button „Gargul Export“ auf softres.it exportiert hast!";
+L["No sounds"] = "Keine Sounds";
+L["No tanks defined"] = "Keine Tanks festgelegt";
+L["No worn gear available to share"] = "Keine getragene Ausrüstung zum Teilen verfügbar";
+L["No worn gear to compare with this item"] = "Keine getragene Ausrüstung zum Vergleichen mit diesem Gegenstand";
+L["None"] = "Keine";
+L["Not enough gold"] = "Nicht genug Gold";
+L["Not everyone is up-to-date. If you're experiencing issues, tell your raiders to update!"] = "Nicht alle sind auf dem neuesten Stand. Bei Problemen sag deinen Raidern, sie sollen aktualisieren!";
+L["Not everyone is using Gargul, are you sure you want to start the auction?"] = "Nicht alle benutzen Gargul, bist du sicher, dass du die Auktion starten willst?";
+L["Not in the raid"] = "Nicht im Raid";
+L["Note"] = "Notiz";
+L["Note: by default NEED only works when you have lead/assist (see setting below)"] = "Hinweis: NEED funktioniert standardmäßig nur, wenn du Leiter/Assistent bist (siehe Einstellung unten)";
+L["Note: you can change the locale at any time in the settings or via |c00%s/gl locale"] = "Hinweis: Du kannst die Sprache jederzeit in den Einstellungen oder mit |c00%s/gl locale ändern";
+L["Nothing"] = "Nichts";
+L["Nothing to broadcast, import Boosted Rolls data first!"] = "Nichts zu übertragen, importiere zuerst Boosted-Rolls-Daten!";
+L["Nothing to import!"] = "Nichts zu importieren!";
+L["Nothing to import, double check your CSV"] = "Nichts zu importieren, prüfe deine CSV noch einmal";
+L["Notify in case trade fails"] = "Benachrichtigen, wenn ein Handel fehlschlägt";
+L["Notify with chat and alert when item of interest drops"] = "Mit Chatnachricht und Alarm benachrichtigen, wenn ein interessanter Gegenstand droppt";
+L["Number of items"] = "Anzahl Gegenstände";
+L["Number of items imported: %s"] = "Anzahl importierter Gegenstände: %s";
+L["OS"] = "OS";
+L["Officer"] = "Offizier";
+L["Offline"] = "Offline";
 L["Offline:"] = "Offline:";
+L["Ok"] = "OK";
+L["On which channel should Gargul output its sounds (default SFX)"] = "Auf welchem Kanal soll Gargul seine Sounds ausgeben (Standard SFX)";
+L["On your classicpr.io run click on the 'Gargul Export' button and copy the contents. Afterwards paste the contents as-is in the box below and click 'Import'. That's it!"] = "Klick auf deiner classicpr.io-Seite auf den Button „Gargul Export“ und kopiere den Inhalt. Füge ihn danach unverändert ins Feld unten ein und klick auf „Importieren“. Das war's!";
+L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "Ein oder mehrere Gegenstände wurden nicht gefunden. SoftRes wurde geleert. Importiere nur Gegenstände, die es in dieser Spielversion gibt ( Classic / SoD / Retail )!";
+L["Only for this character"] = "Nur für diesen Charakter";
+L["Only show bars when I'm the master looter"] = "Leisten nur zeigen, wenn ich Plündermeister bin";
+L["Only the group leader can remove players from a party"] = "Nur der Gruppenleiter kann Spieler aus einer Gruppe entfernen";
+L["Only the group leader or an assistant can start Gargul Master Loot"] = "Nur der Gruppenleiter oder ein Assistent kann Gargul Plündermeister starten";
+L["Only the master looter or the group leader can stop Gargul Master Loot"] = "Nur der Plündermeister oder der Gruppenleiter kann Gargul Plündermeister stoppen";
+L["Only use the loot council when enough of the group is in your guild (see threshold below)"] = "Loot Council nur nutzen, wenn genug Gruppenmitglieder in deiner Gilde sind (siehe Schwelle unten)";
+L["Only when I'm the master looter"] = "Nur wenn ich Plündermeister bin";
+L["Only works with Gargul rolls, not group loot"] = "Funktioniert nur mit Gargul-Würfen, nicht mit Gruppenbeute";
+L["Open"] = "Öffnen";
+L["Open Auctioneer"] = "Auktionator öffnen";
+L["Open Boosted Rolls Data"] = "Boosted-Rolls-Daten öffnen";
+L["Open Exporter"] = "Exporter öffnen";
+L["Open GDKP"] = "GDKP öffnen";
+L["Open Gargul"] = "Gargul öffnen";
+L["Open Multi-Auction"] = "Mehrfachauktion öffnen";
+L["Open Plus Ones Data"] = "Plus-Ones-Daten öffnen";
+L["Open Softres"] = "Softres öffnen";
+L["Open master looter window"] = "Plündermeister-Fenster öffnen";
+L["Open on faulty command"] = "Bei fehlerhaftem Befehl öffnen";
+L["Open this window automatically"] = "Dieses Fenster automatisch öffnen";
+L["Opted in automatically because %s is in your guild (see Gargul settings > Gargul Master Loot)"] = "Automatisch teilgenommen, da %s in deiner Gilde ist (siehe Gargul-Einstellungen > Gargul Plündermeister)";
+L["Other characters keep using the account-wide language"] = "Andere Charaktere nutzen weiter die accountweite Sprache";
 L["Outdated:"] = "Veraltet:";
-L["Up-to-date:"] = "Up-to-date:";
-L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago and |c00%s/reload|r!"] = "Dein Gargul ist zu veraltet, um mit anderen zu funktionieren. Aktualisiere über CurseForge/Wago und |c00%s/reload|r!";
-L["%s is trying to start a %s action, but their Gargul is too outdated. Ask them to update!"] = "%s versucht eine %s-Aktion zu starten, aber deren Gargul ist viel zu veraltet. Bitte sie zu aktualisieren!";
-L["Invalid version string provided in Version:addRelease"] = "Ungültige Versionszeichenfolge in Version:addRelease angegeben";
+L["PASS"] = "PASS";
+L["PL"] = "PL";
+L["PLAYER IGNORED!"] = "SPIELER IGNORIERT!";
+L["PLUS1"] = "PLUS1";
+L["PLUS10"] = "PLUS10";
+L["PackMule can auto loot items to any player in your raid. When looting you can hold the shift button to temporarily disable PackMule. |c00A79EFFGROUP LOOT SETTINGS ONLY AFFECT YOURSELF!|r"] = "PackMule kann Gegenstände automatisch an jeden Spieler in deinem Raid plündern. Beim Plündern kannst du Shift gedrückt halten, um PackMule vorübergehend zu deaktivieren. |c00A79EFFGRUPPENBEUTE-EINSTELLUNGEN BETREFFEN NUR DICH!|r";
+L["PackMule ignores quest items, recipes, legendaries and many \"special\" items that are not tradeable. These items will always be ignored unless you make a rule for it in the |c00F7922ESpecific item rules|r section of the PackMule Item Rules. Use the field below if you want to double check whether an item is ignored by PackMule!\n\nReport any missing items that should be ignored by default on our Discord server."] = "PackMule ignoriert Quest-Gegenstände, Rezepte, Legendäres und viele „besondere“ Gegenstände, die nicht handelbar sind. Diese werden immer ignoriert, außer du legst im Bereich |c00F7922ESpezifische Gegenstandsregeln|r der PackMule-Gegenstandsregeln eine Regel dafür an. Mit dem Feld unten kannst du prüfen, ob ein Gegenstand von PackMule ignoriert wird!\n\nMelde fehlende Gegenstände, die standardmäßig ignoriert werden sollten, auf unserem Discord-Server.";
+L["Paid"] = "Bezahlt";
+L["Paid for by"] = "Bezahlt von";
+L["Pass"] = "Pass";
+L["Paste your TMB export contents as-is in the box below and click 'Import'"] = "Füge den Inhalt deines TMB-Exports unverändert ins Feld unten ein und klick auf „Importieren“";
+L["Percentage [example: 10]"] = "Prozentsatz [Beispiel: 10]";
+L["Pick up %s"] = "%s aufnehmen";
+L["Plate"] = "Platte";
+L["Play a sound when an item of interest is rolled out"] = "Sound abspielen, wenn ein interessanter Gegenstand ausgewürfelt wird";
+L["Play sound when outbid"] = "Sound abspielen, wenn du überboten wirst";
+L["Player"] = "Spieler";
+L["Player name"] = "Spielername";
+L["Player,Cut"] = "Spieler,Anteil";
+L["Players reserve items before the raid"] = "Spieler reservieren Gegenstände vor dem Raid";
+L["Players tend to misspell their character names on soft-res. Gargul will attempt to fix those when importing soft-reserves"] = "Spieler vertippen sich bei softres oft in ihren Charakternamen. Gargul versucht, das beim Importieren der Soft-Reserves zu korrigieren";
+L["Players with the most votes show up on top"] = "Spieler mit den meisten Stimmen erscheinen oben";
+L["Please wait a moment before sharing again"] = "Bitte warte einen Moment, bevor du erneut teilst";
+L["Plus Ones"] = "Plus Ones";
+L["Points"] = "Punkte";
+L["Poor"] = "Schlecht";
+L["Populating item database..."] = "Gegenstandsdatenbank wird gefüllt...";
+L["Post SR URL"] = "SR-URL posten";
+L["Post a message in chat when you are given the role of master looter"] = "Eine Chatnachricht posten, wenn du Plündermeister wirst";
+L["Post a message in group chat when someone who opted in rolls on an item instead of passing"] = "Eine Gruppenchat-Nachricht posten, wenn jemand, der teilnimmt, auf einen Gegenstand würfelt, statt zu passen";
+L["Post a message whenever an item is marked as disenchanted"] = "Eine Nachricht posten, wenn ein Gegenstand als entzaubert markiert wird";
+L["Post an announcement in /rw when a roll starts"] = "Beim Start eines Wurfs eine Ansage in /rw posten";
+L["Post missing SRs"] = "Fehlende SRs posten";
+L["Pot"] = "Pot";
+L["Pot changed"] = "Pot geändert";
+L["Price"] = "Preis";
+L["Price: %s"] = "Preis: %s";
+L["Prices"] = "Preise";
+L["Prio [%s]"] = "Prio [%s]";
+L["Priority notes available: %s"] = "Prioritätsnotizen verfügbar: %s";
+L["Profile name"] = "Profilname";
+L["Profile: "] = "Profil: ";
+L["Provide a prio CSV in the following format (1 line per item): id or name > prio1, equalprio > prio2 > etc"] = "Gib eine Prio-CSV im folgenden Format an (1 Zeile pro Gegenstand): ID oder Name > prio1, gleichePrio > prio2 > usw.";
+L["Provide a reason for deleting this entry"] = "Gib einen Grund für das Löschen dieses Eintrags an";
+L["Queue"] = "Warteschlange";
+L["Queues"] = "Warteschlangen";
+L["Quick start"] = "Schnellstart";
+L["RANDOM"] = "RANDOM";
+L["RR"] = "RR";
+L["RRobin"] = "RRobin";
+L["Raid Warning"] = "Schlachtzugswarnung";
+L["Raiders"] = "Raider";
+L["Rare"] = "Selten";
+L["Rare armor"] = "Seltene Rüstung";
+L["Recommended: auction your entire loot table in one go"] = "Empfohlen: Versteigere deine gesamte Beuteliste auf einmal";
+L["Record all Gargul add-on communication this session (sends, receives, drops, timing, roll-off starts and queue pressure). Reproduce your issue, then run /gl commtrace to export a report you can share on Discord. Auto-disables after a while."] = "Alle Gargul-Add-on-Kommunikation dieser Sitzung aufzeichnen (Senden, Empfangen, Verluste, Timing, Wurfstarts und Warteschlangenlast). Stelle dein Problem nach, führe dann /gl commtrace aus, um einen Bericht zum Teilen auf Discord zu exportieren. Schaltet sich nach einer Weile automatisch aus.";
+L["Remember minimum bid and increment for each item"] = "Mindestgebot und Schritt für jeden Gegenstand merken";
+L["Remind me to award"] = "Ans Vergeben erinnern";
+L["Remove"] = "Entfernen";
+L["Remove %s from the group?"] = "%s aus der Gruppe entfernen?";
+L["Remove TMB / DFT data on your raider's machines, useful if you broadcasted data accidentally"] = "TMB-/DFT-Daten auf den Rechnern deiner Raider entfernen, nützlich, wenn du Daten versehentlich übertragen hast";
+L["Remove all bids and close all auctions?"] = "Alle Gebote entfernen und alle Auktionen schließen?";
+L["Remove all bids from the auction"] = "Alle Gebote der Auktion entfernen";
+L["Remove all items from the list"] = "Alle Gegenstände aus der Liste entfernen";
+L["Remove all rules from this profile"] = "Alle Regeln aus diesem Profil entfernen";
+L["Remove all rules from this profile?"] = "Alle Regeln aus diesem Profil entfernen?";
+L["Remove bid"] = "Gebot entfernen";
+L["Remove the item from the auction including its bid details. THIS CAN'T BE UNDONE!"] = "Den Gegenstand samt Gebotsdetails aus der Auktion entfernen. DAS KANN NICHT RÜCKGÄNGIG GEMACHT WERDEN!";
+L["Remove them"] = "Entfernen";
+L["Rename profile"] = "Profil umbenennen";
+L["Report"] = "Melden";
+L["Report outdated results in group chat"] = "Veraltete Ergebnisse im Gruppenchat melden";
+L["Reservation details are displayed when you hover over an item"] = "Reservierungsdetails werden angezeigt, wenn du mit der Maus über einen Gegenstand fährst";
+L["Reserve"] = "Reservieren";
+L["Reserved by"] = "Reserviert von";
+L["Reserved items are highlighted when they drop"] = "Reservierte Gegenstände werden beim Droppen hervorgehoben";
+L["Reset GDKP session data"] = "GDKP-Sitzungsdaten zurücksetzen";
+L["Reset GDKP settings to default"] = "GDKP-Einstellungen auf Standard zurücksetzen";
+L["Reset Gargul UI"] = "Gargul-UI zurücksetzen";
+L["Reset Settings"] = "Einstellungen zurücksetzen";
+L["Reset all minimum prices and increments"] = "Alle Mindestpreise und Schritte zurücksetzen";
+L["Restore"] = "Wiederherstellen";
+L["Resume"] = "Fortsetzen";
+L["Right click to close"] = "Rechtsklick zum Schließen";
+L["Roll"] = "Würfeln";
+L["Roll / Auction"] = "Würfeln / Auktion";
+L["Roll Tracking"] = "Wurf-Tracker";
+L["Roll Window"] = "Wurffenster";
+L["Roll accepted!"] = "Wurf akzeptiert!";
+L["Roll out or auction an item (default alt+click)"] = "Gegenstand auswürfeln oder versteigern (Standard Alt+Klick)";
+L["RollOnLoot was replaced"] = "RollOnLoot wurde ersetzt";
+L["Rolled items are voted on by the loot council"] = "Über gewürfelte Gegenstände stimmt der Loot Council ab";
+L["Rolling"] = "Würfeln";
+L["Rolls"] = "Würfe";
+L["Rolls are sorted by votes, award messages and exports show them"] = "Würfe werden nach Stimmen sortiert, Vergabenachrichten und Exporte zeigen sie an";
+L["SELF"] = "SELF";
+L["SFX"] = "SFX";
+L["SR"] = "SR";
+L["SR [%sx]"] = "SR [%sx]";
+L["Search by item name or player name"] = "Nach Gegenstands- oder Spielername suchen";
+L["Search for items and assign need, greed or pass per item"] = "Gegenstände suchen und pro Gegenstand Need, Greed oder Pass festlegen";
+L["Search name or iLVL"] = "Name oder iLVL suchen";
+L["See the names of those who have an item on their list on tooltips"] = "Namen derer in Tooltips sehen, die einen Gegenstand auf ihrer Liste haben";
+L["See the names of those who have an item prioritized to them (LC) on tooltips"] = "Namen derer in Tooltips sehen, denen ein Gegenstand priorisiert zugewiesen ist (LC)";
+L["Seen"] = "Gesehen";
+L["Select / Disable all"] = "Alle auswählen / deaktivieren";
+L["Select at least one item for your auction"] = "Wähle mindestens einen Gegenstand für deine Auktion";
+L["Self"] = "Selbst";
+L["Send"] = "Senden";
+L["Send %s to %s? Type /gl cd to remove this disenchanter!"] = "%s an %s senden? Tippe /gl cd, um diesen Entzauberer zu entfernen!";
+L["Send a whisper to the winner if you couldn't open a trade window with them"] = "Dem Gewinner ein Flüstern schicken, wenn kein Handelsfenster mit ihm geöffnet werden konnte";
+L["Send invites to players on roster"] = "Einladungen an Spieler in der Aufstellung senden";
+L["Send loot to players or disenchanter automatically."] = "Beute automatisch an Spieler oder Entzauberer senden.";
+L["Sent %s of %s bytes"] = "%s von %s Bytes gesendet";
+L["Sent %sg to %s"] = "%sg an %s gesendet";
+L["Session"] = "Sitzung";
+L["Session created. We advise you to /reload regularly so that it's stored properly in case your game crashes!"] = "Sitzung erstellt. Wir empfehlen, regelmäßig /reload zu machen, damit sie bei einem Spielabsturz richtig gespeichert ist!";
+L["Sessions with auctions attached to them will be deleted after 48 hours"] = "Sitzungen mit Auktionen werden nach 48 Stunden gelöscht";
+L["Set %s as your disenchanter?"] = "%s als deinen Entzauberer festlegen?";
+L["Set a minimum price and increment per item level. Example: 252 -> 5000 -> 500"] = "Lege einen Mindestpreis und Schritt pro Gegenstandsstufe fest. Beispiel: 252 -> 5000 -> 500";
+L["Set paid amount (read left)"] = "Bezahlten Betrag festlegen (links lesen)";
+L["Set rules by quality, name or type (e.g. greens to disenchanter)"] = "Regeln nach Qualität, Name oder Typ festlegen (z. B. Grünes an den Entzauberer)";
+L["Set up"] = "Einrichten";
+L["Set up Auto Roll"] = "Auto-Wurf einrichten";
+L["Set up Loot Council"] = "Loot Council einrichten";
+L["Set up PackMule"] = "PackMule einrichten";
+L["Settings"] = "Einstellungen";
+L["Share (can be imported by other players)"] = "Teilen (kann von anderen Spielern importiert werden)";
+L["Share worn gear with the group"] = "Getragene Ausrüstung mit der Gruppe teilen";
+L["Shields"] = "Schilde";
+L["Shift + Click"] = "Shift + Klick";
+L["Shortcut Keys"] = "Tastenkürzel";
+L["Shortcut Keys reminder"] = "Tastenkürzel-Erinnerung";
+L["Show Softres data on tooltips"] = "Softres-Daten in Tooltips zeigen";
+L["Show a message when logging in"] = "Beim Einloggen eine Nachricht zeigen";
+L["Show a reminder when looting an enemy that shows your current shortcut key values"] = "Beim Plündern eines Gegners eine Erinnerung mit deinen aktuellen Tastenkürzeln zeigen";
+L["Show add-on memory usage. Warning: may cause FPS drop!"] = "Speichernutzung der Add-ons anzeigen. Achtung: kann FPS-Einbrüche verursachen!";
+L["Show all"] = "Alle anzeigen";
+L["Show all entries when in a group and prio3/classicpr.io data is present (|c00A79EFF/gl prio3|r or |c00A79EFF/gl cpr|r)"] = "Alle Einträge anzeigen, wenn du in einer Gruppe bist und prio3-/classicpr.io-Daten vorhanden sind (|c00A79EFF/gl prio3|r oder |c00A79EFF/gl cpr|r)";
+L["Show all worn items"] = "Alle getragenen Gegenstände anzeigen";
+L["Show an alert when there's an update. We believe in \"release early, release often\", it allows us to respond to bugs more quickly and limits the severity of issues. Like the add-on? Then updating is the easiest way to support."] = "Einen Hinweis anzeigen, wenn es ein Update gibt. Wir glauben an „früh veröffentlichen, oft veröffentlichen“, so können wir schneller auf Fehler reagieren und deren Schwere begrenzen. Gefällt dir das Add-on? Dann ist Aktualisieren der einfachste Weg, es zu unterstützen.";
+L["Show award reminder"] = "Vergabe-Erinnerung zeigen";
+L["Show changelog"] = "Änderungsprotokoll zeigen";
+L["Show everything when solo"] = "Alles zeigen, wenn solo";
+L["Show everything when using prio3/classicpr.io"] = "Alles zeigen bei prio3/classicpr.io";
+L["Show favorites"] = "Favoriten zeigen";
+L["Show inactive"] = "Inaktive zeigen";
+L["Show incoming rolls on the roll window so you can see who rolled what"] = "Eingehende Würfe im Wurffenster zeigen, damit du siehst, wer was gewürfelt hat";
+L["Show item priority details"] = "Details zur Gegenstandspriorität zeigen";
+L["Show item tier and note"] = "Gegenstandsstufe und Notiz zeigen";
+L["Show missing player names"] = "Fehlende Spielernamen zeigen";
+L["Show players in group only"] = "Nur Spieler in der Gruppe zeigen";
+L["Show players in raid only"] = "Nur Spieler im Raid zeigen";
+L["Show raid group"] = "Raidgruppe zeigen";
+L["Show roll tracker"] = "Wurf-Tracker zeigen";
+L["Show rolls (keeps UI open)"] = "Würfe zeigen (hält die UI offen)";
+L["Show the GDKP bid queue that allows you to prebid on queued items"] = "Die GDKP-Gebotswarteschlange zeigen, mit der du auf Gegenstände in der Warteschlange vorab bieten kannst";
+L["Show the bid window whenever the master looter starts an auction. This only works if the master looter uses Gargul!"] = "Das Gebotsfenster zeigen, sobald der Plündermeister eine Auktion startet. Das funktioniert nur, wenn der Plündermeister Gargul nutzt!";
+L["Show the roll window with timer roll buttons whenever the master looter starts a roll. This only works if the master looter uses Gargul!"] = "Das Wurffenster mit Timer-Würfelbuttons zeigen, sobald der Plündermeister einen Wurf startet. Das funktioniert nur, wenn der Plündermeister Gargul nutzt!";
+L["Show timer bars for BoP items that can still be traded for a limited time"] = "Timer-Leisten für BoP-Gegenstände zeigen, die noch eine begrenzte Zeit handelbar sind";
+L["Show unusable"] = "Unbrauchbare zeigen";
+L["Show upcoming items"] = "Kommende Gegenstände zeigen";
+L["Show update alert"] = "Update-Hinweis zeigen";
+L["Show vote details on award"] = "Abstimmungsdetails bei Vergabe zeigen";
+L["Show votes to council members"] = "Stimmen für Council-Mitglieder zeigen";
+L["Show wishlist details"] = "Wunschlisten-Details zeigen";
+L["Show/Hide Dates"] = "Daten ein-/ausblenden";
+L["Show/Hide Queue"] = "Warteschlange ein-/ausblenden";
+L["Show/Hide finished auctions"] = "Beendete Auktionen ein-/ausblenden";
+L["Show/Hide items you can't use"] = "Unbrauchbare Gegenstände ein-/ausblenden";
+L["Simulate drop"] = "Drop simulieren";
+L["Single-Auction"] = "Einzelauktion";
+L["Skip"] = "Überspringen";
+L["Skip award confirmation dialog"] = "Vergabebestätigung überspringen";
+L["Skip the opt-in dialog and join Gargul Master Loot right away when the master looter is in your guild"] = "Teilnahmedialog überspringen und Gargul Plündermeister sofort beitreten, wenn der Plündermeister in deiner Gilde ist";
+L["Slash Commands"] = "Slash-Befehle";
+L["Soft Reserves"] = "Soft-Reserves";
+L["Soft reserved by:"] = "Soft-reserviert von:";
+L["Soft-Reserves"] = "Soft-Reserves";
+L["Soft-reserved are highlighted\n(yellow glow)"] = "Soft-Reserves werden hervorgehoben\n(gelbes Leuchten)";
+L["Soft-reserves imported successfully"] = "Soft-Reserves erfolgreich importiert";
+L["Softres"] = "Softres";
+L["Softres Weakaura and CSV data are deprecated, use the Gargul export instead!"] = "Softres-Weakaura und CSV-Daten sind veraltet, nutze stattdessen den Gargul-Export!";
+L["Softres details of dropped loot are also announced in chat"] = "Softres-Details gedroppter Beute werden ebenfalls im Chat angekündigt";
+L["Softres details will also be included whenever you roll out an item"] = "Softres-Details werden auch beim Auswürfeln eines Gegenstands angehängt";
+L["Softres raid"] = "Softres-Raid";
+L["Softres.it bonus rolls were found. Do you want to clear your existing boosted roll data and import the new bonus rolls?"] = "Softres.it-Bonuswürfe wurden gefunden. Möchtest du deine vorhandenen Boosted-Roll-Daten leeren und die neuen Bonuswürfe importieren?";
+L["Softres: Highlight hard-reserved items"] = "Softres: Hard-Reserves hervorheben";
+L["Softres: Highlight soft-reserved items"] = "Softres: Soft-Reserves hervorheben";
+L["Something went wrong determining a target in 'roundRobinTargetForRule'. Contact support!"] = "Beim Bestimmen eines Ziels in „roundRobinTargetForRule“ ist etwas schiefgelaufen. Kontaktiere den Support!";
+L["Something went wrong while moving %s"] = "Beim Verschieben von %s ist etwas schiefgelaufen";
+L["Something went wrong!"] = "Etwas ist schiefgelaufen!";
+L["Sort by +1"] = "Nach +1 sortieren";
+L["Sort groups based on roster"] = "Gruppen nach Aufstellung sortieren";
+L["Sort rolls by Softres status"] = "Würfe nach Softres-Status sortieren";
+L["Sort rolls by TMB wishlist status"] = "Würfe nach TMB-Wunschlisten-Status sortieren";
+L["Sort rolls by TMB/DFT prio status"] = "Würfe nach TMB-/DFT-Prio-Status sortieren";
+L["Sort rolls by votes"] = "Würfe nach Stimmen sortieren";
+L["Sorting groups"] = "Gruppen werden sortiert";
+L["Sorting is still in progress, wait a bit!"] = "Das Sortieren läuft noch, warte einen Moment!";
+L["Specific item rules"] = "Spezifische Gegenstandsregeln";
+L["Start"] = "Start";
+L["Start Gargul Master Loot"] = "Gargul Plündermeister starten";
+L["Start a final call for this auction by giving a (usually shorter) bid timer"] = "Starte einen letzten Aufruf für diese Auktion, indem du einen (meist kürzeren) Gebots-Timer setzt";
+L["Start here"] = "Hier starten";
+L["Starting inspection..."] = "Starte Inspektion...";
+L["Starting item data population. This may take a while..."] = "Starte das Füllen der Gegenstandsdaten. Das kann eine Weile dauern...";
+L["Starting: waiting for everyone to accept (%d seconds so far)"] = "Startet: warte darauf, dass alle zustimmen (bisher %d Sekunden)";
+L["Status"] = "Status";
+L["Stop"] = "Stopp";
+L["Stop Auto Bid"] = "Auto-Gebot stoppen";
+L["Stop Gargul Master Loot"] = "Gargul Plündermeister stoppen";
+L["Stop the auction first!"] = "Stoppe zuerst die Auktion!";
+L["Stop your auto bid (%sg)"] = "Dein Auto-Gebot stoppen (%sg)";
+L["Stopped by the master looter or group leader"] = "Vom Plündermeister oder Gruppenleiter gestoppt";
+L["Stopped by you"] = "Von dir gestoppt";
+L["Store for future sessions"] = "Für künftige Sitzungen speichern";
+L["Successfully imported data for %s items"] = "Daten für %s Gegenstände erfolgreich importiert";
+L["Support decimals (2 for silver, 4 for copper), |c00FF0000Requires a /reload|r"] = "Dezimalstellen unterstützen (2 für Silber, 4 für Kupfer), |c00FF0000erfordert ein /reload|r";
+L["Supports item names and iLVL e.g. '252', '<252' etc"] = "Unterstützt Gegenstandsnamen und iLVL, z. B. „252“, „<252“ usw.";
+L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers tradable %s or better items (your loot threshold), except legendaries, recipes, quest items and pets."] = "Beuteverteilung auf Gruppenbeute umstellen und Gargul Plündermeister starten? Es deckt handelbare Gegenstände ab %s oder besser (deine Beuteschwelle), außer Legendäres, Rezepte, Quest-Gegenstände und Haustiere.";
+L["Switch to this session"] = "Zu dieser Sitzung wechseln";
+L["TIMER (s)"] = "TIMER (s)";
+L["TMB"] = "TMB";
+L["TMB Data"] = "TMB-Daten";
+L["TMB Wish List"] = "TMB-Wunschliste";
+L["TMB and DFT"] = "TMB und DFT";
+L["TMB data synced"] = "TMB-Daten synchronisiert";
+L["TMB wishlist details will also be included whenever you roll out an item"] = "TMB-Wunschlisten-Details werden auch beim Auswürfeln eines Gegenstands angehängt";
+L["TMB, DFT or PRIO3"] = "TMB, DFT oder PRIO3";
+L["TMB/DFT priolist details will also be included whenever you roll out an item"] = "TMB-/DFT-Prioliste-Details werden auch beim Auswürfeln eines Gegenstands angehängt";
+L["TMB/DFT: Highlight LC items"] = "TMB/DFT: LC-Gegenstände hervorheben";
+L["TMB/DFT: Highlight wishlisted items"] = "TMB/DFT: Gegenstände auf Wunschlisten hervorheben";
+L["Take back your vote for this player"] = "Deine Stimme für diesen Spieler zurückziehen";
+L["Target player (whisper only)"] = "Zielspieler (nur Flüstern)";
+L["Terminate"] = "Beenden";
+L["Terminate Multi-Auction session\n\nThis will delete all bids on items that haven't sold yet and close all auctions!"] = "Mehrfachauktion abbrechen\n\nDadurch werden alle Gebote auf noch nicht verkaufte Gegenstände gelöscht und alle Auktionen geschlossen!";
+L["Test Runner"] = "Test-Runner";
+L["Thank You"] = "Danke";
+L["Thanks for considering becoming a Patron of Gargul!"] = "Danke, dass du überlegst, Patron von Gargul zu werden!";
+L["Thanks for considering supporting Gargul on Ko-fi!"] = "Danke, dass du überlegst, Gargul auf Ko-fi zu unterstützen!";
+L["Thatsmybis TMB (default)"] = "Thatsmybis TMB (Standard)";
+L["Thatsmybis TMB with player realm"] = "Thatsmybis TMB mit Spieler-Realm";
+L["The GDKP Session is not available or locked"] = "Die GDKP-Sitzung ist nicht verfügbar oder gesperrt";
+L["The Gargul comm recorder hasn't captured anything yet. Enable it in Settings > Advanced, reproduce the issue, then try again."] = "Der Gargul-Comm-Rekorder hat noch nichts aufgezeichnet. Aktiviere ihn unter Einstellungen > Erweitert, stelle das Problem nach und versuche es erneut.";
+L["The PlusOne values provided collide with the ones already present. Do you want to replace your old PlusOne values?"] = "Die angegebenen PlusOne-Werte kollidieren mit den vorhandenen. Möchtest du deine alten PlusOne-Werte ersetzen?";
+L["The anti snipe value needs to be 0 (empty) or >=5"] = "Der Anti-Snipe-Wert muss 0 (leer) oder >=5 sein";
+L["The auction time in seconds needs to be >= 10"] = "Die Auktionsdauer in Sekunden muss >= 10 sein";
+L["The auto-pass listener was removed"] = "Der Auto-Pass-Listener wurde entfernt";
+L["The flat rate needs to be a number"] = "Der Pauschalbetrag muss eine Zahl sein";
+L["The following players are not part of the roster: %s"] = "Folgende Spieler stehen nicht in der Aufstellung: %s";
+L["The following players did not reserve anything:"] = "Folgende Spieler haben nichts reserviert:";
+L["The following players have no %s entries:"] = "Folgende Spieler haben keine %s-Einträge:";
+L["The format in which awarded loot should be exported"] = "Das Format, in dem vergebene Beute exportiert werden soll";
+L["The group or loot method changed"] = "Die Gruppe oder Beuteverteilung hat sich geändert";
+L["The heartbeat was stopped"] = "Der Heartbeat wurde gestoppt";
+L["The loot master (%s) is outdated, this can cause bids to fail!"] = "Der Plündermeister (%s) ist veraltet, dadurch können Gebote fehlschlagen!";
+L["The loot method changed"] = "Die Beuteverteilung hat sich geändert";
+L["The loot method didn't change to Group Loot, Gargul Master Loot was not started"] = "Die Beuteverteilung wurde nicht auf Gruppenbeute umgestellt, Gargul Plündermeister wurde nicht gestartet";
+L["The master looter ended Gargul Master Loot while you were away"] = "Der Plündermeister hat Gargul Plündermeister beendet, während du weg warst";
+L["The master looter is not in the group"] = "Der Plündermeister ist nicht in der Gruppe";
+L["The master looter left the group"] = "Der Plündermeister hat die Gruppe verlassen";
+L["The master looter never confirmed the start"] = "Der Plündermeister hat den Start nie bestätigt";
+L["The master looter no longer has lead or assist"] = "Der Plündermeister hat keine Leiter- oder Assistentenrechte mehr";
+L["The master looter started a new session"] = "Der Plündermeister hat eine neue Sitzung gestartet";
+L["The minimum amount of seconds is 5"] = "Die Mindestdauer beträgt 5 Sekunden";
+L["The minimum quality an item should have in order to be announced in chat"] = "Die Mindestqualität, die ein Gegenstand haben muss, um im Chat angekündigt zu werden";
+L["The minimum quality an item should have in order to be automatically awarded using the setting above"] = "Die Mindestqualität, die ein Gegenstand haben muss, um mit der Einstellung oben automatisch vergeben zu werden";
+L["The percentage needs to be a number"] = "Der Prozentsatz muss eine Zahl sein";
+L["The slider below affects how tightly auctions are packed together in the |c00967FD2/gdkp|r overview"] = "Der Regler unten bestimmt, wie dicht Auktionen in der |c00967FD2/gdkp|r-Übersicht angeordnet sind";
+L["The title of the GDKP session"] = "Der Titel der GDKP-Sitzung";
+L["The winner's name is not unique, select the player you'd like to award %s to"] = "Der Name des Gewinners ist nicht eindeutig, wähle den Spieler, an den du %s vergeben möchtest";
+L["There are many shorthand slash commands available in Gargul to help speed up your instance runs. Keep in mind that you can use both /gl and /gargul as a prefix for the commands and their shorthands listed below!\n"] = "In Gargul gibt es viele Kurzbefehle, die deine Instanzläufe beschleunigen. Du kannst sowohl /gl als auch /gargul als Präfix für die Befehle und ihre Kurzformen unten verwenden!\n";
+L["There are no rolls to show"] = "Keine Würfe zum Anzeigen";
+L["There is an active multi-auction, items you add here will be added to the existing session. Be mindful of duplicate items!"] = "Es läuft eine Mehrfachauktion, hier hinzugefügte Gegenstände werden der bestehenden Sitzung hinzugefügt. Achte auf doppelte Gegenstände!";
+L["There is nothing to broadcast"] = "Nichts zu übertragen";
+L["There's no one in your group to broadcast to"] = "Niemand in deiner Gruppe, an den übertragen werden kann";
+L["There's not enough gold to distribute, expect some weird cut calculations!"] = "Es ist nicht genug Gold zum Verteilen da, rechne mit seltsamen Anteilsberechnungen!";
+L["These Softreserves look like misspelled names. Link them to these players in your raid?"] = "Diese Softreserves sehen aus wie falsch geschriebene Namen. Mit diesen Spielern in deinem Raid verknüpfen?";
+L["These players are not ready:"] = "Diese Spieler sind nicht bereit:";
+L["This GDKP session created by %s appears to exist already, do you wish to override it?"] = "Diese von %s erstellte GDKP-Sitzung scheint bereits zu existieren, möchtest du sie überschreiben?";
+L["This icon indicates that the item was already awarded"] = "Dieses Symbol zeigt an, dass der Gegenstand bereits vergeben wurde";
+L["This icon indicates that the item was marked for disenchantment"] = "Dieses Symbol zeigt an, dass der Gegenstand zum Entzaubern markiert wurde";
+L["This item is hard-reserved"] = "Dieser Gegenstand ist hart reserviert";
+L["This item was awarded during the following Softres raid"] = "Dieser Gegenstand wurde im folgenden Softres-Raid vergeben";
+L["This item was sold. Use ledger (|c00%s/gdkp) to make changes!"] = "Dieser Gegenstand wurde verkauft. Nutze das Kontobuch (|c00%s/gdkp), um Änderungen vorzunehmen!";
+L["This player did not reserve anything!"] = "Dieser Spieler hat nichts reserviert!";
+L["This will clear all your +1 data. Continue?"] = "Dadurch werden alle deine +1-Daten gelöscht. Fortfahren?";
+L["This will override any changes you've made to the cut window, are you sure?"] = "Dadurch werden alle Änderungen überschrieben, die du im Anteilsfenster gemacht hast, bist du sicher?";
+L["This window will automatically open if you try to run a command that doesn't exist"] = "Dieses Fenster öffnet sich automatisch, wenn du einen Befehl eingibst, den es nicht gibt";
+L["Time"] = "Zeit";
+L["Timer bars"] = "Timer-Leisten";
+L["Timer needs to be 5 seconds or more"] = "Der Timer muss mindestens 5 Sekunden betragen";
+L["Title"] = "Titel";
+L["To give: %s"] = "Zu geben: %s";
+L["To receive: %s"] = "Zu erhalten: %s";
+L["Top bid: %s by %s"] = "Höchstgebot: %s von %s";
+L["Top bid: %s by you"] = "Höchstgebot: %s von dir";
+L["Total Pot"] = "Gesamtpot";
+L["Total pot: %sg | Management cut: %sg (%s%%) | To distribute: %sg"] = "Gesamtpot: %sg | Verwaltungsanteil: %sg (%s%%) | Zu verteilen: %sg";
+L["Track all rolls"] = "Alle Würfe erfassen";
+L["Track bonus loot (MoP+)"] = "Bonusbeute erfassen (MoP+)";
+L["Track items won by players using their bonus roll"] = "Gegenstände erfassen, die Spieler mit ihrem Bonuswurf gewonnen haben";
+L["Tracking Gargul's CPU usage. Type /gl perf again to stop and see the results"] = "Gargul-CPU-Nutzung wird erfasst. Tippe /gl perf erneut, um zu stoppen und die Ergebnisse zu sehen";
+L["Trade Announcements"] = "Handelsankündigungen";
+L["Trade timer bars will turn black and get one of the icons listed below when processed\n\n"] = "Handelstimer-Leisten werden schwarz und erhalten nach der Verarbeitung eines der unten aufgeführten Symbole\n\n";
+L["Try again in a couple seconds!"] = "Versuche es in ein paar Sekunden erneut!";
+L["Try it right now -- no need to be in a raid!"] = "Probier es gleich aus -- du musst dafür in keinem Raid sein!";
+L["Tutorial"] = "Tutorial";
+L["Type"] = "Typ";
+L["Type player name here"] = "Spielernamen hier eingeben";
+L["Type |c00%s/gl start|r to get back to the quick start guide"] = "Tippe |c00%s/gl start|r, um zur Schnellstartanleitung zurückzukehren";
+L["Type |c00A79EFF/gl gdkp|r or simply |c00A79EFF/gdkp|r or click the button below to get started!"] = "Tippe |c00A79EFF/gl gdkp|r oder einfach |c00A79EFF/gdkp|r oder klick unten auf den Button, um loszulegen!";
+L["Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window"] = "Tippe |c00FFF569/gl ma|r oder nutze das Mehrfachauktions-Symbol im GDKP-Fenster";
+L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "JSON-Daten konnten nicht dekodiert werden. Kopiere sie unverändert, ohne zusätzliche Zeichen oder Leerzeichen!";
+L["Unable to add %s to the trade window. Try adding it manually!"] = "%s konnte nicht ins Handelsfenster gelegt werden. Versuche es manuell!";
+L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Base64-Daten konnten nicht dekodiert werden. Kopiere sie unverändert, ohne zusätzliche Zeichen oder Leerzeichen!";
+L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"] = "Die Daten konnten nicht per zlib komprimiert werden. Kontaktiere den Support über https://discord.gg/D3mDhYPVzf";
+L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Die Daten konnten nicht per zlib dekomprimiert werden. Kopiere sie unverändert, ohne zusätzliche Zeichen oder Leerzeichen!";
+L["Uncommon"] = "Ungewöhnlich";
+L["Undo"] = "Rückgängig";
+L["Unknown comm action '%s', make sure to update Gargul!"] = "Unbekannte Comm-Aktion „%s“, aktualisiere Gargul!";
+L["Unknown item ID: %s"] = "Unbekannte Gegenstands-ID: %s";
+L["Unknown itemID in Auction:create: %s"] = "Unbekannte itemID in Auction:create: %s";
+L["Unknown mutator: %s"] = "Unbekannter Mutator: %s";
+L["Unknown sessionIdentifier in Auction:create: %s"] = "Unbekannter sessionIdentifier in Auction:create: %s";
+L["Unlock"] = "Entsperren";
+L["Unlock the session"] = "Sitzung entsperren";
+L["Unlocking and changing the pot or cuts can get really messy, especially if you've already done payouts. Are you sure?"] = "Das Entsperren und Ändern von Pot oder Anteilen kann ziemlich chaotisch werden, besonders wenn du schon Auszahlungen gemacht hast. Bist du sicher?";
+L["Unusable"] = "Unbrauchbar";
+L["Up-to-date:"] = "Aktuell:";
 L["Update Gargul!"] = "Aktualisiere Gargul!";
-L["|c00%sGargul is now updated to |c00%sv%s"] = "|c00%sGargul wird jetzt auf |c00%sv%s aktualisiert";
-L["|c00A79EFFv%s is available on CurseForge/Wago. You can update without closing your game, just be sure to |c00%s/reload|r!"] = "|c00A79EFFv%s ist auf CurseForge/Wago verfügbar. Du kannst aktualisieren, ohne dein Spiel zu schließen. Stell einfach sicher, dass du /reload ausführst!";
-L["Wait %s more seconds before you retry"] = "Warte %s weitere Sekunden, bevor du es erneut versuchst";
-L["Window"] = "Fenster";
-L["Gargul v%s"] = "Gargul v%s";
-L["Window Scale"] = "Fensterskalierung";
+L["Use /rw instead of /ra when announcing dropped loot"] = "/rw statt /ra für die Ankündigung gedroppter Beute nutzen";
+L["Use raid warning"] = "Schlachtzugswarnung nutzen";
+L["Use these on items in your bags or item links in chat"] = "Nutze diese bei Gegenständen in deinen Taschen oder bei Gegenstandslinks im Chat";
+L["Use |c00%s/gl|r to open Gargul. New to Gargul? Try |c00%s/gl start|r!"] = "Nutze |c00%s/gl|r, um Gargul zu öffnen. Neu bei Gargul? Probier |c00%s/gl start|r!";
+L["User '%s' is not allowed to start auctions"] = "Benutzer „%s“ darf keine Auktionen starten";
+L["User '%s' is not allowed to stop auction: auction invalid"] = "Benutzer „%s“ darf die Auktion nicht stoppen: Auktion ungültig";
+L["User '%s' is not allowed to stop auctions"] = "Benutzer „%s“ darf keine Auktionen stoppen";
+L["Version check"] = "Versionsprüfung";
+L["Visit the Gargul group wiki for more info on the raid group format"] = "Besuche das Gargul-Gruppen-Wiki für mehr Infos zum Raidgruppen-Format";
+L["Visit the URL below to learn more about personalizing Gargul GDKPs"] = "Besuche die URL unten, um mehr über das Anpassen von Gargul-GDKPs zu erfahren";
+L["Vote for this player"] = "Für diesen Spieler stimmen";
+L["Voted for this player by:"] = "Für diesen Spieler gestimmt haben:";
+L["Votes"] = "Stimmen";
+L["Votes left: %s of %s"] = "Verbleibende Stimmen: %s von %s";
+L["WELCOME"] = "WILLKOMMEN";
 L["WL"] = "WL";
+L["Wait %s more seconds before you retry"] = "Warte noch %s Sekunden, bevor du es erneut versuchst";
+L["Wait a bit, we're still processing the previous mail"] = "Warte kurz, die vorherige Post wird noch verarbeitet";
+L["Waiting for the master looter to confirm the start"] = "Warte darauf, dass der Plündermeister den Start bestätigt";
+L["Want to auction multiple items at once? Run |c00FFF569/gl ma (or |c00FFF569/gl multiauction) or click the multi-auction icon in the top right of this window!"] = "Möchtest du mehrere Gegenstände gleichzeitig versteigern? Nutze |c00FFF569/gl ma (oder |c00FFF569/gl multiauction) oder klick auf das Mehrfachauktions-Symbol oben rechts in diesem Fenster!";
+L["Want to export items won via group loot? Want to use the native WoW UI when master looting? Enable this! Items awarded this way will only be broadcasted to others when master loot is active and you are the master looter or when group loot is active and you are the raid/party leader!"] = "Möchtest du über Gruppenbeute gewonnene Gegenstände exportieren? Möchtest du beim Plündern als Plündermeister die Standard-WoW-Oberfläche nutzen? Aktiviere das! So vergebene Gegenstände werden nur an andere übertragen, wenn Plündermeister aktiv ist und du der Plündermeister bist oder wenn Gruppenbeute aktiv ist und du Raid-/Gruppenleiter bist!";
+L["Want to sell an item without anyone bidding? |c00FFF569%s on an item, pick a winner and set a price!"] = "Möchtest du einen Gegenstand ohne Gebote verkaufen? |c00FFF569%s auf einen Gegenstand, wähle einen Gewinner und lege einen Preis fest!";
+L["Warning: another identical roll was found which can point to a tie"] = "Achtung: Ein weiterer identischer Wurf wurde gefunden, das kann auf einen Gleichstand hindeuten";
+L["Welcome message"] = "Willkommensnachricht";
+L["What kind of data would you like to import?"] = "Welche Art von Daten möchtest du importieren?";
+L["What's your maximum bid? (Minimum %s|c00FFF569g)"] = "Was ist dein Höchstgebot? (Minimum %s|c00FFF569g)";
+L["When I have lead/assist"] = "Wenn ich Leiter/Assistent bin";
+L["When a Gargul roll is announced, your roll happens automatically"] = "Wird ein Gargul-Wurf angekündigt, würfelst du automatisch";
+L["When an item drops that you reserved or have otherwise marked, a chat message and alert pop up"] = "Wenn ein von dir reservierter oder anderweitig markierter Gegenstand droppt, erscheinen eine Chatnachricht und ein Alarm";
+L["When assigning loot without using Gargul a reminder is shown to use Gargul instead in order to make exporting loot possible"] = "Wenn du Beute ohne Gargul vergibst, erscheint eine Erinnerung, stattdessen Gargul zu nutzen, damit der Export der Beute möglich ist";
+L["When double clicking loot trade timers for example, attempt to trade with your current target or add the item to an active trade window (will not work from bags)"] = "Beim Doppelklick auf z. B. Beute-Handelstimer wird versucht, mit deinem aktuellen Ziel zu handeln oder den Gegenstand in ein offenes Handelsfenster zu legen (funktioniert nicht aus den Taschen)";
+L["When enabled you post an announcement in /rw when a roll has ended"] = "Wenn aktiviert, postest du eine Ansage in /rw, sobald ein Wurf beendet ist";
+L["When enabled, the boosted roll button will be displayed in the rolling window and boosted rolls will be tracked"] = "Wenn aktiviert, wird der Boosted-Roll-Button im Wurffenster angezeigt und Boosted Rolls werden erfasst";
+L["When in a group you only see players who are there with you on item tooltips and dropped loot announcements"] = "In einer Gruppe siehst du in Gegenstands-Tooltips und Beute-Ankündigungen nur Spieler, die bei dir sind";
+L["When in a group/raid"] = "In einer Gruppe/einem Raid";
+L["When more than one raid group is present, show a player's raid group on tooltips"] = "Wenn mehr als eine Raidgruppe existiert, die Raidgruppe eines Spielers in Tooltips zeigen";
+L["When no one bids do:"] = "Wenn niemand bietet:";
+L["When obtaining items that have time left to trade, Gargul can show timer to let you know when an item's trade window is coming to an end. You can use these bars to directly roll out or award loot!"] = "Wenn du Gegenstände mit Restzeit zum Handeln erhältst, kann Gargul einen Timer zeigen, der dich informiert, wann das Handelsfenster eines Gegenstands abläuft. Mit diesen Leisten kannst du Beute direkt auswürfeln oder vergeben!";
+L["When should Gargul announce traded items and/or gold?\n\n|cffC41E3ANote: gold trades are always announced when you have an active GDKP session!|r"] = "Wann soll Gargul gehandelte Gegenstände und/oder Gold ankündigen?\n\n|cffC41E3AHinweis: Goldhandel wird immer angekündigt, wenn du eine aktive GDKP-Sitzung hast!|r";
+L["Whisper"] = "Flüstern";
+L["Whisper a gold to give or receive message"] = "Eine Nachricht flüstern, dass Gold gegeben oder erhalten wird";
+L["Whisper bidder if bid is too low"] = "Bieter anflüstern, wenn das Gebot zu niedrig ist";
+L["Whisper command"] = "Flüsterbefehl";
+L["Whisper requires a target player"] = "Flüstern erfordert einen Zielspieler";
+L["Who is your disenchanter?"] = "Wer ist dein Entzauberer?";
+L["Who pays for this?"] = "Wer bezahlt das?";
+L["Who should %s go to instead?"] = "An wen soll %s stattdessen gehen?";
+L["Who's Missing"] = "Wer fehlt";
+L["Window"] = "Fenster";
+L["Window Scale"] = "Fensterskalierung";
+L["Winner including realm if from different realm"] = "Gewinner mit Realm, falls von einem anderen Realm";
+L["Wish [%s]"] = "Wunsch [%s]";
+L["Wishlist details of dropped loot are announced in the chat"] = "Wunschlisten-Details gedroppter Beute werden im Chat angekündigt";
+L["Wishlisted items are highlighted\n(white glow)"] = "Gegenstände auf Wunschlisten werden hervorgehoben\n(weißes Leuchten)";
+L["With boosted rolls you can modify the individual rolling range of the players in your raid by giving them points. Giving a player 140 points for example will make them roll 40-140 instead of 1-100, increasing their odds of winning an item.\n\nThis is a perfect tool for those who'd like to take attendance, items soft-reserved in the past, or any other form of \"effort\" into account when rolling out items!"] = "Mit Boosted Rolls kannst du den individuellen Würfelbereich der Spieler in deinem Raid ändern, indem du ihnen Punkte gibst. 140 Punkte lassen einen Spieler z. B. 40-140 statt 1-100 würfeln und erhöhen so seine Chance, einen Gegenstand zu gewinnen.\n\nDas ist das perfekte Werkzeug, um Anwesenheit, früher soft-reservierte Gegenstände oder jede andere Form von „Einsatz“ beim Auswürfeln zu berücksichtigen!";
+L["With plus ones you can keep track of how many items have been awarded to each player. Players with a lower plus one value can be given a higher priority on rolls to help equalize loot distribution amongst players"] = "Mit Plus Ones behältst du im Blick, wie viele Gegenstände jeder Spieler bekommen hat. Spieler mit einem niedrigeren Plus-One-Wert können bei Würfen höhere Priorität erhalten, um die Beuteverteilung auszugleichen";
+L["With this window open, %s items to add them to the list"] = "Bei geöffnetem Fenster: %s auf Gegenstände, um sie zur Liste hinzuzufügen";
+L["With this window open, %s items to add them to the list or click 'Fill from inventory' below"] = "Bei geöffnetem Fenster: %s auf Gegenstände, um sie zur Liste hinzuzufügen, oder klick unten auf „Aus Inventar füllen“";
+L["Won by"] = "Gewonnen von";
+L["Works on items in your bags, loot windows, and chat links"] = "Funktioniert bei Gegenständen in deinen Taschen, Beutefenstern und Chatlinks";
+L["Works with master loot and group loot"] = "Funktioniert mit Plündermeister und Gruppenbeute";
+L["Worn gear is coming in, type %s to see who's wearing what"] = "Getragene Ausrüstung trifft ein, tippe %s, um zu sehen, wer was trägt";
+L["Wowhead Comp Tool"] = "Wowhead-Aufstellungstool";
 L["Yes"] = "Ja";
+L["You already added %s to the trade window"] = "Du hast %s bereits ins Handelsfenster gelegt";
+L["You are currently in combat, delaying broadcast"] = "Du bist gerade im Kampf, die Übertragung wird verzögert";
+L["You are giving: %s to %s"] = "Du gibst: %s an %s";
+L["You automatically greeded on %s"] = "Du hast automatisch Greed auf %s gewürfelt";
+L["You automatically needed on %s"] = "Du hast automatisch Need auf %s gewürfelt";
+L["You automatically passed on %s"] = "Du hast automatisch auf %s gepasst";
+L["You can automatically apply this mutator to raiders using\none or multiple (comma-separated) keywords in the 'Apply to' fields below:"] = "Du kannst diesen Mutator automatisch auf Raider anwenden, indem du\neines oder mehrere (kommagetrennte) Schlüsselwörter in die „Anwenden auf“-Felder unten einträgst:";
+L["You can automatically apply this mutator to raiders using keywords:"] = "Du kannst diesen Mutator automatisch per Schlüsselwörter auf Raider anwenden:";
+L["You can change these hotkeys in |c00FFF569/gl|r -> Shortcut Keys"] = "Du kannst diese Hotkeys unter |c00FFF569/gl|r -> Tastenkürzel ändern";
+L["You can change this later in Gargul's settings under Gargul Master Loot"] = "Du kannst das später in den Gargul-Einstellungen unter Gargul Plündermeister ändern";
+L["You can visit the wowhead comp tool using the URL down below. After creating your comp you can paste it here or in the large edit field of the Gargul group window"] = "Das Wowhead-Aufstellungstool findest du unter der URL unten. Nach dem Erstellen deiner Aufstellung kannst du sie hier oder im großen Textfeld des Gargul-Gruppenfensters einfügen";
+L["You can't change the loot method while in combat"] = "Du kannst die Beuteverteilung nicht im Kampf ändern";
+L["You can't give AND receive gold from the same player at the same time"] = "Du kannst vom selben Spieler nicht gleichzeitig Gold geben UND erhalten";
+L["You can't use this item!"] = "Du kannst diesen Gegenstand nicht benutzen!";
 L["You disabled GDKP queues"] = "Du hast GDKP-Warteschlangen deaktiviert";
-L["0"] = "0";
-L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"] = "Zlib-Komprimierung der Daten ist nicht möglich. Kontaktiere den Support über https://discord.gg/D3mDhYPVzf";
-L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Zlib kann die Daten nicht dekomprimieren. Stell sicher, dass du es unverändert kopiert/eingefügt hast, ohne zusätzliche Zeichen oder Leerzeichen hinzuzufügen!";
-
-L["Thank You"] = "Thank You";
-L["Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer."] = "Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer.";
-L["Thanks for considering supporting Gargul on Ko-fi!"] = "Thanks for considering supporting Gargul on Ko-fi!";
-L["Thanks for considering becoming a Patron of Gargul!"] = "Thanks for considering becoming a Patron of Gargul!";
-L["Join the Gargul community on Discord!"] = "Join the Gargul community on Discord!";
+L["You don't have enough gold to pay %s"] = "Du hast nicht genug Gold, um %s zu zahlen";
+L["You don't have enough money to pay %s"] = "Du hast nicht genug Geld, um %s zu zahlen";
+L["You don't have officer privileges"] = "Du hast keine Offiziersrechte";
+L["You don't owe %s any gold"] = "Du schuldest %s kein Gold";
+L["You have %s on prio!"] = "Du hast %s auf Prio!";
+L["You have %s on wishlist!"] = "Du hast %s auf der Wunschliste!";
+L["You have one or more addons installed that can potentially cause Gargul to misfunction: %s"] = "Du hast ein oder mehrere Add-ons installiert, die Gargul möglicherweise stören: %s";
+L["You left during your GDKP bidding session. In order to resume it you have to provide a new bid time (in seconds) for any unsold items"] = "Du hast deine GDKP-Auktion verlassen. Um sie fortzusetzen, musst du für alle unverkauften Gegenstände eine neue Gebotszeit (in Sekunden) angeben";
+L["You left the group"] = "Du hast die Gruppe verlassen";
+L["You need assist to use raid warnings!"] = "Du brauchst Assistent, um Schlachtzugswarnungen zu nutzen!";
+L["You need to be in a group to use Gargul Master Loot"] = "Du musst in einer Gruppe sein, um Gargul Plündermeister zu nutzen";
+L["You need to be in a raid!"] = "Du musst in einem Raid sein!";
+L["You need to be the master looter or have an assist / lead role!"] = "Du musst Plündermeister sein oder Assistent-/Leiterrechte haben!";
+L["You need to have an active (unlocked) GDKP session!"] = "Du brauchst eine aktive (entsperrte) GDKP-Sitzung!";
+L["You need to select a player first"] = "Du musst zuerst einen Spieler auswählen";
+L["You need to wait two seconds between bids on the same item"] = "Zwischen zwei Geboten auf denselben Gegenstand musst du zwei Sekunden warten";
+L["You opted in to Gargul Master Loot: Gargul now passes on tradable loot for you"] = "Du nimmst an Gargul Plündermeister teil: Gargul passt jetzt für dich bei handelbarer Beute";
+L["You owe %s %s"] = "Du schuldest %s %s";
+L["You reserved %s!"] = "Du hast %s reserviert!";
+L["You were given the role of Master Looter"] = "Du wurdest zum Plündermeister ernannt";
+L["You were outbid!"] = "Du wurdest überboten!";
+L["You will only see an item's wishlist details if no priority (LC) is set for it"] = "Wunschlisten-Details eines Gegenstands siehst du nur, wenn dafür keine Priorität (LC) gesetzt ist";
+L["You won"] = "Du hast gewonnen";
+L["You're about to import a GDKP session created by %s, are you sure?"] = "Du bist dabei, eine von %s erstellte GDKP-Sitzung zu importieren, bist du sicher?";
+L["You're already in %s's Gargul Master Loot session"] = "Du bist bereits in der Gargul-Plündermeister-Sitzung von %s";
+L["You're already the top bidder on %s"] = "Du bist bereits Höchstbietender auf %s";
+L["You're no longer in a group"] = "Du bist nicht mehr in einer Gruppe";
+L["You're ready to sell items! |c00BE3333Read all the steps below carefully and test them all by yourself (no need to be in a raid) before starting your first GDKP raid!"] = "Du bist bereit, Gegenstände zu verkaufen! |c00BE3333Lies alle Schritte unten sorgfältig und teste sie alle allein (du musst dafür in keinem Raid sein), bevor du deinen ersten GDKP-Raid startest!";
+L["You're the only one in the group"] = "Du bist der Einzige in der Gruppe";
+L["Your Gargul is outdated, we recommend updating before starting a session to prevent issues!"] = "Dein Gargul ist veraltet, wir empfehlen ein Update vor dem Start einer Sitzung, um Probleme zu vermeiden!";
+L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago and |c00%s/reload|r!"] = "Dein Gargul ist zu veraltet, um mit anderen zu funktionieren. Aktualisiere über CurseForge/Wago und |c00%s/reload|r!";
+L["Your bid was lowered to %sg to match the auction's increment"] = "Dein Gebot wurde auf %sg gesenkt, um zum Schritt der Auktion zu passen";
+L["Your custom format"] = "Dein eigenes Format";
+L["Your custom header"] = "Deine eigene Kopfzeile";
+L["Your logo here? Click for more info!"] = "Dein Logo hier? Klick für mehr Infos!";
+L["Your rules"] = "Deine Regeln";
+L["\\t is replaced by a tab"] = "\\t wird durch einen Tabulator ersetzt";
+L["a |c00FFF569Raid-Helper export (Use the 'Groups sorted vertically' variant) or a |c00FFF569Gargul group composition CSV:"] = "einen |c00FFF569Raid-Helper-Export (nutze die Variante „Groups sorted vertically“) oder eine |c00FFF569Gargul-Gruppenaufstellungs-CSV:";
+L["added to"] = "hinzugefügt zu";
+L["adjust [%]"] = "anpassen [%]";
+L["adjust [g]"] = "anpassen [g]";
+L["auto-pass problem: %s"] = "Auto-Pass-Problem: %s";
+L["by"] = "von";
+L["c"] = "c";
+L["covers different items than you, you both need the latest Gargul"] = "deckt andere Gegenstände ab als du, ihr braucht beide das neueste Gargul";
+L["date/time at which the first item was awarded"] = "Datum/Uhrzeit, zu der der erste Gegenstand vergeben wurde";
+L["date/time at which the session was locked"] = "Datum/Uhrzeit, zu der die Sitzung gesperrt wurde";
+L["deDE"] = "deDE";
+L["declined"] = "abgelehnt";
+L["enUS"] = "enUS";
+L["esES"] = "esES";
+L["esMX"] = "esMX";
+L["frFR"] = "frFR";
+L["g"] = "g";
+L["gold mailed to the player"] = "Gold per Post an den Spieler gesendet";
+L["gold traded to the player"] = "Gold an den Spieler gehandelt";
+L["had not opted in"] = "hat nicht teilgenommen";
+L["has a Gargul version that's too old"] = "hat eine zu alte Gargul-Version";
+L["has not answered the dialog yet"] = "hat den Dialog noch nicht beantwortet";
+L["has not responded (no Gargul, or too old a version?)"] = "hat nicht geantwortet (kein Gargul oder zu alte Version?)";
+L["https://addons.wago.io/addons/gargul/versions?stability=stable"] = "https://addons.wago.io/addons/gargul/versions?stability=stable";
+L["https://discord.gg/D3mDhYPVzf"] = "https://discord.gg/D3mDhYPVzf";
+L["https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS"] = "https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS";
+L["ignored"] = "ignoriert";
+L["is already in another Gargul Master Loot session"] = "ist bereits in einer anderen Gargul-Plündermeister-Sitzung";
+L["is offline"] = "ist offline";
+L["itIT"] = "itIT";
+L["koKR"] = "koKR";
+L["logged out or reloaded without coming back (Gargul disabled?)"] = "ausgeloggt oder neu geladen, ohne zurückzukehren (Gargul deaktiviert?)";
+L["logged out or reloading"] = "ausgeloggt oder lädt neu";
+L["no pass seen"] = "kein Pass gesehen";
+L["no pass seen (if they did pass, Gargul may not recognize your loot messages)"] = "kein Pass gesehen (falls gepasst wurde, erkennt Gargul deine Beutenachrichten eventuell nicht)";
+L["no sign of Gargul for %d seconds (disabled or removed?)"] = "seit %d Sekunden kein Lebenszeichen von Gargul (deaktiviert oder entfernt?)";
+L["no sign of Gargul lately"] = "in letzter Zeit kein Lebenszeichen von Gargul";
+L["not ignored"] = "nicht ignoriert";
+L["now"] = "jetzt";
+L["now supports auto rolling: |c00%s/gl ar|r or |c00%s/gl autoroll|r"] = "unterstützt jetzt automatisches Würfeln: |c00%s/gl ar|r oder |c00%s/gl autoroll|r";
+L["or select one below"] = "oder wähle unten eines aus";
+L["protected"] = "geschützt";
+L["ptBR"] = "ptBR";
+L["removed from"] = "entfernt aus";
+L["reported a pass, but none was seen"] = "hat einen Pass gemeldet, aber keiner wurde gesehen";
+L["rolled %s instead of passing"] = "hat %s gewürfelt, statt zu passen";
+L["rolls: %s"] = "Würfe: %s";
+L["ruRU"] = "ruRU";
+L["s"] = "s";
+L["something"] = "etwas";
+L["the master looter is not in the group"] = "der Plündermeister ist nicht in der Gruppe";
+L["the master looter is offline"] = "der Plündermeister ist offline";
+L["the master looter is out of range"] = "der Plündermeister ist außer Reichweite";
+L["their Gargul skipped the pass: %s"] = "deren Gargul hat den Pass übersprungen: %s";
+L["total gold given to the player"] = "insgesamt an den Spieler gegebenes Gold";
+L["total gold received from the player"] = "insgesamt vom Spieler erhaltenes Gold";
+L["unknown"] = "unbekannt";
+L["v"] = "v";
+L["v%s. Type |c00967FD2/gl|r or |c00967FD2/gargul|r to get started!"] = "v%s. Tippe |c00967FD2/gl|r oder |c00967FD2/gargul|r, um loszulegen!";
+L["zhCN"] = "zhCN";
+L["zhTW"] = "zhTW";
+L["|c00%sCLOSED\nNo bids"] = "|c00%sGESCHLOSSEN\nKeine Gebote";
+L["|c00%sGargul Master Loot|r\n\n%s wants to master loot via group loot.\n\nIf you accept, Gargul passes on tradable loot for you automatically and %s is warned whenever that stops working. There is no way to switch it off while it's active, other than leaving the group.\n\nDo you accept?"] = "|c00%sGargul Plündermeister|r\n\n%s möchte per Gruppenbeute als Plündermeister verteilen.\n\nWenn du zustimmst, passt Gargul automatisch für dich bei handelbarer Beute und %s wird gewarnt, sobald das nicht mehr funktioniert. Solange es aktiv ist, lässt es sich nur durch Verlassen der Gruppe abschalten.\n\nStimmst du zu?";
+L["|c00%sGargul is now updated to |c00%sv%s"] = "|c00%sGargul wurde auf |c00%sv%s aktualisiert";
+L["|c00%sSOLD to%s\nfor |c00%s%s"] = "|c00%sVERKAUFT an%s\nfür |c00%s%s";
+L["|c00967FD2%s | By %s%s | On |c00967FD2%s"] = "|c00967FD2%s | Von %s%s | Am |c00967FD2%s";
+L["|c00A79EFFv%s is available on CurseForge/Wago. You can update without closing your game, just be sure to |c00%s/reload|r!"] = "|c00A79EFFv%s ist auf CurseForge/Wago verfügbar. Du kannst aktualisieren, ohne das Spiel zu schließen, mach nur danach |c00%s/reload|r!";
+L["|c00CC2743 Note: %s"] = "|c00CC2743 Notiz: %s";
+L["|c00F7922Eand higher|r to"] = "|c00F7922Eund höher|r an";
+L["|c00F7922Eand lower|r to"] = "|c00F7922Eund niedriger|r an";
+L["|c00FFF569%s an item to auction or queue a single item"] = "|c00FFF569%s auf einen Gegenstand, um ihn zu versteigern oder einzeln in die Warteschlange zu stellen";
+L["|c00FFF569Choose a sound that plays when you're outbid|r"] = "|c00FFF569Wähle einen Sound, der abgespielt wird, wenn du überboten wirst|r";
+L["|c00FFF569Default action when no one bids on a queued auction|r"] = "|c00FFF569Standardaktion, wenn niemand auf eine Auktion in der Warteschlange bietet|r";
+L["|c00FFF569Minimum quality of items to automatically add to queue|r"] = "|c00FFF569Mindestqualität der Gegenstände, die automatisch zur Warteschlange hinzugefügt werden|r";
+L["|c00FFF569Set a default increment|r"] = "|c00FFF569Standardschritt festlegen|r";
+L["|c00FFF569Set a default minimum bid|r"] = "|c00FFF569Standard-Mindestgebot festlegen|r";
+L["|c00FFFFFF    Note: |c00FFF569%s"] = "|c00FFFFFF    Notiz: |c00FFF569%s";
+L["|c00FFFFFF    Tier: %s"] = "|c00FFFFFF    Stufe: %s";
+L["|cffC41E3AHotkeys are disabled when auction house, mail, shop or bank windows are active!|r"] = "|cffC41E3AHotkeys sind deaktiviert, wenn Auktionshaus-, Post-, Shop- oder Bankfenster aktiv sind!|r";
+L["|cffC41E3AThese settings affect all data imported via TMB and DFT!|r\n\nType |c00A79EFF/gl tmb|r or |c00A79EFF/gl dft|r or click the button below to get started!"] = "|cffC41E3ADiese Einstellungen betreffen alle über TMB und DFT importierten Daten!|r\n\nTippe |c00A79EFF/gl tmb|r oder |c00A79EFF/gl dft|r oder klick unten auf den Button, um loszulegen!";
+L["|cffFFF569     Apply to|r"] = "|cffFFF569     Anwenden auf|r";
+L["|cffFFF569Flat g|r"] = "|cffFFF569Pauschal g|r";
+L["|cffFFF569Increment|r"] = "|cffFFF569Schritt|r";
+L["|cffFFF569Level|r"] = "|cffFFF569Stufe|r";
+L["|cffFFF569Minimum|r"] = "|cffFFF569Minimum|r";
+L["|cffFFF569Name|r"] = "|cffFFF569Name|r";
+L["|cffFFF569Percentage|r"] = "|cffFFF569Prozent|r";
