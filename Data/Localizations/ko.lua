@@ -737,6 +737,7 @@ L["Loot history"] = "전리품 기록";
 L["Loot master only: Show GDKP data on item tooltips"] = "전리품 담당자 전용: 아이템 툴팁에 GDKP 데이터 표시";
 L["Loot priorities cleared successfully"] = "전리품 우선순위를 삭제했습니다";
 L["Loot priorities imported successfully"] = "전리품 우선순위를 가져왔습니다";
+L["Loot quality Threshold"] = "전리품 등급 기준";
 L["Loot threshold: the minimum quality an item needs to be voted on"] = "전리품 기준: 투표 대상이 되기 위한 최소 아이템 등급";
 L["Loot trade timers"] = "전리품 거래 타이머";
 L["MS"] = "MS";
@@ -857,6 +858,7 @@ L["On your classicpr.io run click on the 'Gargul Export' button and copy the con
 L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "하나 이상의 아이템을 찾을 수 없어 SoftRes가 초기화되었습니다. 이 게임 버전(클래식 / SoD / 리테일)에 존재하는 아이템을 가져오세요!";
 L["Only for this character"] = "이 캐릭터만";
 L["Only show bars when I'm the master looter"] = "내가 전리품 담당자일 때만 바 표시";
+L["Only the group leader can change the loot threshold"] = "공격대장/파티장만 전리품 기준을 변경할 수 있습니다";
 L["Only the group leader can remove players from a party"] = "파티장만 파티에서 플레이어를 제거할 수 있습니다";
 L["Only the group leader or an assistant can start Gargul Master Loot"] = "파티장 또는 부파티장만 Gargul 전리품 담당자를 시작할 수 있습니다";
 L["Only the master looter or the group leader can stop Gargul Master Loot"] = "전리품 담당자 또는 파티장만 Gargul 전리품 담당자를 중지할 수 있습니다";

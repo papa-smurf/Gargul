@@ -737,6 +737,7 @@ L["Loot history"] = "Cronologia bottino";
 L["Loot master only: Show GDKP data on item tooltips"] = "Solo loot master: mostra i dati GDKP nei tooltip degli oggetti";
 L["Loot priorities cleared successfully"] = "Priorità del bottino cancellate con successo";
 L["Loot priorities imported successfully"] = "Priorità del bottino importate con successo";
+L["Loot quality Threshold"] = "Soglia di qualità del bottino";
 L["Loot threshold: the minimum quality an item needs to be voted on"] = "Soglia bottino: la qualità minima perché un oggetto sia votato";
 L["Loot trade timers"] = "Timer di scambio del bottino";
 L["MS"] = "MS";
@@ -857,6 +858,7 @@ L["On your classicpr.io run click on the 'Gargul Export' button and copy the con
 L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "Uno o più oggetti non sono stati trovati. SoftRes è stato cancellato. Assicurati di importare oggetti che esistono per questa versione del gioco ( classic / SoD / retail )!";
 L["Only for this character"] = "Solo per questo personaggio";
 L["Only show bars when I'm the master looter"] = "Mostra le barre solo quando sono il master looter";
+L["Only the group leader can change the loot threshold"] = "Solo il capogruppo può cambiare la soglia del bottino";
 L["Only the group leader can remove players from a party"] = "Solo il capogruppo può rimuovere giocatori da un gruppo";
 L["Only the group leader or an assistant can start Gargul Master Loot"] = "Solo il capogruppo o un assistente può avviare Gargul Master Loot";
 L["Only the master looter or the group leader can stop Gargul Master Loot"] = "Solo il master looter o il capogruppo può fermare Gargul Master Loot";

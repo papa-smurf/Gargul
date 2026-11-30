@@ -740,6 +740,7 @@ L["Loot history"] = "Historique du butin";
 L["Loot master only: Show GDKP data on item tooltips"] = "Maître du butin uniquement : afficher les données GDKP dans les infobulles";
 L["Loot priorities cleared successfully"] = "Priorités de butin effacées avec succès";
 L["Loot priorities imported successfully"] = "Priorités de butin importées avec succès";
+L["Loot quality Threshold"] = "Seuil de qualité du butin";
 L["Loot threshold: the minimum quality an item needs to be voted on"] = "Seuil de butin : la qualité minimale d'un objet pour être soumis au vote";
 L["Loot trade timers"] = "Délais d'échange du butin";
 L["MS"] = "MS";
@@ -860,6 +861,7 @@ L["On your classicpr.io run click on the 'Gargul Export' button and copy the con
 L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "Un ou plusieurs objets introuvables. SoftRes a été effacé. Importe uniquement des objets existant dans cette version du jeu (classic / SoD / retail) !";
 L["Only for this character"] = "Uniquement pour ce personnage";
 L["Only show bars when I'm the master looter"] = "Afficher les barres uniquement si je suis le maître du butin";
+L["Only the group leader can change the loot threshold"] = "Seul le chef de groupe peut modifier le seuil de butin";
 L["Only the group leader can remove players from a party"] = "Seul le chef de groupe peut exclure des joueurs d'un groupe";
 L["Only the group leader or an assistant can start Gargul Master Loot"] = "Seul le chef de groupe ou un assistant peut lancer Gargul Master Loot";
 L["Only the master looter or the group leader can stop Gargul Master Loot"] = "Seul le maître du butin ou le chef de groupe peut arrêter Gargul Master Loot";

@@ -737,6 +737,7 @@ L["Loot history"] = "Histórico de saque";
 L["Loot master only: Show GDKP data on item tooltips"] = "Só master looter: mostrar dados de GDKP nas dicas de itens";
 L["Loot priorities cleared successfully"] = "Prioridades de saque eliminadas com sucesso";
 L["Loot priorities imported successfully"] = "Prioridades de saque importadas com sucesso";
+L["Loot quality Threshold"] = "Limite de qualidade do saque";
 L["Loot threshold: the minimum quality an item needs to be voted on"] = "Limite de saque: qualidade mínima para um item ser votado";
 L["Loot trade timers"] = "Tempos de troca do saque";
 L["MS"] = "EM";
@@ -857,6 +858,7 @@ L["On your classicpr.io run click on the 'Gargul Export' button and copy the con
 L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "Um ou mais itens não foram encontrados. O SoftRes foi limpo. Importe apenas itens que existam nesta versão do jogo (classic / SoD / retail)!";
 L["Only for this character"] = "Somente para este personagem";
 L["Only show bars when I'm the master looter"] = "Mostrar barras só quando eu for o master looter";
+L["Only the group leader can change the loot threshold"] = "Apenas o líder do grupo pode alterar o limite de saque";
 L["Only the group leader can remove players from a party"] = "Apenas o líder do grupo pode remover jogadores de um grupo";
 L["Only the group leader or an assistant can start Gargul Master Loot"] = "Apenas o líder do grupo ou um assistente pode iniciar o Gargul Master Loot";
 L["Only the master looter or the group leader can stop Gargul Master Loot"] = "Apenas o master looter ou o líder do grupo pode encerrar o Gargul Master Loot";

@@ -86,6 +86,65 @@ function GargulMasterLoot:draw(Parent)
     SettingsHeading:SetText(L["Settings"]);
     Parent:AddChild(SettingsHeading);
 
+    -- Era and Forever can go all the way down to poor, so give them an easy way to change the group loot threshold
+    if (GL.isEra) then
+        local LootThresholdLabel = AceGUI:Create("Label");
+        LootThresholdLabel:SetText(L["Loot quality Threshold"]);
+        LootThresholdLabel:SetColor(1, .95686, .40784);
+        LootThresholdLabel:SetHeight(20);
+        LootThresholdLabel:SetFullWidth(true);
+        Parent:AddChild(LootThresholdLabel);
+
+        local DropdownItems = {
+            [0] = L["0 - Poor"],
+            [1] = L["1 - Common"],
+            [2] = L["2 - Uncommon"],
+            [3] = L["3 - Rare"],
+            [4] = L["4 - Epic"],
+            [5] = L["5 - Legendary"],
+        };
+        local Thresholds = {
+            [0] = "poor",
+            [1] = "common",
+            [2] = "uncommon",
+            [3] = "rare",
+            [4] = "epic",
+            [5] = "legendary",
+        };
+
+        local currentThreshold = GetLootThreshold and tonumber(GetLootThreshold());
+        if (not currentThreshold or not DropdownItems[currentThreshold]) then
+            currentThreshold = GL.Settings:get("MasterLooting.preferredMasterLootingThreshold", 2);
+        end
+        if (not DropdownItems[currentThreshold]) then
+            currentThreshold = 2;
+        end
+
+        local LootThreshold = AceGUI:Create("Dropdown");
+        LootThreshold:SetValue(currentThreshold);
+        LootThreshold:SetList(DropdownItems);
+        LootThreshold:SetText(DropdownItems[currentThreshold]);
+        LootThreshold:SetWidth(150);
+        Parent:AddChild(LootThreshold);
+
+        Overview:drawSpacer(Parent, 10, 10);
+
+        local ApplyLootThreshold = AceGUI:Create("Button");
+        ApplyLootThreshold:SetText(L["Apply"]);
+        ApplyLootThreshold:SetWidth(80);
+        ApplyLootThreshold:SetCallback("OnClick", function ()
+            if (not GL.User.isLead) then
+                GL:warning(L["Only the group leader can change the loot threshold"]);
+                return;
+            end
+
+            GL.SetLootThreshold(Thresholds[LootThreshold:GetValue()]);
+        end);
+        Parent:AddChild(ApplyLootThreshold);
+
+        Overview:drawSpacer(Parent, nil, 10);
+    end
+
     Overview:drawCheckboxes({
         {
             label = L["Auto roll as master looter"],

@@ -741,6 +741,7 @@ L["Loot history"] = "История добычи";
 L["Loot master only: Show GDKP data on item tooltips"] = "Только для мастер-лутера: показывать данные GDKP в подсказках предметов";
 L["Loot priorities cleared successfully"] = "Приоритеты добычи очищены";
 L["Loot priorities imported successfully"] = "Приоритеты добычи импортированы";
+L["Loot quality Threshold"] = "Порог качества добычи";
 L["Loot threshold: the minimum quality an item needs to be voted on"] = "Порог добычи: минимальное качество предмета для голосования";
 L["Loot trade timers"] = "Таймеры обмена добычи";
 L["MS"] = "МС";
@@ -861,6 +862,7 @@ L["On your classicpr.io run click on the 'Gargul Export' button and copy the con
 L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "Один или несколько предметов не найдены. SoftRes очищен. Убедись, что импортируешь предметы, существующие в этой версии игры (classic / SoD / retail)!";
 L["Only for this character"] = "Только для этого персонажа";
 L["Only show bars when I'm the master looter"] = "Показывать полосы, только когда я мастер-лутер";
+L["Only the group leader can change the loot threshold"] = "Только лидер группы может менять порог добычи";
 L["Only the group leader can remove players from a party"] = "Исключать игроков из группы может только лидер группы";
 L["Only the group leader or an assistant can start Gargul Master Loot"] = "Запустить Gargul Master Loot может только лидер группы или помощник";
 L["Only the master looter or the group leader can stop Gargul Master Loot"] = "Остановить Gargul Master Loot может только мастер-лутер или лидер группы";

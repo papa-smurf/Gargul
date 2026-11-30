@@ -737,6 +737,7 @@ L["Loot history"] = "Beuteverlauf";
 L["Loot master only: Show GDKP data on item tooltips"] = "Nur Plündermeister: GDKP-Daten in Gegenstands-Tooltips zeigen";
 L["Loot priorities cleared successfully"] = "Beute-Prioritäten erfolgreich geleert";
 L["Loot priorities imported successfully"] = "Beute-Prioritäten erfolgreich importiert";
+L["Loot quality Threshold"] = "Beute-Qualitätsschwelle";
 L["Loot threshold: the minimum quality an item needs to be voted on"] = "Beuteschwelle: die Mindestqualität, ab der über einen Gegenstand abgestimmt wird";
 L["Loot trade timers"] = "Handelstimer für Beute";
 L["MS"] = "MS";
@@ -857,6 +858,7 @@ L["On your classicpr.io run click on the 'Gargul Export' button and copy the con
 L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "Ein oder mehrere Gegenstände wurden nicht gefunden. SoftRes wurde geleert. Importiere nur Gegenstände, die es in dieser Spielversion gibt ( Classic / SoD / Retail )!";
 L["Only for this character"] = "Nur für diesen Charakter";
 L["Only show bars when I'm the master looter"] = "Leisten nur zeigen, wenn ich Plündermeister bin";
+L["Only the group leader can change the loot threshold"] = "Nur der Gruppenleiter kann die Beuteschwelle ändern";
 L["Only the group leader can remove players from a party"] = "Nur der Gruppenleiter kann Spieler aus einer Gruppe entfernen";
 L["Only the group leader or an assistant can start Gargul Master Loot"] = "Nur der Gruppenleiter oder ein Assistent kann Gargul Plündermeister starten";
 L["Only the master looter or the group leader can stop Gargul Master Loot"] = "Nur der Plündermeister oder der Gruppenleiter kann Gargul Plündermeister stoppen";

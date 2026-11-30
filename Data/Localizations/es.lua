@@ -737,6 +737,7 @@ L["Loot history"] = "Historial de botín";
 L["Loot master only: Show GDKP data on item tooltips"] = "Solo jefe de botín: mostrar datos GDKP en las descripciones de objetos";
 L["Loot priorities cleared successfully"] = "Prioridades de botín borradas correctamente";
 L["Loot priorities imported successfully"] = "Prioridades de botín importadas correctamente";
+L["Loot quality Threshold"] = "Umbral de calidad del botín";
 L["Loot threshold: the minimum quality an item needs to be voted on"] = "Umbral de botín: calidad mínima que necesita un objeto para ser votado";
 L["Loot trade timers"] = "Tiempo de intercambio del botín";
 L["MS"] = "MS";
@@ -857,6 +858,7 @@ L["On your classicpr.io run click on the 'Gargul Export' button and copy the con
 L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "No se encontraron uno o más objetos. Se borró SoftRes. ¡Asegúrate de importar objetos que existan en esta versión del juego ( classic / SoD / retail )!";
 L["Only for this character"] = "Solo para este personaje";
 L["Only show bars when I'm the master looter"] = "Mostrar barras solo si soy el maestro despojador";
+L["Only the group leader can change the loot threshold"] = "Solo el líder del grupo puede cambiar el umbral del botín";
 L["Only the group leader can remove players from a party"] = "Solo el líder del grupo puede expulsar jugadores de un grupo";
 L["Only the group leader or an assistant can start Gargul Master Loot"] = "Solo el líder del grupo o un ayudante puede iniciar Gargul Maestro despojador";
 L["Only the master looter or the group leader can stop Gargul Master Loot"] = "Solo el maestro despojador o el líder del grupo puede detener Gargul Maestro despojador";

@@ -741,6 +741,7 @@ L["Loot history"] = "战利品历史";
 L["Loot master only: Show GDKP data on item tooltips"] = "仅限分配者：在物品鼠标提示中显示 GDKP 数据";
 L["Loot priorities cleared successfully"] = "拾取优先级已成功清除";
 L["Loot priorities imported successfully"] = "拾取优先级导入成功";
+L["Loot quality Threshold"] = "战利品品质阈值";
 L["Loot threshold: the minimum quality an item needs to be voted on"] = "拾取门槛：物品需达到的最低品质才会进入投票";
 L["Loot trade timers"] = "战利品交易计时";
 L["MS"] = "主天赋";
@@ -861,6 +862,7 @@ L["On your classicpr.io run click on the 'Gargul Export' button and copy the con
 L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"] = "有一个或多个物品未找到。SoftRes 已清除。请确保导入的物品存在于此游戏版本（经典 / SoD / 正式服）中！";
 L["Only for this character"] = "仅限此角色";
 L["Only show bars when I'm the master looter"] = "仅在我是分配者时显示计时条";
+L["Only the group leader can change the loot threshold"] = "只有队长可以更改战利品阈值";
 L["Only the group leader can remove players from a party"] = "只有队长才能将玩家移出队伍";
 L["Only the group leader or an assistant can start Gargul Master Loot"] = "只有队长或助理才能启动 Gargul 拾取分配";
 L["Only the master looter or the group leader can stop Gargul Master Loot"] = "只有分配者或队长才能停止 Gargul 拾取分配";
