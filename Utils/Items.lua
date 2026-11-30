@@ -635,6 +635,8 @@ function GL:itemTradeTimeRemaining(itemLinkOrID)
     return Results;
 end
 
+local tooltipInfoIsUsable = C_TooltipInfo and C_TooltipInfo.GetBagItem and true or false;
+
 --- Check how much time to trade is remaining on the given item in our bags
 ---
 ---@param bag number
@@ -642,11 +644,22 @@ end
 ---@return number Seconds or 0
 function GL:inventoryItemTradeTimeRemaining(bag, slot)
     local timeRemaining;
+    local TooltipData;
 
     -- Reading tooltip data directly is cheaper than filling in a tooltip frame
-    if (C_TooltipInfo and C_TooltipInfo.GetBagItem) then
+    if (tooltipInfoIsUsable) then
+        -- Forever exposes C_TooltipInfo but GetBagItem errors there ("unable to find mixin or metatable (ColorMixin)")
+        local success, Result = pcall(C_TooltipInfo.GetBagItem, bag, slot);
+
+        if (success) then
+            TooltipData = Result;
+        else
+            tooltipInfoIsUsable = false;
+        end
+    end
+
+    if (tooltipInfoIsUsable) then
         local Lines = {};
-        local TooltipData = C_TooltipInfo.GetBagItem(bag, slot);
 
         for _, Line in ipairs(TooltipData and TooltipData.lines or {}) do
             table.insert(Lines, Line.leftText or "");
