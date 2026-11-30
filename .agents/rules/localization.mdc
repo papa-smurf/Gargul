@@ -1,0 +1,17 @@
+---
+description: Player-facing strings must be localized and translated to all locales
+globs: "**/*.lua"
+alwaysApply: true
+---
+
+# Localization
+
+English is the base. Locales: `Data/Localizations/{cn,de,es,fr,it,ko,pt,ru,tw}.lua` (es covers esMX, pt covers ptBR) and `L.CHAT.<locale>` in `Data/Localizations/chat.lua`.
+
+## Rules
+
+1. Every player-facing string (UI text, tooltips, settings, alerts, prints, slash help) uses `L["English text"]`. Chat output sent to other players uses `L.CHAT`. Never hardcode English. Debug output, internal keys, comm payloads and saved values stay unlocalized.
+2. Any string you add must be translated into ALL locale files in the same change. No machine-literal translations: use official WoW client terms and the Gargul/loot community's wording for that locale (roll, soft reserve, plus one, master looter, GDKP, bid, award, trade).
+3. Use `%s` placeholders instead of concatenation so word order can vary. Keep `%s`, `%d`, `\n`, `|c...|r` color codes and links intact, and the same placeholder count as English.
+4. Mind length in fixed-width UI (buttons, tabs, column headers, checkboxes, dropdowns, short labels). Keep the translation about as long as English; use shorter synonyms or accepted abbreviations if needed. CJK is naturally shorter, European languages (de, ru, fr) need extra care.
+5. Place new entries in the file's existing alphabetical order.
