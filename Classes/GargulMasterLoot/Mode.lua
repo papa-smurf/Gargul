@@ -627,6 +627,8 @@ function Mode:onOptInResponse(Response)
 
     if (content.state == "accepted") then
         Entry.status = "accepted";
+        Entry.heartbeatViolation = nil;
+        Entry.logoutAt = nil;
         Entry.graceUntil = GetTime() + Config.graceSeconds;
     elseif (content.state == "declined") then
         Entry.status = "declined";
@@ -774,6 +776,20 @@ function Mode:askAgain()
         end
     end
 
+    -- Members that opted in but went quiet (Gargul disabled, reloading...) can't be trusted either
+    local Quiet = {};
+    if (not self.Check) then
+        for _, Entry in pairs(Members) do
+            if (Entry.status == "accepted"
+                and Entry.online ~= false
+                and (Entry.heartbeatViolation or Entry.logoutAt or Entry.tamperReason)
+            ) then
+                table.insert(Recipients, Entry);
+                table.insert(Quiet, Entry);
+            end
+        end
+    end
+
     if (self.Check) then
         self.Check.startedAt = GetTime();
         self.Check.dialogShownAt = nil;
@@ -786,6 +802,23 @@ function Mode:askAgain()
 
     self:sendOptInRequest(Context, Recipients);
     GL:message((L["Gargul Master Loot: asked %d players again"]):format(#Recipients));
+
+    if (#Quiet > 0) then
+        local askedAt = GetTime();
+
+        GL:after(10, "GML.AskAgain.Quiet", function ()
+            local Unreachable = {};
+            for _, Entry in pairs(Quiet) do
+                if ((Entry.lastSeen or 0) < askedAt and self.Members and self.Members[identity(Entry.fqn or Entry.name)] == Entry) then
+                    table.insert(Unreachable, Entry.name);
+                end
+            end
+
+            if (#Unreachable > 0) then
+                GL:warning((L["Gargul Master Loot: no answer from %s, their Gargul is probably disabled"]):format(table.concat(Unreachable, ", ")));
+            end
+        end);
+    end
 
     return true;
 end
