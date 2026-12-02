@@ -3,10 +3,12 @@ local L = Gargul_L;
 --[[
     The master looter's side of Gargul Master Loot.
 
+    Rolls for the master looter (Greed on random items, Need on self items) and runs the assign queue.
+
     Players can't be forced to pass, so we watch for deviations instead:
     - Observed roll messages (CHAT_MSG_LOOT) are the source of truth
     - Pass reports, state changes and heartbeats from the clients make us faster and more specific
-    Any deviation raises a violation popup for the master looter.
+    Any deviation raises a violation popup for the master looter. Random items aren't watched.
 ]]
 ---@type GL
 local _, GL = ...;
@@ -16,6 +18,7 @@ GL.GargulMasterLoot = GL.GargulMasterLoot or {};
 local deformat = LibStub("LibDeformat-3.0");
 
 local Config = GL.Data.Constants.GargulMasterLoot;
+local CommActions = GL.Data.Constants.Comm.Actions;
 
 ---@type GargulMasterLootMode
 local Mode = GL.GargulMasterLoot.Mode;
@@ -25,12 +28,14 @@ local cleanText = Mode.cleanText;
 
 --[[ CONSTANTS ]]
 local TICK_TIMER_ID = "GML.Monitor.Tick";
-local DEFAULT_ROLL_SECONDS = 60;
+local CANCEL_LOOT_ROLL_LISTENER_ID = "GMLMonitorCancelLootRollListener";
 local LOGOUT_GRACE = math.max(Config.heartbeatTimeout, Config.graceSeconds) + 15; -- A logout without a "loaded" message within this time is treated as leaving
 local ROLL_REMINDER_SECONDS = 15; -- Remind the master looter this long before a roll ends when they haven't rolled yet
 local UNVERIFIED_MINIMUM = 3; -- This many missing passes on one roll, from most of the group, is one warning instead of many
 local LOW_BAG_SPACE = 5;
 local MAXIMUM_REASON_LENGTH = 120;
+
+local ItemActions = Config.ItemActions;
 
 local KIND_PASS = "pass";
 local KIND_ROLL = "roll";
@@ -124,6 +129,17 @@ function Monitor:start()
         self:onChatLoot(message);
     end);
 
+    -- The roll ended early (e.g. the item was looted), it can't be assigned anymore
+    GL.Events:register(CANCEL_LOOT_ROLL_LISTENER_ID, "CANCEL_LOOT_ROLL", function (_, rollID)
+        local Roll = self.OpenRolls[tostring(rollID)];
+        if (Roll and Roll.action == ItemActions.ASSIGN and not Roll.assignee) then
+            Roll.cancelled = true;
+            GL:cancelTimer(Roll.assignTimerID);
+            GL.GroupLoot:releaseRollFrame(Roll.rollID);
+            self:assignmentsChanged();
+        end
+    end);
+
     -- Nothing reaches us during a loading screen. Logins and reloads reset the clocks via Mode:engage,
     -- a zone change only gets some extra slack so it doesn't wipe warnings that are already out
     GL.Events:register("GMLMonitorEnteringWorldListener", "PLAYER_ENTERING_WORLD", function ()
@@ -150,16 +166,24 @@ function Monitor:stop()
         "GMLMonitorConfirmLootRollListener",
         "GMLMonitorChatLootListener",
         "GMLMonitorEnteringWorldListener",
+        CANCEL_LOOT_ROLL_LISTENER_ID,
     });
 
     GL:cancelTimer(TICK_TIMER_ID);
 
     for _, Roll in pairs(self.OpenRolls) do
-        GL:cancelTimer({ Roll.timerID, Roll.reminderTimerID, });
+        GL:cancelTimer({ Roll.timerID, Roll.reminderTimerID, Roll.assignTimerID, });
+
+        -- Unassigned items go back to the master looter's own roll frame
+        if (Roll.action == ItemActions.ASSIGN and not Roll.assignee and not Roll.cancelled) then
+            GL.GroupLoot:releaseRollFrame(Roll.rollID);
+            GL.GroupLoot:showRollFrame(Roll.rollID);
+        end
     end
 
     self.OpenRolls = {};
     self.AutoRolled = {};
+    self:assignmentsChanged();
 end
 
 --- Treat everyone as freshly seen. Used after we loaded or resumed a session.
@@ -489,11 +513,7 @@ function Monitor:onStartLootRoll(rollID, rollTime)
         return;
     end
 
-    -- START_LOOT_ROLL's roll time is in milliseconds
-    local seconds = DEFAULT_ROLL_SECONDS;
-    if (tonumber(rollTime) and tonumber(rollTime) > 0) then
-        seconds = tonumber(rollTime) >= 1000 and tonumber(rollTime) / 1000 or tonumber(rollTime);
-    end
+    local seconds = Mode.rollSeconds(rollTime);
 
     -- Only those near us get this roll, decide that now: by the time the roll ends people have moved around
     local Eligible = {};
@@ -512,12 +532,18 @@ function Monitor:onStartLootRoll(rollID, rollTime)
         rollID = tonumber(rollID),
         timerID = "GML.Monitor.Roll." .. key,
         reminderTimerID = "GML.Monitor.Reminder." .. key,
+        assignTimerID = "GML.Monitor.Assign." .. key,
         itemID = itemID,
         itemLink = itemLink,
         startedAt = GetTime(),
+        seconds = seconds,
         resolved = false,
+        action = nil, -- What Gargul Master Loot does with the item, known once it loaded
+        actionKnown = false,
+        assignee = nil, -- Identity of whoever the item was assigned to
         selfRoll = nil, -- What we picked ourselves, if the client tells us
         Eligible = Eligible,
+        Received = {}, -- Players whose Gargul holds the roll for an assignment
         Seen = {}, -- Players we saw a pass or roll of
         Passed = {},
         Reports = {},
@@ -531,49 +557,254 @@ function Monitor:onStartLootRoll(rollID, rollTime)
         self:evaluate(Roll);
     end);
 
-    if (GL.Settings:get("GargulMasterLoot.autoRoll")) then
-        self:autoRoll(Roll);
-    else
-        GL:after(math.max(5, seconds - ROLL_REMINDER_SECONDS), Roll.reminderTimerID, function ()
-            self:remindToRoll(Roll);
-        end);
-    end
+    self:withAction(Roll, function (action)
+        if (not self.running or self.OpenRolls[key] ~= Roll or not action) then
+            return;
+        end
 
-    self:checkBagSpace();
+        if (action == ItemActions.RANDOM) then
+            self:rollRandom(Roll);
+            return;
+        end
+
+        self:checkBagSpace();
+
+        if (action == ItemActions.ASSIGN) then
+            self:startAssignment(Roll);
+        elseif (GL.Settings:get("GargulMasterLoot.autoRoll")) then
+            self:autoRoll(Roll);
+        else
+            GL:after(math.max(5, seconds - ROLL_REMINDER_SECONDS - (GetTime() - Roll.startedAt)), Roll.reminderTimerID, function ()
+                self:remindToRoll(Roll);
+            end);
+        end
+    end);
 end
 
---- Need (or Transmog / Greed when Need isn't allowed) on everything Gargul Master Loot covers
+--- Call func with the action of this roll, once its item has loaded
+---
+---@param Roll table
+---@param func fun(action: string|nil)
+---@return nil
+function Monitor:withAction(Roll, func)
+    if (Roll.actionKnown) then
+        func(Roll.action);
+        return;
+    end
+
+    GL:onItemLoadDo(Roll.itemLink, function (Details)
+        if (not Roll.actionKnown) then
+            Roll.action = Mode:itemAction(Details, Roll.itemID);
+            Roll.actionKnown = true;
+        end
+
+        func(Roll.action);
+    end);
+end
+
+--- Roll on the item ourselves and hide our roll frame
+---
+---@param Roll table
+---@param rollType number
+---@return nil
+function Monitor:roll(Roll, rollType)
+    self.AutoRolled[Roll.rollID] = rollType;
+    RollOnLoot(Roll.rollID, rollType);
+    GL.GroupLoot:hideRollFrame(Roll.rollID);
+end
+
+--- Need (or Transmog / Greed when Need isn't allowed)
 ---
 ---@param Roll table
 ---@return nil
 function Monitor:autoRoll(Roll)
-    GL:onItemLoadDo(Roll.itemLink, function (Details)
-        if (not self.running
-            or self.OpenRolls[Roll.key] ~= Roll
-            or not Mode:isCovered(Details, Roll.itemID)
-        ) then
-            return;
-        end
+    local rollType = Mode.bestRoll(Roll.rollID, true);
+    if (rollType) then
+        self:roll(Roll, rollType);
+    end
+end
 
-        local Actions = GL.Data.Constants.GroupLootActions;
-        local canNeed, canGreed, _, _, _, _, _, canTransmog = select(6, GetLootRollItemInfo(Roll.rollID));
+--- Greed like everyone else, or pass when our bags are full
+---
+---@param Roll table
+---@return nil
+function Monitor:rollRandom(Roll)
+    local rollType = self:freeBagSlots() > 0 and Mode.bestRoll(Roll.rollID, false) or nil;
+    self:roll(Roll, rollType or GL.Data.Constants.GroupLootActions.PASS);
+end
 
-        -- Retail hides Greed when Transmog is available
-        local rollType;
-        if (canNeed) then
-            rollType = Actions.NEED;
-        elseif (canTransmog) then
-            rollType = Actions.TRANSMOG;
-        elseif (canGreed) then
-            rollType = Actions.GREED;
-        else
-            return;
-        end
+--[[ ASSIGNING ]]
 
-        self.AutoRolled[Roll.rollID] = rollType;
-        RollOnLoot(Roll.rollID, rollType);
-        GL.GroupLoot:hideRollFrame(Roll.rollID);
+--- Our own identity, used as the assignee when we keep an item
+---
+---@return string
+local function ownIdentity()
+    return identity(GL.User.name);
+end
+
+--- Everyone waits for us to pick who gets this item
+---
+---@param Roll table
+---@return nil
+function Monitor:startAssignment(Roll)
+    Roll.deadline = Roll.startedAt + Mode.assignSeconds(Roll.seconds);
+
+    GL.GroupLoot:holdRollFrame(Roll.rollID);
+    GL:after(math.max(Roll.deadline - GetTime(), .1), Roll.assignTimerID, function ()
+        self:assignmentTimedOut(Roll);
     end);
+
+    GL.Interface.GargulMasterLoot.Assign:open();
+end
+
+--- Items waiting for us to assign them, the most urgent one first
+---
+---@return table
+function Monitor:pendingAssignments()
+    local Pending = {};
+
+    for _, Roll in pairs(self.OpenRolls) do
+        if (Roll.action == ItemActions.ASSIGN and Roll.deadline and not Roll.assignee and not Roll.cancelled) then
+            table.insert(Pending, Roll);
+        end
+    end
+
+    table.sort(Pending, function (a, b)
+        if (a.deadline ~= b.deadline) then
+            return a.deadline < b.deadline;
+        end
+
+        return a.rollID < b.rollID;
+    end);
+
+    return Pending;
+end
+
+--- Who we can assign this roll to: us, and everyone whose Gargul holds the roll
+---
+---@param Roll table
+---@return table { id, name, fqn, isSelf }
+function Monitor:candidates(Roll)
+    local Candidates = {
+        { id = ownIdentity(), name = GL.User.name, fqn = GL.User.fqn, isSelf = true, },
+    };
+
+    local Others = {};
+    for id in pairs(Roll.Received) do
+        local Entry = Mode.Members[id];
+        if (Entry) then
+            table.insert(Others, { id = id, name = Entry.name, fqn = Entry.fqn, });
+        end
+    end
+
+    table.sort(Others, function (a, b) return (a.name or "") < (b.name or ""); end);
+
+    for _, Candidate in ipairs(Others) do
+        table.insert(Candidates, Candidate);
+    end
+
+    return Candidates;
+end
+
+---@return nil
+function Monitor:assignmentsChanged()
+    GL.Interface.GargulMasterLoot.Assign:refresh();
+end
+
+--- Give the item to a player: they Need, everyone else (us included) passes
+---
+---@param Roll table
+---@param id string Identity of the winner
+---@param timedOut? boolean
+---@return boolean
+function Monitor:assign(Roll, id, timedOut)
+    if (not self.running
+        or self.OpenRolls[Roll.key] ~= Roll
+        or Roll.assignee
+        or Roll.cancelled
+        or Roll.action ~= ItemActions.ASSIGN
+    ) then
+        return false;
+    end
+
+    local isSelf = id == ownIdentity();
+    local Entry = Mode.Members[id];
+    if (not isSelf and not (Entry and Roll.Received[id])) then
+        return false;
+    end
+
+    local winner = isSelf and (GL.User.fqn or GL.User.name) or (Entry.fqn or Entry.name);
+    local winnerName = isSelf and GL.User.name or Entry.name;
+
+    Roll.assignee = id;
+    GL:cancelTimer(Roll.assignTimerID);
+    GL.GroupLoot:releaseRollFrame(Roll.rollID);
+
+    GL.CommMessage.new({
+        action = CommActions.gmlAssign,
+        channel = "GROUP",
+        content = {
+            sessionID = Mode.Session.sessionID,
+            rollID = Roll.rollID,
+            itemLink = Roll.itemLink,
+            winner = winner,
+        },
+    }):send();
+
+    if (isSelf) then
+        self:autoRoll(Roll);
+    else
+        self:roll(Roll, GL.Data.Constants.GroupLootActions.PASS);
+    end
+
+    if (timedOut) then
+        GL:warning((L["Gargul Master Loot: you didn't assign %s in time, so you keep it"]):format(Roll.itemLink));
+        GL:sendChatMessage(
+            (L.CHAT["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"]):format(Roll.itemLink, GL.User.name),
+            "GROUP"
+        );
+    else
+        GL:message((L["Gargul Master Loot: %s goes to %s"]):format(Roll.itemLink, winnerName or "?"));
+    end
+
+    self:assignmentsChanged();
+
+    return true;
+end
+
+---@param Roll table
+---@return nil
+function Monitor:assignmentTimedOut(Roll)
+    self:assign(Roll, ownIdentity(), true);
+end
+
+--- A player's Gargul is holding a roll for our assignment
+---
+---@param Message CommMessage
+---@return nil
+function Monitor:onRollReceived(Message)
+    if (not self:validMessage(Message)) then
+        return;
+    end
+
+    local Entry, id = self:entryFor(Message);
+    local itemID = GL:getItemIDFromLink(Message.content.itemLink);
+    if (not Entry or not itemID) then
+        return;
+    end
+
+    -- Roll IDs should match, but fall back to the oldest copy of the item just in case
+    local Roll = self.OpenRolls[tostring(Message.content.rollID)];
+    if (not Roll or Roll.itemID ~= itemID or Roll.Received[id]) then
+        Roll = self:findRoll(itemID, function (Candidate) return not Candidate.Received[id]; end);
+    end
+
+    if (not Roll) then
+        return;
+    end
+
+    Roll.Received[id] = true;
+    self:assignmentsChanged();
 end
 
 --- Auto roll is off and the roll is almost over: if we didn't roll yet nobody will win the item.
@@ -590,10 +821,10 @@ function Monitor:remindToRoll(Roll)
         return;
     end
 
-    GL:onItemLoadDo(Roll.itemLink, function (Details)
+    self:withAction(Roll, function (action)
         if (self.OpenRolls[Roll.key] ~= Roll
             or Roll.selfRoll
-            or not Mode:isCovered(Details, Roll.itemID)
+            or action ~= ItemActions.SELF
         ) then
             return;
         end
@@ -603,18 +834,31 @@ function Monitor:remindToRoll(Roll)
     end);
 end
 
---- We passed on a covered item, and so did everyone else
+--- We passed on an item everyone else passes on too
 ---
 ---@param Roll table
 ---@return nil
 function Monitor:ownPass(Roll)
-    GL:onItemLoadDo(Roll.itemLink, function (Details)
-        if (not self.running or not Mode:isCovered(Details, Roll.itemID)) then
+    self:withAction(Roll, function (action)
+        if (not self.running or action ~= ItemActions.SELF) then
             return;
         end
 
         GL:warning((L["Gargul Master Loot: you passed on %s and so does everyone else, nobody wins it"]):format(Roll.itemLink));
     end);
+end
+
+--- Should this player pass on this roll? Nobody has to on random items.
+---
+---@param Roll table
+---@param id string
+---@return boolean
+function Monitor:expectsPass(Roll, id)
+    if (Roll.action == ItemActions.SELF) then
+        return true;
+    end
+
+    return Roll.action == ItemActions.ASSIGN and Roll.assignee ~= id;
 end
 
 ---@param rollID number
@@ -650,14 +894,20 @@ function Monitor:evaluate(Roll)
 
     self.OpenRolls[Roll.key] = nil;
     self.AutoRolled[Roll.rollID] = nil;
-    GL:cancelTimer(Roll.reminderTimerID);
+    GL:cancelTimer({ Roll.reminderTimerID, Roll.assignTimerID, });
+
+    if (Roll.action == ItemActions.ASSIGN) then
+        GL.GroupLoot:releaseRollFrame(Roll.rollID);
+        self:assignmentsChanged();
+    end
 
     if (not self.running or not Mode:isActive()) then
         return;
     end
 
-    GL:onItemLoadDo(Roll.itemLink, function (Details)
-        if (not Mode:isCovered(Details, Roll.itemID)) then
+    self:withAction(Roll, function (action)
+        -- Nobody passes on a cancelled roll that was waiting for its assignment
+        if (Roll.cancelled or (action ~= ItemActions.SELF and action ~= ItemActions.ASSIGN)) then
             return;
         end
 
@@ -668,6 +918,7 @@ function Monitor:evaluate(Roll)
             if (Roll.Eligible[id]
                 and Entry.status == "accepted"
                 and Entry.online
+                and self:expectsPass(Roll, id)
             ) then
                 eligible = eligible + 1;
 
@@ -824,8 +1075,9 @@ function Monitor:onChatLoot(message)
     -- They rolled something else than pass
     Roll.Flagged[id] = true;
 
-    GL:onItemLoadDo(Parsed.link, function (Details)
-        if (not Mode:isCovered(Details, itemID)) then
+    self:withAction(Roll, function ()
+        -- Random items are free for all, and whoever we assigned an item to is supposed to roll
+        if (not self:expectsPass(Roll, id)) then
             Roll.Flagged[id] = nil;
             return;
         end

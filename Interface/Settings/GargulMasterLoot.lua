@@ -9,7 +9,10 @@ local REFRESH_TIMER_ID = "Settings.GargulMasterLoot.Refresh";
 
 ---@class GargulMasterLootSettings
 local GargulMasterLoot = {
-    description = L["Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades. Start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r."],
+    description = ("%s %s"):format(
+        L["Master loot via group loot: everyone opts in and Gargul rolls for them. For each item quality the master looter picks who gets the loot: a random player, the master looter, or a player they assign."],
+        L["Start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r."]
+    ),
 };
 GL.Interface.Settings.GargulMasterLoot = GargulMasterLoot; ---@type GargulMasterLootSettings
 
@@ -145,10 +148,12 @@ function GargulMasterLoot:draw(Parent)
         Overview:drawSpacer(Parent, nil, 10);
     end
 
+    self:drawQualityActions(Parent);
+
     Overview:drawCheckboxes({
         {
             label = L["Auto roll as master looter"],
-            description = L["Automatically Need (or Greed when you can't Need) on every item Gargul Master Loot covers while you're its master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"],
+            description = L["Automatically Need (or Greed when you can't Need) on items set to Self while you're the master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"],
             setting = "GargulMasterLoot.autoRoll",
         },
         {
@@ -162,6 +167,49 @@ function GargulMasterLoot:draw(Parent)
             setting = "GargulMasterLoot.autoAcceptFromGuild",
         },
     }, Parent);
+end
+
+--- One dropdown per item quality: what happens to items of that quality
+---
+---@param Parent table
+---@return nil
+function GargulMasterLoot:drawQualityActions(Parent)
+    local AceGUI = GL.AceGUI;
+    local Mode = GL.GargulMasterLoot.Mode;
+    local ItemActions = GL.Data.Constants.GargulMasterLoot.ItemActions;
+    local ItemQualityColors = GL.Data.Constants.ItemQualityColors;
+
+    local Explanation = AceGUI:Create("Label");
+    Explanation:SetFullWidth(true);
+    Explanation:SetText(L["What happens to items of each quality:\n|c00A79EFFRandom|r everyone with free bag space Greeds\n|c00A79EFFSelf|r everyone passes, you Need\n|c00A79EFFAssign|r nobody sees roll buttons, you pick who gets the item before time runs out (you keep it otherwise)\n\nLegendary and untradable items are always assigned. Changes apply to a running session right away."]);
+    Parent:AddChild(Explanation);
+
+    Overview:drawSpacer(Parent, nil, 6);
+
+    local Options = {
+        [ItemActions.RANDOM] = L["Random"],
+        [ItemActions.SELF] = L["Self"],
+        [ItemActions.ASSIGN] = L["Assign"],
+    };
+    local Order = { ItemActions.RANDOM, ItemActions.SELF, ItemActions.ASSIGN, };
+
+    for quality = 0, 4 do
+        local key = Mode.QualityKeys[quality];
+        local setting = "GargulMasterLoot.QualityActions." .. key;
+        local Color = ItemQualityColors[quality];
+
+        local Dropdown = AceGUI:Create("Dropdown");
+        Dropdown:SetLabel(("|c00%s%s|r"):format(Color.hex, L[Color.description]));
+        Dropdown:SetList(Options, Order);
+        Dropdown:SetValue(GL.Settings:get(setting));
+        Dropdown:SetWidth(110);
+        Dropdown:SetCallback("OnValueChanged", function (_, _, value)
+            GL.Settings:set(setting, value);
+        end);
+        Parent:AddChild(Dropdown);
+    end
+
+    Overview:drawSpacer(Parent, nil, 15);
 end
 
 ---@return nil

@@ -138,6 +138,13 @@ GL.Data.DefaultSettings = {
         announceViolations = false,
         autoAcceptFromGuild = false,
         autoRoll = true,
+        QualityActions = {
+            poor = "random",
+            common = "random",
+            uncommon = "random",
+            rare = "assign",
+            epic = "assign",
+        },
     },
     Rolling = {
         closeAfterRoll = false,

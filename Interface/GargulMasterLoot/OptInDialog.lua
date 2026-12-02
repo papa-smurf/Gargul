@@ -73,8 +73,9 @@ function OptIn:show(Request, callback)
     local GuildOption = Request.masterLooterInGuild and self:guildOption() or nil;
 
     local Dialog = GL.Dialog.new(dialogType)
-        :setMessage((L["|c00%sGargul Master Loot|r\n\n%s wants to master loot via group loot.\n\nIf you accept, Gargul passes on tradable loot for you automatically and %s is warned whenever that stops working. There is no way to switch it off while it's active, other than leaving the group.\n\nDo you accept?"]):format(
+        :setMessage((L["|c00%sGargul Master Loot|r\n\n%s wants to master loot via group loot.\n\nIf you accept, Gargul rolls on loot for you automatically: depending on the item it Greeds, passes, or waits for %s to assign it. %s is warned whenever that stops working. There is no way to switch it off while it's active, other than leaving the group.\n\nDo you accept?"]):format(
             GL.Data.Constants.addonHexColor,
+            masterLooter,
             masterLooter,
             masterLooter
         ))

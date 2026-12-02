@@ -37,6 +37,9 @@ local PriorityByAction = {
     [Actions.gmlStateChange] = "NORMAL",
     [Actions.gmlEnd] = "NORMAL",
     [Actions.gmlSyncRequest] = "NORMAL",
+    [Actions.gmlAssign] = "ALERT",
+    [Actions.gmlRollReceived] = "ALERT",
+    [Actions.gmlActions] = "NORMAL",
 };
 
 Comm.Actions = {
@@ -170,6 +173,15 @@ Comm.Actions = {
     end,
     [Actions.gmlStateChange] = function (Message)
         GL.GargulMasterLoot.Monitor:onStateChange(Message);
+    end,
+    [Actions.gmlAssign] = function (Message)
+        GL.GargulMasterLoot.Client:onAssign(Message);
+    end,
+    [Actions.gmlRollReceived] = function (Message)
+        GL.GargulMasterLoot.Monitor:onRollReceived(Message);
+    end,
+    [Actions.gmlActions] = function (Message)
+        GL.GargulMasterLoot.Mode:onActions(Message);
     end,
 };
 

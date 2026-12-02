@@ -118,6 +118,7 @@ function PackMule:_init()
     GL.Events:register("PackMuleConfirmLootRollListener", "CONFIRM_LOOT_ROLL", function (_, rollID, roll)
         if (not GL.Settings:get("PackMule.autoConfirmGroup")
             or GL.GargulMasterLoot.Monitor:autoRolled(rollID)
+            or GL.GargulMasterLoot.Client:autoRolled(rollID)
         ) then
             return;
         end

@@ -3,8 +3,9 @@ local L = Gargul_L;
 --[[
     Gargul Master Loot: master loot via group loot.
 
-    Everyone opts in, passes on tradable loot automatically and the master looter
-    (the "pseudo ML") Needs everything and hands items out through trades.
+    Everyone opts in and Gargul rolls for them. Per item quality the master looter (the "pseudo ML")
+    picks an action: random (everyone Greeds), self (everyone passes, the ML Needs) or assign
+    (everyone waits, the ML picks who Needs). Untradable and legendary items are always assigned.
     This class owns the lifecycle of such a session: roster/version checks,
     activation, pausing/ending, persistence and resuming after a reload.
 ]]
@@ -27,6 +28,9 @@ local VALIDATE_TIMER_ID = "GML.Mode.Validate";
 local LATE_JOINERS_TIMER_ID = "GML.Mode.LateJoiners";
 local LOOT_METHOD_SWITCH_TIMER_ID = "GML.Mode.LootMethodSwitch";
 local LOOT_METHOD_SWITCH_LISTENER_ID = "GMLModeLootMethodSwitchListener";
+local BROADCAST_ACTIONS_TIMER_ID = "GML.Mode.BroadcastActions";
+local DEFAULT_ROLL_SECONDS = 60;
+local LEGENDARY = 5;
 local CHECK_DIALOG_AFTER = 45; -- Seconds before we tell the ML about players who aren't ready
 local LATE_JOINER_NOTICE_AFTER = 30;
 local UNCONFIRMED_TIMEOUT = 300; -- A client that opted in but never got confirmation from the ML gives up after this long
@@ -55,6 +59,17 @@ local Mode = {
 };
 
 GL.GargulMasterLoot.Mode = Mode; ---@type GargulMasterLootMode
+
+local ItemActions = Config.ItemActions;
+
+--- Setting keys of the qualities the master looter picks an action for. Legendaries are always assigned.
+Mode.QualityKeys = {
+    [0] = "poor",
+    [1] = "common",
+    [2] = "uncommon",
+    [3] = "rare",
+    [4] = "epic",
+};
 
 --- Why a member isn't protected (yet), keyed by Entry.status
 Mode.StatusLabels = {
@@ -167,6 +182,18 @@ function Mode:_init()
             self:finish(L["You left the group"]);
         end
     end);
+
+    -- Changing an action mid-session applies to everyone right away
+    GL.Events:register("GMLModeActionsChangedListener", "GL.SETTING_CHANGED", function (_, key)
+        if (type(key) ~= "string"
+            or not strfind(key, "GargulMasterLoot.QualityActions", 1, true)
+            or not self:isMasterLooter()
+        ) then
+            return;
+        end
+
+        GL:after(1, BROADCAST_ACTIONS_TIMER_ID, function () self:broadcastActions(); end);
+    end);
 end
 
 ---@return boolean
@@ -268,23 +295,199 @@ function Mode:senderIsMasterLooter(Message)
         and memberIdentity(Member) == self:masterLooterIdentity();
 end
 
---- Is the given item handled by Gargul Master Loot? Everything that
---- triggers a group loot roll (>= threshold) and that PackMule considers tradable.
+---@param List table|nil
+---@param value any
+---@return boolean
+local function contains(List, value)
+    for _, entry in pairs(List or {}) do
+        if (entry == value) then
+            return true;
+        end
+    end
+
+    return false;
+end
+
+---@param action any
+---@return boolean
+local function isAction(action)
+    return action == ItemActions.RANDOM or action == ItemActions.SELF or action == ItemActions.ASSIGN;
+end
+
+--- Only the qualities and actions we know, everything else is dropped
+---
+---@param Actions any
+---@return table
+function Mode.sanitizeActions(Actions)
+    local Clean = {};
+    if (type(Actions) ~= "table") then
+        return Clean;
+    end
+
+    for _, key in pairs(Mode.QualityKeys) do
+        if (isAction(Actions[key])) then
+            Clean[key] = Actions[key];
+        end
+    end
+
+    return Clean;
+end
+
+--- The action per quality: the master looter's settings, or what the master looter sent us
+---
+---@return table
+function Mode:qualityActions()
+    if (self.Session and not self:isMasterLooter()) then
+        return self.Session.Actions or {};
+    end
+
+    local Actions = {};
+    for _, key in pairs(self.QualityKeys) do
+        Actions[key] = GL.Settings:get("GargulMasterLoot.QualityActions." .. key);
+    end
+
+    return self.sanitizeActions(Actions);
+end
+
+--- Recipes, quest items and companion pets keep their normal group loot roll
 ---
 ---@param Details table
 ---@param itemID number
 ---@return boolean
-function Mode:isCovered(Details, itemID)
-    if (type(Details) ~= "table" or not itemID) then
+function Mode:isExcluded(Details, itemID)
+    if (contains(GL.Data.Constants.TradableItems, itemID)) then
         return false;
+    end
+
+    if (Details.classID == GL.LE_ITEM_CLASS_MISCELLANEOUS
+        and Details.subclassID == GL.LE_ITEM_MISCELLANEOUS_SUBCLASS_COMPANION_PET
+    ) then
+        return true;
+    end
+
+    return contains(GL.PackMule and GL.PackMule.itemClassIDsToIgnore, Details.classID);
+end
+
+--- What Gargul Master Loot does with an item, nil when it isn't covered. Covers everything that
+--- triggers a group loot roll (>= threshold) except recipes, quest items and pets.
+---
+---@param Details table
+---@param itemID number
+---@return string|nil
+function Mode:itemAction(Details, itemID)
+    if (type(Details) ~= "table" or not itemID or not tonumber(Details.quality)) then
+        return nil;
     end
 
     local threshold = GetLootThreshold and tonumber(GetLootThreshold());
-    if (threshold and Details.quality and Details.quality < threshold) then
-        return false;
+    if (threshold and Details.quality < threshold) then
+        return nil;
     end
 
-    return GL.PackMule:isItemPassable(Details, itemID, "gml");
+    if (self:isExcluded(Details, itemID)) then
+        return nil;
+    end
+
+    -- The master looter can't trade these, so the winner has to win the roll itself
+    if (Details.quality >= LEGENDARY or not GL.PackMule:isItemPassable(Details, itemID, "gml")) then
+        return ItemActions.ASSIGN;
+    end
+
+    return self:qualityActions()[self.QualityKeys[Details.quality]] or ItemActions.SELF;
+end
+
+---@param Details table
+---@param itemID number
+---@return boolean
+function Mode:isCovered(Details, itemID)
+    return self:itemAction(Details, itemID) ~= nil;
+end
+
+--- START_LOOT_ROLL's roll time, in seconds
+---
+---@param rollTime any Milliseconds on most clients
+---@return number
+function Mode.rollSeconds(rollTime)
+    rollTime = tonumber(rollTime);
+    if (not rollTime or rollTime <= 0) then
+        return DEFAULT_ROLL_SECONDS;
+    end
+
+    return rollTime >= 1000 and rollTime / 1000 or rollTime;
+end
+
+--- How long the master looter has to assign an item
+---
+---@param rollSeconds number
+---@return number
+function Mode.assignSeconds(rollSeconds)
+    return math.max(rollSeconds - Config.assignMarginSeconds, rollSeconds * .5);
+end
+
+--- How long players wait for an assignment before they pass
+---
+---@param rollSeconds number
+---@return number
+function Mode.holdSeconds(rollSeconds)
+    return math.max(rollSeconds - Config.holdMarginSeconds, rollSeconds * .75);
+end
+
+--- The roll type to pick: Need (when wanted), Greed or Transmog, whichever the item allows
+---
+---@param rollID number
+---@param need boolean
+---@return number|nil
+function Mode.bestRoll(rollID, need)
+    local Actions = GL.Data.Constants.GroupLootActions;
+    local canNeed, canGreed, _, _, _, _, _, canTransmog = select(6, GetLootRollItemInfo(rollID));
+
+    -- Retail hides Greed when Transmog is available
+    if (need and canNeed) then
+        return Actions.NEED;
+    elseif (need and canTransmog) then
+        return Actions.TRANSMOG;
+    elseif (canGreed) then
+        return Actions.GREED;
+    elseif (canTransmog) then
+        return Actions.TRANSMOG;
+    end
+
+    return nil;
+end
+
+--- Send the actions to everyone in the session (master looter only)
+---
+---@return nil
+function Mode:broadcastActions()
+    if (not self:isMasterLooter()) then
+        return;
+    end
+
+    GL.CommMessage.new({
+        action = CommActions.gmlActions,
+        channel = "GROUP",
+        content = { sessionID = self.Session.sessionID, actions = self:qualityActions(), },
+    }):send();
+end
+
+--- The master looter changed an action
+---
+---@param Message CommMessage
+---@return nil
+function Mode:onActions(Message)
+    local content = Message.content;
+
+    if (Message.Sender.isSelf
+        or type(content) ~= "table"
+        or not self.Session
+        or self.Session.sessionID ~= content.sessionID
+        or not self:senderIsMasterLooter(Message)
+    ) then
+        return;
+    end
+
+    self.Session.Actions = self.sanitizeActions(content.actions);
+    self:persist();
 end
 
 --- Fingerprint of the rules that decide which items are covered. Everyone in a session needs the same one,
@@ -465,7 +668,7 @@ function Mode:offerGroupLoot()
     local thresholdName = threshold and _G[("ITEM_QUALITY%d_DESC"):format(threshold)] or "?";
 
     GL.Interface.Dialogs.PopupDialog:open({
-        question = (L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers tradable %s or better items (your loot threshold), except legendaries, recipes, quest items and pets."]):format(thresholdName),
+        question = (L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers %s or better items (your loot threshold), except recipes, quest items and pets."]):format(thresholdName),
         OnYes = function ()
             self:switchToGroupLootAndStart();
         end,
@@ -549,6 +752,7 @@ function Mode:sendOptInRequest(Context, Recipients)
         sessionID = Context.sessionID,
         minimumVersion = Config.minimumVersion,
         coverage = self:coverageFingerprint(),
+        actions = self:qualityActions(),
     };
 
     local onResponse = function (Response) self:onOptInResponse(Response); end;
@@ -880,7 +1084,7 @@ function Mode:activate()
     GL.GargulMasterLoot.Monitor:start();
     GL.Events:fire("GL.GML_STARTED");
 
-    GL:success(L["Gargul Master Loot is active. Everyone auto-passes on tradable loot, you Need everything and hand items out via trades."]);
+    GL:success(L["Gargul Master Loot is active. Gargul rolls for everyone using the action you picked per item quality (Gargul settings > Gargul Master Loot)."]);
     self:remindAboutAutoRoll();
     GL.GargulMasterLoot.Monitor:checkBagSpace();
 end
@@ -927,7 +1131,7 @@ function Mode:finish(reason)
     local hadSession = self.Session ~= nil;
     local sessionID = self.Session and self.Session.sessionID;
 
-    GL:cancelTimer({ CHECK_TIMER_ID, RESUME_TIMER_ID, UNCONFIRMED_TIMER_ID, LATE_JOINERS_TIMER_ID, });
+    GL:cancelTimer({ CHECK_TIMER_ID, RESUME_TIMER_ID, UNCONFIRMED_TIMER_ID, LATE_JOINERS_TIMER_ID, BROADCAST_ACTIONS_TIMER_ID, });
 
     self.resumePending = false;
     self.Session = nil;
@@ -1231,6 +1435,11 @@ function Mode:onOptInRequest(Message)
 
     -- Already part of this session, just confirm
     if (self.Session and self.Session.sessionID == content.sessionID) then
+        if (not self:isMasterLooter() and self:senderIsMasterLooter(Message)) then
+            self.Session.Actions = self.sanitizeActions(content.actions);
+            self:persist();
+        end
+
         self:respond(Message, content.sessionID, "accepted");
         return;
     end
@@ -1335,13 +1544,14 @@ function Mode:acceptOptIn(content, MasterLooter, Message)
         masterLooterFqn = MasterLooter.fqn or Message.senderFqn,
         startedAt = GetServerTime(),
         passes = 0,
+        Actions = self.sanitizeActions(content.actions),
     };
 
     self:persist();
     self:engage();
 
     self:respond(Message, content.sessionID, "accepted");
-    GL:success(L["You opted in to Gargul Master Loot: Gargul now passes on tradable loot for you"]);
+    GL:success(L["You opted in to Gargul Master Loot: Gargul now rolls on loot for you"]);
 
     -- If the ML never confirms we shouldn't be stuck passing on everything forever
     GL:after(UNCONFIRMED_TIMEOUT, UNCONFIRMED_TIMER_ID, function ()
@@ -1418,7 +1628,11 @@ function Mode:onSyncRequest(Message)
     local active = (self.Session ~= nil and self.Session.sessionID == content.sessionID)
         or (self.Check ~= nil and self.Check.sessionID == content.sessionID);
 
-    Message:respond({ sessionID = content.sessionID, active = active, });
+    Message:respond({
+        sessionID = content.sessionID,
+        active = active,
+        actions = active and self:qualityActions() or nil,
+    });
 
     if (active) then
         GL.GargulMasterLoot.Monitor:onSync(Message);

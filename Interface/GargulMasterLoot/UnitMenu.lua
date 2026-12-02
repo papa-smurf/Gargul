@@ -28,7 +28,7 @@ GL.Interface.GargulMasterLoot.UnitMenu = UnitMenu; ---@type GargulMasterLootUnit
 
 local LOGO = "|TInterface\\AddOns\\Gargul\\Assets\\Buttons\\minimap:14:14|t ";
 
-local TOOLTIP = L["Master loot via group loot: everyone opts in and Gargul passes on tradable loot for them, the master looter Needs everything and hands items out via trades."];
+local TOOLTIP = L["Master loot via group loot: everyone opts in and Gargul rolls for them. For each item quality the master looter picks who gets the loot: a random player, the master looter, or a player they assign."];
 
 --- What should the menu offer right now?
 ---

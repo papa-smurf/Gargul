@@ -29,7 +29,7 @@ GL.Commands = GL.Commands or {
         cpr = "Open the classicpr importer. Data exported from https://classicpr.io/ can be imported here",
         rrobin = "Open the RRobin importer. Data exported from https://rrobin.net/ can be imported here",
         export = "Export dropped loot to a CSV format which is compatible with TMB for example.",
-        gml = "Gargul Master Loot (master loot via group loot): /gl gml starts it, /gl gml stop ends it, /gl gml status shows who's protected",
+        gml = "Gargul Master Loot (master loot via group loot): /gl gml starts it, /gl gml stop ends it, /gl gml status shows who's protected, /gl gml assign opens the assign window",
         gear = "Open the worn gear window which shows the equipped gear Gargul picked up for everyone in your group during roll offs",
         groups = "Open the group window where you can provide a roster from csv/raidhelper/wowhead so that you can: see who's missing and sort groups automatically",
         import = "Opens the general import window that includes shortcuts to the TMB, Softres or loot priority importers",
@@ -284,6 +284,10 @@ GL.Commands = GL.Commands or {
 
             if (action == "status") then
                 return Mode:printStatus();
+            end
+
+            if (action == "assign") then
+                return GL.Interface.GargulMasterLoot.Assign:open();
             end
 
             return Mode:start();

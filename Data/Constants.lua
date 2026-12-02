@@ -690,6 +690,9 @@ GL.Data.Constants = {
             gmlStateChange = 42,
             gmlEnd = 43,
             gmlSyncRequest = 44,
+            gmlAssign = 45,
+            gmlRollReceived = 46,
+            gmlActions = 47,
         },
     },
 
@@ -700,13 +703,30 @@ GL.Data.Constants = {
         -- Everyone in the group needs at least this version to take part
         minimumVersion = "8.1.3",
 
-        -- Bump whenever Mode:isCovered or PackMule:isItemPassable changes which items are covered
-        coverageRulesVersion = 1,
+        -- Bump whenever Mode:itemAction or PackMule:isItemPassable changes which items are covered
+        coverageRulesVersion = 2,
 
         heartbeatInterval = 15,
         heartbeatTimeout = 45,
         graceSeconds = 30,
         missingPassGraceSeconds = 5,
+
+        -- The master looter has to assign an item this long before its roll ends, players give up a little later
+        assignMarginSeconds = 10,
+        holdMarginSeconds = 4,
+
+        -- What happens to a covered item, picked per quality by the master looter
+        ItemActions = {
+            RANDOM = "random", -- Everyone with free bag space Greeds
+            SELF = "self", -- Everyone passes, the master looter Needs
+            ASSIGN = "assign", -- Everyone waits, the master looter picks who Needs
+        },
+
+        -- Roll frames of other add-ons, kept hidden while a roll waits for its assignment
+        RollFrames = {
+            { prefix = "ElvUI_LootRollFrame", count = 10, },
+            { prefix = "pfLootRollFrame", count = 4, },
+        },
     },
 
     --[[
