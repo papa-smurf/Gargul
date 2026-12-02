@@ -38,6 +38,7 @@ local masterLooterInGuild = false; -- How the fake guild check answers
 local HiddenRollFrames = {}; -- RollIDs whose Blizzard roll frame would have been hidden
 local HeldRollFrames = {}; -- RollIDs whose roll frames would have been kept hidden until assigned
 local AssignWindowOpens = 0; -- How often the assign window would have opened
+local Awards = {}; -- Awards that would have been added to the award history
 local Popups = {}; -- Confirmation dialogs that would have been shown (always answered with yes)
 local LootMethodChanges = {}; -- Loot methods we would have switched to
 local Saved = {};
@@ -58,7 +59,7 @@ end
 ---@param action string
 ---@return table
 local function allQualities(action)
-    return { poor = action, common = action, uncommon = action, rare = action, epic = action, };
+    return { poor = action, common = action, uncommon = action, rare = action, epic = action, recipe = action, };
 end
 
 ---@param action string
@@ -348,7 +349,7 @@ local CASES = {
         not GL.isRetail
     ),
     clientCase("Skips items below the loot threshold", item(25, 1), false),
-    clientCase("Skips recipes", item(25, 2, { classID = GL.LE_ITEM_CLASS_RECIPE, }), false),
+    clientCase("Passes on recipes set to Self", item(25, 2, { classID = GL.LE_ITEM_CLASS_RECIPE, }), true),
     clientCase("Skips quest items", item(25, 2, { classID = GL.LE_ITEM_CLASS_QUESTITEM, }), false),
     clientCase("Skips companion pets", item(25, 2, {
         classID = GL.LE_ITEM_CLASS_MISCELLANEOUS,
@@ -485,7 +486,7 @@ local CASES = {
     autoRollCase("The master looter doesn't roll with auto roll disabled", item(25, 2), nil, {
         settings = { ["GargulMasterLoot.autoRoll"] = false, },
     }),
-    autoRollCase("The master looter doesn't roll on items that aren't covered", item(25, 2, { classID = GL.LE_ITEM_CLASS_RECIPE, }), nil),
+    autoRollCase("The master looter doesn't roll on items that aren't covered", item(25, 2, { classID = GL.LE_ITEM_CLASS_QUESTITEM, }), nil),
     autoRollCase("The master looter's roll is confirmed once, even with PackMule's auto confirm on", item(25, 2), Actions.NEED, {
         settle = .8,
         settings = {
@@ -554,6 +555,10 @@ local CASES = {
             if (not Assignment or Assignment.content.winner ~= E2E:playerFQN(MEMBER)) then
                 return "the assignment wasn't sent to the group";
             end
+
+            if (#Awards ~= 1 or Awards[1].winner ~= E2E:playerFQN(MEMBER)) then
+                return "the assignment isn't in the award history";
+            end
         end,
     },
     {
@@ -620,7 +625,7 @@ local CASES = {
         settle = .8,
         arrange = function (E2E) asMasterLooter(E2E); end,
         start = function ()
-            local link = startRoll(item(25, 2, { classID = GL.LE_ITEM_CLASS_RECIPE, }));
+            local link = startRoll(item(25, 2, { classID = GL.LE_ITEM_CLASS_QUESTITEM, }));
             chat(_G.LOOT_ROLL_NEED, MEMBER, link);
         end,
         check = expectViolations(0),
@@ -1332,6 +1337,7 @@ local E2E = PackMuleBase:extend({
         ["GargulMasterLoot.QualityActions.uncommon"] = "self",
         ["GargulMasterLoot.QualityActions.rare"] = "self",
         ["GargulMasterLoot.QualityActions.epic"] = "self",
+        ["GargulMasterLoot.QualityActions.recipe"] = "self",
     },
     USER = {
         isMasterLooter = false,
@@ -1394,6 +1400,7 @@ function E2E:resetSession()
     HiddenRollFrames = {};
     HeldRollFrames = {};
     AssignWindowOpens = 0;
+    Awards = {};
     Popups = {};
     LootMethodChanges = {};
 end
@@ -1459,6 +1466,12 @@ function E2E:onSetup()
 
     Saved.showRollFrame = GL.GroupLoot.showRollFrame;
     GL.GroupLoot.showRollFrame = function () return true; end;
+
+    -- Awards would end up in the tester's real award history
+    Saved.addWinner = GL.AwardedLoot.addWinner;
+    GL.AwardedLoot.addWinner = function (_, Award)
+        table.insert(Awards, Award);
+    end;
 
     Saved.openAssign = GL.Interface.GargulMasterLoot.Assign.open;
     GL.Interface.GargulMasterLoot.Assign.open = function ()
@@ -1549,6 +1562,10 @@ function E2E:onTeardown()
         GL.GroupLoot.holdRollFrame = Saved.holdRollFrame;
         GL.GroupLoot.releaseRollFrame = Saved.releaseRollFrame;
         GL.GroupLoot.showRollFrame = Saved.showRollFrame;
+    end
+
+    if (Saved.addWinner) then
+        GL.AwardedLoot.addWinner = Saved.addWinner;
     end
 
     if (Saved.openAssign) then

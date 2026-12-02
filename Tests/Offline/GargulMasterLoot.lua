@@ -282,6 +282,7 @@ local GL = {
     stripRealm = function (_, name) return (tostring(name):gsub("%-.*$", "")); end,
     storedPlayerName = function (_, name) return name; end,
     formatPlayerName = function (_, name) return name; end,
+    disambiguateName = function (_, name) return (name:gsub("%-.*$", "")); end,
     getItemIDFromLink = function (_, link) return tonumber(tostring(link):match("item:(%d+)")); end,
     onItemLoadDo = function (_, _, callback) callback({ quality = 2, bindType = 0, }); end,
     sendChatMessage = function (_, message, chatType) record("ChatMessage", message, chatType); end,
@@ -294,6 +295,7 @@ GL.GargulMasterLoot = {
     },
 };
 GL.PackMule = { isItemPassable = function (_, Details) return Details.untradable ~= true; end, };
+GL.AwardedLoot = { addWinner = function (_, Award) record("Award", Award); end, };
 GL.Data.Constants.addonHexColor = "FFF569";
 
 --- Just enough of a frame for the opt-in dialog's checkbox
@@ -441,6 +443,7 @@ local function reset()
     _G.ElvUI_LootRollFrame1, _G.EnumerateFrames = nil, nil;
     GL.GroupLoot.Held, GL.GroupLoot.Found, GL.GroupLoot.Hooked = {}, {}, {};
     Client.armed, Client.Held, Client.AutoRolled = false, {}, {};
+    Monitor.RecentAwards = {};
 end
 
 local function test(title, func)
@@ -581,7 +584,7 @@ test("No roll when nothing is allowed, when the setting is off or when the item 
 
     SettingValues["GargulMasterLoot.autoRoll"] = true;
     local onItemLoadDo = GL.onItemLoadDo;
-    GL.onItemLoadDo = function (_, _, callback) callback({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }); end;
+    GL.onItemLoadDo = function (_, _, callback) callback({ quality = 2, classID = GL.LE_ITEM_CLASS_QUESTITEM, }); end;
     startRoll(16, { need = true, greed = true, });
     GL.onItemLoadDo = onItemLoadDo;
 
@@ -657,7 +660,7 @@ test("The leader's dialog names the threshold and what isn't covered, start() re
     equals(count("PopupDialog"), 1, "dialogs");
 
     local question = last("PopupDialog")[1].question;
-    for _, fragment in ipairs({ "Uncommon or better", "recipes", "quest items", "pets", }) do
+    for _, fragment in ipairs({ "Uncommon or better", "quest items", "pets", }) do
         assert(question:find(fragment, 1, true), ("'%s' missing from: %s"):format(fragment, question));
     end
 end);
@@ -1476,13 +1479,33 @@ test("Each quality gets the master looter's action, unknown or missing actions f
     equals(Mode:itemAction({ quality = 1, }, 25), "self", "no action");
 end);
 
-test("Legendary and untradable items are always assigned, recipes and items below the threshold aren't covered", function ()
+test("Legendary and untradable items are always assigned, quest items and items below the threshold aren't covered", function ()
     setAction("epic", "random");
     equals(Mode:itemAction({ quality = 4, untradable = true, }, 25), "assign", "untradable epic");
     equals(Mode:itemAction({ quality = 5, }, 25), "assign", "legendary");
-    equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 25), nil, "recipe");
-    equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 3), "self", "whitelisted recipe");
+    equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_QUESTITEM, }, 25), nil, "quest item");
     equals(Mode:itemAction({ quality = 1, }, 25), nil, "below the threshold");
+end);
+
+test("Recipes get their own action whatever their quality, untradable ones are assigned", function ()
+    local isItemPassable = GL.PackMule.isItemPassable;
+    local Contexts = {};
+    GL.PackMule.isItemPassable = function (_, Details, _, context)
+        table.insert(Contexts, context);
+        return Details.untradable ~= true;
+    end;
+
+    setAction("uncommon", "random");
+    equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 25), "assign", "recipe without an action");
+    equals(Contexts[1], "master", "context used for recipes");
+
+    setAction("recipe", "self");
+    equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 25), "self", "recipe set to self");
+    equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, untradable = true, }, 25), "assign", "untradable recipe");
+    equals(Mode:itemAction({ quality = 2, }, 25), "random", "other uncommon item");
+    equals(Contexts[#Contexts], "gml", "context used for other items");
+
+    GL.PackMule.isItemPassable = isItemPassable;
 end);
 
 test("Clients use the actions the master looter sent, not their own settings", function ()
@@ -1647,6 +1670,84 @@ test("Not assigning in time: we Need, everyone hears about it in group chat", fu
     Monitor:stop();
 end);
 
+test("Assignments end up in the award history, announced like any other award", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", });
+    startRoll(74, { need = true, greed = true, });
+    local Roll = Monitor.OpenRolls["74"];
+    Monitor:onRollReceived(response("A-Realm", { sessionID = "s1", rollID = 74, itemLink = ITEM_LINK, bagSpace = true, }));
+    Monitor:assign(Roll, Mode.identity("A"));
+
+    local Award = last("Award")[1];
+    equals(Award.winner, "A-Realm", "winner");
+    equals(Award.itemLink, ITEM_LINK, "item");
+    equals(Award.announce, true, "announced");
+    equals(Award.automaticallyAwarded, true, "nothing to trade");
+    equals(Award.broadcast, true, "broadcast");
+
+    equals(Monitor:claimAward(25, "B"), false, "claimed for someone else");
+    equals(Monitor:claimAward(25, "A"), true, "claimed when A receives it");
+    equals(Monitor:claimAward(25, "A"), false, "claimed twice");
+    Monitor:stop();
+end);
+
+test("Items we keep because time ran out are awarded to us without a second announcement", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", });
+    startRoll(75, { need = true, greed = true, });
+    advance(51);
+    local Award = last("Award")[1];
+    equals(Award.winner, "Leader-Realm", "winner");
+    equals(Award.announce, false, "announced");
+    Monitor:stop();
+end);
+
+test("A random pick only lands on players with bag space, and is announced in group chat", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", "B", "C", });
+    startRoll(76, { need = true, greed = true, });
+    local Roll = Monitor.OpenRolls["76"];
+
+    equals(#Monitor:randomCandidates(Roll), 1, "pool before reports");
+    Monitor:onRollReceived(response("A-Realm", { sessionID = "s1", rollID = 76, itemLink = ITEM_LINK, bagSpace = true, }));
+    Monitor:onRollReceived(response("B-Realm", { sessionID = "s1", rollID = 76, itemLink = ITEM_LINK, bagSpace = false, }));
+    Monitor:onRollReceived(response("C-Realm", { sessionID = "s1", rollID = 76, itemLink = ITEM_LINK, }));
+
+    local Pool = {};
+    for _, Candidate in ipairs(Monitor:randomCandidates(Roll)) do
+        Pool[Candidate.name] = true;
+    end
+    equals(Pool.Leader and Pool.A and Pool.C and not Pool.B, true, "pool");
+
+    local random = math.random;
+    math.random = function (count) return count; end;
+    local ok = Monitor:assignRandom(Roll);
+    math.random = random;
+
+    equals(ok, true, "assigned");
+    local Picked = Monitor:randomCandidates(Roll);
+    equals(sentOf("gmlAssign")[1].content.winner, Picked[#Picked].fqn, "winner");
+
+    local Chat = callsOf("ChatMessage");
+    equals(#Chat, 1, "chat messages");
+    assert(Chat[1][1]:find("picked at random out of 3 players", 1, true), "chat: " .. tostring(Chat[1][1]));
+
+    local Award = last("Award")[1];
+    equals(Award.announce, false, "announced twice");
+    equals(Award.RollBracket[1], "Random", "roll type");
+    Monitor:stop();
+end);
+
+test("Without anyone else to pick from, random does nothing", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", });
+    startRoll(77, { need = true, greed = true, });
+    freeBagSlots = 0;
+    equals(Monitor:assignRandom(Monitor.OpenRolls["77"]), false, "assigned");
+    equals(#sentOf("gmlAssign"), 0, "assignments sent");
+    Monitor:stop();
+end);
+
 test("A cancelled roll can't be assigned anymore and nobody missed a pass on it", function ()
     setAction("uncommon", "assign");
     activeMasterLooterSession({ "A", "B", "C", });
@@ -1690,9 +1791,11 @@ test("Clients hold assigned items and Need once the master looter picks them, co
     equals(count("RollOnLoot"), 0, "rolls while waiting");
     equals(GL.GroupLoot.Held[91], true, "roll frame held");
     equals(sentOf("gmlRollReceived")[1].content.rollID, 91, "reported roll");
+    equals(sentOf("gmlRollReceived")[1].content.bagSpace, true, "reported bag space");
 
     Client:onAssign(assignMessage("Leader-Realm", 91, "Member-Realm"));
     equals(last("RollOnLoot")[2], 1, "roll type");
+    equals(Monitor:claimAward(25, "Member"), true, "award remembered");
     equals(GL.GroupLoot.Held[91], nil, "roll frame still held");
     assert(hasMessage("success", "was assigned to you"), "missing message");
 
