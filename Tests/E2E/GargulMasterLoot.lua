@@ -36,6 +36,8 @@ local OptInPrompts = {}; -- Opt-in dialogs that would have been shown
 local optInAnswer = true; -- How the fake opt-in dialog answers
 local masterLooterInGuild = false; -- How the fake guild check answers
 local HiddenRollFrames = {}; -- RollIDs whose Blizzard roll frame would have been hidden
+local HeldRollFrames = {}; -- RollIDs whose roll frames would have been kept hidden until assigned
+local AssignWindowOpens = 0; -- How often the assign window would have opened
 local Popups = {}; -- Confirmation dialogs that would have been shown (always answered with yes)
 local LootMethodChanges = {}; -- Loot methods we would have switched to
 local Saved = {};
@@ -53,6 +55,23 @@ local function item(itemID, quality, Extra)
     return Item;
 end
 
+---@param action string
+---@return table
+local function allQualities(action)
+    return { poor = action, common = action, uncommon = action, rare = action, epic = action, };
+end
+
+---@param action string
+---@return table Settings that give every quality this action
+local function qualitySettings(action)
+    local Settings = {};
+    for key in pairs(allQualities(action)) do
+        Settings["GargulMasterLoot.QualityActions." .. key] = action;
+    end
+
+    return Settings;
+end
+
 --[[ ARRANGE HELPERS ]]
 
 --- The current user is a regular group member in someone else's session
@@ -65,6 +84,7 @@ local function asClient(E2E)
         sessionID = SESSION_ID,
         masterLooter = MASTER_LOOTER,
         masterLooterFqn = E2E:playerFQN(MASTER_LOOTER),
+        Actions = allQualities(Config.ItemActions.SELF),
     };
 
     GL.GargulMasterLoot.Client:start();
@@ -323,7 +343,7 @@ local CASES = {
     --[[ CLIENT: AUTO PASS ]]
     clientCase("Passes on an eligible item and reports it", item(25, 2), true),
     clientCase(
-        GL.isRetail and "Skips BoP items in a raid on Retail" or "Passes on BoP items in a raid",
+        GL.isRetail and "Holds BoP items in a raid on Retail for the master looter to assign" or "Passes on BoP items in a raid",
         item(25, 2, { bindType = BIND_PICKUP, }),
         not GL.isRetail
     ),
@@ -334,8 +354,62 @@ local CASES = {
         classID = GL.LE_ITEM_CLASS_MISCELLANEOUS,
         subclassID = GL.LE_ITEM_MISCELLANEOUS_SUBCLASS_COMPANION_PET,
     }), false),
-    clientCase("Skips BoP items outside of a raid", item(25, 2, { bindType = BIND_PICKUP, }), false, {
+    clientCase("Holds BoP items outside of a raid for the master looter to assign", item(25, 2, { bindType = BIND_PICKUP, }), false, {
         user = { isInRaid = false, isInParty = true, },
+        check = function ()
+            if (sentCount(CommActions.gmlPassReport) ~= 0) then
+                return "a pass report was sent for an item that has to be assigned";
+            end
+
+            if (sentCount(CommActions.gmlRollReceived) ~= 1) then
+                return "the master looter wasn't told we got the roll";
+            end
+
+            if (not HeldRollFrames[GroupLoot.nextRollID - 1]) then
+                return "the roll frame isn't kept hidden";
+            end
+        end,
+    }),
+    clientCase("Needs on an item the master looter assigned to us", item(25, 2), false, {
+        arrange = function (E2E)
+            asClient(E2E);
+            GL.GargulMasterLoot.Mode.Session.Actions = allQualities(Config.ItemActions.ASSIGN);
+            rollOptions(true, true);
+        end,
+        start = function (E2E)
+            local rollID = GroupLoot.nextRollID;
+            local link = startRoll(item(25, 2));
+            GL.GargulMasterLoot.Client:onAssign(message(E2E, MASTER_LOOTER, {
+                rollID = rollID,
+                itemLink = link,
+                winner = GL.User.fqn,
+            }));
+        end,
+        expect = { rolls = { [25] = Actions.NEED, }, },
+        allowMessages = true,
+    }),
+    clientCase("Passes on an item the master looter assigned to someone else", item(25, 2), true, {
+        arrange = function (E2E)
+            asClient(E2E);
+            GL.GargulMasterLoot.Mode.Session.Actions = allQualities(Config.ItemActions.ASSIGN);
+        end,
+        start = function (E2E)
+            local rollID = GroupLoot.nextRollID;
+            local link = startRoll(item(25, 2));
+            GL.GargulMasterLoot.Client:onAssign(message(E2E, MASTER_LOOTER, {
+                rollID = rollID,
+                itemLink = link,
+                winner = E2E:playerFQN(OTHER_MEMBER),
+            }));
+        end,
+    }),
+    clientCase("Greeds on random items", item(25, 2), false, {
+        arrange = function (E2E)
+            asClient(E2E);
+            GL.GargulMasterLoot.Mode.Session.Actions = allQualities(Config.ItemActions.RANDOM);
+            rollOptions(true, true);
+        end,
+        expect = { rolls = { [25] = Actions.GREED, }, },
     }),
     clientCase("The master looter never passes", item(25, 2), false, {
         arrange = function (E2E)
@@ -446,6 +520,58 @@ local CASES = {
                 return "a roll we didn't make was confirmed";
             end
         end,
+    },
+
+    --[[ MASTER LOOTER: ASSIGN AND RANDOM ]]
+    {
+        title = "Assigning an item: the master looter passes and tells everyone who gets it",
+        players = { MEMBER, },
+        cacheItems = { 25, },
+        settle = .8,
+        settings = qualitySettings("assign"),
+        arrange = function (E2E)
+            asMasterLooter(E2E);
+            rollOptions(true, true);
+        end,
+        start = function (E2E)
+            local rollID = GroupLoot.nextRollID;
+            local link = startRoll(item(25, 2));
+            local Monitor = GL.GargulMasterLoot.Monitor;
+
+            GL:after(.2, nil, function ()
+                Monitor:onRollReceived(message(E2E, MEMBER, { rollID = rollID, itemLink = link, }));
+                Monitor:assign(Monitor.OpenRolls[tostring(rollID)], GL.GargulMasterLoot.Mode.identity(MEMBER));
+            end);
+        end,
+        expect = { rolls = { [25] = Actions.PASS, }, },
+        allowMessages = true,
+        check = function (E2E)
+            if (AssignWindowOpens ~= 1) then
+                return ("expected the assign window to open once, got %d"):format(AssignWindowOpens);
+            end
+
+            local Assignment = outgoing(CommActions.gmlAssign);
+            if (not Assignment or Assignment.content.winner ~= E2E:playerFQN(MEMBER)) then
+                return "the assignment wasn't sent to the group";
+            end
+        end,
+    },
+    {
+        title = "Random items: the master looter Greeds and members rolling isn't a violation",
+        players = { MEMBER, },
+        cacheItems = { 25, },
+        settle = .8,
+        settings = qualitySettings("random"),
+        arrange = function (E2E)
+            asMasterLooter(E2E);
+            rollOptions(true, true);
+        end,
+        start = function ()
+            local link = startRoll(item(25, 2));
+            chat(_G.LOOT_ROLL_NEED, MEMBER, link);
+        end,
+        expect = { rolls = { [25] = Actions.GREED, }, },
+        check = expectViolations(0),
     },
 
     --[[ MASTER LOOTER: OBSERVED ROLLS ]]
@@ -1201,6 +1327,11 @@ local E2E = PackMuleBase:extend({
         ["PackMule.enabledForGroupLoot"] = false,
         ["GargulMasterLoot.autoRoll"] = false,
         ["GargulMasterLoot.autoAcceptFromGuild"] = false,
+        ["GargulMasterLoot.QualityActions.poor"] = "self",
+        ["GargulMasterLoot.QualityActions.common"] = "self",
+        ["GargulMasterLoot.QualityActions.uncommon"] = "self",
+        ["GargulMasterLoot.QualityActions.rare"] = "self",
+        ["GargulMasterLoot.QualityActions.epic"] = "self",
     },
     USER = {
         isMasterLooter = false,
@@ -1224,9 +1355,12 @@ function E2E:resetSession()
 
     for _, Roll in pairs(GL.GargulMasterLoot.Monitor.OpenRolls or {}) do
         GL:cancelTimer(Roll.timerID);
+        GL:cancelTimer(Roll.assignTimerID);
     end
 
     GL:cancelTimer({
+        "GML.Mode.BroadcastActions",
+        "GML.Assign.Countdown",
         "GML.Mode.Check",
         "GML.Mode.Resume",
         "GML.Mode.Unconfirmed",
@@ -1258,6 +1392,8 @@ function E2E:resetSession()
     optInAnswer = true;
     masterLooterInGuild = false;
     HiddenRollFrames = {};
+    HeldRollFrames = {};
+    AssignWindowOpens = 0;
     Popups = {};
     LootMethodChanges = {};
 end
@@ -1309,6 +1445,28 @@ function E2E:onSetup()
     GL.GroupLoot.hideRollFrame = function (_, rollID)
         table.insert(HiddenRollFrames, rollID);
     end;
+
+    -- Fake rollIDs can match real roll frames, never touch those
+    Saved.holdRollFrame = GL.GroupLoot.holdRollFrame;
+    GL.GroupLoot.holdRollFrame = function (_, rollID)
+        HeldRollFrames[rollID] = true;
+    end;
+
+    Saved.releaseRollFrame = GL.GroupLoot.releaseRollFrame;
+    GL.GroupLoot.releaseRollFrame = function (_, rollID)
+        HeldRollFrames[rollID] = nil;
+    end;
+
+    Saved.showRollFrame = GL.GroupLoot.showRollFrame;
+    GL.GroupLoot.showRollFrame = function () return true; end;
+
+    Saved.openAssign = GL.Interface.GargulMasterLoot.Assign.open;
+    GL.Interface.GargulMasterLoot.Assign.open = function ()
+        AssignWindowOpens = AssignWindowOpens + 1;
+    end;
+
+    Saved.refreshAssign = GL.Interface.GargulMasterLoot.Assign.refresh;
+    GL.Interface.GargulMasterLoot.Assign.refresh = function () end;
 
     Saved.popup = GL.Interface.Dialogs.PopupDialog.open;
     GL.Interface.Dialogs.PopupDialog.open = function (_, Dialog)
@@ -1385,6 +1543,17 @@ function E2E:onTeardown()
 
     if (Saved.hideRollFrame) then
         GL.GroupLoot.hideRollFrame = Saved.hideRollFrame;
+    end
+
+    if (Saved.holdRollFrame) then
+        GL.GroupLoot.holdRollFrame = Saved.holdRollFrame;
+        GL.GroupLoot.releaseRollFrame = Saved.releaseRollFrame;
+        GL.GroupLoot.showRollFrame = Saved.showRollFrame;
+    end
+
+    if (Saved.openAssign) then
+        GL.Interface.GargulMasterLoot.Assign.open = Saved.openAssign;
+        GL.Interface.GargulMasterLoot.Assign.refresh = Saved.refreshAssign;
     end
 
     if (Saved.popup) then

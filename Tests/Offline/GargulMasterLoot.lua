@@ -172,7 +172,18 @@ local GL = {
     Data = {
         Constants = {
             GroupLootActions = { PASS = 0, NEED = 1, GREED = 2, TRANSMOG = 4, },
-            GargulMasterLoot = { minimumVersion = "1.0.0", coverageRulesVersion = 1, heartbeatTimeout = 60, graceSeconds = 30, missingPassGraceSeconds = 5, },
+            GargulMasterLoot = {
+                minimumVersion = "1.0.0",
+                coverageRulesVersion = 1,
+                heartbeatInterval = 20,
+                heartbeatTimeout = 60,
+                graceSeconds = 30,
+                missingPassGraceSeconds = 5,
+                assignMarginSeconds = 10,
+                holdMarginSeconds = 4,
+                ItemActions = { RANDOM = "random", SELF = "self", ASSIGN = "assign", },
+                RollFrames = { { prefix = "ElvUI_LootRollFrame", count = 10, }, },
+            },
             Comm = { Actions = setmetatable({}, { __index = function (_, key) return key; end, }), },
             TradableItems = { 3, 1, 2, },
             UntradableItems = { 9, },
@@ -212,6 +223,10 @@ local GL = {
                 hide = function () end,
             },
             ViolationPopup = { report = function (_, Violation) record("Violation", Violation); end, },
+            Assign = {
+                open = function () record("AssignOpen"); end,
+                refresh = function () record("AssignRefresh"); end,
+            },
         },
     },
     User = {
@@ -266,6 +281,7 @@ local GL = {
     iEquals = function (_, a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower(); end,
     stripRealm = function (_, name) return (tostring(name):gsub("%-.*$", "")); end,
     storedPlayerName = function (_, name) return name; end,
+    formatPlayerName = function (_, name) return name; end,
     getItemIDFromLink = function (_, link) return tonumber(tostring(link):match("item:(%d+)")); end,
     onItemLoadDo = function (_, _, callback) callback({ quality = 2, bindType = 0, }); end,
     sendChatMessage = function (_, message, chatType) record("ChatMessage", message, chatType); end,
@@ -277,7 +293,7 @@ GL.GargulMasterLoot = {
         integrity = function () return true; end,
     },
 };
-GL.PackMule = { isItemPassable = function (_, Details) return Details.uncovered ~= true; end, };
+GL.PackMule = { isItemPassable = function (_, Details) return Details.untradable ~= true; end, };
 GL.Data.Constants.addonHexColor = "FFF569";
 
 --- Just enough of a frame for the opt-in dialog's checkbox
@@ -359,6 +375,7 @@ loadFunction("Classes/User.lua", "function User:guildMembers", "local User = GL.
 loadFunction("Classes/User.lua", "function User:playerIsGuildMember", "local User = GL.User; ");
 load("Utils/Shims.lua");
 GL.GetLootMethod = function () return lootMethod; end;
+GL.PackMule.itemClassIDsToIgnore = { GL.LE_ITEM_CLASS_RECIPE, GL.LE_ITEM_CLASS_QUESTITEM, };
 load("Classes/GroupLoot.lua");
 load("Classes/GargulMasterLoot/Mode.lua");
 load("Classes/GargulMasterLoot/Monitor.lua");
@@ -420,6 +437,10 @@ local function reset()
     for index = 1, 4 do
         _G["GroupLootFrame" .. index] = nil;
     end
+
+    _G.ElvUI_LootRollFrame1, _G.EnumerateFrames = nil, nil;
+    GL.GroupLoot.Held, GL.GroupLoot.Found, GL.GroupLoot.Hooked = {}, {}, {};
+    Client.armed, Client.Held, Client.AutoRolled = false, {}, {};
 end
 
 local function test(title, func)
@@ -560,7 +581,7 @@ test("No roll when nothing is allowed, when the setting is off or when the item 
 
     SettingValues["GargulMasterLoot.autoRoll"] = true;
     local onItemLoadDo = GL.onItemLoadDo;
-    GL.onItemLoadDo = function (_, _, callback) callback({ quality = 2, uncovered = true, }); end;
+    GL.onItemLoadDo = function (_, _, callback) callback({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }); end;
     startRoll(16, { need = true, greed = true, });
     GL.onItemLoadDo = onItemLoadDo;
 
@@ -636,7 +657,7 @@ test("The leader's dialog names the threshold and what isn't covered, start() re
     equals(count("PopupDialog"), 1, "dialogs");
 
     local question = last("PopupDialog")[1].question;
-    for _, fragment in ipairs({ "tradable Uncommon or better", "legendaries", "recipes", "quest items", "pets", }) do
+    for _, fragment in ipairs({ "Uncommon or better", "recipes", "quest items", "pets", }) do
         assert(question:find(fragment, 1, true), ("'%s' missing from: %s"):format(fragment, question));
     end
 end);
@@ -1395,6 +1416,374 @@ end);
 test("Status without a session says so", function ()
     Mode:printStatus();
     assert(hasMessage("message", "not active"), "missing status");
+end);
+
+--[[ ACTIONS PER QUALITY ]]
+
+local function setAction(quality, action)
+    SettingValues["GargulMasterLoot.QualityActions." .. quality] = action;
+end
+
+--- Run func with every item loading as the given details
+local function withItem(Details, func)
+    local onItemLoadDo = GL.onItemLoadDo;
+    GL.onItemLoadDo = function (_, _, callback) callback(Details); end;
+
+    local ok, err = pcall(func);
+    GL.onItemLoadDo = onItemLoadDo;
+
+    if (not ok) then
+        error(err, 0);
+    end
+end
+
+--- We're Member in Leader's session, with these actions
+local function asOfflineClient(Actions)
+    setGroup({ { "Leader", leader = true, }, { "Member", }, });
+    GL.User.name = "Member";
+    Mode.Session = {
+        active = true,
+        confirmed = true,
+        sessionID = "s1",
+        masterLooter = "Leader",
+        masterLooterFqn = "Leader-Realm",
+        passes = 0,
+        Actions = Actions,
+    };
+
+    local integrity = Client.integrity;
+    Client.integrity = function () return true; end;
+    Client:start();
+
+    return function ()
+        Client:stop();
+        Client.integrity = integrity;
+    end;
+end
+
+local function assignMessage(senderFqn, rollID, winner)
+    return response(senderFqn, { sessionID = "s1", rollID = rollID, itemLink = ITEM_LINK, winner = winner, });
+end
+
+test("Each quality gets the master looter's action, unknown or missing actions fall back to Self", function ()
+    lootThreshold = 0;
+    setAction("poor", "random");
+    setAction("rare", "assign");
+    setAction("uncommon", "bogus");
+    equals(Mode:itemAction({ quality = 0, }, 25), "random", "poor");
+    equals(Mode:itemAction({ quality = 3, }, 25), "assign", "rare");
+    equals(Mode:itemAction({ quality = 2, }, 25), "self", "unknown action");
+    equals(Mode:itemAction({ quality = 1, }, 25), "self", "no action");
+end);
+
+test("Legendary and untradable items are always assigned, recipes and items below the threshold aren't covered", function ()
+    setAction("epic", "random");
+    equals(Mode:itemAction({ quality = 4, untradable = true, }, 25), "assign", "untradable epic");
+    equals(Mode:itemAction({ quality = 5, }, 25), "assign", "legendary");
+    equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 25), nil, "recipe");
+    equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 3), "self", "whitelisted recipe");
+    equals(Mode:itemAction({ quality = 1, }, 25), nil, "below the threshold");
+end);
+
+test("Clients use the actions the master looter sent, not their own settings", function ()
+    setAction("uncommon", "assign");
+    GL.User.name = "Member";
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", Actions = { uncommon = "random", }, };
+    equals(Mode:itemAction({ quality = 2, }, 25), "random", "client");
+    Mode.Session.Actions = nil;
+    equals(Mode:itemAction({ quality = 2, }, 25), "self", "client without actions");
+end);
+
+test("The opt-in request carries the actions", function ()
+    setAction("rare", "assign");
+    lootMethod = "group";
+    Mode:start();
+    equals(sentOf("gmlOptInRequest")[1].content.actions.rare, "assign", "rare in the request");
+    GL:cancelTimer("GML.Mode.Check");
+end);
+
+test("Accepting stores the actions we know and drops the rest", function ()
+    local Message = optInMessage({}, "s-actions");
+    Message.content.actions = { rare = "assign", epic = "bogus", legendary = "random", };
+    Mode:onOptInRequest(Message);
+    last("OptIn")[2](true);
+    equals(Mode.Session.Actions.rare, "assign", "rare");
+    equals(Mode.Session.Actions.epic, nil, "unknown action");
+    equals(Mode.Session.Actions.legendary, nil, "unknown quality");
+    GL:cancelTimer("GML.Mode.Unconfirmed");
+end);
+
+test("Changing an action mid-session tells everyone a second later, only when we're the master looter", function ()
+    Mode._initialized = false;
+    Mode:_init();
+    activeMasterLooterSession({ "A", });
+    setAction("rare", "random");
+    GL.Events:fire("GL.SETTING_CHANGED", "GargulMasterLoot.QualityActions.rare", "random");
+    GL.Events:fire("GL.SETTING_CHANGED", "GargulMasterLoot.autoRoll", true);
+    advance(.9);
+    equals(#sentOf("gmlActions"), 0, "sent right away");
+    advance(.2);
+    equals(#sentOf("gmlActions"), 1, "sent");
+    equals(sentOf("gmlActions")[1].content.actions.rare, "random", "rare");
+    Monitor:stop();
+
+    Mode.Session.masterLooter, Mode.Session.masterLooterFqn = "Member", "Member-Realm";
+    GL.Events:fire("GL.SETTING_CHANGED", "GargulMasterLoot.QualityActions.rare", "self");
+    advance(2);
+    equals(#sentOf("gmlActions"), 1, "sent by someone that isn't the master looter");
+end);
+
+test("Clients only take new actions from their master looter", function ()
+    setGroup({ { "Leader", leader = true, }, { "Member", }, { "Other", assist = true, }, });
+    GL.User.name = "Member";
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", Actions = { rare = "assign", }, };
+    Mode:onActions(response("Other-Realm", { sessionID = "s1", actions = { rare = "random", }, }));
+    equals(Mode.Session.Actions.rare, "assign", "after someone else");
+    Mode:onActions(response("Leader-Realm", { sessionID = "s1", actions = { rare = "random", }, }));
+    equals(Mode.Session.Actions.rare, "random", "after the master looter");
+end);
+
+test("A client that resyncs picks up the current actions", function ()
+    local cleanup = asOfflineClient({ rare = "assign", });
+    Client:requestSync();
+    sentOf("gmlSyncRequest")[1].onResponse({ content = { sessionID = "s1", active = true, actions = { rare = "random", }, }, });
+    equals(Mode.Session.Actions.rare, "random", "rare");
+    cleanup();
+end);
+
+--[[ MASTER LOOTER: RANDOM ]]
+
+test("On random items the master looter Greeds, passes with full bags, and nobody is flagged for rolling", function ()
+    setAction("uncommon", "random");
+    SettingValues["GargulMasterLoot.announceViolations"] = true;
+    activeMasterLooterSession({ "A", });
+    startRoll(51, { need = true, greed = true, });
+    equals(last("RollOnLoot")[2], 2, "roll type");
+    chatLoot(_G.LOOT_ROLL_NEED, "A", ITEM_LINK);
+    advance(66);
+    equals(count("Violation"), 0, "violations");
+    equals(count("ChatMessage"), 0, "chat messages");
+
+    freeBagSlots = 0;
+    startRoll(52, { need = true, greed = true, });
+    equals(last("RollOnLoot")[2], 0, "roll type with full bags");
+    Monitor:stop();
+end);
+
+--[[ MASTER LOOTER: ASSIGN ]]
+
+test("Assigning: nothing is rolled until we pick someone who has the roll, then they Need and we pass", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", "B", });
+    startRoll(61, { need = true, greed = true, });
+    equals(count("RollOnLoot"), 0, "rolls before assigning");
+    equals(count("AssignOpen"), 1, "assign window");
+    equals(GL.GroupLoot.Held[61], true, "our roll frame held");
+
+    local Roll = Monitor.OpenRolls["61"];
+    equals(#Monitor:candidates(Roll), 1, "candidates before any report");
+    Monitor:onRollReceived(response("A-Realm", { sessionID = "s1", rollID = 61, itemLink = ITEM_LINK, }));
+    equals(#Monitor:candidates(Roll), 2, "candidates after A reported");
+
+    equals(Monitor:assign(Roll, Mode.identity("B")), false, "assigning to B, who never got the roll");
+    equals(Monitor:assign(Roll, Mode.identity("A")), true, "assigning to A");
+    equals(Monitor:assign(Roll, Mode.identity("A")), false, "assigning twice");
+
+    local Assignments = sentOf("gmlAssign");
+    equals(#Assignments, 1, "assignments sent");
+    equals(Assignments[1].channel, "GROUP", "channel");
+    equals(Assignments[1].content.winner, "A-Realm", "winner");
+    equals(Assignments[1].content.rollID, 61, "rollID");
+    equals(last("RollOnLoot")[2], 0, "our roll");
+    equals(GL.GroupLoot.Held[61], nil, "our roll frame still held");
+    equals(#Monitor:pendingAssignments(), 0, "pending assignments");
+
+    chatLoot(_G.LOOT_ROLL_NEED, "A", ITEM_LINK);
+    chatLoot(_G.LOOT_ROLL_PASSED, "B", ITEM_LINK);
+    advance(66);
+    equals(count("Violation"), 0, "violations");
+    Monitor:stop();
+end);
+
+test("Rolling on an item assigned to someone else is flagged, so is not passing", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", "B", "C", "D", "E", });
+    startRoll(62, { need = true, greed = true, });
+    local Roll = Monitor.OpenRolls["62"];
+    Monitor:onRollReceived(response("A-Realm", { sessionID = "s1", rollID = 62, itemLink = ITEM_LINK, }));
+    Monitor:assign(Roll, Mode.identity("A"));
+    chatLoot(_G.LOOT_ROLL_NEED, "A", ITEM_LINK);
+    chatLoot(_G.LOOT_ROLL_NEED, "B", ITEM_LINK);
+    chatLoot(_G.LOOT_ROLL_PASSED, "C", ITEM_LINK);
+    chatLoot(_G.LOOT_ROLL_PASSED, "D", ITEM_LINK);
+    advance(66);
+
+    local Kinds = {};
+    for _, Violation in ipairs(callsOf("Violation")) do
+        Kinds[Violation[1].name] = Violation[1].kind;
+    end
+
+    equals(Kinds.A, nil, "assignee");
+    equals(Kinds.B, "roll", "B rolled");
+    equals(Kinds.E, "missing", "E never passed");
+    Monitor:stop();
+end);
+
+test("Not assigning in time: we Need, everyone hears about it in group chat", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", });
+    startRoll(71, { need = true, greed = true, });
+    advance(49);
+    equals(count("RollOnLoot"), 0, "rolls before the deadline");
+    advance(2);
+    equals(last("RollOnLoot")[2], 1, "our roll");
+    equals(sentOf("gmlAssign")[1].content.winner, "Leader-Realm", "winner");
+    assert(hasMessage("warning", "didn't assign"), "missing warning");
+
+    local Chat = callsOf("ChatMessage");
+    equals(#Chat, 1, "chat messages");
+    assert(Chat[1][1]:find("wasn't assigned in time, Leader keeps it", 1, true), "chat: " .. tostring(Chat[1][1]));
+    equals(Chat[1][2], "GROUP", "chat type");
+    Monitor:stop();
+end);
+
+test("A cancelled roll can't be assigned anymore and nobody missed a pass on it", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", "B", "C", });
+    startRoll(73, { need = true, greed = true, });
+    GL.Events:fire("CANCEL_LOOT_ROLL", 73);
+    equals(#Monitor:pendingAssignments(), 0, "pending assignments");
+    equals(GL.GroupLoot.Held[73], nil, "roll frame still held");
+    advance(66);
+    equals(count("Violation"), 0, "violations");
+    equals(count("RollOnLoot"), 0, "rolls");
+    Monitor:stop();
+end);
+
+test("Untradable items are assigned even when their quality is set to random", function ()
+    setAction("uncommon", "random");
+    activeMasterLooterSession({ "A", });
+    withItem({ quality = 2, untradable = true, }, function ()
+        startRoll(72, { need = true, greed = true, });
+    end);
+    equals(count("RollOnLoot"), 0, "rolls");
+    equals(count("AssignOpen"), 1, "assign window");
+    Monitor:stop();
+end);
+
+--[[ CLIENT ]]
+
+test("Clients Greed on random items when they have bag space, pass otherwise, without reporting it", function ()
+    local cleanup = asOfflineClient({ uncommon = "random", });
+    startRoll(81, { need = true, greed = true, });
+    equals(last("RollOnLoot")[2], 2, "roll type");
+    freeBagSlots = 0;
+    startRoll(82, { need = true, greed = true, });
+    equals(last("RollOnLoot")[2], 0, "roll type with full bags");
+    equals(#sentOf("gmlPassReport"), 0, "pass reports");
+    cleanup();
+end);
+
+test("Clients hold assigned items and Need once the master looter picks them, confirming BoP", function ()
+    local cleanup = asOfflineClient({ uncommon = "assign", });
+    startRoll(91, { need = true, greed = true, });
+    equals(count("RollOnLoot"), 0, "rolls while waiting");
+    equals(GL.GroupLoot.Held[91], true, "roll frame held");
+    equals(sentOf("gmlRollReceived")[1].content.rollID, 91, "reported roll");
+
+    Client:onAssign(assignMessage("Leader-Realm", 91, "Member-Realm"));
+    equals(last("RollOnLoot")[2], 1, "roll type");
+    equals(GL.GroupLoot.Held[91], nil, "roll frame still held");
+    assert(hasMessage("success", "was assigned to you"), "missing message");
+
+    GL.Events:fire("CONFIRM_LOOT_ROLL", 91, 1);
+    equals(count("ConfirmLootRoll"), 1, "confirmations");
+    cleanup();
+end);
+
+test("Clients pass when the item goes to someone else or nobody assigns it in time, other senders are ignored", function ()
+    local cleanup = asOfflineClient({ uncommon = "assign", });
+    setGroup({ { "Leader", leader = true, }, { "Member", }, { "Other", assist = true, }, });
+    startRoll(92, { need = true, greed = true, });
+    Client:onAssign(assignMessage("Other-Realm", 92, "Member-Realm"));
+    equals(count("RollOnLoot"), 0, "rolls after someone else assigned it");
+
+    Client:onAssign(assignMessage("Leader-Realm", 92, "Other-Realm"));
+    equals(last("RollOnLoot")[2], 0, "roll type");
+    equals(#sentOf("gmlPassReport"), 1, "pass reports");
+
+    startRoll(93, { need = true, greed = true, });
+    advance(55);
+    equals(count("RollOnLoot"), 1, "rolls before giving up");
+    advance(2);
+    equals(count("RollOnLoot"), 2, "rolls after giving up");
+    equals(last("RollOnLoot")[1], 93, "rollID");
+    equals(last("RollOnLoot")[2], 0, "roll type");
+    cleanup();
+end);
+
+test("Held rolls are given back when the session ends", function ()
+    local cleanup = asOfflineClient({ uncommon = "assign", });
+    startRoll(94, { need = true, greed = true, });
+    cleanup();
+    equals(next(Client.Held), nil, "held rolls");
+    equals(next(GL.GroupLoot.Held), nil, "held roll frames");
+    assert(hasMessage("warning", "roll on it yourself"), "missing warning");
+end);
+
+--[[ KEEPING HELD ROLL FRAMES HIDDEN ]]
+
+test("Held roll frames are hidden again whenever they come back, add-on frames included", function ()
+    local Blizzard = rollFrame(5);
+    _G.GroupLootFrame1 = Blizzard;
+    GL.GroupLoot:holdRollFrame(5);
+    equals(Blizzard.shown, false, "hidden right away");
+
+    Blizzard.shown = true;
+    advance(.25);
+    equals(Blizzard.shown, false, "hidden after showing again");
+
+    _G.ElvUI_LootRollFrame1 = rollFrame(5);
+    advance(.25);
+    equals(_G.ElvUI_LootRollFrame1.shown, false, "known add-on frame");
+
+    local Unknown = rollFrame(nil);
+    Unknown.rollid = 5;
+    _G.EnumerateFrames = function (Previous) return Previous == nil and Unknown or nil; end;
+    GL.GroupLoot:holdRollFrame(5);
+    advance(.6);
+    equals(Unknown.shown, false, "scanned add-on frame");
+    Unknown.shown = true;
+    advance(.25);
+    equals(Unknown.shown, false, "scanned add-on frame after showing again");
+
+    local Other = rollFrame(6);
+    _G.GroupLootFrame2 = Other;
+    advance(.25);
+    equals(Other.shown, true, "frame of another roll");
+
+    GL.GroupLoot:releaseRollFrame(5);
+    Blizzard.shown = true;
+    advance(.5);
+    equals(Blizzard.shown, true, "frame after releasing");
+    equals(GL.Timers["GroupLoot.HeldRollFrames"], nil, "ticker after releasing");
+end);
+
+test("A held roll frame that shows is hidden on the next frame, without waiting for the ticker", function ()
+    local Frame = rollFrame(7, false);
+    function Frame:HookScript(_, handler) self.onShow = handler; end
+    function Frame:Show()
+        self.shown = true;
+        if (self.onShow) then
+            self.onShow(self);
+        end
+    end
+
+    _G.GroupLootFrame1 = Frame;
+    GL.GroupLoot:holdRollFrame(7);
+    Frame:Show();
+    advance(.02);
+    equals(Frame.shown, false, "hidden");
 end);
 
 --[[ VIOLATION POPUP ]]
