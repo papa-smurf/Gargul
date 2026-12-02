@@ -704,7 +704,7 @@ GL.Data.Constants = {
         minimumVersion = "8.1.3",
 
         -- Bump whenever Mode:itemAction or PackMule:isItemPassable changes which items are covered
-        coverageRulesVersion = 2,
+        coverageRulesVersion = 3,
 
         heartbeatInterval = 15,
         heartbeatTimeout = 45,

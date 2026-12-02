@@ -34,6 +34,9 @@ local ROLL_REMINDER_SECONDS = 15; -- Remind the master looter this long before a
 local UNVERIFIED_MINIMUM = 3; -- This many missing passes on one roll, from most of the group, is one warning instead of many
 local LOW_BAG_SPACE = 5;
 local MAXIMUM_REASON_LENGTH = 120;
+local RECENT_AWARD_SECONDS = 300; -- The winner loots an assigned item well within this time
+local ASSIGNED_AT_RANDOM = "random";
+local ASSIGNED_ON_TIMEOUT = "timeout";
 
 local ItemActions = Config.ItemActions;
 
@@ -94,12 +97,14 @@ addPattern("LOOT_ROLL_ALL_PASSED", KIND_RESOLVED);
 ---@field running boolean
 ---@field OpenRolls table
 ---@field AutoRolled table rollID => the roll type we picked for it
+---@field RecentAwards table { itemID, id, at } of items we assigned, until the winner receives them
 ---@field bagWarningAt number
 ---@field bagWarningLevel string|nil "low" or "full"
 local Monitor = {
     running = false,
     OpenRolls = {},
     AutoRolled = {},
+    RecentAwards = {},
     bagWarningAt = 0,
     bagWarningLevel = nil,
 };
@@ -683,17 +688,17 @@ end
 --- Who we can assign this roll to: us, and everyone whose Gargul holds the roll
 ---
 ---@param Roll table
----@return table { id, name, fqn, isSelf }
+---@return table { id, name, fqn, isSelf, bagSpace }
 function Monitor:candidates(Roll)
     local Candidates = {
-        { id = ownIdentity(), name = GL.User.name, fqn = GL.User.fqn, isSelf = true, },
+        { id = ownIdentity(), name = GL.User.name, fqn = GL.User.fqn, isSelf = true, bagSpace = self:freeBagSlots() > 0, },
     };
 
     local Others = {};
-    for id in pairs(Roll.Received) do
+    for id, Received in pairs(Roll.Received) do
         local Entry = Mode.Members[id];
         if (Entry) then
-            table.insert(Others, { id = id, name = Entry.name, fqn = Entry.fqn, });
+            table.insert(Others, { id = id, name = Entry.name, fqn = Entry.fqn, bagSpace = Received.bagSpace, });
         end
     end
 
@@ -711,13 +716,43 @@ function Monitor:assignmentsChanged()
     GL.Interface.GargulMasterLoot.Assign:refresh();
 end
 
+--- Candidates a random pick can land on: only those with room in their bags
+---
+---@param Roll table
+---@return table
+function Monitor:randomCandidates(Roll)
+    local Pool = {};
+
+    for _, Candidate in ipairs(self:candidates(Roll)) do
+        if (Candidate.bagSpace) then
+            table.insert(Pool, Candidate);
+        end
+    end
+
+    return Pool;
+end
+
+--- Give the item to a random candidate
+---
+---@param Roll table
+---@return boolean
+function Monitor:assignRandom(Roll)
+    local Pool = self:randomCandidates(Roll);
+    if (#Pool == 0) then
+        return false;
+    end
+
+    return self:assign(Roll, Pool[math.random(#Pool)].id, ASSIGNED_AT_RANDOM, #Pool);
+end
+
 --- Give the item to a player: they Need, everyone else (us included) passes
 ---
 ---@param Roll table
 ---@param id string Identity of the winner
----@param timedOut? boolean
+---@param how? string ASSIGNED_AT_RANDOM or ASSIGNED_ON_TIMEOUT, nil when the master looter picked the winner
+---@param poolSize? number How many players a random pick was made from
 ---@return boolean
-function Monitor:assign(Roll, id, timedOut)
+function Monitor:assign(Roll, id, how, poolSize)
     if (not self.running
         or self.OpenRolls[Roll.key] ~= Roll
         or Roll.assignee
@@ -757,25 +792,86 @@ function Monitor:assign(Roll, id, timedOut)
         self:roll(Roll, GL.Data.Constants.GroupLootActions.PASS);
     end
 
-    if (timedOut) then
+    if (how == ASSIGNED_ON_TIMEOUT) then
         GL:warning((L["Gargul Master Loot: you didn't assign %s in time, so you keep it"]):format(Roll.itemLink));
         GL:sendChatMessage(
             (L.CHAT["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"]):format(Roll.itemLink, GL.User.name),
+            "GROUP"
+        );
+    elseif (how == ASSIGNED_AT_RANDOM) then
+        GL:sendChatMessage(
+            (L.CHAT["Gargul Master Loot: %s goes to %s, picked at random out of %d players"]):format(Roll.itemLink, GL:disambiguateName(winner), poolSize or 1),
             "GROUP"
         );
     else
         GL:message((L["Gargul Master Loot: %s goes to %s"]):format(Roll.itemLink, winnerName or "?"));
     end
 
+    self:recordAward(Roll, winner, how);
     self:assignmentsChanged();
 
     return true;
 end
 
+--- Put the assignment in the award history, so it shows up in /gl ah and exports like any other award
+---
+---@param Roll table
+---@param winner string
+---@param how? string
+---@return nil
+function Monitor:recordAward(Roll, winner, how)
+    self:rememberAward(Roll.itemID, winner);
+
+    GL.AwardedLoot:addWinner({
+        winner = winner,
+        itemLink = Roll.itemLink,
+
+        -- Timeouts and random picks were announced already
+        announce = how == nil,
+
+        -- The winner gets the item from the roll, there's nothing to trade
+        automaticallyAwarded = true,
+        broadcast = true,
+        RollBracket = how == ASSIGNED_AT_RANDOM and { L["Random"], } or nil,
+    });
+end
+
+--- The award of an assigned item is in the history already, also for everyone we broadcast it to
+---
+---@param itemID number
+---@param winner string
+---@return nil
+function Monitor:rememberAward(itemID, winner)
+    table.insert(self.RecentAwards, { itemID = tonumber(itemID), id = identity(winner or ""), at = GetTime(), });
+end
+
+--- Was this item just assigned to this player? Keeps the award on receive setting from awarding it a second time.
+---
+---@param itemID number
+---@param playerName string
+---@return boolean
+function Monitor:claimAward(itemID, playerName)
+    local id = identity(playerName or "");
+    local now = GetTime();
+
+    for index = #self.RecentAwards, 1, -1 do
+        local Award = self.RecentAwards[index];
+
+        if (now - Award.at > RECENT_AWARD_SECONDS) then
+            table.remove(self.RecentAwards, index);
+        elseif (Award.itemID == tonumber(itemID) and Award.id == id) then
+            table.remove(self.RecentAwards, index);
+            return true;
+        end
+    end
+
+    return false;
+end
+
 ---@param Roll table
 ---@return nil
 function Monitor:assignmentTimedOut(Roll)
-    self:assign(Roll, ownIdentity(), true);
+    self:assign(Roll, ownIdentity(), ASSIGNED_ON_TIMEOUT);
 end
 
 --- A player's Gargul is holding a roll for our assignment
@@ -803,7 +899,7 @@ function Monitor:onRollReceived(Message)
         return;
     end
 
-    Roll.Received[id] = true;
+    Roll.Received[id] = { bagSpace = Message.content.bagSpace ~= false, };
     self:assignmentsChanged();
 end
 

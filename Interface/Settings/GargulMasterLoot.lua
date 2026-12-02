@@ -169,7 +169,7 @@ function GargulMasterLoot:draw(Parent)
     }, Parent);
 end
 
---- One dropdown per item quality: what happens to items of that quality
+--- One dropdown per item quality and one for recipes: what happens to those items
 ---
 ---@param Parent table
 ---@return nil
@@ -193,21 +193,26 @@ function GargulMasterLoot:drawQualityActions(Parent)
     };
     local Order = { ItemActions.RANDOM, ItemActions.SELF, ItemActions.ASSIGN, };
 
-    for quality = 0, 4 do
-        local key = Mode.QualityKeys[quality];
+    local function drawDropdown(label, key)
         local setting = "GargulMasterLoot.QualityActions." .. key;
-        local Color = ItemQualityColors[quality];
 
         local Dropdown = AceGUI:Create("Dropdown");
-        Dropdown:SetLabel(("|c00%s%s|r"):format(Color.hex, L[Color.description]));
+        Dropdown:SetLabel(label);
         Dropdown:SetList(Options, Order);
         Dropdown:SetValue(GL.Settings:get(setting));
-        Dropdown:SetWidth(110);
+        Dropdown:SetWidth(100);
         Dropdown:SetCallback("OnValueChanged", function (_, _, value)
             GL.Settings:set(setting, value);
         end);
         Parent:AddChild(Dropdown);
     end
+
+    for quality = 0, 4 do
+        local Color = ItemQualityColors[quality];
+        drawDropdown(("|c00%s%s|r"):format(Color.hex, L[Color.description]), Mode.QualityKeys[quality]);
+    end
+
+    drawDropdown(L["Recipes"], Mode.RECIPE_KEY);
 
     Overview:drawSpacer(Parent, nil, 15);
 end

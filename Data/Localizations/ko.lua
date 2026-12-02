@@ -15,13 +15,14 @@ L["Gargul Master Loot ended before %s was assigned, roll on it yourself if you s
 L["Gargul Master Loot is active. Gargul rolls for everyone using the action you picked per item quality (Gargul settings > Gargul Master Loot)."] = "Gargul 전리품 담당자 활성. 아이템 등급별로 선택한 방식에 따라 Gargul이 모두를 대신해 주사위를 굴립니다 (Gargul 설정 > Gargul 전리품 담당자).";
 L["Gargul Master Loot: %s goes to %s"] = "Gargul 전리품 담당자: %s → %s님";
 L["Gargul Master Loot: %s was assigned to you"] = "Gargul 전리품 담당자: %s 아이템이 나에게 배정되었습니다";
-L["Gargul Master Loot: type |c00A79EFF/gl gml assign|r to open the assign window again. Items you don't assign in time go to you"] = "Gargul 전리품 담당자: 배정 창을 다시 열려면 |c00A79EFF/gl gml assign|r을 입력하세요. 시간 안에 배정하지 않은 아이템은 내가 갖습니다";
 L["Gargul Master Loot: you didn't assign %s in time, so you keep it"] = "Gargul 전리품 담당자: %s 아이템을 시간 안에 배정하지 않아 내가 갖습니다";
+L["Give the item to a random player with free bag space, you included"] = "가방에 빈 칸이 있는 무작위 플레이어에게 아이템을 줍니다 (나 포함)";
 L["Keep it"] = "내가 갖기";
 L["Master loot via group loot: everyone opts in and Gargul rolls for them. For each item quality the master looter picks who gets the loot: a random player, the master looter, or a player they assign."] = "파티 전리품으로 하는 담당자 방식: 모두 참여하면 Gargul이 대신 주사위를 굴립니다. 담당자는 아이템 등급별로 전리품을 받을 사람을 정합니다: 무작위 플레이어, 담당자 본인, 또는 담당자가 배정한 플레이어.";
 L["Random"] = "무작위";
+L["Recipes"] = "도안";
 L["Start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r."] = "여기서, 내 초상화 우클릭 메뉴에서, 또는 |c00A79EFF/gl gml|r로 시작하세요.";
-L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers %s or better items (your loot threshold), except recipes, quest items and pets."] = "전리품 방식을 파티 전리품으로 바꾸고 Gargul 전리품 담당자를 시작할까요? %s 이상 아이템(전리품 기준)을 대상으로 하며, 도안, 퀘스트 아이템, 애완동물은 제외됩니다.";
+L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers %s or better items (your loot threshold), except quest items and pets."] = "전리품 방식을 파티 전리품으로 바꾸고 Gargul 전리품 담당자를 시작할까요? %s 이상 아이템(전리품 기준)을 대상으로 하며, 퀘스트 아이템과 애완동물은 제외됩니다.";
 L["Waiting for players' Gargul to report this roll..."] = "플레이어들의 Gargul이 이 주사위를 보고하기를 기다리는 중...";
 L["What happens to items of each quality:\n|c00A79EFFRandom|r everyone with free bag space Greeds\n|c00A79EFFSelf|r everyone passes, you Need\n|c00A79EFFAssign|r nobody sees roll buttons, you pick who gets the item before time runs out (you keep it otherwise)\n\nLegendary and untradable items are always assigned. Changes apply to a running session right away."] = "등급별 아이템 처리 방식:\n|c00A79EFF무작위|r 가방에 빈 칸이 있는 모두가 차후 선택\n|c00A79EFF나|r 모두 포기하고 내가 입찰\n|c00A79EFF배정|r 아무도 주사위 버튼을 보지 않으며, 시간이 끝나기 전에 내가 받을 사람을 고릅니다 (아니면 내가 갖습니다)\n\n전설 아이템과 거래 불가 아이템은 항상 배정됩니다. 변경 사항은 진행 중인 세션에도 바로 적용됩니다.";
 L["You opted in to Gargul Master Loot: Gargul now rolls on loot for you"] = "Gargul 전리품 담당자에 참여했습니다: 이제 Gargul이 대신 전리품 주사위를 굴립니다";

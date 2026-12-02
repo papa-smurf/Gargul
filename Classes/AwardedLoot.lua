@@ -110,6 +110,11 @@ function AwardedLoot:_init()
             return;
         end
 
+        -- Gargul Master Loot awarded this item when it was assigned
+        if (GL.GargulMasterLoot.Monitor:claimAward(Details.itemID, Details.playerName)) then
+            return;
+        end
+
         -- We set auto trading to false for a split second since there's nothing to auto-trade for automatically awarded items
         local autoAward = Settings:get("AwardingLoot.autoTradeAfterAwardingAnItem");
         Settings:set("AwardingLoot.autoTradeAfterAwardingAnItem", false, true);

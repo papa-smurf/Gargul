@@ -71,6 +71,12 @@ Mode.QualityKeys = {
     [4] = "epic",
 };
 
+--- Recipes get an action of their own, some are worth a lot more than their quality suggests
+Mode.RECIPE_KEY = "recipe";
+
+--- Every key the master looter picks an action for
+Mode.ActionKeys = { "poor", "common", "uncommon", "rare", "epic", Mode.RECIPE_KEY, };
+
 --- Why a member isn't protected (yet), keyed by Entry.status
 Mode.StatusLabels = {
     waiting = L["has not responded (no Gargul, or too old a version?)"],
@@ -324,7 +330,7 @@ function Mode.sanitizeActions(Actions)
         return Clean;
     end
 
-    for _, key in pairs(Mode.QualityKeys) do
+    for _, key in ipairs(Mode.ActionKeys) do
         if (isAction(Actions[key])) then
             Clean[key] = Actions[key];
         end
@@ -342,14 +348,14 @@ function Mode:qualityActions()
     end
 
     local Actions = {};
-    for _, key in pairs(self.QualityKeys) do
+    for _, key in ipairs(self.ActionKeys) do
         Actions[key] = GL.Settings:get("GargulMasterLoot.QualityActions." .. key);
     end
 
     return self.sanitizeActions(Actions);
 end
 
---- Recipes, quest items and companion pets keep their normal group loot roll
+--- Quest items and companion pets keep their normal group loot roll
 ---
 ---@param Details table
 ---@param itemID number
@@ -365,11 +371,11 @@ function Mode:isExcluded(Details, itemID)
         return true;
     end
 
-    return contains(GL.PackMule and GL.PackMule.itemClassIDsToIgnore, Details.classID);
+    return Details.classID == GL.LE_ITEM_CLASS_QUESTITEM;
 end
 
 --- What Gargul Master Loot does with an item, nil when it isn't covered. Covers everything that
---- triggers a group loot roll (>= threshold) except recipes, quest items and pets.
+--- triggers a group loot roll (>= threshold) except quest items and pets.
 ---
 ---@param Details table
 ---@param itemID number
@@ -388,12 +394,21 @@ function Mode:itemAction(Details, itemID)
         return nil;
     end
 
+    -- PackMule never passes recipes in group loot, its master loot rules tell whether a recipe can be traded
+    local isRecipe = Details.classID == GL.LE_ITEM_CLASS_RECIPE;
+    local tradable = GL.PackMule:isItemPassable(Details, itemID, isRecipe and "master" or "gml");
+
     -- The master looter can't trade these, so the winner has to win the roll itself
-    if (Details.quality >= LEGENDARY or not GL.PackMule:isItemPassable(Details, itemID, "gml")) then
+    if (Details.quality >= LEGENDARY or not tradable) then
         return ItemActions.ASSIGN;
     end
 
-    return self:qualityActions()[self.QualityKeys[Details.quality]] or ItemActions.SELF;
+    local Actions = self:qualityActions();
+    if (isRecipe) then
+        return Actions[self.RECIPE_KEY] or ItemActions.ASSIGN;
+    end
+
+    return Actions[self.QualityKeys[Details.quality]] or ItemActions.SELF;
 end
 
 ---@param Details table
@@ -668,7 +683,7 @@ function Mode:offerGroupLoot()
     local thresholdName = threshold and _G[("ITEM_QUALITY%d_DESC"):format(threshold)] or "?";
 
     GL.Interface.Dialogs.PopupDialog:open({
-        question = (L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers %s or better items (your loot threshold), except recipes, quest items and pets."]):format(thresholdName),
+        question = (L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers %s or better items (your loot threshold), except quest items and pets."]):format(thresholdName),
         OnYes = function ()
             self:switchToGroupLootAndStart();
         end,

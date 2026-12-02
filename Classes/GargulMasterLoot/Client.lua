@@ -375,6 +375,7 @@ function Client:hold(rollID, itemLink, itemID, timeout)
     self:send(CommActions.gmlRollReceived, {
         rollID = rollID,
         itemLink = itemLink,
+        bagSpace = GL.GargulMasterLoot.Monitor:freeBagSlots() > 0,
     });
 end
 
@@ -443,6 +444,8 @@ function Client:onAssign(Message)
     end
 
     local itemID = GL:getItemIDFromLink(content.itemLink);
+    GL.GargulMasterLoot.Monitor:rememberAward(itemID, content.winner);
+
     local Held = self:heldRoll(content.rollID);
 
     -- Roll IDs should match, but fall back to the oldest held copy of the item just in case

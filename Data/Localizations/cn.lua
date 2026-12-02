@@ -19,13 +19,14 @@ L["Gargul Master Loot ended before %s was assigned, roll on it yourself if you s
 L["Gargul Master Loot is active. Gargul rolls for everyone using the action you picked per item quality (Gargul settings > Gargul Master Loot)."] = "Gargul 拾取分配已启用。Gargul 按你为每种物品品质选择的方式为所有人Roll点（Gargul 设置 > Gargul 拾取分配）。";
 L["Gargul Master Loot: %s goes to %s"] = "Gargul 拾取分配：%s 分给 %s";
 L["Gargul Master Loot: %s was assigned to you"] = "Gargul 拾取分配：%s 已分配给你";
-L["Gargul Master Loot: type |c00A79EFF/gl gml assign|r to open the assign window again. Items you don't assign in time go to you"] = "Gargul 拾取分配：输入 |c00A79EFF/gl gml assign|r 可重新打开分配窗口。未及时分配的物品归你";
 L["Gargul Master Loot: you didn't assign %s in time, so you keep it"] = "Gargul 拾取分配：你未及时分配 %s，因此物品归你";
+L["Give the item to a random player with free bag space, you included"] = "将物品给予一名背包有空位的随机玩家，包括你自己";
 L["Keep it"] = "自己留下";
 L["Master loot via group loot: everyone opts in and Gargul rolls for them. For each item quality the master looter picks who gets the loot: a random player, the master looter, or a player they assign."] = "通过队伍拾取实现拾取分配：所有人选择加入，Gargul 为其Roll点。分配者按物品品质决定谁获得战利品：随机玩家、分配者本人或其指定的玩家。";
 L["Random"] = "随机";
+L["Recipes"] = "配方";
 L["Start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r."] = "可在此处、自己头像的右键菜单或通过 |c00A79EFF/gl gml|r 启动。";
-L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers %s or better items (your loot threshold), except recipes, quest items and pets."] = "将拾取方式切换为队伍拾取并启动 Gargul 拾取分配？它涵盖 %s 或更高品质物品（你的拾取门槛），配方、任务物品和宠物除外。";
+L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers %s or better items (your loot threshold), except quest items and pets."] = "将拾取方式切换为队伍拾取并启动 Gargul 拾取分配？它涵盖 %s 或更高品质物品（你的拾取门槛），任务物品和宠物除外。";
 L["Waiting for players' Gargul to report this roll..."] = "等待玩家的 Gargul 报告此次Roll点...";
 L["What happens to items of each quality:\n|c00A79EFFRandom|r everyone with free bag space Greeds\n|c00A79EFFSelf|r everyone passes, you Need\n|c00A79EFFAssign|r nobody sees roll buttons, you pick who gets the item before time runs out (you keep it otherwise)\n\nLegendary and untradable items are always assigned. Changes apply to a running session right away."] = "各品质物品的处理方式：\n|c00A79EFF随机|r 背包有空位的人都选择贪婪\n|c00A79EFF自己|r 所有人放弃，你选择需求\n|c00A79EFF分配|r 没人看到Roll点按钮，你在时间耗尽前选择谁获得物品（否则归你）\n\n传说物品和不可交易物品总是手动分配。更改会立即应用到进行中的会话。";
 L["You opted in to Gargul Master Loot: Gargul now rolls on loot for you"] = "你已加入 Gargul 拾取分配：Gargul 现在会为你对战利品Roll点";

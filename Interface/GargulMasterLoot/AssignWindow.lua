@@ -11,21 +11,17 @@ local POSITION_ID = "GargulMasterLootAssign";
 local URGENT_SECONDS = 10;
 
 --- The master looter picks who gets an item set to Assign, before its countdown runs out.
---- One item at a time, the most urgent one first.
+--- One item at a time, the most urgent one first. It can't be closed: closing would be the same as keeping the item.
 ---@class GargulMasterLootAssignWindow
 ---@field Window table|nil
 ---@field Widgets table
----@field dismissed boolean The master looter closed the window, keep it closed until the next item
----@field hiding boolean We're hiding the window ourselves
 ---@field rollKey string|nil The roll that's shown
----@field playerCount number
+---@field candidatesKey string|nil Who could be picked when the buttons were built
 local Assign = {
     Window = nil,
     Widgets = {},
-    dismissed = false,
-    hiding = false,
     rollKey = nil,
-    playerCount = 0,
+    candidatesKey = nil,
 };
 
 GL.Interface.GargulMasterLoot.Assign = Assign; ---@type GargulMasterLootAssignWindow
@@ -33,11 +29,8 @@ GL.Interface.GargulMasterLoot.Assign = Assign; ---@type GargulMasterLootAssignWi
 ---@return GargulMasterLootMonitor
 local function Monitor() return GL.GargulMasterLoot.Monitor; end
 
---- Show the most urgent item, also when the master looter closed the window earlier
----
 ---@return nil
 function Assign:open()
-    self.dismissed = false;
     self:refresh();
 end
 
@@ -48,10 +41,6 @@ function Assign:refresh()
     local Pending = Monitor():pendingAssignments();
     if (#Pending == 0) then
         self:hide();
-        return;
-    end
-
-    if (self.dismissed) then
         return;
     end
 
@@ -73,15 +62,14 @@ end
 function Assign:hide()
     GL:cancelTimer(COUNTDOWN_TIMER_ID);
     self.rollKey = nil;
+    self.candidatesKey = nil;
 
     if (not self.Window or not self.Window:IsShown()) then
         return;
     end
 
-    self.hiding = true;
     GL.Interface:storePosition(self.Window, POSITION_ID);
     self.Window:Hide();
-    self.hiding = false;
 end
 
 --- Build the window once, it's hidden and shown from then on
@@ -101,21 +89,16 @@ function Assign:window()
     Window:SetHeight(340);
     Window:EnableResize(false);
     Window.statustext:GetParent():Hide();
-    Window:SetCallback("OnClose", function ()
-        GL:cancelTimer(COUNTDOWN_TIMER_ID);
 
-        if (self.hiding) then
-            return;
+    -- AceGUI doesn't expose its close button
+    for _, Child in ipairs({ Window.frame:GetChildren(), }) do
+        if (Child.GetObjectType and Child:GetObjectType() == "Button"
+            and Child.GetText and Child:GetText() == _G.CLOSE
+        ) then
+            Child:Hide();
         end
+    end
 
-        self.dismissed = true;
-        self.rollKey = nil;
-        GL.Interface:storePosition(Window, POSITION_ID);
-
-        if (#Monitor():pendingAssignments() > 0) then
-            GL:message(L["Gargul Master Loot: type |c00A79EFF/gl gml assign|r to open the assign window again. Items you don't assign in time go to you"]);
-        end
-    end);
     GL.Interface:restorePosition(Window, POSITION_ID);
 
     local ItemIcon = AceGUI:Create("Icon");
@@ -200,16 +183,18 @@ end
 function Assign:render(Roll, waiting)
     local Widgets = self.Widgets;
     local Candidates = Monitor():candidates(Roll);
+    local randomPool = #Monitor():randomCandidates(Roll);
 
     Widgets.Queue:SetText(waiting > 0 and (L["%d more items waiting"]):format(waiting) or "");
 
     -- Rebuilding the buttons while the master looter aims for one is annoying, only do it when something changed
-    if (self.rollKey == Roll.key and self.playerCount == #Candidates) then
+    local candidatesKey = ("%s:%d:%d"):format(Roll.key, #Candidates, randomPool);
+    if (self.candidatesKey == candidatesKey) then
         return;
     end
 
     self.rollKey = Roll.key;
-    self.playerCount = #Candidates;
+    self.candidatesKey = candidatesKey;
 
     Widgets.ItemLabel:SetText(Roll.itemLink);
     GL:onItemLoadDo(Roll.itemLink, function (Details)
@@ -229,7 +214,7 @@ function Assign:render(Roll, waiting)
     local AceGUI = GL.AceGUI;
     for _, Candidate in ipairs(Candidates) do
         local Button = AceGUI:Create("Button");
-        Button:SetWidth(Candidate.isSelf and 340 or 112);
+        Button:SetWidth(Candidate.isSelf and 168 or 112);
         Button:SetText(Candidate.isSelf and L["Keep it"] or GL:formatPlayerName(Candidate.fqn or Candidate.name, {
             includeRealm = "auto",
             colorize = true,
@@ -238,6 +223,25 @@ function Assign:render(Roll, waiting)
             Monitor():assign(Roll, Candidate.id);
         end);
         Players:AddChild(Button);
+
+        if (Candidate.isSelf) then
+            local RandomButton = AceGUI:Create("Button");
+            RandomButton:SetWidth(168);
+            RandomButton:SetText(L["Random"]);
+            RandomButton:SetDisabled(randomPool < 2);
+            RandomButton:SetCallback("OnClick", function ()
+                Monitor():assignRandom(Roll);
+            end);
+            RandomButton:SetCallback("OnEnter", function ()
+                GameTooltip:SetOwner(RandomButton.frame, "ANCHOR_TOP");
+                GameTooltip:SetText(L["Give the item to a random player with free bag space, you included"], 1, 1, 1, 1, true);
+                GameTooltip:Show();
+            end);
+            RandomButton:SetCallback("OnLeave", function ()
+                GameTooltip:Hide();
+            end);
+            Players:AddChild(RandomButton);
+        end
     end
 
     self.Window:DoLayout();
@@ -248,8 +252,14 @@ function Assign:updateCountdown()
     local Roll = self.rollKey and Monitor().OpenRolls[self.rollKey];
     if (not Roll or Roll.assignee or Roll.cancelled or not Roll.deadline) then
         self.rollKey = nil;
+        self.candidatesKey = nil;
         self:refresh();
         return;
+    end
+
+    -- Whatever hid the window, the item still has to be assigned
+    if (not self.Window:IsShown()) then
+        self.Window:Show();
     end
 
     local total = math.max(Roll.deadline - Roll.startedAt, 1);

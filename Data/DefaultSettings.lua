@@ -144,6 +144,7 @@ GL.Data.DefaultSettings = {
             uncommon = "random",
             rare = "assign",
             epic = "assign",
+            recipe = "assign",
         },
     },
     Rolling = {

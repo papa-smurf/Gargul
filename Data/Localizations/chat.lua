@@ -4,6 +4,7 @@ local L = Gargul_L;
 L.CHAT = {
     --[[ deDE ]]
     deDE = {
+        ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Plündermeister: %s geht an %s, zufällig aus %d Spielern gewählt",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Plündermeister: %s wurde nicht rechtzeitig zugewiesen, %s behält ihn",
         ["Pass"] = "Passt",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Ich verteile die Beute mit Gargul. Das macht das Würfeln einfacher, probier es unbedingt aus!",
@@ -128,6 +129,7 @@ L.CHAT = {
         - Takaqiao
     ]]
     zhCN = {
+        ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul 拾取分配：%s 分给 %s，从 %d 名玩家中随机选出",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul 拾取分配：%s 未及时分配，由 %s 获得",
         ["Pass"] = "放弃",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "我正在使用 Gargul 分发战利品。它让Roll点更轻松，快来试试吧！",
@@ -248,6 +250,7 @@ L.CHAT = {
 
     --[[ esES ]]
     esES = {
+        ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Maestro despojador: %s es para %s, elegido al azar entre %d jugadores",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Maestro despojador: %s no se asignó a tiempo, %s se lo queda",
         ["Pass"] = "Pasar",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Uso Gargul para repartir el botín. Facilita las tiradas, ¡pruébalo!",
@@ -371,6 +374,7 @@ L.CHAT = {
         - Bhahlou
     ]]
     frFR = {
+        ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot : %s va à %s, tiré au hasard parmi %d joueurs",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot : %s n'a pas été attribué à temps, %s le garde",
         ["Pass"] = "Passer",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "J'utilise Gargul pour distribuer le butin. Ça facilite les rolls, essayez-le !",
@@ -491,6 +495,7 @@ L.CHAT = {
 
     --[[ itIT ]]
     itIT = {
+        ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot: %s va a %s, scelto a caso tra %d giocatori",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s non è stato assegnato in tempo, lo tiene %s",
         ["Pass"] = "Passo",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Uso Gargul per distribuire il bottino. Rende i tiri più semplici, provalo!",
@@ -611,6 +616,7 @@ L.CHAT = {
 
     --[[ koKR ]]
     koKR = {
+        ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul 전리품 담당자: %s → %s님 (%d명 중 무작위 선택)",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul 전리품 담당자: %s 아이템이 시간 안에 배정되지 않아 %s님이 갖습니다",
         ["Pass"] = "포기",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Gargul로 전리품을 분배하고 있습니다. 주사위 진행이 쉬워지니 꼭 써 보세요!",
@@ -731,6 +737,7 @@ L.CHAT = {
 
     --[[ ptBR ]]
     ptBR = {
+        ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot: %s vai para %s, sorteado entre %d jogadores",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s não foi atribuído a tempo, %s fica com ele",
         ["Pass"] = "Passar",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Estou usando o Gargul para distribuir o saque. Ele facilita as rolagens, vale experimentar!",
@@ -854,6 +861,7 @@ L.CHAT = {
         - KartonArmadon
     ]]
     ruRU = {
+        ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot: %s достаётся игроку %s, случайный выбор из %d игроков",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s не назначен вовремя, его забирает %s",
         ["Pass"] = "Пас",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Я использую Gargul для раздачи добычи. С ним роллы проще, советую попробовать!",
@@ -974,6 +982,7 @@ L.CHAT = {
 
     --[[ zhTW ]]
     zhTW = {
+        ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul 主拾取：%s 分給 %s，從 %d 名玩家中隨機選出",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul 主拾取：%s 未及時分配，由 %s 取得",
         ["Pass"] = "放棄",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "我用 Gargul 分配戰利品，擲骰更輕鬆，推薦你試試！",
