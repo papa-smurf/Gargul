@@ -207,7 +207,8 @@ function GargulMasterLoot:drawQualityActions(Parent)
         Parent:AddChild(Dropdown);
     end
 
-    for quality = 0, 4 do
+    -- Only Era and Forever let the loot threshold go below uncommon
+    for quality = GL.isEra and 0 or 2, 4 do
         local Color = ItemQualityColors[quality];
         drawDropdown(("|c00%s%s|r"):format(Color.hex, L[Color.description]), Mode.QualityKeys[quality]);
     end
