@@ -5,7 +5,7 @@
 if (GetLocale() ~= "koKR") then return; end
 local L = Gargul_L or {};
 
-L["%d more items waiting"] = "대기 중인 아이템 %d개 더";
+L["%d seconds left for %s items, after that you keep them"] = "%d초 남음 (아이템 %s개), 이후에는 내가 갖습니다";
 L["%d seconds left, after that you keep it"] = "%d초 남음, 이후에는 내가 갖습니다";
 L["%s was assigned to you, but you can't roll on it"] = "%s 아이템이 나에게 배정되었지만 주사위를 굴릴 수 없습니다";
 L["Assign"] = "배정";

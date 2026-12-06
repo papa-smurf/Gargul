@@ -5,7 +5,7 @@
 if (GetLocale() ~= "deDE") then return; end
 local L = Gargul_L or {};
 
-L["%d more items waiting"] = "Noch %d Gegenstände in der Warteschlange";
+L["%d seconds left for %s items, after that you keep them"] = "Noch %d Sekunden für %s Gegenstände, danach behältst du sie";
 L["%d seconds left, after that you keep it"] = "Noch %d Sekunden, danach behältst du ihn";
 L["%s was assigned to you, but you can't roll on it"] = "%s wurde dir zugewiesen, aber du kannst nicht darauf würfeln";
 L["Assign"] = "Zuweisen";

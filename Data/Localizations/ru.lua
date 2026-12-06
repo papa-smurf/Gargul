@@ -9,7 +9,7 @@
 if (GetLocale() ~= "ruRU") then return; end
 local L = Gargul_L or {};
 
-L["%d more items waiting"] = "Ещё предметов в очереди: %d";
+L["%d seconds left for %s items, after that you keep them"] = "Осталось секунд: %d, предметов: %s, потом они останутся у тебя";
 L["%d seconds left, after that you keep it"] = "Осталось секунд: %d, потом предмет останется у тебя";
 L["%s was assigned to you, but you can't roll on it"] = "%s назначен тебе, но ты не можешь бросить на него ролл";
 L["Assign"] = "Назначить";

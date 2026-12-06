@@ -25,12 +25,14 @@ local GRID_TOP = 144;
 ---@field Tiles table Player buttons, reused between items
 ---@field rollKey string|nil The roll that's shown
 ---@field candidatesKey string|nil Who could be picked when the buttons were built
+---@field waiting number Other items waiting after the one that's shown
 local Assign = {
     Window = nil,
     Widgets = {},
     Tiles = {},
     rollKey = nil,
     candidatesKey = nil,
+    waiting = 0,
 };
 
 GL.Interface.GargulMasterLoot.Assign = Assign; ---@type GargulMasterLootAssignWindow
@@ -182,11 +184,7 @@ function Assign:window()
     ItemLabel:SetFont(1.1, "OUTLINE");
     ItemLabel:SetWidth(WINDOW_WIDTH - PADDING * 2 - 40);
     ItemLabel:SetWordWrap(false);
-
-    local Queue = Interface:createFontString(Item, "");
-    Queue:SetFont(.9, "OUTLINE");
-    Queue:SetTextColor(.7, .7, .7);
-    Queue:SetPoint("BOTTOMLEFT", ItemIcon, "BOTTOMRIGHT", 8, 1);
+    ItemLabel:SetPoint("LEFT", ItemIcon, "RIGHT", 8, 0);
 
     --[[ COUNTDOWN ]]
     local Bar = CreateFrame("StatusBar", nil, Window);
@@ -237,7 +235,6 @@ function Assign:window()
     self.Widgets = {
         ItemIcon = ItemIcon,
         ItemLabel = ItemLabel,
-        Queue = Queue,
         Bar = Bar,
         BarText = BarText,
         Random = Random,
@@ -314,9 +311,7 @@ function Assign:render(Roll, waiting)
     local Candidates = Monitor():candidates(Roll);
     local randomPool = #Monitor():randomCandidates(Roll);
 
-    Widgets.Queue:SetText(waiting > 0 and (L["%d more items waiting"]):format(waiting) or "");
-    Widgets.ItemLabel:ClearAllPoints();
-    Widgets.ItemLabel:SetPoint("LEFT", Widgets.ItemIcon, "RIGHT", 8, waiting > 0 and 7 or 0);
+    self.waiting = waiting;
 
     -- Moving the buttons while the master looter aims for one is annoying, only do it when something changed
     local candidatesKey = ("%s:%d:%d"):format(Roll.key, #Candidates, randomPool);
@@ -428,5 +423,10 @@ function Assign:updateCountdown()
         Bar:SetStatusBarColor(.65, .62, 1);
     end
 
-    self.Widgets.BarText:SetText((L["%d seconds left, after that you keep it"]):format(math.ceil(left)));
+    -- Items that drop together share the clock, the master looter has to get through all of them in this time
+    if (self.waiting > 0) then
+        self.Widgets.BarText:SetText((L["%d seconds left for %s items, after that you keep them"]):format(math.ceil(left), ("|cffff3333%d|r"):format(self.waiting + 1)));
+    else
+        self.Widgets.BarText:SetText((L["%d seconds left, after that you keep it"]):format(math.ceil(left)));
+    end
 end

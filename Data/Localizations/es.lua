@@ -5,7 +5,7 @@
 if (GetLocale() ~= "esES" and GetLocale() ~= "esMX") then return; end
 local L = Gargul_L or {};
 
-L["%d more items waiting"] = "%d objetos más en espera";
+L["%d seconds left for %s items, after that you keep them"] = "Quedan %d segundos para %s objetos, después te los quedas";
 L["%d seconds left, after that you keep it"] = "Quedan %d segundos, después te lo quedas";
 L["%s was assigned to you, but you can't roll on it"] = "Se te asignó %s, pero no puedes tirar por él";
 L["Assign"] = "Asignar";

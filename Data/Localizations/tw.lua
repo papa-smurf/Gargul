@@ -8,7 +8,7 @@
 if (GetLocale() ~= "zhTW") then return; end
 local L = Gargul_L or {};
 
-L["%d more items waiting"] = "還有 %d 件物品等待中";
+L["%d seconds left for %s items, after that you keep them"] = "剩餘 %d 秒處理 %s 件物品，之後物品歸你";
 L["%d seconds left, after that you keep it"] = "剩餘 %d 秒，之後物品歸你";
 L["%s was assigned to you, but you can't roll on it"] = "%s 已分配給你，但你無法對其擲骰";
 L["Assign"] = "分配";
