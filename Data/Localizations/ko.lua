@@ -10,6 +10,7 @@ L["%d seconds left, after that you keep it"] = "%d초 남음, 이후에는 내�
 L["%s was assigned to you, but you can't roll on it"] = "%s 아이템이 나에게 배정되었지만 주사위를 굴릴 수 없습니다";
 L["Assign"] = "배정";
 L["Automatically Need (or Greed when you can't Need) on items set to Self while you're the master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"] = "내가 전리품 담당자일 때 '나'로 설정된 아이템에 자동으로 입찰합니다 (입찰할 수 없으면 차후 선택). 꺼져 있으면 시간이 끝나기 전에 주사위를 굴리라고 알려 줍니다: 다른 모든 사람은 포기하므로 내가 굴리지 않은 아이템은 아무도 얻지 못합니다";
+L["Bags full"] = "가방 가득 참";
 L["Click the player who gets this item:"] = "이 아이템을 받을 플레이어를 클릭하세요:";
 L["Gargul Master Loot ended before %s was assigned, roll on it yourself if you still can"] = "%s 아이템이 배정되기 전에 Gargul 전리품 담당자가 종료되었습니다. 아직 가능하면 직접 주사위를 굴리세요";
 L["Gargul Master Loot is active. Gargul rolls for everyone using the action you picked per item quality (Gargul settings > Gargul Master Loot)."] = "Gargul 전리품 담당자 활성. 아이템 등급별로 선택한 방식에 따라 Gargul이 모두를 대신해 주사위를 굴립니다 (Gargul 설정 > Gargul 전리품 담당자).";

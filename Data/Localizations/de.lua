@@ -10,6 +10,7 @@ L["%d seconds left, after that you keep it"] = "Noch %d Sekunden, danach behält
 L["%s was assigned to you, but you can't roll on it"] = "%s wurde dir zugewiesen, aber du kannst nicht darauf würfeln";
 L["Assign"] = "Zuweisen";
 L["Automatically Need (or Greed when you can't Need) on items set to Self while you're the master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"] = "Automatisch Need (oder Greed, wenn du kein Need würfeln kannst) auf Gegenstände mit „Selbst“ würfeln, solange du Plündermeister bist. Ist das aus, erinnert Gargul dich ans Würfeln, bevor die Zeit abläuft: Alle anderen passen, also gewinnt niemand, worauf du nicht würfelst";
+L["Bags full"] = "Taschen voll";
 L["Click the player who gets this item:"] = "Klicke auf den Spieler, der diesen Gegenstand bekommt:";
 L["Gargul Master Loot ended before %s was assigned, roll on it yourself if you still can"] = "Gargul Plündermeister wurde beendet, bevor %s zugewiesen wurde. Würfle selbst darauf, falls das noch geht";
 L["Gargul Master Loot is active. Gargul rolls for everyone using the action you picked per item quality (Gargul settings > Gargul Master Loot)."] = "Gargul Plündermeister ist aktiv. Gargul würfelt für alle mit der Aktion, die du pro Gegenstandsqualität gewählt hast (Gargul-Einstellungen > Gargul Plündermeister).";

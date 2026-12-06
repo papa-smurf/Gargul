@@ -13,6 +13,7 @@ L["%d seconds left, after that you keep it"] = "剩餘 %d 秒，之後物品歸�
 L["%s was assigned to you, but you can't roll on it"] = "%s 已分配給你，但你無法對其擲骰";
 L["Assign"] = "分配";
 L["Automatically Need (or Greed when you can't Need) on items set to Self while you're the master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"] = "擔任主拾取者時，對設為「自己」的物品自動選擇需求（無法需求時選擇貪婪）。關閉時，Gargul 會在時間結束前提醒你擲骰：其他人都會放棄，因此你不擲的物品無人能得";
+L["Bags full"] = "背包已滿";
 L["Click the player who gets this item:"] = "點擊獲得此物品的玩家：";
 L["Gargul Master Loot ended before %s was assigned, roll on it yourself if you still can"] = "Gargul 主拾取在 %s 分配前已結束，若還來得及請自行擲骰";
 L["Gargul Master Loot is active. Gargul rolls for everyone using the action you picked per item quality (Gargul settings > Gargul Master Loot)."] = "Gargul 主拾取已啟用。Gargul 會依你為每種物品品質選擇的方式替所有人擲骰（Gargul 設定 > Gargul 主拾取）。";

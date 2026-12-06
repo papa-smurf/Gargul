@@ -10,6 +10,7 @@ L["%d seconds left, after that you keep it"] = "%d secondi rimasti, poi lo tieni
 L["%s was assigned to you, but you can't roll on it"] = "%s ti è stato assegnato, ma non puoi tirarci sopra";
 L["Assign"] = "Assegna";
 L["Automatically Need (or Greed when you can't Need) on items set to Self while you're the master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"] = "Tira automaticamente Necessità (o Avidità quando non puoi) sugli oggetti impostati su Me stesso mentre sei il master looter. Se disattivato, Gargul ti ricorda di tirare prima che scada il tempo: tutti gli altri passano, quindi nessuno vince ciò su cui non tiri";
+L["Bags full"] = "Borse piene";
 L["Click the player who gets this item:"] = "Clicca sul giocatore che riceve questo oggetto:";
 L["Gargul Master Loot ended before %s was assigned, roll on it yourself if you still can"] = "Gargul Master Loot è terminato prima che %s fosse assegnato, tiraci sopra tu se puoi ancora";
 L["Gargul Master Loot is active. Gargul rolls for everyone using the action you picked per item quality (Gargul settings > Gargul Master Loot)."] = "Gargul Master Loot è attivo. Gargul tira per tutti con l'azione che hai scelto per ogni qualità di oggetto (impostazioni di Gargul > Gargul Master Loot).";

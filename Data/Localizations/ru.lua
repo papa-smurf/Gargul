@@ -14,6 +14,7 @@ L["%d seconds left, after that you keep it"] = "Осталось секунд: %
 L["%s was assigned to you, but you can't roll on it"] = "%s назначен тебе, но ты не можешь бросить на него ролл";
 L["Assign"] = "Назначить";
 L["Automatically Need (or Greed when you can't Need) on items set to Self while you're the master looter. When this is off Gargul reminds you to roll before time runs out: everyone else passes, so nobody wins what you don't roll on"] = "Автоматически выбирать Нужно (или Не откажусь, если Нужно нельзя) на предметы с действием «Себе», пока ты мастер-лутер. Если выключено, Gargul напомнит тебе бросить ролл до конца времени: все остальные пасуют, так что без твоего ролла предмет никто не выиграет";
+L["Bags full"] = "Сумки заполнены";
 L["Click the player who gets this item:"] = "Нажми на игрока, который получит этот предмет:";
 L["Gargul Master Loot ended before %s was assigned, roll on it yourself if you still can"] = "Gargul Master Loot завершился до того, как %s был назначен, брось ролл сам, если ещё можешь";
 L["Gargul Master Loot is active. Gargul rolls for everyone using the action you picked per item quality (Gargul settings > Gargul Master Loot)."] = "Gargul Master Loot активен. Gargul бросает роллы за всех по действию, выбранному тобой для каждого качества предметов (настройки Gargul > Gargul Master Loot).";

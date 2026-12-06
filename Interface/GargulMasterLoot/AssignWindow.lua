@@ -7,19 +7,28 @@ GL.Interface.GargulMasterLoot = GL.Interface.GargulMasterLoot or {};
 
 --[[ CONSTANTS ]]
 local COUNTDOWN_TIMER_ID = "GML.Assign.Countdown";
-local POSITION_ID = "GargulMasterLootAssign";
+local WINDOW_NAME = "Gargul.Interface.GargulMasterLoot.Assign.Window";
 local URGENT_SECONDS = 10;
+local PADDING = 20;
+local COLUMNS = 4;
+local TILE_SPACING = 4;
+local TILE_WIDTH = 127;
+local TILE_HEIGHT = 22;
+local WINDOW_WIDTH = PADDING * 2 + COLUMNS * TILE_WIDTH + (COLUMNS - 1) * TILE_SPACING;
+local GRID_TOP = 144;
 
 --- The master looter picks who gets an item set to Assign, before its countdown runs out.
 --- One item at a time, the most urgent one first. It can't be closed: closing would be the same as keeping the item.
 ---@class GargulMasterLootAssignWindow
 ---@field Window table|nil
 ---@field Widgets table
+---@field Tiles table Player buttons, reused between items
 ---@field rollKey string|nil The roll that's shown
 ---@field candidatesKey string|nil Who could be picked when the buttons were built
 local Assign = {
     Window = nil,
     Widgets = {},
+    Tiles = {},
     rollKey = nil,
     candidatesKey = nil,
 };
@@ -28,6 +37,37 @@ GL.Interface.GargulMasterLoot.Assign = Assign; ---@type GargulMasterLootAssignWi
 
 ---@return GargulMasterLootMonitor
 local function Monitor() return GL.GargulMasterLoot.Monitor; end
+
+--- Resize downwards, so the item and countdown stay where the master looter is looking
+---
+---@param Window Frame
+---@param height number
+---@return nil
+local function setHeightKeepingTop(Window, height)
+    local left, top = Window:GetLeft(), Window:GetTop();
+
+    if (left and top) then
+        Window:ClearAllPoints();
+        Window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top);
+    end
+
+    Window:SetHeight(height);
+end
+
+---@param classFile? string
+---@return number, number, number
+local function classColor(classFile)
+    if (type(classFile) ~= "string" or classFile == "") then
+        return .6, .6, .6;
+    end
+
+    local r, g, b = GetClassColor(strupper(classFile));
+    if (not r) then
+        return .6, .6, .6;
+    end
+
+    return r, g, b;
+end
 
 ---@return nil
 function Assign:open()
@@ -68,71 +108,91 @@ function Assign:hide()
         return;
     end
 
-    GL.Interface:storePosition(self.Window, POSITION_ID);
+    GL.Interface:storePosition(self.Window);
     self.Window:Hide();
 end
 
 --- Build the window once, it's hidden and shown from then on
 ---
----@return table
+---@return Frame
 function Assign:window()
     if (self.Window) then
         return self.Window;
     end
 
-    local AceGUI = GL.AceGUI;
+    local Interface = GL.Interface;
 
-    local Window = AceGUI:Create("Frame");
-    Window:SetTitle(L["Gargul Master Loot"]);
-    Window:SetLayout("Flow");
-    Window:SetWidth(390);
-    Window:SetHeight(340);
-    Window:EnableResize(false);
-    Window.statustext:GetParent():Hide();
+    local Window = Interface:createWindow({
+        name = WINDOW_NAME,
+        width = WINDOW_WIDTH,
+        height = GRID_TOP + TILE_HEIGHT + PADDING,
+        closeWithEscape = false,
+        hideCloseButton = true,
+        hideMinimizeButton = true,
+        hideResizeButton = true,
+        hideWatermark = true,
+    });
+    Window:Hide();
+    Window:SetWidth(WINDOW_WIDTH);
 
-    -- AceGUI doesn't expose its close button
-    for _, Child in ipairs({ Window.frame:GetChildren(), }) do
-        if (Child.GetObjectType and Child:GetObjectType() == "Button"
-            and Child.GetText and Child:GetText() == _G.CLOSE
-        ) then
-            Child:Hide();
-        end
-    end
+    -- Drag anywhere, not just by the move button
+    Window:RegisterForDrag("LeftButton");
+    Window:SetScript("OnDragStart", function () Window:StartMoving(); end);
+    Window:SetScript("OnDragStop", function ()
+        Window:StopMovingOrSizing();
+        Interface:storePosition(Window);
+    end);
 
-    GL.Interface:restorePosition(Window, POSITION_ID);
+    Interface:addWindowOptions(Window, {
+        { text = L["Adjust Scale"], notCheckable = true, func = function ()
+            Interface:openScaler(Window);
+            CloseMenus();
+        end, },
+    }, 100);
 
-    local ItemIcon = AceGUI:Create("Icon");
-    ItemIcon:SetImageSize(30, 30);
-    ItemIcon:SetWidth(40);
-    ItemIcon:SetCallback("OnEnter", function ()
+    local Title = Interface:createFontString(Window, ("|c00%s%s|r"):format(GL.Data.Constants.addonHexColor, L["Gargul Master Loot"]));
+    Title:SetFont(1.25, "OUTLINE");
+    Title:SetPoint("TOP", Window, "TOP", 0, -18);
+
+    --[[ ITEM ]]
+    local Item = CreateFrame("Frame", nil, Window);
+    Item:SetPoint("TOPLEFT", Window, "TOPLEFT", PADDING, -42);
+    Item:SetPoint("TOPRIGHT", Window, "TOPRIGHT", -PADDING, -42);
+    Item:SetHeight(32);
+    Item:EnableMouse(true);
+    Item:SetScript("OnEnter", function ()
         local Roll = Monitor().OpenRolls[self.rollKey or ""];
         if (not Roll) then
             return;
         end
 
-        GameTooltip:SetOwner(ItemIcon.frame, "ANCHOR_TOP");
+        GameTooltip:SetOwner(Item, "ANCHOR_TOP");
         GameTooltip:SetHyperlink(Roll.itemLink);
         GameTooltip:Show();
     end);
-    ItemIcon:SetCallback("OnLeave", function ()
+    Item:SetScript("OnLeave", function ()
         GameTooltip:Hide();
     end);
-    Window:AddChild(ItemIcon);
 
-    local ItemLabel = AceGUI:Create("Label");
-    ItemLabel:SetFontObject(_G.GameFontNormalLarge);
-    ItemLabel:SetWidth(300);
-    Window:AddChild(ItemLabel);
+    local ItemIcon = Item:CreateTexture(nil, "ARTWORK");
+    ItemIcon:SetSize(32, 32);
+    ItemIcon:SetPoint("LEFT", Item, "LEFT");
 
-    -- A status bar of our own: this window is never released, so the bar can't end up on a recycled widget
-    local CountdownGroup = AceGUI:Create("SimpleGroup");
-    CountdownGroup:SetFullWidth(true);
-    CountdownGroup:SetHeight(22);
-    Window:AddChild(CountdownGroup);
+    local ItemLabel = Interface:createFontString(Item, "");
+    ItemLabel:SetFont(1.1, "OUTLINE");
+    ItemLabel:SetWidth(WINDOW_WIDTH - PADDING * 2 - 40);
+    ItemLabel:SetWordWrap(false);
 
-    local Bar = CreateFrame("StatusBar", nil, CountdownGroup.frame);
-    Bar:SetPoint("TOPLEFT", CountdownGroup.frame, "TOPLEFT", 0, -2);
-    Bar:SetPoint("BOTTOMRIGHT", CountdownGroup.frame, "BOTTOMRIGHT", 0, 2);
+    local Queue = Interface:createFontString(Item, "");
+    Queue:SetFont(.9, "OUTLINE");
+    Queue:SetTextColor(.7, .7, .7);
+    Queue:SetPoint("BOTTOMLEFT", ItemIcon, "BOTTOMRIGHT", 8, 1);
+
+    --[[ COUNTDOWN ]]
+    local Bar = CreateFrame("StatusBar", nil, Window);
+    Bar:SetPoint("TOPLEFT", Window, "TOPLEFT", PADDING, -84);
+    Bar:SetPoint("TOPRIGHT", Window, "TOPRIGHT", -PADDING, -84);
+    Bar:SetHeight(20);
     Bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar");
 
     local BarBackground = Bar:CreateTexture(nil, "BACKGROUND");
@@ -142,37 +202,106 @@ function Assign:window()
     local BarText = Bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall");
     BarText:SetPoint("CENTER", Bar, "CENTER");
 
-    local Hint = AceGUI:Create("Label");
-    Hint:SetFullWidth(true);
-    Window:AddChild(Hint);
+    --[[ ACTIONS ]]
+    local KeepIt = CreateFrame("Button", nil, Window, "UIPanelButtonTemplate");
+    KeepIt:SetSize(TILE_WIDTH, TILE_HEIGHT);
+    KeepIt:SetPoint("TOPLEFT", Window, "TOPLEFT", PADDING, -112);
+    KeepIt:SetText(L["Keep it"]);
+    KeepIt:SetScript("OnClick", function ()
+        local Roll = Monitor().OpenRolls[self.rollKey or ""];
+        if (Roll) then
+            Monitor():assign(Roll, Monitor():candidates(Roll)[1].id);
+        end
+    end);
 
-    local PlayersContainer = AceGUI:Create("SimpleGroup");
-    PlayersContainer:SetFullWidth(true);
-    PlayersContainer:SetHeight(170);
-    PlayersContainer:SetLayout("Fill");
-    Window:AddChild(PlayersContainer);
+    local Random = CreateFrame("Button", nil, Window, "UIPanelButtonTemplate");
+    Random:SetSize(TILE_WIDTH, TILE_HEIGHT);
+    Random:SetPoint("LEFT", KeepIt, "RIGHT", TILE_SPACING, 0);
+    Random:SetText(L["Random"]);
+    Random:SetMotionScriptsWhileDisabled(true);
+    Random:SetScript("OnClick", function ()
+        local Roll = Monitor().OpenRolls[self.rollKey or ""];
+        if (Roll) then
+            Monitor():assignRandom(Roll);
+        end
+    end);
+    Interface:addTooltip(Random, L["Give the item to a random player with free bag space, you included"]);
 
-    local Players = AceGUI:Create("ScrollFrame");
-    Players:SetLayout("Flow");
-    PlayersContainer:AddChild(Players);
-
-    local Queue = AceGUI:Create("Label");
-    Queue:SetFullWidth(true);
-    Queue:SetColor(.8, .8, .8);
-    Window:AddChild(Queue);
+    local Hint = Interface:createFontString(Window, "");
+    Hint:SetFont(.9, "OUTLINE");
+    Hint:SetTextColor(.7, .7, .7);
+    Hint:SetJustifyH("RIGHT");
+    Hint:SetPoint("LEFT", Random, "RIGHT", 10, 0);
+    Hint:SetWidth(WINDOW_WIDTH - PADDING * 2 - TILE_WIDTH * 2 - TILE_SPACING - 10);
 
     self.Widgets = {
         ItemIcon = ItemIcon,
         ItemLabel = ItemLabel,
+        Queue = Queue,
         Bar = Bar,
         BarText = BarText,
+        Random = Random,
         Hint = Hint,
-        Players = Players,
-        Queue = Queue,
     };
     self.Window = Window;
 
     return Window;
+end
+
+--- A player button, created on first use
+---
+---@param index number
+---@return Button
+function Assign:tile(index)
+    if (self.Tiles[index]) then
+        return self.Tiles[index];
+    end
+
+    local Tile = CreateFrame("Button", nil, self.Window);
+    Tile:SetSize(TILE_WIDTH, TILE_HEIGHT);
+    Tile:RegisterForClicks("LeftButtonUp");
+
+    Tile.Background = Tile:CreateTexture(nil, "BACKGROUND");
+    Tile.Background:SetAllPoints(Tile);
+
+    Tile.Stripe = Tile:CreateTexture(nil, "ARTWORK");
+    Tile.Stripe:SetPoint("TOPLEFT", Tile, "TOPLEFT");
+    Tile.Stripe:SetPoint("BOTTOMLEFT", Tile, "BOTTOMLEFT");
+    Tile.Stripe:SetWidth(3);
+
+    local Highlight = Tile:CreateTexture(nil, "HIGHLIGHT");
+    Highlight:SetAllPoints(Tile);
+    Highlight:SetColorTexture(1, 1, 1, .15);
+
+    Tile.Name = Tile:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall");
+    Tile.Name:SetPoint("LEFT", Tile, "LEFT", 8, 0);
+    Tile.Name:SetPoint("RIGHT", Tile, "RIGHT", -4, 0);
+    Tile.Name:SetJustifyH("LEFT");
+    Tile.Name:SetWordWrap(false);
+
+    Tile:SetScript("OnClick", function ()
+        local Roll = Monitor().OpenRolls[self.rollKey or ""];
+        if (Roll and Tile.candidateID) then
+            Monitor():assign(Roll, Tile.candidateID);
+        end
+    end);
+    Tile:SetScript("OnEnter", function ()
+        GameTooltip:SetOwner(Tile, "ANCHOR_TOP");
+        GameTooltip:SetText(Tile.fullName or "", Tile.r, Tile.g, Tile.b);
+
+        if (not Tile.bagSpace) then
+            GameTooltip:AddLine(L["Bags full"], 1, .3, .3);
+        end
+
+        GameTooltip:Show();
+    end);
+    Tile:SetScript("OnLeave", function ()
+        GameTooltip:Hide();
+    end);
+
+    self.Tiles[index] = Tile;
+
+    return Tile;
 end
 
 --- Show this roll and who it can go to
@@ -186,65 +315,89 @@ function Assign:render(Roll, waiting)
     local randomPool = #Monitor():randomCandidates(Roll);
 
     Widgets.Queue:SetText(waiting > 0 and (L["%d more items waiting"]):format(waiting) or "");
+    Widgets.ItemLabel:ClearAllPoints();
+    Widgets.ItemLabel:SetPoint("LEFT", Widgets.ItemIcon, "RIGHT", 8, waiting > 0 and 7 or 0);
 
-    -- Rebuilding the buttons while the master looter aims for one is annoying, only do it when something changed
+    -- Moving the buttons while the master looter aims for one is annoying, only do it when something changed
     local candidatesKey = ("%s:%d:%d"):format(Roll.key, #Candidates, randomPool);
     if (self.candidatesKey == candidatesKey) then
         return;
     end
 
+    local newRoll = self.rollKey ~= Roll.key;
     self.rollKey = Roll.key;
     self.candidatesKey = candidatesKey;
 
-    Widgets.ItemLabel:SetText(Roll.itemLink);
-    GL:onItemLoadDo(Roll.itemLink, function (Details)
-        if (self.rollKey == Roll.key and Details and Details.icon) then
-            Widgets.ItemIcon:SetImage(Details.icon);
-        end
-    end);
+    if (newRoll) then
+        Widgets.ItemLabel:SetText(Roll.itemLink);
+        Widgets.ItemIcon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark");
+        GL:onItemLoadDo(Roll.itemLink, function (Details)
+            if (self.rollKey == Roll.key and Details and Details.icon) then
+                Widgets.ItemIcon:SetTexture(Details.icon);
+            end
+        end);
+    end
 
+    Widgets.Random:SetEnabled(randomPool >= 2);
     Widgets.Hint:SetText(#Candidates > 1
         and L["Click the player who gets this item:"]
         or L["Waiting for players' Gargul to report this roll..."]
     );
 
-    local Players = Widgets.Players;
-    Players:ReleaseChildren();
-
-    local AceGUI = GL.AceGUI;
+    local Others = {};
     for _, Candidate in ipairs(Candidates) do
-        local Button = AceGUI:Create("Button");
-        Button:SetWidth(Candidate.isSelf and 168 or 112);
-        Button:SetText(Candidate.isSelf and L["Keep it"] or GL:formatPlayerName(Candidate.fqn or Candidate.name, {
-            includeRealm = "auto",
-            colorize = true,
-        }));
-        Button:SetCallback("OnClick", function ()
-            Monitor():assign(Roll, Candidate.id);
-        end);
-        Players:AddChild(Button);
-
-        if (Candidate.isSelf) then
-            local RandomButton = AceGUI:Create("Button");
-            RandomButton:SetWidth(168);
-            RandomButton:SetText(L["Random"]);
-            RandomButton:SetDisabled(randomPool < 2);
-            RandomButton:SetCallback("OnClick", function ()
-                Monitor():assignRandom(Roll);
-            end);
-            RandomButton:SetCallback("OnEnter", function ()
-                GameTooltip:SetOwner(RandomButton.frame, "ANCHOR_TOP");
-                GameTooltip:SetText(L["Give the item to a random player with free bag space, you included"], 1, 1, 1, 1, true);
-                GameTooltip:Show();
-            end);
-            RandomButton:SetCallback("OnLeave", function ()
-                GameTooltip:Hide();
-            end);
-            Players:AddChild(RandomButton);
+        if (not Candidate.isSelf) then
+            table.insert(Others, Candidate);
         end
     end
 
-    self.Window:DoLayout();
+    local Classes = {};
+    for _, Member in pairs(GL.User:groupMembers()) do
+        Classes[GL.GargulMasterLoot.Mode.memberIdentity(Member)] = Member.classFile;
+    end
+
+    -- Only show realms when two players share a name
+    local ShortNames, NameCount = {}, {};
+    for _, Candidate in ipairs(Others) do
+        local shortName = GL:formatPlayerName(Candidate.fqn or Candidate.name, { includeRealm = "never", });
+        ShortNames[Candidate.id] = shortName;
+        NameCount[strlower(shortName)] = (NameCount[strlower(shortName)] or 0) + 1;
+    end
+
+    -- Fill top to bottom, then left to right: the alphabetical order reads down each column
+    local rows = math.max(1, math.ceil(#Others / COLUMNS));
+    for index, Candidate in ipairs(Others) do
+        local Tile = self:tile(index);
+        local column = math.floor((index - 1) / rows);
+        local row = (index - 1) % rows;
+        local r, g, b = classColor(Classes[Candidate.id]);
+        local shortName = ShortNames[Candidate.id];
+        local fullName = GL:formatPlayerName(Candidate.fqn or Candidate.name, { includeRealm = "always", });
+        local opacity = Candidate.bagSpace and 1 or .4;
+
+        Tile.candidateID = Candidate.id;
+        Tile.fullName = fullName;
+        Tile.bagSpace = Candidate.bagSpace;
+        Tile.r, Tile.g, Tile.b = r, g, b;
+
+        Tile.Background:SetColorTexture(r * .2, g * .2, b * .2, .9);
+        Tile.Stripe:SetColorTexture(r, g, b, opacity);
+        Tile.Name:SetText(NameCount[strlower(shortName)] > 1 and fullName or shortName);
+        Tile.Name:SetTextColor(r, g, b, opacity);
+
+        Tile:ClearAllPoints();
+        Tile:SetPoint("TOPLEFT", self.Window, "TOPLEFT",
+            PADDING + column * (TILE_WIDTH + TILE_SPACING),
+            -(GRID_TOP + row * (TILE_HEIGHT + TILE_SPACING))
+        );
+        Tile:Show();
+    end
+
+    for index = #Others + 1, #self.Tiles do
+        self.Tiles[index]:Hide();
+    end
+
+    setHeightKeepingTop(self.Window, GRID_TOP + rows * (TILE_HEIGHT + TILE_SPACING) - TILE_SPACING + PADDING);
 end
 
 ---@return nil
