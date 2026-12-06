@@ -6,6 +6,8 @@ local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 
 --[[ CONSTANTS ]]
 local REFRESH_TIMER_ID = "Settings.GargulMasterLoot.Refresh";
+local MEMBER_BOX_THRESHOLD = 10;
+local MEMBER_BOX_HEIGHT = 160;
 
 ---@class GargulMasterLootSettings
 local GargulMasterLoot = {
@@ -31,6 +33,11 @@ function GargulMasterLoot:draw(Parent)
     Status:SetFullWidth(true);
     Parent:AddChild(Status);
 
+    local MemberHolder = AceGUI:Create("SimpleGroup");
+    MemberHolder:SetFullWidth(true);
+    MemberHolder:SetLayout("Flow");
+    Parent:AddChild(MemberHolder);
+
     Overview:drawSpacer(Parent, nil, 10);
 
     local StartStopButton = AceGUI:Create("Button");
@@ -50,10 +57,13 @@ function GargulMasterLoot:draw(Parent)
     end);
     Parent:AddChild(AskAgainButton);
 
-    local statusText;
+    local statusText, memberText, membersBoxed, MemberList, MemberScroll;
     local refresh;
     refresh = function ()
-        local text = table.concat(Mode:statusLines(), "\n");
+        local Lines, MemberLines = Mode:status();
+        local text = table.concat(Lines, "\n");
+        local newMemberText = table.concat(MemberLines, "\n");
+        local boxed = #MemberLines > MEMBER_BOX_THRESHOLD;
         local label, action = GL.Interface.GargulMasterLoot.UnitMenu:entry();
 
         StartStopButton:SetText(label or "Start Gargul Master Loot");
@@ -72,11 +82,26 @@ function GargulMasterLoot:draw(Parent)
             refresh();
         end);
 
-        if (text ~= statusText) then
-            statusText = text;
-            Status:SetText(text);
-            Parent:DoLayout();
+        if (text == statusText and newMemberText == memberText) then
+            return;
         end
+
+        if (boxed ~= membersBoxed) then
+            membersBoxed = boxed;
+            MemberList, MemberScroll = self:drawMemberList(MemberHolder, boxed);
+        end
+
+        statusText = text;
+        memberText = newMemberText;
+        Status:SetText(text);
+        MemberList:SetText(newMemberText);
+
+        if (MemberScroll) then
+            MemberScroll:DoLayout();
+        end
+
+        MemberHolder:DoLayout();
+        Parent:DoLayout();
     end;
 
     refresh();
@@ -167,6 +192,41 @@ function GargulMasterLoot:draw(Parent)
             setting = "GargulMasterLoot.autoAcceptFromGuild",
         },
     }, Parent);
+end
+
+--- The member list goes under the status, or in its own scroll box once it gets long
+---
+---@param Holder table
+---@param boxed boolean
+---@return table MemberList
+---@return table? MemberScroll
+function GargulMasterLoot:drawMemberList(Holder, boxed)
+    local AceGUI = GL.AceGUI;
+
+    Holder:ReleaseChildren();
+
+    local MemberList = AceGUI:Create("Label");
+    MemberList:SetFontObject(_G.GameFontHighlight);
+    MemberList:SetFullWidth(true);
+
+    if (not boxed) then
+        Holder:AddChild(MemberList);
+
+        return MemberList;
+    end
+
+    local Box = AceGUI:Create("SimpleGroup");
+    Box:SetFullWidth(true);
+    Box:SetHeight(MEMBER_BOX_HEIGHT);
+    Box:SetLayout("Fill");
+    Holder:AddChild(Box);
+
+    local MemberScroll = AceGUI:Create("ScrollFrame");
+    MemberScroll:SetLayout("Flow");
+    Box:AddChild(MemberScroll);
+    MemberScroll:AddChild(MemberList);
+
+    return MemberList, MemberScroll;
 end
 
 --- One dropdown per item quality and one for recipes: what happens to those items

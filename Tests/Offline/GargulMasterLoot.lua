@@ -1402,6 +1402,16 @@ test("The master looter's status shows bag space and lists problems first", func
     Monitor:stop();
 end);
 
+test("The status keeps the member list apart so the settings can box it", function ()
+    activeMasterLooterSession({ "A", "B", });
+    local Lines, MemberLines = Mode:status();
+
+    assert(containsLine(Lines, "2 of 2 players protected"), "missing summary");
+    assert(not containsLine(Lines, "A|r"), "member line in the status");
+    equals(#MemberLines, 2, "member lines");
+    Monitor:stop();
+end);
+
 test("A client's status names the master looter and counts passes, the first pass is explained once", function ()
     GL.User.name = "Member";
     Mode.Session = { active = true, confirmed = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", passes = 0, };

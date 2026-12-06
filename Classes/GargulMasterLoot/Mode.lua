@@ -1284,12 +1284,13 @@ function Mode:memberStatus(Entry)
     return L["protected"], HEALTHY_COLOR;
 end
 
---- One line per member, problems first
+--- A protected summary in Lines and one line per member in MemberLines, problems first
 ---
 ---@param Lines table
+---@param MemberLines table
 ---@param Members table
 ---@return nil
-function Mode:appendMemberLines(Lines, Members)
+function Mode:appendMemberLines(Lines, MemberLines, Members)
     local Rows = {};
     local protected = 0;
 
@@ -1313,27 +1314,29 @@ function Mode:appendMemberLines(Lines, Members)
     table.insert(Lines, (L["%d of %d players protected"]):format(protected, #Rows));
 
     for _, Row in ipairs(Rows) do
-        table.insert(Lines, ("|c00%s%s|r %s"):format(Row.color, Row.name, Row.label));
+        table.insert(MemberLines, ("|c00%s%s|r %s"):format(Row.color, Row.name, Row.label));
     end
 end
 
---- A human readable overview of the current session, used by /gl gml status and the settings
+--- A human readable overview of the current session, with the member list kept apart
 ---
----@return table
-function Mode:statusLines()
+---@return table Lines
+---@return table MemberLines
+function Mode:status()
     local Lines = {};
+    local MemberLines = {};
 
     if (self.Check) then
         table.insert(Lines, (L["Starting: waiting for everyone to accept (%d seconds so far)"]):format(math.floor(GetTime() - self.Check.startedAt)));
-        self:appendMemberLines(Lines, self.Check.Members);
+        self:appendMemberLines(Lines, MemberLines, self.Check.Members);
 
-        return Lines;
+        return Lines, MemberLines;
     end
 
     if (not self:isActive()) then
         table.insert(Lines, L["Gargul Master Loot is not active"]);
 
-        return Lines;
+        return Lines, MemberLines;
     end
 
     if (self:isMasterLooter()) then
@@ -1345,9 +1348,9 @@ function Mode:statusLines()
         end
 
         table.insert(Lines, "");
-        self:appendMemberLines(Lines, self.Members);
+        self:appendMemberLines(Lines, MemberLines, self.Members);
 
-        return Lines;
+        return Lines, MemberLines;
     end
 
     table.insert(Lines, (L["Active, the master looter is %s"]):format(GL:formatPlayerName(self.Session.masterLooterFqn or self.Session.masterLooter, {
@@ -1367,6 +1370,19 @@ function Mode:statusLines()
     end
 
     table.insert(Lines, (L["Items Gargul passed on for you: %d"]):format(self.Session.passes or 0));
+
+    return Lines, MemberLines;
+end
+
+--- A human readable overview of the current session, used by /gl gml status
+---
+---@return table
+function Mode:statusLines()
+    local Lines, MemberLines = self:status();
+
+    for _, line in ipairs(MemberLines) do
+        table.insert(Lines, line);
+    end
 
     return Lines;
 end
