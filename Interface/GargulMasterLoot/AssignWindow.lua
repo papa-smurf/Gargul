@@ -16,6 +16,8 @@ local TILE_WIDTH = 127;
 local TILE_HEIGHT = 22;
 local WINDOW_WIDTH = PADDING * 2 + COLUMNS * TILE_WIDTH + (COLUMNS - 1) * TILE_SPACING;
 local GRID_TOP = 144;
+local BAGS_FULL_ICON = "Interface\\Icons\\INV_Misc_Bag_08";
+local BAGS_FULL_ICON_SIZE = 14;
 
 --- The master looter picks who gets an item set to Assign, before its countdown runs out.
 --- One item at a time, the most urgent one first. It can't be closed: closing would be the same as keeping the item.
@@ -69,6 +71,23 @@ local function classColor(classFile)
     end
 
     return r, g, b;
+end
+
+--- A red bag on the right of a button, shown when that player's bags are full
+---
+---@param Parent Button
+---@param inset number Distance from the right edge
+---@return Texture
+local function createBagsFullIcon(Parent, inset)
+    local Icon = Parent:CreateTexture(nil, "OVERLAY");
+    Icon:SetSize(BAGS_FULL_ICON_SIZE, BAGS_FULL_ICON_SIZE);
+    Icon:SetPoint("RIGHT", Parent, "RIGHT", -inset, 0);
+    Icon:SetTexture(BAGS_FULL_ICON);
+    Icon:SetTexCoord(.08, .92, .08, .92);
+    Icon:SetVertexColor(1, .35, .35);
+    Icon:Hide();
+
+    return Icon;
 end
 
 ---@return nil
@@ -211,6 +230,19 @@ function Assign:window()
             Monitor():assign(Roll, Monitor():candidates(Roll)[1].id);
         end
     end);
+    KeepIt:HookScript("OnEnter", function ()
+        if (not KeepIt.BagsFull:IsShown()) then
+            return;
+        end
+
+        GameTooltip:SetOwner(KeepIt, "ANCHOR_TOP");
+        GameTooltip:SetText(L["Bags full"], 1, .3, .3);
+        GameTooltip:Show();
+    end);
+    KeepIt:HookScript("OnLeave", function ()
+        GameTooltip:Hide();
+    end);
+    KeepIt.BagsFull = createBagsFullIcon(KeepIt, 6);
 
     local Random = CreateFrame("Button", nil, Window, "UIPanelButtonTemplate");
     Random:SetSize(TILE_WIDTH, TILE_HEIGHT);
@@ -237,6 +269,7 @@ function Assign:window()
         ItemLabel = ItemLabel,
         Bar = Bar,
         BarText = BarText,
+        KeepIt = KeepIt,
         Random = Random,
         Hint = Hint,
     };
@@ -271,6 +304,8 @@ function Assign:tile(index)
     Highlight:SetColorTexture(1, 1, 1, .15);
 
     Tile.Name = Tile:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall");
+    Tile.BagsFull = createBagsFullIcon(Tile, 4);
+
     Tile.Name:SetPoint("LEFT", Tile, "LEFT", 8, 0);
     Tile.Name:SetPoint("RIGHT", Tile, "RIGHT", -4, 0);
     Tile.Name:SetJustifyH("LEFT");
@@ -333,6 +368,7 @@ function Assign:render(Roll, waiting)
         end);
     end
 
+    Widgets.KeepIt.BagsFull:SetShown(not Candidates[1].bagSpace);
     Widgets.Random:SetEnabled(randomPool >= 2);
     Widgets.Hint:SetText(#Candidates > 1
         and L["Click the player who gets this item:"]
@@ -379,6 +415,8 @@ function Assign:render(Roll, waiting)
         Tile.Stripe:SetColorTexture(r, g, b, opacity);
         Tile.Name:SetText(NameCount[strlower(shortName)] > 1 and fullName or shortName);
         Tile.Name:SetTextColor(r, g, b, opacity);
+        Tile.BagsFull:SetShown(not Candidate.bagSpace);
+        Tile.Name:SetPoint("RIGHT", Tile, "RIGHT", Candidate.bagSpace and -4 or -(BAGS_FULL_ICON_SIZE + 8), 0);
 
         Tile:ClearAllPoints();
         Tile:SetPoint("TOPLEFT", self.Window, "TOPLEFT",
