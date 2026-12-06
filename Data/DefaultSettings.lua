@@ -135,7 +135,7 @@ GL.Data.DefaultSettings = {
         Rules = {},
     },
     GargulMasterLoot = {
-        announceViolations = false,
+        announceViolations = true,
         autoAcceptFromGuild = false,
         autoRoll = true,
         QualityActions = {
