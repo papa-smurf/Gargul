@@ -57,6 +57,7 @@ libraries.xml
 Utils/Shims.lua
 bootstrap.lua
 Utils/Init.lua
+Classes/ErrorLog.lua
 
 # Localizations
 Data/Localizations/cn.lua

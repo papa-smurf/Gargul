@@ -307,14 +307,116 @@ function GL:dumpGlobals()
     self:frameMessage(GL.JSON:encode(payload));
 end
 
+--- Run fn, returning the error instead so one broken section can't break the whole report
+---@param fn function
+---@return any
+local function bugReportSection(fn)
+    local ok, result = pcall(fn);
+    if (not ok) then
+        return { error = tostring(result), };
+    end
+
+    return result;
+end
+
+---@param Namespace any
+---@param method string
+---@return any
+local function callIfExists(Namespace, method)
+    if (type(Namespace) == "table" and type(Namespace[method]) == "function") then
+        return Namespace[method]();
+    end
+end
+
+--- When, where and in which state the report was made
+---@return table
+function GL:bugReportContext()
+    return {
+        Time = bugReportSection(function ()
+            return {
+                generatedAt = GetServerTime(),
+                localTime = date("%Y-%m-%d %H:%M:%S"),
+                realmTime = ("%02d:%02d"):format(GetGameTime()),
+            };
+        end),
+
+        Client = bugReportSection(function ()
+            local version, build, buildDate = GetBuildInfo();
+
+            return {
+                version = version,
+                build = build,
+                buildDate = buildDate,
+                locale = GetLocale(),
+                region = callIfExists(_G, "GetCurrentRegion"),
+                season = callIfExists(C_Seasons, "GetActiveSeason"),
+                hardcore = callIfExists(C_GameRules, "IsHardcoreActive"),
+                selfFound = callIfExists(C_GameRules, "IsSelfFoundActive"),
+            };
+        end),
+
+        Group = bugReportSection(function ()
+            local User = GL.User;
+
+            return {
+                inGroup = User.isInGroup,
+                inRaid = User.isInRaid,
+                size = GetNumGroupMembers(),
+                lootMethod = User.isInGroup and GL.GetLootMethod() or nil,
+                isLead = User.isLead,
+                hasAssist = User.hasAssist,
+                isMasterLooter = User.isMasterLooter,
+                isPseudoMasterLooter = User.isPseudoMasterLooter,
+            };
+        end),
+
+        Instance = bugReportSection(function ()
+            local name, instanceType, difficultyID, difficultyName, maxPlayers, _, _, instanceID = GetInstanceInfo();
+
+            return {
+                name = name,
+                type = instanceType,
+                difficultyID = difficultyID,
+                difficultyName = difficultyName,
+                maxPlayers = maxPlayers,
+                instanceID = instanceID,
+            };
+        end),
+
+        Features = bugReportSection(function ()
+            local SoftResData = false;
+            if (GL.SoftRes:available()) then
+                SoftResData = {
+                    id = GL.DB:get("SoftRes.MetaData.id"),
+                    hidden = GL.DB:get("SoftRes.MetaData.hidden"),
+                    importedAt = GL.DB:get("SoftRes.MetaData.importedAt"),
+                    updatedAt = GL.DB:get("SoftRes.MetaData.updatedAt"),
+                };
+            end
+
+            return {
+                commTrace = GL.CommRecorder.enabled,
+                gdkpSession = GL.GDKP.Session:activeSessionID(),
+                gml = GL.GargulMasterLoot.Mode:isActive(),
+                softRes = SoftResData,
+                tmb = GL.TMB:available() and GL.DB:get("TMB.MetaData") or false,
+            };
+        end),
+    };
+end
+
 function GL:bugReport()
     local AddonData = {};
     for i = 1, GL.GetNumAddOns() do
-        local name = GL.GetAddOnInfo(i);
-        local version = GL.GetAddOnMetadata(i, "Version");
-        local loaded = GL.GetAddOnEnableState(UnitName("player"), name) == 2;
+        local name, _, _, _, reason = GL.GetAddOnInfo(i);
 
-        AddonData[name] = { version, loaded, };
+        -- version, enabled, loaded, reason it couldn't load
+        AddonData[name] = {
+            GL.GetAddOnMetadata(i, "Version") or "",
+            GL.GetAddOnEnableState(UnitName("player"), name) == 2,
+            GL.IsAddOnLoaded(name) == true,
+            reason or false,
+        };
     end
 
     local oldestTimestamp = (function ()
@@ -381,6 +483,8 @@ function GL:bugReport()
 
     local Payload = {
         AddonData = AddonData,
+        Context = self:bugReportContext(),
+        Errors = bugReportSection(function () return GL.ErrorLog:recent(); end),
         LoadDetails = GL.DB.LoadDetails,
         Settings = Settings,
         ScriptErrors = C_CVar.GetCVar("scriptErrors"),

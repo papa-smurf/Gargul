@@ -8,6 +8,7 @@ local Events = GL.Events;
 ---@field AwardHistory table
 ---@field BoostedRolls table
 ---@field CommTrace table
+---@field ErrorLog table
 ---@field GargulMasterLoot table
 ---@field GDKP table
 ---@field LoadDetails table
@@ -27,6 +28,7 @@ local DB = {
         "AwardHistory",
         "BoostedRolls",
         "CommTrace",
+        "ErrorLog",
         "GargulMasterLoot",
         "GDKP",
         "LoadDetails",
