@@ -2,7 +2,17 @@
 local _, GL = ...;
 
 -- AddOns
-GL.GetAddOnEnableState = GetAddOnEnableState or C_AddOns.GetAddOnEnableState;
+--- Legacy argument order (character, addon); C_AddOns takes (addon, character).
+---@param character? string
+---@param addon string|number
+---@return number
+GL.GetAddOnEnableState = function (character, addon)
+    if (C_AddOns and C_AddOns.GetAddOnEnableState) then
+        return C_AddOns.GetAddOnEnableState(addon, character);
+    end
+
+    return GetAddOnEnableState(character, addon);
+end;
 GL.GetAddOnInfo = GetAddOnInfo or C_AddOns.GetAddOnInfo;
 GL.GetAddOnMetadata = GetAddOnMetadata or C_AddOns.GetAddOnMetadata;
 GL.GetNumAddOns = GetNumAddOns or C_AddOns.GetNumAddOns;
