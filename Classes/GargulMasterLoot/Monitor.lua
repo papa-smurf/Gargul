@@ -95,6 +95,7 @@ addPattern("LOOT_ROLL_ALL_PASSED", KIND_RESOLVED);
 
 ---@class GargulMasterLootMonitor
 ---@field running boolean
+---@field restorePending boolean True after a reload until the rolls that are still open are picked up again
 ---@field OpenRolls table
 ---@field AutoRolled table rollID => the roll type we picked for it
 ---@field RecentAwards table { itemID, id, at } of items we assigned, until the winner receives them
@@ -102,6 +103,7 @@ addPattern("LOOT_ROLL_ALL_PASSED", KIND_RESOLVED);
 ---@field bagWarningLevel string|nil "low" or "full"
 local Monitor = {
     running = false,
+    restorePending = false,
     OpenRolls = {},
     AutoRolled = {},
     RecentAwards = {},
@@ -111,13 +113,15 @@ local Monitor = {
 
 GL.GargulMasterLoot.Monitor = Monitor; ---@type GargulMasterLootMonitor
 
+---@param resumed? boolean We loaded a running session after a reload or login
 ---@return nil
-function Monitor:start()
+function Monitor:start(resumed)
     if (self.running) then
         return;
     end
 
     self.running = true;
+    self.restorePending = resumed == true;
     self.OpenRolls = {};
     self.AutoRolled = {};
 
@@ -132,6 +136,13 @@ function Monitor:start()
 
     GL.Events:register("GMLMonitorChatLootListener", "CHAT_MSG_LOOT", function (_, message)
         self:onChatLoot(message);
+    end);
+
+    -- Whether we have room ourselves decides if a random pick is possible
+    GL.Events:register("GMLMonitorBagUpdateListener", "BAG_UPDATE_DELAYED", function ()
+        if (#self:pendingAssignments() > 0) then
+            self:assignmentsChanged();
+        end
     end);
 
     -- The roll ended early (e.g. the item was looted), it can't be assigned anymore
@@ -153,6 +164,12 @@ function Monitor:start()
         for _, Entry in pairs(Mode.Members) do
             Entry.graceUntil = math.max(Entry.graceUntil or 0, graceUntil);
         end
+
+        -- The client lists open rolls from here on, they don't start again after a reload
+        if (self.restorePending) then
+            self.restorePending = false;
+            self:restoreRolls();
+        end
     end);
 
     GL:interval(5, TICK_TIMER_ID, function () self:tick(); end);
@@ -165,11 +182,13 @@ function Monitor:stop()
     end
 
     self.running = false;
+    self.restorePending = false;
 
     GL.Events:unregister({
         "GMLMonitorStartLootRollListener",
         "GMLMonitorConfirmLootRollListener",
         "GMLMonitorChatLootListener",
+        "GMLMonitorBagUpdateListener",
         "GMLMonitorEnteringWorldListener",
         CANCEL_LOOT_ROLL_LISTENER_ID,
     });
@@ -512,35 +531,99 @@ function Monitor:onStartLootRoll(rollID, rollTime)
         return;
     end
 
+    local seconds = Mode.rollSeconds(rollTime);
+    self:track(tonumber(rollID), seconds, seconds, false);
+end
+
+--- Pick up the rolls that were still open when we reloaded, as if they just started
+---
+---@return nil
+function Monitor:restoreRolls()
+    if (not self.running
+        or not Mode:isActive()
+        or type(_G.GetActiveLootRollIDs) ~= "function"
+        or type(_G.GetLootRollTimeLeft) ~= "function"
+    ) then
+        return;
+    end
+
+    local Session = Mode.Session;
+    local Saved = type(Session.Rolls) == "table" and Session.Rolls or {};
+    Session.Rolls = {};
+
+    for _, activeRollID in ipairs(_G.GetActiveLootRollIDs() or {}) do
+        local rollID = tonumber(activeRollID);
+        local key = tostring(rollID);
+        local Persisted = type(Saved[key]) == "table" and Saved[key] or nil;
+        Session.Rolls[key] = Persisted;
+
+        local timeLeft = rollID and (tonumber(_G.GetLootRollTimeLeft(rollID)) or 0) / 1000 or 0;
+        if (timeLeft > 0 and not self.OpenRolls[key] and not (Persisted and Persisted.rolled)) then
+            -- Only Retail tells how long a roll runs in total, elsewhere we only know what's left
+            local duration = C_Loot and type(C_Loot.GetLootRollDuration) == "function" and C_Loot.GetLootRollDuration(rollID) or nil;
+
+            self:track(rollID, math.max(Mode.rollSeconds(duration), timeLeft), timeLeft, true);
+        end
+    end
+end
+
+--- What we keep of a roll through a reload: who holds it for an assignment, and whether we rolled on it already
+---
+---@param key string
+---@param fresh boolean Forget what was kept for this roll ID before
+---@return table
+function Monitor:persistedRoll(key, fresh)
+    local Session = Mode.Session;
+    Session.Rolls = type(Session.Rolls) == "table" and Session.Rolls or {};
+
+    local Persisted = Session.Rolls[key];
+    if (fresh or type(Persisted) ~= "table" or type(Persisted.Received) ~= "table") then
+        Persisted = { Received = {}, rolled = false, };
+        Session.Rolls[key] = Persisted;
+    end
+
+    return Persisted;
+end
+
+--- Watch a roll and do what Gargul Master Loot does with its item
+---
+---@param rollID number
+---@param seconds number How long the roll runs in total
+---@param timeLeft number Seconds until the roll ends
+---@param restored boolean Picked up again after a reload
+---@return nil
+function Monitor:track(rollID, seconds, timeLeft, restored)
     local itemLink = GetLootRollItemLink(rollID);
     local itemID = itemLink and GL:getItemIDFromLink(itemLink);
     if (not itemID) then
         return;
     end
 
-    local seconds = Mode.rollSeconds(rollTime);
-
-    -- Only those near us get this roll, decide that now: by the time the roll ends people have moved around
+    -- Only those near us get this roll, decide that now: by the time the roll ends people have moved around.
+    -- The passes we saw before a reload are gone, so nobody is expected to pass on a restored roll.
     local Eligible = {};
-    for id, Entry in pairs(Mode.Members) do
-        if (Entry.status == "accepted"
-            and Entry.online ~= false
-            and UnitIsVisible(Entry.unit or Entry.name)
-        ) then
-            Eligible[id] = true;
+    if (not restored) then
+        for id, Entry in pairs(Mode.Members) do
+            if (Entry.status == "accepted"
+                and Entry.online ~= false
+                and UnitIsVisible(Entry.unit or Entry.name)
+            ) then
+                Eligible[id] = true;
+            end
         end
     end
 
     local key = tostring(rollID);
+    local Persisted = self:persistedRoll(key, not restored);
     local Roll = {
         key = key,
-        rollID = tonumber(rollID),
+        rollID = rollID,
         timerID = "GML.Monitor.Roll." .. key,
         reminderTimerID = "GML.Monitor.Reminder." .. key,
         assignTimerID = "GML.Monitor.Assign." .. key,
         itemID = itemID,
         itemLink = itemLink,
-        startedAt = GetTime(),
+        startedAt = GetTime() - (seconds - timeLeft),
         seconds = seconds,
         resolved = false,
         action = nil, -- What Gargul Master Loot does with the item, known once it loaded
@@ -548,7 +631,8 @@ function Monitor:onStartLootRoll(rollID, rollTime)
         assignee = nil, -- Identity of whoever the item was assigned to
         selfRoll = nil, -- What we picked ourselves, if the client tells us
         Eligible = Eligible,
-        Received = {}, -- Players whose Gargul holds the roll for an assignment
+        Persisted = Persisted,
+        Received = Persisted.Received, -- Players whose Gargul holds the roll for an assignment
         Seen = {}, -- Players we saw a pass or roll of
         Passed = {},
         Reports = {},
@@ -558,7 +642,7 @@ function Monitor:onStartLootRoll(rollID, rollTime)
 
     self.OpenRolls[key] = Roll;
 
-    GL:after(seconds + Config.missingPassGraceSeconds, Roll.timerID, function ()
+    GL:after(timeLeft + Config.missingPassGraceSeconds, Roll.timerID, function ()
         self:evaluate(Roll);
     end);
 
@@ -572,7 +656,10 @@ function Monitor:onStartLootRoll(rollID, rollTime)
             return;
         end
 
-        self:checkBagSpace();
+        -- Right after a reload our bags may not be known yet, Mode:resume checks them a little later
+        if (not restored) then
+            self:checkBagSpace();
+        end
 
         if (action == ItemActions.ASSIGN) then
             self:startAssignment(Roll);
@@ -613,6 +700,7 @@ end
 ---@param rollType number
 ---@return nil
 function Monitor:roll(Roll, rollType)
+    Roll.Persisted.rolled = true;
     self.AutoRolled[Roll.rollID] = rollType;
     RollOnLoot(Roll.rollID, rollType);
     GL.GroupLoot:hideRollFrame(Roll.rollID);
@@ -991,6 +1079,10 @@ function Monitor:evaluate(Roll)
     self.OpenRolls[Roll.key] = nil;
     self.AutoRolled[Roll.rollID] = nil;
     GL:cancelTimer({ Roll.reminderTimerID, Roll.assignTimerID, });
+
+    if (Mode.Session and type(Mode.Session.Rolls) == "table") then
+        Mode.Session.Rolls[Roll.key] = nil;
+    end
 
     if (Roll.action == ItemActions.ASSIGN) then
         GL.GroupLoot:releaseRollFrame(Roll.rollID);

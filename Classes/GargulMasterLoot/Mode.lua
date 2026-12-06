@@ -558,7 +558,7 @@ function Mode:engage()
 
     if (self:masterLooterIdentity() == identity(GL.User.name)) then
         GL.User.isPseudoMasterLooter = true;
-        GL.GargulMasterLoot.Monitor:start();
+        GL.GargulMasterLoot.Monitor:start(true);
         GL.GargulMasterLoot.Monitor:resetClocks(); -- GetTime() restarts with every session of the game client
         return;
     end

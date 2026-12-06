@@ -85,6 +85,8 @@ local lootMethod = "freeforall";
 local lootThreshold = 2;
 local freeBagSlots = 20;
 local RollInfo = {};
+local ActiveRolls = {};
+local RollTimeLeft = {};
 local GuildByUnit = {};
 local GuildRoster = {};
 local Invisible = {};
@@ -127,6 +129,8 @@ _G.GetLootRollItemInfo = function (rollID)
     local Info = RollInfo[rollID] or {};
     return nil, nil, 1, 2, false, Info.need, Info.greed, false, nil, nil, nil, nil, Info.transmog;
 end;
+_G.GetActiveLootRollIDs = function () return ActiveRolls; end;
+_G.GetLootRollTimeLeft = function (rollID) return RollTimeLeft[rollID] or 0; end;
 _G.GetGuildInfo = function (unit)
     local Guild = GuildByUnit[unit];
     if (not Guild) then
@@ -408,6 +412,7 @@ local passed, failed = 0, 0;
 
 local function reset()
     Calls, Messages, RollInfo, SettingValues, GuildByUnit, GuildRoster = {}, {}, {}, {}, {}, {};
+    ActiveRolls, RollTimeLeft = {}, {};
     Invisible, Sent, Group, freeBagSlots = {}, {}, DEFAULT_GROUP, 20;
     Monitor.bagWarningAt, Monitor.bagWarningLevel = 0, nil;
     ViolationPopup.Violations, ViolationPopup.soundPlayedAt, ViolationPopup.Dialog = {}, 0, nil;
@@ -431,7 +436,7 @@ local function reset()
     GL.User.Guild = {};
     GL.User.GuildMembers, GL.User.GuildMemberNames, GL.User.guildMembersCachedAt = {}, {}, 0;
     GL.User.playerIsGuildMember = playerIsGuildMember;
-    Monitor.running = false;
+    Monitor.running, Monitor.restorePending = false, false;
     Monitor.OpenRolls, Monitor.AutoRolled = {}, {};
     Mode.Session, Mode.Check, Mode.PendingOptIns, Mode.RefusedOptIns, Mode.Members = nil, nil, {}, {}, {};
     _G.GroupLootContainer, _G.GroupLootContainer_RemoveFrame, _G.NUM_GROUP_LOOT_FRAMES = nil, nil, nil;
@@ -1779,6 +1784,110 @@ test("Untradable items are assigned even when their quality is set to random", f
     end);
     equals(count("RollOnLoot"), 0, "rolls");
     equals(count("AssignOpen"), 1, "assign window");
+    Monitor:stop();
+end);
+
+test("The assign window is redrawn when our bags change, so random becomes possible once we have room", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", });
+    startRoll(113, { need = true, greed = true, });
+    local refreshes = count("AssignRefresh");
+    GL.Events:fire("BAG_UPDATE_DELAYED");
+    equals(count("AssignRefresh"), refreshes + 1, "redrawn while waiting");
+
+    Monitor:assign(Monitor.OpenRolls["113"], Mode.identity("Leader"));
+    refreshes = count("AssignRefresh");
+    GL.Events:fire("BAG_UPDATE_DELAYED");
+    equals(count("AssignRefresh"), refreshes, "redrawn with nothing to assign");
+    Monitor:stop();
+end);
+
+--[[ MASTER LOOTER: RELOADING ]]
+
+--- What a reload does to the master looter: timers, listeners and rolls are gone, the saved session is left.
+--- ActiveRollTimes holds the seconds left on every roll the client still lists.
+local function reloadMasterLooter(ActiveRollTimes)
+    for _, Handle in ipairs(Scheduled) do
+        Handle.cancelled = true;
+    end
+    Scheduled, GL.Timers = {}, {};
+
+    for id in pairs(Listeners) do
+        Listeners[id] = nil;
+    end
+
+    Monitor.running, Monitor.OpenRolls, Monitor.AutoRolled = false, {}, {};
+    GL.GroupLoot.Held = {};
+
+    for rollID, secondsLeft in pairs(ActiveRollTimes) do
+        table.insert(ActiveRolls, rollID);
+        RollTimeLeft[rollID] = secondsLeft * 1000;
+    end
+
+    Mode:engage();
+    GL.Events:fire("PLAYER_ENTERING_WORLD");
+end
+
+test("After a reload the assign window is back for an open roll, with the players that hold it", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", "B", });
+    startRoll(63, { need = true, greed = true, });
+    Monitor:onRollReceived(response("A-Realm", { sessionID = "s1", rollID = 63, itemLink = ITEM_LINK, bagSpace = true, }));
+
+    freeBagSlots = 0;
+    reloadMasterLooter({ [63] = 30, });
+    equals(countMessages("warning", "bags are full"), 0, "bag warnings before our bags are known");
+    equals(count("AssignOpen"), 2, "assign window");
+    equals(GL.GroupLoot.Held[63], true, "our roll frame held");
+    equals(#Monitor:candidates(Monitor.OpenRolls["63"]), 2, "candidates");
+
+    advance(19);
+    equals(count("RollOnLoot"), 0, "rolls before the deadline");
+    advance(2);
+    equals(last("RollOnLoot")[2], 1, "our roll after the deadline");
+
+    advance(20);
+    equals(count("Violation"), 0, "violations for passes we couldn't see");
+    equals(next(Mode.Session.Rolls), nil, "rolls kept after they ended");
+    Monitor:stop();
+end);
+
+test("After a reload we roll on open rolls of other items too, also when they started during the loading screen", function ()
+    SettingValues["GargulMasterLoot.autoRoll"] = true;
+    activeMasterLooterSession({ "A", });
+    RollInfo[65] = { need = true, greed = true, };
+    reloadMasterLooter({ [65] = 30, });
+    equals(last("RollOnLoot")[1], 65, "rollID");
+    equals(last("RollOnLoot")[2], 1, "roll type");
+    Monitor:stop();
+end);
+
+test("Rolls we handled before the reload aren't picked up again, neither is anything after the next loading screen", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", });
+    startRoll(64, { need = true, greed = true, });
+    Monitor:onRollReceived(response("A-Realm", { sessionID = "s1", rollID = 64, itemLink = ITEM_LINK, }));
+    Monitor:assign(Monitor.OpenRolls["64"], Mode.identity("A"));
+
+    reloadMasterLooter({ [64] = 30, });
+    equals(Monitor.OpenRolls["64"], nil, "assigned roll picked up");
+    equals(count("AssignOpen"), 1, "assign window");
+
+    table.insert(ActiveRolls, 66);
+    RollTimeLeft[66] = 30000;
+    GL.Events:fire("PLAYER_ENTERING_WORLD");
+    equals(Monitor.OpenRolls["66"], nil, "picked up after a zone change");
+    Monitor:stop();
+end);
+
+test("A session that just started doesn't take over rolls that were already open", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", });
+    table.insert(ActiveRolls, 67);
+    RollTimeLeft[67] = 30000;
+    GL.Events:fire("PLAYER_ENTERING_WORLD");
+    equals(Monitor.OpenRolls["67"], nil, "open roll");
+    equals(count("AssignOpen"), 0, "assign window");
     Monitor:stop();
 end);
 
