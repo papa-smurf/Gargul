@@ -1320,6 +1320,68 @@ local CASES = {
             return expectViolations(0)();
         end,
     },
+    {
+        title = "The master looter asks everyone who opted in again after resuming",
+        players = { MEMBER, },
+        settle = .3,
+        arrange = function (E2E)
+            asMasterLooter(E2E);
+            GL.GargulMasterLoot.Mode.resumePending = true;
+        end,
+        start = function ()
+            GL.GargulMasterLoot.Mode:resume();
+
+            local Request = outgoing(CommActions.gmlOptInRequest);
+            if (not Request) then
+                return "nobody was asked to confirm the resumed session";
+            end
+
+            if (Request.channel ~= "WHISPER") then
+                return ("expected a whisper, got %s"):format(tostring(Request.channel));
+            end
+        end,
+        allowMessages = true,
+    },
+    {
+        title = "A player who opts in to a running session gets the confirmation",
+        players = { MEMBER, },
+        settle = .3,
+        arrange = function (E2E)
+            asMasterLooter(E2E, { MEMBER, }, "prompted");
+        end,
+        start = function (E2E)
+            local Mode = GL.GargulMasterLoot.Mode;
+            Mode:onOptInResponse(message(E2E, MEMBER, { state = "accepted", }));
+
+            if (Mode.Members[Mode.identity(MEMBER)].status ~= "accepted") then
+                return "the player isn't marked as opted in";
+            end
+
+            local Activate = outgoing(CommActions.gmlActivate);
+            if (not Activate or Activate.channel ~= "WHISPER" or (Activate.content or {}).sessionID ~= SESSION_ID) then
+                return "the player wasn't told the session is active";
+            end
+        end,
+        allowMessages = true,
+    },
+    {
+        title = "A player who lost the session is no longer counted as opted in",
+        players = { MEMBER, },
+        settle = .3,
+        arrange = function (E2E)
+            asMasterLooter(E2E);
+        end,
+        start = function (E2E)
+            local Mode = GL.GargulMasterLoot.Mode;
+            Mode:onOptInResponse(message(E2E, MEMBER, { state = "prompted", }));
+
+            local status = Mode.Members[Mode.identity(MEMBER)].status;
+            if (status ~= "prompted") then
+                return ("expected the player to be prompted, got %s"):format(tostring(status));
+            end
+        end,
+        allowMessages = true,
+    },
 };
 
 ---@class GargulMasterLootE2E : PackMuleE2EBase

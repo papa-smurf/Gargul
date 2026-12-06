@@ -29,6 +29,7 @@ local LATE_JOINERS_TIMER_ID = "GML.Mode.LateJoiners";
 local LOOT_METHOD_SWITCH_TIMER_ID = "GML.Mode.LootMethodSwitch";
 local LOOT_METHOD_SWITCH_LISTENER_ID = "GMLModeLootMethodSwitchListener";
 local BROADCAST_ACTIONS_TIMER_ID = "GML.Mode.BroadcastActions";
+local UNREACHABLE_TIMER_ID = "GML.Mode.Unreachable";
 local DEFAULT_ROLL_SECONDS = 60;
 local LEGENDARY = 5;
 local CHECK_DIALOG_AFTER = 45; -- Seconds before we tell the ML about players who aren't ready
@@ -587,10 +588,52 @@ function Mode:resume()
         GL:success(L["Gargul Master Loot resumed"]);
         self:remindAboutAutoRoll();
         GL.GargulMasterLoot.Monitor:checkBagSpace();
+        self:verifyMembers();
         return;
     end
 
     GL.GargulMasterLoot.Client:requestSync();
+end
+
+--- After a reload we can't tell who still has the session, so everyone who opted in is asked again.
+--- Players that still have it confirm without seeing anything, anyone who lost it gets the opt-in dialog.
+---
+---@return nil
+function Mode:verifyMembers()
+    local Recipients = {};
+    for _, Entry in pairs(self.Members) do
+        if (Entry.status == "accepted" and Entry.online ~= false) then
+            table.insert(Recipients, Entry);
+        end
+    end
+
+    if (#Recipients == 0) then
+        return;
+    end
+
+    self:sendOptInRequest(self.Session, Recipients);
+    self:warnAboutUnanswered(Recipients);
+end
+
+--- Warn the master looter about players that don't answer an opt-in request
+---
+---@param Entries table
+---@return nil
+function Mode:warnAboutUnanswered(Entries)
+    local askedAt = GetTime();
+
+    GL:after(10, UNREACHABLE_TIMER_ID, function ()
+        local Unreachable = {};
+        for _, Entry in pairs(Entries) do
+            if ((Entry.lastSeen or 0) < askedAt and self.Members and self.Members[identity(Entry.fqn or Entry.name)] == Entry) then
+                table.insert(Unreachable, Entry.name);
+            end
+        end
+
+        if (#Unreachable > 0) then
+            GL:warning((L["Gargul Master Loot: no answer from %s, their Gargul is probably disabled"]):format(table.concat(Unreachable, ", ")));
+        end
+    end);
 end
 
 --- With auto roll off nobody wins an item the master looter forgets to roll on
@@ -849,9 +892,20 @@ function Mode:onOptInResponse(Response)
         Entry.heartbeatViolation = nil;
         Entry.logoutAt = nil;
         Entry.graceUntil = GetTime() + Config.graceSeconds;
+
+        -- Players that opt in to a running session missed the activation, their Gargul leaves the session without it
+        if (not self.Check) then
+            GL.CommMessage.new({
+                action = CommActions.gmlActivate,
+                channel = "WHISPER",
+                recipient = Entry.fqn or Entry.name,
+                content = { sessionID = Context.sessionID, },
+            }):send();
+        end
     elseif (content.state == "declined") then
         Entry.status = "declined";
-    elseif (Entry.status ~= "accepted") then
+    else
+        -- Also when we had them as accepted: their Gargul lost the session and shows the opt-in dialog again
         Entry.status = "prompted";
     end
 end
@@ -1023,20 +1077,7 @@ function Mode:askAgain()
     GL:message((L["Gargul Master Loot: asked %d players again"]):format(#Recipients));
 
     if (#Quiet > 0) then
-        local askedAt = GetTime();
-
-        GL:after(10, "GML.AskAgain.Quiet", function ()
-            local Unreachable = {};
-            for _, Entry in pairs(Quiet) do
-                if ((Entry.lastSeen or 0) < askedAt and self.Members and self.Members[identity(Entry.fqn or Entry.name)] == Entry) then
-                    table.insert(Unreachable, Entry.name);
-                end
-            end
-
-            if (#Unreachable > 0) then
-                GL:warning((L["Gargul Master Loot: no answer from %s, their Gargul is probably disabled"]):format(table.concat(Unreachable, ", ")));
-            end
-        end);
+        self:warnAboutUnanswered(Quiet);
     end
 
     return true;
@@ -1146,7 +1187,7 @@ function Mode:finish(reason)
     local hadSession = self.Session ~= nil;
     local sessionID = self.Session and self.Session.sessionID;
 
-    GL:cancelTimer({ CHECK_TIMER_ID, RESUME_TIMER_ID, UNCONFIRMED_TIMER_ID, LATE_JOINERS_TIMER_ID, BROADCAST_ACTIONS_TIMER_ID, });
+    GL:cancelTimer({ CHECK_TIMER_ID, RESUME_TIMER_ID, UNCONFIRMED_TIMER_ID, LATE_JOINERS_TIMER_ID, BROADCAST_ACTIONS_TIMER_ID, UNREACHABLE_TIMER_ID, });
 
     self.resumePending = false;
     self.Session = nil;
@@ -1591,6 +1632,7 @@ function Mode:onActivate(Message)
         or not self.Session
         or self.Session.sessionID ~= content.sessionID
         or not self:senderIsMasterLooter(Message)
+        or self.Session.confirmed == true
     ) then
         return;
     end
