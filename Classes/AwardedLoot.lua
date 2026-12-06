@@ -1281,10 +1281,12 @@ function AwardedLoot:receiveAwardedItem(Award, Sender)
         return GL:warning("Couldn't process award result in AwardedLoot:receiveAwardedItem");
     end
 
-    -- Show an item won alert on TBC+ and Forever. Hydrate, an ID would lose the bonus IDs
+    -- Show an item won alert on TBC+ and Forever. Hydrate, an ID would lose the bonus IDs.
+    -- Gargul Master Loot items are won through a roll, which already shows Blizzard's own alert
     if ((not GL.isEra or GL.isForever)
         and _G.LootWonAlertFrame_SetUp
         and GL:playerNamesMatch(Award.awardedTo, GL.User.name)
+        and not GL.GargulMasterLoot.Monitor:wasAssigned(itemID, GL.User.name)
     ) then
         GL:hydrateItemLink(Award.itemLink, function (itemLink)
             if (not itemLink) then

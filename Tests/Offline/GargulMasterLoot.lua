@@ -1703,8 +1703,10 @@ test("Assignments end up in the award history, announced like any other award", 
     equals(Award.broadcast, true, "broadcast");
 
     equals(Monitor:claimAward(25, "B"), false, "claimed for someone else");
+    equals(Monitor:wasAssigned(25, "B"), false, "assigned to someone else");
     equals(Monitor:claimAward(25, "A"), true, "claimed when A receives it");
     equals(Monitor:claimAward(25, "A"), false, "claimed twice");
+    equals(Monitor:wasAssigned(25, "A"), true, "still known as assigned after claiming");
     Monitor:stop();
 end);
 

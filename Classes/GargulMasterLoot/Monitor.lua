@@ -98,7 +98,7 @@ addPattern("LOOT_ROLL_ALL_PASSED", KIND_RESOLVED);
 ---@field restorePending boolean True after a reload until the rolls that are still open are picked up again
 ---@field OpenRolls table
 ---@field AutoRolled table rollID => the roll type we picked for it
----@field RecentAwards table { itemID, id, at } of items we assigned, until the winner receives them
+---@field RecentAwards table { itemID, id, at, claimed } of items we assigned, kept for RECENT_AWARD_SECONDS
 ---@field bagWarningAt number
 ---@field bagWarningLevel string|nil "low" or "full"
 local Monitor = {
@@ -944,12 +944,13 @@ function Monitor:rememberAward(itemID, winner)
     table.insert(self.RecentAwards, { itemID = tonumber(itemID), id = identity(winner or ""), at = GetTime(), });
 end
 
---- Was this item just assigned to this player? Keeps the award on receive setting from awarding it a second time.
+--- The most recent assignment of this item to this player
 ---
 ---@param itemID number
 ---@param playerName string
----@return boolean
-function Monitor:claimAward(itemID, playerName)
+---@param includeClaimed boolean
+---@return table|nil
+function Monitor:recentAward(itemID, playerName, includeClaimed)
     local id = identity(playerName or "");
     local now = GetTime();
 
@@ -958,13 +959,40 @@ function Monitor:claimAward(itemID, playerName)
 
         if (now - Award.at > RECENT_AWARD_SECONDS) then
             table.remove(self.RecentAwards, index);
-        elseif (Award.itemID == tonumber(itemID) and Award.id == id) then
-            table.remove(self.RecentAwards, index);
-            return true;
+        elseif (Award.itemID == tonumber(itemID)
+            and Award.id == id
+            and (includeClaimed or not Award.claimed)
+        ) then
+            return Award;
         end
     end
 
-    return false;
+    return nil;
+end
+
+--- Was this item just assigned to this player? Keeps the award on receive setting from awarding it a second time.
+---
+---@param itemID number
+---@param playerName string
+---@return boolean
+function Monitor:claimAward(itemID, playerName)
+    local Award = self:recentAward(itemID, playerName, false);
+    if (not Award) then
+        return false;
+    end
+
+    Award.claimed = true;
+
+    return true;
+end
+
+--- Was this item just assigned to this player, claimed or not?
+---
+---@param itemID number
+---@param playerName string
+---@return boolean
+function Monitor:wasAssigned(itemID, playerName)
+    return self:recentAward(itemID, playerName, true) ~= nil;
 end
 
 ---@param Roll table
