@@ -507,8 +507,19 @@ end
 ---
 ---@param itemID number
 ---@param filter? fun(Roll: table): boolean
+---@param preferred? fun(Roll: table): boolean Rolls that pass this go first
 ---@return table|nil
-function Monitor:findRoll(itemID, filter)
+function Monitor:findRoll(itemID, filter, preferred)
+    if (preferred) then
+        local Preferred = self:findRoll(itemID, function (Roll)
+            return (not filter or filter(Roll)) and preferred(Roll);
+        end);
+
+        if (Preferred) then
+            return Preferred;
+        end
+    end
+
     local Found;
 
     for _, Roll in pairs(self.OpenRolls) do
@@ -1199,8 +1210,13 @@ function Monitor:onChatLoot(message)
 
     local itemID = GL:getItemIDFromLink(Parsed.link);
 
+    -- Identical items don't roll in order once we assign them one by one, our own roll tells them apart
+    local weRolled = function (Candidate) return Candidate.Persisted.rolled or Candidate.selfRoll ~= nil; end;
+
     if (Parsed.kind == KIND_SELF) then
-        local Roll = self:findRoll(itemID, function (Candidate) return not Candidate.selfRoll; end);
+        local Roll = self:findRoll(itemID, function (Candidate) return not Candidate.selfRoll; end, function (Candidate)
+            return Candidate.Persisted.rolled;
+        end);
         if (Roll) then
             Roll.selfRoll = Parsed.rollType;
             GL:cancelTimer(Roll.reminderTimerID);
@@ -1215,7 +1231,7 @@ function Monitor:onChatLoot(message)
 
     if (Parsed.kind == KIND_RESOLVED) then
         -- Everyone has rolled, no point waiting for the full roll time
-        local Roll = self:findRoll(itemID, function (Candidate) return not Candidate.resolved; end);
+        local Roll = self:findRoll(itemID, function (Candidate) return not Candidate.resolved; end, weRolled);
         if (Roll) then
             Roll.resolved = true;
             GL:cancelTimer(Roll.reminderTimerID);
@@ -1241,14 +1257,20 @@ function Monitor:onChatLoot(message)
         return;
     end
 
-    -- The "Need Roll - 54 for [item] by Player" result follows the selection we already handled
-    if (Parsed.isResult and self:findRoll(itemID, function (Candidate) return Candidate.Flagged[id]; end)) then
+    -- The "Need Roll - 54 for [item] by Player" result follows the selection we already handled,
+    -- or the roll on an item we assigned to them
+    if (Parsed.isResult and self:findRoll(itemID, function (Candidate)
+        return Candidate.Flagged[id] or Candidate.assignee == id;
+    end)) then
         return;
     end
 
     -- No open roll means we never got this roll ourselves (out of range for example),
-    -- we couldn't have won it so there's nothing to protect
-    local Roll = self:findRoll(itemID, function (Candidate) return not Candidate.Seen[id]; end);
+    -- we couldn't have won it so there's nothing to protect.
+    -- Of identical items, a roll belongs to the one we assigned to them and a pass to one we didn't.
+    local Roll = self:findRoll(itemID, function (Candidate) return not Candidate.Seen[id]; end, function (Candidate)
+        return (Candidate.assignee == id) == (Parsed.kind == KIND_ROLL);
+    end);
     if (not Roll) then
         return;
     end

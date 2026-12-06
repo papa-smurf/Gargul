@@ -152,6 +152,8 @@ _G.LOOT_ROLL_PASSED_SELF = "You passed on: %s";
 _G.LOOT_ROLL_PASSED = "%s passed on: %s";
 _G.LOOT_ROLL_NEED = "%s has selected Need for: %s";
 _G.LOOT_ROLL_ALL_PASSED = "Everyone passed on: %s";
+_G.LOOT_ROLL_ROLLED_NEED = "Need Roll - %d for %s by %s";
+_G.LOOT_ROLL_WON = "%s won: %s";
 _G.C_AddOns, _G.C_Container, _G.C_CurrencyInfo, _G.C_Item, _G.C_PartyInfo, _G.C_UI = stubNamespace(), stubNamespace(), stubNamespace(), stubNamespace(), stubNamespace(), stubNamespace();
 _G.LibStub = function (name) return name == "LibDeformat-3.0" and deformat or stubNamespace(); end;
 _G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, });
@@ -1784,6 +1786,33 @@ test("Untradable items are assigned even when their quality is set to random", f
     end);
     equals(count("RollOnLoot"), 0, "rolls");
     equals(count("AssignOpen"), 1, "assign window");
+    Monitor:stop();
+end);
+
+test("Identical items: the roll, result and win of the copy we assigned aren't held against the other copy", function ()
+    setAction("uncommon", "assign");
+    activeMasterLooterSession({ "A", });
+    startRoll(111, { need = true, greed = true, });
+    startRoll(112, { need = true, greed = true, });
+    Monitor:onRollReceived(response("A-Realm", { sessionID = "s1", rollID = 111, itemLink = ITEM_LINK, }));
+    Monitor:onRollReceived(response("A-Realm", { sessionID = "s1", rollID = 112, itemLink = ITEM_LINK, }));
+
+    -- The newer copy first, like after a reload
+    Monitor:assign(Monitor.OpenRolls["112"], Mode.identity("A"));
+    chatLoot(_G.LOOT_ROLL_NEED, "A", ITEM_LINK);
+    chatLoot(_G.LOOT_ROLL_ROLLED_NEED, 54, ITEM_LINK, "A");
+    chatLoot(_G.LOOT_ROLL_WON, "A", ITEM_LINK);
+    equals(count("Violation"), 0, "violations after the assigned copy");
+    equals(Monitor.OpenRolls["111"].resolved, false, "other copy resolved");
+
+    advance(6);
+    equals(Monitor.OpenRolls["112"], nil, "assigned copy still open");
+    equals(#Monitor:pendingAssignments(), 1, "other copy waiting");
+
+    Monitor:assign(Monitor.OpenRolls["111"], Mode.identity("Leader"));
+    chatLoot(_G.LOOT_ROLL_PASSED, "A", ITEM_LINK);
+    advance(60);
+    equals(count("Violation"), 0, "violations");
     Monitor:stop();
 end);
 
