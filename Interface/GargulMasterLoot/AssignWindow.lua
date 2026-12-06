@@ -28,6 +28,7 @@ local BAGS_FULL_ICON_SIZE = 14;
 ---@field rollKey string|nil The roll that's shown
 ---@field candidatesKey string|nil Who could be picked when the buttons were built
 ---@field waiting number Other items waiting after the one that's shown
+---@field Confirm table|nil The "bags are full" dialog that's open
 local Assign = {
     Window = nil,
     Widgets = {},
@@ -35,6 +36,7 @@ local Assign = {
     rollKey = nil,
     candidatesKey = nil,
     waiting = 0,
+    Confirm = nil,
 };
 
 GL.Interface.GargulMasterLoot.Assign = Assign; ---@type GargulMasterLootAssignWindow
@@ -119,9 +121,47 @@ function Assign:refresh()
     end
 end
 
+--- Assign right away, or ask first when the player's bags are full
+---
+---@param Roll table
+---@param id string Identity of the player
+---@param bagSpace boolean
+---@param name? string Who gets it, nil when that's us
+---@return nil
+function Assign:assignTo(Roll, id, bagSpace, name)
+    self:closeConfirm();
+
+    if (bagSpace) then
+        Monitor():assign(Roll, id);
+        return;
+    end
+
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = name
+            and (L["%s's bags are full. Give them %s anyway?"]):format(name, Roll.itemLink)
+            or (L["Your bags are full. Keep %s anyway?"]):format(Roll.itemLink),
+        OnYes = function ()
+            Monitor():assign(Roll, id);
+        end,
+    });
+
+    -- Same strata as the assign window, make sure it's not hidden behind it
+    self.Confirm = GL.Interface.Dialogs.PopupDialog.Current;
+    self.Confirm.frame:Raise();
+end
+
+---@return nil
+function Assign:closeConfirm()
+    if (self.Confirm) then
+        self.Confirm.frame:Hide();
+        self.Confirm = nil;
+    end
+end
+
 ---@return nil
 function Assign:hide()
     GL:cancelTimer(COUNTDOWN_TIMER_ID);
+    self:closeConfirm();
     self.rollKey = nil;
     self.candidatesKey = nil;
 
@@ -227,7 +267,8 @@ function Assign:window()
     KeepIt:SetScript("OnClick", function ()
         local Roll = Monitor().OpenRolls[self.rollKey or ""];
         if (Roll) then
-            Monitor():assign(Roll, Monitor():candidates(Roll)[1].id);
+            local Own = Monitor():candidates(Roll)[1];
+            self:assignTo(Roll, Own.id, Own.bagSpace);
         end
     end);
     KeepIt:HookScript("OnEnter", function ()
@@ -314,7 +355,7 @@ function Assign:tile(index)
     Tile:SetScript("OnClick", function ()
         local Roll = Monitor().OpenRolls[self.rollKey or ""];
         if (Roll and Tile.candidateID) then
-            Monitor():assign(Roll, Tile.candidateID);
+            self:assignTo(Roll, Tile.candidateID, Tile.bagSpace, Tile.fullName);
         end
     end);
     Tile:SetScript("OnEnter", function ()
@@ -359,6 +400,7 @@ function Assign:render(Roll, waiting)
     self.candidatesKey = candidatesKey;
 
     if (newRoll) then
+        self:closeConfirm();
         Widgets.ItemLabel:SetText(Roll.itemLink);
         Widgets.ItemIcon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark");
         GL:onItemLoadDo(Roll.itemLink, function (Details)
