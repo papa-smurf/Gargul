@@ -143,6 +143,7 @@ Classes/GargulMasterLoot/Client.lua
 # UI objects
 Interface/AceGUIWidget-LibScrollingTable.lua
 Interface/Interface.lua
+Interface/ItemPicker.lua
 Interface/GearPanel.lua
 Interface/GearOverview.lua
 Interface/Award/Award.lua
@@ -185,6 +186,7 @@ Interface/Settings/LootHighlighting.lua
 Interface/Settings/AwardingLoot.lua
 Interface/Settings/LootCouncil.lua
 Interface/Settings/GargulMasterLoot.lua
+Interface/Settings/GargulMasterLootItemRules.lua
 Interface/Settings/ExportingLoot.lua
 Interface/Settings/MasterLooting.lua
 Interface/Settings/SlashCommands.lua

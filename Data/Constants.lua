@@ -701,7 +701,7 @@ GL.Data.Constants = {
     ]]
     GargulMasterLoot = {
         -- Everyone in the group needs at least this version to take part
-        minimumVersion = "8.1.3",
+        minimumVersion = "8.1.6",
 
         -- Bump whenever Mode:itemAction or PackMule:isItemPassable changes which items are covered
         coverageRulesVersion = 3,
@@ -714,6 +714,9 @@ GL.Data.Constants = {
         -- The master looter has to assign an item this long before its roll ends, players give up a little later
         assignMarginSeconds = 10,
         holdMarginSeconds = 4,
+
+        -- Item rules the master looter can have, they're all sent along with every session message that carries actions
+        maximumItemRules = 500,
 
         -- What happens to a covered item, picked per quality by the master looter
         ItemActions = {

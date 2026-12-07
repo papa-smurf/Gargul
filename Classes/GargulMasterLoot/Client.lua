@@ -94,7 +94,8 @@ function Client:start()
 
     GL.Events:register(ENTERING_WORLD_LISTENER_ID, "PLAYER_ENTERING_WORLD", function ()
         GL:after(3, "GML.Client.Loaded", function ()
-            self:send(CommActions.gmlStateChange, { event = "loaded", });
+            -- The fingerprint lets the master looter resend anything we missed during the loading screen
+            self:send(CommActions.gmlStateChange, { event = "loaded", actionsFingerprint = Mode:actionsFingerprint(), });
         end);
     end);
 
@@ -249,7 +250,7 @@ function Client:heartbeat()
         return;
     end
 
-    self:send(CommActions.gmlHeartbeat, { ok = ok, reason = reason, });
+    self:send(CommActions.gmlHeartbeat, { ok = ok, reason = reason, actionsFingerprint = Mode:actionsFingerprint(), });
 end
 
 --- Roll on everything Gargul Master Loot covers, the way the master looter wants
@@ -517,6 +518,7 @@ function Client:requestSync()
                 Mode:finish(L["The master looter ended Gargul Master Loot while you were away"]);
             elseif (content.active == true and content.actions ~= nil) then
                 Mode.Session.Actions = Mode.sanitizeActions(content.actions);
+                Mode.Session.ItemRules = Mode.sanitizeItemRules(content.itemRules);
                 Mode:persist();
             end
         end,

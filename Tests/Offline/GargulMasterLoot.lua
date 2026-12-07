@@ -187,6 +187,7 @@ local GL = {
                 missingPassGraceSeconds = 5,
                 assignMarginSeconds = 10,
                 holdMarginSeconds = 4,
+                maximumItemRules = 500,
                 ItemActions = { RANDOM = "random", SELF = "self", ASSIGN = "assign", },
                 RollFrames = { { prefix = "ElvUI_LootRollFrame", count = 10, }, },
             },
@@ -195,9 +196,7 @@ local GL = {
             UntradableItems = { 9, },
         },
     },
-    Version = {
-        leftIsNewerThanOrEqualToRight = function (_, left, right) return left >= right; end,
-    },
+    Version = {},
     CommMessage = {
         new = function (Message)
             function Message:send()
@@ -379,6 +378,11 @@ end
 load("Utils/Timers.lua");
 loadFunction("Utils/Misc.lua", "function GL:afterCombatDo");
 loadFunction("Utils/Strings.lua", "function GL:stringHash");
+loadFunction("Utils/Strings.lua", "function GL:explode");
+loadFunction("Utils/Tables.lua", "function GL:count");
+loadFunction("Classes/Version.lua", "function Version:validateAndSplit", "local Version = GL.Version; ");
+loadFunction("Classes/Version.lua", "function Version:leftIsOlderThanRight", "local Version = GL.Version; ");
+loadFunction("Classes/Version.lua", "function Version:leftIsNewerThanOrEqualToRight", "local Version = GL.Version; ");
 loadFunction("Classes/User.lua", "function User:guildMembers", "local User = GL.User; ");
 loadFunction("Classes/User.lua", "function User:playerIsGuildMember", "local User = GL.User; ");
 load("Utils/Shims.lua");
@@ -441,6 +445,7 @@ local function reset()
     Monitor.running, Monitor.restorePending = false, false;
     Monitor.OpenRolls, Monitor.AutoRolled = {}, {};
     Mode.Session, Mode.Check, Mode.PendingOptIns, Mode.RefusedOptIns, Mode.Members = nil, nil, {}, {}, {};
+    Mode.actionsChangedAt, Mode.ActionsSentTo = nil, {};
     _G.GroupLootContainer, _G.GroupLootContainer_RemoveFrame, _G.NUM_GROUP_LOOT_FRAMES = nil, nil, nil;
 
     for index = 1, 4 do
@@ -1589,6 +1594,320 @@ test("A client that resyncs picks up the current actions", function ()
     sentOf("gmlSyncRequest")[1].onResponse({ content = { sessionID = "s1", active = true, actions = { rare = "random", }, }, });
     equals(Mode.Session.Actions.rare, "random", "rare");
     cleanup();
+end);
+
+--[[ ITEM RULES ]]
+
+local function setItemRules(Rules)
+    SettingValues["GargulMasterLoot.ItemRules"] = Rules;
+end
+
+--- Run func with a Gargul Master Loot constant set to value
+local function withConfig(key, value, func)
+    local Config = GL.Data.Constants.GargulMasterLoot;
+    local original = Config[key];
+    Config[key] = value;
+
+    local ok, err = pcall(func);
+    Config[key] = original;
+
+    if (not ok) then
+        error(err, 0);
+    end
+end
+
+test("An item rule beats the quality and Recipes actions, not legendary or untradable items, and does nothing below the threshold", function ()
+    setAction("uncommon", "assign");
+    setAction("recipe", "assign");
+    setItemRules({ [25] = "random", [26] = "self", });
+    equals(Mode:itemAction({ quality = 2, }, 25), "random", "rule over the quality action");
+    equals(Mode:itemAction({ quality = 2, }, "25"), "random", "item ID as a string");
+    equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 26), "self", "rule over the Recipes action");
+    equals(Mode:itemAction({ quality = 2, }, 27), "assign", "item without a rule");
+    equals(Mode:itemAction({ quality = 5, }, 25), "assign", "legendary");
+    equals(Mode:itemAction({ quality = 2, untradable = true, }, 25), "assign", "untradable");
+    equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_QUESTITEM, }, 25), nil, "quest item");
+    equals(Mode:itemAction({ quality = 1, }, 25), nil, "below the threshold");
+end);
+
+test("Item rules keep whole positive item IDs with an action we know, past the cap the highest IDs go", function ()
+    local Clean = Mode.sanitizeItemRules({ [25] = "random", ["26"] = "self", [27] = "bogus", [28] = true, [-1] = "self", [0] = "self", [1.5] = "self", foo = "assign", });
+    equals(Clean[25], "random", "item ID");
+    equals(Clean[26], "self", "item ID as a string");
+    equals(Clean["26"], nil, "string key");
+    equals(GL:count(Clean), 2, "rules kept");
+    equals(GL:count(Mode.sanitizeItemRules("rules")), 0, "not a table");
+
+    withConfig("maximumItemRules", 2, function ()
+        Clean = Mode.sanitizeItemRules({ [30] = "self", [10] = "random", [20] = "assign", });
+    end);
+    equals(Clean[10], "random", "lowest ID");
+    equals(Clean[20], "assign", "second lowest ID");
+    equals(Clean[30], nil, "highest ID");
+end);
+
+test("Adding a rule past the cap warns and changes nothing, existing rules can still change", function ()
+    local Results = {};
+    withConfig("maximumItemRules", 2, function ()
+        Results.first = Mode:setItemRule(25, "random");
+        Results.second = Mode:setItemRule("26", "self");
+        Results.third = Mode:setItemRule(27, "self");
+        Results.change = Mode:setItemRule(25, "assign");
+        Results.bogus = Mode:setItemRule(28, "bogus");
+    end);
+    equals(Results.first, true, "first rule");
+    equals(Results.second, true, "second rule");
+    equals(Results.third, false, "past the cap");
+    equals(Results.change, true, "changing a rule");
+    equals(Results.bogus, false, "unknown action");
+    equals(countMessages("warning", "can't have more than 2 item rules"), 1, "warnings");
+    equals(SettingValues["GargulMasterLoot.ItemRules"][25], "assign", "changed rule");
+    equals(SettingValues["GargulMasterLoot.ItemRules"][27], nil, "rule past the cap");
+
+    Mode:removeItemRule("25");
+    equals(SettingValues["GargulMasterLoot.ItemRules"][25], nil, "removed rule");
+    equals(SettingValues["GargulMasterLoot.ItemRules"][26], "self", "other rule");
+    Mode:clearItemRules();
+    equals(next(SettingValues["GargulMasterLoot.ItemRules"]), nil, "after clearing");
+end);
+
+test("Items with the same name are added, changed and removed together, past the cap none of them are added", function ()
+    local Results = {};
+    withConfig("maximumItemRules", 3, function ()
+        Results.pair = Mode:setItemRules({ 25, "26", 25, }, "random");
+        Results.tooMany = Mode:setItemRules({ 27, 28, }, "self");
+        Results.change = Mode:setItemRules({ 25, 26, 27, }, "assign");
+        Results.nothingValid = Mode:setItemRules({ "foo", -1, }, "self");
+    end);
+    equals(Results.pair, true, "pair");
+    equals(Results.tooMany, false, "past the cap");
+    equals(SettingValues["GargulMasterLoot.ItemRules"][27], "assign", "added with the change");
+    equals(SettingValues["GargulMasterLoot.ItemRules"][28], nil, "nothing added past the cap");
+    equals(Results.change, true, "change, with one new item");
+    equals(Results.nothingValid, false, "no valid item IDs");
+    equals(SettingValues["GargulMasterLoot.ItemRules"][25], "assign", "changed together");
+
+    Mode:removeItemRules({ 25, "26", });
+    equals(SettingValues["GargulMasterLoot.ItemRules"][25], nil, "removed");
+    equals(SettingValues["GargulMasterLoot.ItemRules"][26], nil, "removed together");
+    equals(SettingValues["GargulMasterLoot.ItemRules"][27], "assign", "other rule");
+end);
+
+test("The opt-in request carries the item rules", function ()
+    setItemRules({ [25] = "random", });
+    lootMethod = "group";
+    Mode:start();
+    equals(sentOf("gmlOptInRequest")[1].content.itemRules[25], "random", "rule in the request");
+    GL:cancelTimer("GML.Mode.Check");
+end);
+
+test("Actions and sync responses carry the item rules, sync responses for another session don't", function ()
+    setItemRules({ [25] = "random", });
+    activeMasterLooterSession({ "A", });
+    Mode:broadcastActions();
+    equals(sentOf("gmlActions")[1].content.itemRules[25], "random", "rule in the actions");
+
+    local Responded;
+    local Request = response("A-Realm", { sessionID = "s1", });
+    Request.respond = function (_, Content) Responded = Content; end;
+    Mode:onSyncRequest(Request);
+    equals(Responded.itemRules[25], "random", "rule in the sync response");
+
+    Request.content.sessionID = "s2";
+    Mode:onSyncRequest(Request);
+    equals(Responded.itemRules, nil, "rules for another session");
+    Monitor:stop();
+end);
+
+test("Changing an item rule mid-session tells everyone a second later", function ()
+    Mode._initialized = false;
+    Mode:_init();
+    activeMasterLooterSession({ "A", });
+    setItemRules({ [25] = "self", });
+    GL.Events:fire("GL.SETTING_CHANGED", "GargulMasterLoot.ItemRules", SettingValues["GargulMasterLoot.ItemRules"]);
+    advance(.9);
+    equals(#sentOf("gmlActions"), 0, "sent right away");
+    advance(.2);
+    equals(#sentOf("gmlActions"), 1, "sent");
+    equals(sentOf("gmlActions")[1].content.itemRules[25], "self", "rule");
+    equals(Mode.actionsChangedAt ~= nil, true, "the change is remembered");
+    Monitor:stop();
+end);
+
+test("Accepting stores the item rules we can use and drops the rest", function ()
+    local Message = optInMessage({}, "s-rules");
+    Message.content.itemRules = { [25] = "self", [26] = "bogus", [0] = "random", };
+    Mode:onOptInRequest(Message);
+    last("OptIn")[2](true);
+    equals(Mode.Session.ItemRules[25], "self", "rule");
+    equals(Mode.Session.ItemRules[26], nil, "unknown action");
+    equals(Mode.Session.ItemRules[0], nil, "invalid item ID");
+    GL:cancelTimer("GML.Mode.Unconfirmed");
+end);
+
+test("Clients use the item rules from their master looter, not their own", function ()
+    setGroup({ { "Leader", leader = true, }, { "Member", }, { "Other", assist = true, }, });
+    setAction("uncommon", "assign");
+    setItemRules({ [25] = "assign", });
+    GL.User.name = "Member";
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", Actions = { uncommon = "assign", }, };
+    equals(Mode:itemAction({ quality = 2, }, 25), "assign", "without rules from the master looter");
+
+    Mode:onActions(response("Other-Realm", { sessionID = "s1", actions = { uncommon = "assign", }, itemRules = { [25] = "self", }, }));
+    equals(Mode:itemAction({ quality = 2, }, 25), "assign", "after someone else");
+
+    Mode:onActions(response("Leader-Realm", { sessionID = "s1", actions = { uncommon = "assign", }, itemRules = { [25] = "random", }, }));
+    equals(Mode:itemAction({ quality = 2, }, 25), "random", "after the master looter");
+    equals(Mode:itemAction({ quality = 2, }, 26), "assign", "item without a rule");
+end);
+
+test("A client that resyncs picks up the current item rules", function ()
+    local cleanup = asOfflineClient({ rare = "assign", });
+    Mode.Session.ItemRules = { [25] = "assign", };
+    Client:requestSync();
+    sentOf("gmlSyncRequest")[1].onResponse({ content = { sessionID = "s1", active = true, actions = { rare = "assign", }, itemRules = { [25] = "random", [26] = "self", }, }, });
+    equals(Mode.Session.ItemRules[25], "random", "changed rule");
+    equals(Mode.Session.ItemRules[26], "self", "new rule");
+    cleanup();
+end);
+
+test("After a reload the item rules go out once to the group, the re-ask to each player leaves them out", function ()
+    setItemRules({ [25] = "random", });
+    activeMasterLooterSession({ "A", "B", });
+    Mode:verifyMembers();
+    equals(#sentOf("gmlOptInRequest"), 2, "re-asks");
+    equals(sentOf("gmlOptInRequest")[1].content.itemRules, nil, "rules in a re-ask");
+    equals(type(sentOf("gmlOptInRequest")[1].content.actions), "table", "actions in a re-ask");
+    equals(#sentOf("gmlActions"), 1, "broadcasts");
+    equals(sentOf("gmlActions")[1].channel, "GROUP", "broadcast channel");
+    equals(sentOf("gmlActions")[1].content.itemRules[25], "random", "rule in the broadcast");
+    Monitor:stop();
+end);
+
+test("A re-ask without item rules keeps ours and the answer carries our fingerprint", function ()
+    local Responses = {};
+    local Message = optInMessage(Responses, "s1");
+    Message.content.actions = { rare = "assign", };
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", ItemRules = { [25] = "random", }, };
+    Mode:onOptInRequest(Message);
+    equals(Responses[1], "accepted", "response");
+    equals(count("OptIn"), 0, "dialogs");
+    equals(Mode.Session.ItemRules[25], "random", "kept rule");
+    equals(Mode.Session.Actions.rare, "assign", "actions");
+    equals(Responses.Last.actionsFingerprint, Mode:actionsFingerprint(), "fingerprint in the answer");
+end);
+
+test("Clients end up with the master looter's fingerprint, any difference shows", function ()
+    setAction("rare", "assign");
+    setItemRules({ [25] = "random", [30] = "self", });
+    local fingerprint = Mode:actionsFingerprint();
+    local Content = Mode:actionsContent("s1");
+
+    setGroup({ { "Leader", leader = true, }, { "Member", }, });
+    GL.User.name = "Member";
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", };
+    Mode:onActions(response("Leader-Realm", Content));
+    equals(Mode:actionsFingerprint(), fingerprint, "after receiving the actions");
+
+    Mode.Session.ItemRules[30] = "assign";
+    equals(Mode:actionsFingerprint() ~= fingerprint, true, "different action of a rule");
+    Mode.Session.ItemRules[30] = nil;
+    equals(Mode:actionsFingerprint() ~= fingerprint, true, "missing rule");
+end);
+
+test("A stale fingerprint in a heartbeat gets the actions whispered, at most once a minute, not while a change is on its way", function ()
+    setItemRules({ [25] = "random", });
+    activeMasterLooterSession({ "A", "B", });
+    Monitor:onHeartbeat(response("A-Realm", { sessionID = "s1", ok = true, actionsFingerprint = Mode:actionsFingerprint(), }));
+    Monitor:onHeartbeat(response("A-Realm", { sessionID = "s1", ok = true, }));
+    equals(#sentOf("gmlActions"), 0, "matching or no fingerprint");
+
+    Monitor:onHeartbeat(response("A-Realm", { sessionID = "s1", ok = true, actionsFingerprint = "stale", }));
+    equals(#sentOf("gmlActions"), 1, "stale fingerprint");
+    local Whisper = sentOf("gmlActions")[1];
+    equals(Whisper.channel, "WHISPER", "channel");
+    equals(Whisper.recipient, "A-Realm", "recipient");
+    equals(Whisper.content.itemRules[25], "random", "rule");
+
+    Monitor:onHeartbeat(response("A-Realm", { sessionID = "s1", ok = true, actionsFingerprint = "stale", }));
+    equals(#sentOf("gmlActions"), 1, "again within a minute");
+    Mode.ActionsSentTo["a-realm"].at = GetTime() - 61;
+    Monitor:onHeartbeat(response("A-Realm", { sessionID = "s1", ok = true, actionsFingerprint = "stale", }));
+    equals(#sentOf("gmlActions"), 2, "a minute later");
+
+    Mode.actionsChangedAt = GetTime() - 5;
+    Monitor:onHeartbeat(response("B-Realm", { sessionID = "s1", ok = true, actionsFingerprint = "stale", }));
+    equals(#sentOf("gmlActions"), 2, "right after a change");
+    Mode.actionsChangedAt = GetTime() - 11;
+    Monitor:onHeartbeat(response("B-Realm", { sessionID = "s1", ok = true, actionsFingerprint = "stale", }));
+    equals(#sentOf("gmlActions"), 3, "a while after a change");
+    Monitor:stop();
+end);
+
+test("Back from a loading screen with a stale fingerprint gets the actions", function ()
+    setItemRules({ [25] = "random", });
+    activeMasterLooterSession({ "A", });
+    Monitor:onStateChange(response("A-Realm", { sessionID = "s1", event = "loaded", actionsFingerprint = Mode:actionsFingerprint(), }));
+    equals(#sentOf("gmlActions"), 0, "matching fingerprint");
+    Monitor:onStateChange(response("A-Realm", { sessionID = "s1", event = "loaded", actionsFingerprint = "stale", }));
+    equals(#sentOf("gmlActions"), 1, "stale fingerprint");
+    equals(sentOf("gmlActions")[1].recipient, "A-Realm", "recipient");
+    Monitor:stop();
+end);
+
+test("Accepting the re-ask with a stale fingerprint gets the item rules, a matching one doesn't", function ()
+    setItemRules({ [25] = "random", });
+    activeMasterLooterSession({ "A", "B", });
+    Mode:verifyMembers();
+    local Request = sentOf("gmlOptInRequest")[1];
+    local function accept(senderFqn, fingerprint)
+        Request.onResponse(response(senderFqn, { sessionID = "s1", state = "accepted", coverage = Mode:coverageFingerprint(), actionsFingerprint = fingerprint, }));
+    end
+
+    accept("A-Realm", Mode:actionsFingerprint());
+    equals(#sentOf("gmlActions"), 1, "only the broadcast");
+    accept("B-Realm", "stale");
+    equals(#sentOf("gmlActions"), 2, "after a stale fingerprint");
+    equals(sentOf("gmlActions")[2].recipient, "B-Realm", "recipient");
+    equals(sentOf("gmlActions")[2].content.itemRules[25], "random", "rule");
+    Monitor:stop();
+end);
+
+test("Clients send their fingerprint with heartbeats and after a loading screen", function ()
+    local cleanup = asOfflineClient({ rare = "assign", });
+    Mode.Session.ItemRules = { [25] = "random", };
+    Client.lastSentAt = 0;
+    Client:heartbeat();
+    equals(sentOf("gmlHeartbeat")[1].content.actionsFingerprint, Mode:actionsFingerprint(), "heartbeat");
+
+    GL.Events:fire("PLAYER_ENTERING_WORLD");
+    advance(3.1);
+    local Loaded = sentOf("gmlStateChange")[#sentOf("gmlStateChange")];
+    equals(Loaded.content.event, "loaded", "event");
+    equals(Loaded.content.actionsFingerprint, Mode:actionsFingerprint(), "after a loading screen");
+    cleanup();
+end);
+
+test("Players on a version older than the minimum show as outdated", function ()
+    local minimumVersion = readFile("Data/Constants.lua"):match("GargulMasterLoot = {.-minimumVersion = \"([%d%.]+)\"");
+    local Statuses = {};
+
+    withConfig("minimumVersion", minimumVersion, function ()
+        lootMethod = "group";
+        Mode:start();
+        local Request = sentOf("gmlOptInRequest")[1];
+
+        for _, version in ipairs({ "8.1.5", minimumVersion, }) do
+            local Response = response("Member-Realm", { sessionID = Mode.Check.sessionID, state = "accepted", coverage = Mode:coverageFingerprint(), });
+            Response.version = version;
+            Request.onResponse(Response);
+            Statuses[version] = Mode.Check.Members["member-realm"].status;
+        end
+    end);
+
+    GL:cancelTimer("GML.Mode.Check");
+    equals(Statuses["8.1.5"], "outdated", "8.1.5");
+    equals(Statuses[minimumVersion], "accepted", "the minimum version");
 end);
 
 --[[ MASTER LOOTER: RANDOM ]]

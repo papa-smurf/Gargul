@@ -382,6 +382,8 @@ function Monitor:onHeartbeat(Message)
         Entry.tamperReason = nil;
         GL:message((L["%s's auto-pass works again"]):format(Entry.name));
     end
+
+    Mode:resendActionsIfStale(Entry, Message.content.actionsFingerprint, Mode.Session.sessionID);
 end
 
 ---@param Message CommMessage
@@ -423,6 +425,7 @@ function Monitor:onStateChange(Message)
         Entry.logoutAt = nil;
         Entry.graceUntil = GetTime() + Config.graceSeconds;
         Entry.heartbeatViolation = nil;
+        Mode:resendActionsIfStale(Entry, Message.content.actionsFingerprint, Mode.Session.sessionID);
     elseif (event == "loggingOut") then
         local logoutAt = GetTime();
         Entry.logoutAt = logoutAt;

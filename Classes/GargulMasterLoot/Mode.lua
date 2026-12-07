@@ -5,7 +5,8 @@ local L = Gargul_L;
 
     Everyone opts in and Gargul rolls for them. Per item quality the master looter (the "pseudo ML")
     picks an action: random (everyone Greeds), self (everyone passes, the ML Needs) or assign
-    (everyone waits, the ML picks who Needs). Untradable and legendary items are always assigned.
+    (everyone waits, the ML picks who Needs). Item rules override that action for specific items.
+    Untradable and legendary items are always assigned.
     This class owns the lifecycle of such a session: roster/version checks,
     activation, pausing/ending, persistence and resuming after a reload.
 ]]
@@ -35,6 +36,8 @@ local LEGENDARY = 5;
 local CHECK_DIALOG_AFTER = 45; -- Seconds before we tell the ML about players who aren't ready
 local LATE_JOINER_NOTICE_AFTER = 30;
 local UNCONFIRMED_TIMEOUT = 300; -- A client that opted in but never got confirmation from the ML gives up after this long
+local ACTIONS_IN_FLIGHT_SECONDS = 10; -- Players can still be receiving actions we broadcast this recently
+local ACTIONS_RESEND_SECONDS = 60; -- The same actions go to the same player at most this often
 local HEALTHY_COLOR = "1EFF00";
 local PROBLEM_COLOR = "F7922E";
 local OFFLINE_COLOR = "9D9D9D";
@@ -48,6 +51,8 @@ local OFFLINE_COLOR = "9D9D9D";
 ---@field PendingOptIns table sessionID => true while the opt-in dialog of that session is open
 ---@field RefusedOptIns table sessionID => true for sessions we already told the user we refused
 ---@field resumePending boolean True between loading a persisted session and resuming it
+---@field actionsChangedAt number|nil Master looter only: when we last broadcast changed actions
+---@field ActionsSentTo table Master looter only: identity => { fingerprint, at } of the actions we last sent that player
 local Mode = {
     _initialized = false,
     _coverageFingerprint = nil,
@@ -57,6 +62,8 @@ local Mode = {
     PendingOptIns = {},
     RefusedOptIns = {},
     resumePending = false,
+    actionsChangedAt = nil,
+    ActionsSentTo = {},
 };
 
 GL.GargulMasterLoot.Mode = Mode; ---@type GargulMasterLootMode
@@ -193,13 +200,17 @@ function Mode:_init()
     -- Changing an action mid-session applies to everyone right away
     GL.Events:register("GMLModeActionsChangedListener", "GL.SETTING_CHANGED", function (_, key)
         if (type(key) ~= "string"
-            or not strfind(key, "GargulMasterLoot.QualityActions", 1, true)
+            or (not strfind(key, "GargulMasterLoot.QualityActions", 1, true)
+                and not strfind(key, "GargulMasterLoot.ItemRules", 1, true))
             or not self:isMasterLooter()
         ) then
             return;
         end
 
-        GL:after(1, BROADCAST_ACTIONS_TIMER_ID, function () self:broadcastActions(); end);
+        GL:after(1, BROADCAST_ACTIONS_TIMER_ID, function ()
+            self.actionsChangedAt = GetTime();
+            self:broadcastActions();
+        end);
     end);
 end
 
@@ -356,6 +367,128 @@ function Mode:qualityActions()
     return self.sanitizeActions(Actions);
 end
 
+--- Only positive item IDs with an action we know, capped so a session message stays small
+---
+---@param Rules any
+---@return table
+function Mode.sanitizeItemRules(Rules)
+    local Clean = {};
+    if (type(Rules) ~= "table") then
+        return Clean;
+    end
+
+    local itemIDs = {};
+    for key, action in pairs(Rules) do
+        local itemID = tonumber(key);
+        if (itemID and itemID > 0 and itemID == math.floor(itemID) and isAction(action)) then
+            table.insert(itemIDs, itemID);
+            Clean[itemID] = action;
+        end
+    end
+
+    if (#itemIDs <= Config.maximumItemRules) then
+        return Clean;
+    end
+
+    -- Sorted so the master looter and everyone else drop the same rules
+    table.sort(itemIDs);
+    for i = Config.maximumItemRules + 1, #itemIDs do
+        Clean[itemIDs[i]] = nil;
+    end
+
+    return Clean;
+end
+
+--- The action per item ID: the master looter's settings, or what the master looter sent us
+---
+---@return table
+function Mode:itemRules()
+    if (self.Session and not self:isMasterLooter()) then
+        return self.Session.ItemRules or {};
+    end
+
+    return self:ownItemRules();
+end
+
+--- The master looter's own rules, keyed by numeric item ID
+---
+---@return table
+function Mode:ownItemRules()
+    return self.sanitizeItemRules(GL.Settings:get("GargulMasterLoot.ItemRules", {}));
+end
+
+---@param itemID number|string
+---@param action string
+---@return boolean
+function Mode:setItemRule(itemID, action)
+    return self:setItemRules({ itemID, }, action);
+end
+
+--- Give all of these items the same action, either all of them get it or none do
+---
+---@param itemIDs table
+---@param action string
+---@return boolean
+function Mode:setItemRules(itemIDs, action)
+    if (type(itemIDs) ~= "table" or not isAction(action)) then
+        return false;
+    end
+
+    local Rules = self:ownItemRules();
+    local Valid, Seen = {}, {};
+    local added = 0;
+    for _, itemID in pairs(itemIDs) do
+        itemID = tonumber(itemID);
+        if (itemID and itemID > 0 and itemID == math.floor(itemID) and not Seen[itemID]) then
+            Seen[itemID] = true;
+            table.insert(Valid, itemID);
+            added = added + (Rules[itemID] and 0 or 1);
+        end
+    end
+
+    if (#Valid == 0) then
+        return false;
+    end
+
+    if (GL:count(Rules) + added > Config.maximumItemRules) then
+        GL:warning((L["You can't have more than %d item rules"]):format(Config.maximumItemRules));
+        return false;
+    end
+
+    for _, itemID in ipairs(Valid) do
+        Rules[itemID] = action;
+    end
+
+    GL.Settings:set("GargulMasterLoot.ItemRules", Rules);
+
+    return true;
+end
+
+---@param itemID number|string
+---@return nil
+function Mode:removeItemRule(itemID)
+    self:removeItemRules({ itemID, });
+end
+
+---@param itemIDs table
+---@return nil
+function Mode:removeItemRules(itemIDs)
+    local Rules = self:ownItemRules();
+    for _, itemID in pairs(itemIDs or {}) do
+        itemID = tonumber(itemID);
+        if (itemID) then
+            Rules[itemID] = nil;
+        end
+    end
+
+    GL.Settings:set("GargulMasterLoot.ItemRules", Rules);
+end
+
+---@return nil
+function Mode:clearItemRules()
+    GL.Settings:set("GargulMasterLoot.ItemRules", {});
+end
+
 --- Quest items and companion pets keep their normal group loot roll
 ---
 ---@param Details table
@@ -402,6 +535,11 @@ function Mode:itemAction(Details, itemID)
     -- The master looter can't trade these, so the winner has to win the roll itself
     if (Details.quality >= LEGENDARY or not tradable) then
         return ItemActions.ASSIGN;
+    end
+
+    local ruleAction = self:itemRules()[tonumber(itemID)];
+    if (ruleAction) then
+        return ruleAction;
     end
 
     local Actions = self:qualityActions();
@@ -482,7 +620,79 @@ function Mode:broadcastActions()
     GL.CommMessage.new({
         action = CommActions.gmlActions,
         channel = "GROUP",
-        content = { sessionID = self.Session.sessionID, actions = self:qualityActions(), },
+        content = self:actionsContent(self.Session.sessionID),
+    }):send();
+end
+
+---@param sessionID string
+---@return table
+function Mode:actionsContent(sessionID)
+    return {
+        sessionID = sessionID,
+        actions = self:qualityActions(),
+        itemRules = self:itemRules(),
+    };
+end
+
+--- Short summary of the actions and item rules we use. Clients send theirs so the master looter
+--- can spot anyone that missed an update without sending all item rules around.
+---
+---@return string
+function Mode:actionsFingerprint()
+    local Actions, Rules = self:qualityActions(), self:itemRules();
+    local Parts = {};
+
+    for _, key in ipairs(self.ActionKeys) do
+        table.insert(Parts, Actions[key] or "-");
+    end
+
+    local itemIDs = {};
+    for itemID in pairs(Rules) do
+        table.insert(itemIDs, itemID);
+    end
+
+    table.sort(itemIDs);
+    for _, itemID in ipairs(itemIDs) do
+        table.insert(Parts, itemID .. Rules[itemID]);
+    end
+
+    return tostring(GL:stringHash(table.concat(Parts, ",")));
+end
+
+--- A player whose fingerprint doesn't match ours missed an update, send them our actions again
+---
+---@param Entry table
+---@param fingerprint any What the player told us they have
+---@param sessionID string
+---@return nil
+function Mode:resendActionsIfStale(Entry, fingerprint, sessionID)
+    if (type(fingerprint) ~= "string") then
+        return;
+    end
+
+    local current = self:actionsFingerprint();
+    if (fingerprint == current) then
+        return;
+    end
+
+    local now = GetTime();
+    if (self.actionsChangedAt and now - self.actionsChangedAt < ACTIONS_IN_FLIGHT_SECONDS) then
+        return;
+    end
+
+    local id = identity(Entry.fqn or Entry.name);
+    local Sent = self.ActionsSentTo[id];
+    if (Sent and Sent.fingerprint == current and now - Sent.at < ACTIONS_RESEND_SECONDS) then
+        return;
+    end
+
+    self.ActionsSentTo[id] = { fingerprint = current, at = now, };
+
+    GL.CommMessage.new({
+        action = CommActions.gmlActions,
+        channel = "WHISPER",
+        recipient = Entry.fqn or Entry.name,
+        content = self:actionsContent(sessionID),
     }):send();
 end
 
@@ -503,6 +713,7 @@ function Mode:onActions(Message)
     end
 
     self.Session.Actions = self.sanitizeActions(content.actions);
+    self.Session.ItemRules = self.sanitizeItemRules(content.itemRules);
     self:persist();
 end
 
@@ -611,7 +822,10 @@ function Mode:verifyMembers()
         return;
     end
 
-    self:sendOptInRequest(self.Session, Recipients);
+    -- One group message instead of a copy of every item rule per player. Anyone who lost the session
+    -- sends a fingerprint when accepting again and gets the item rules then.
+    self:broadcastActions();
+    self:sendOptInRequest(self.Session, Recipients, true);
     self:warnAboutUnanswered(Recipients);
 end
 
@@ -804,13 +1018,15 @@ end
 ---
 ---@param Context table Either self.Check or self.Session
 ---@param Recipients table|nil Entries, nil to ask the entire group
+---@param withoutItemRules? boolean
 ---@return nil
-function Mode:sendOptInRequest(Context, Recipients)
+function Mode:sendOptInRequest(Context, Recipients, withoutItemRules)
     local content = {
         sessionID = Context.sessionID,
         minimumVersion = Config.minimumVersion,
         coverage = self:coverageFingerprint(),
         actions = self:qualityActions(),
+        itemRules = not withoutItemRules and self:itemRules() or nil,
     };
 
     local onResponse = function (Response) self:onOptInResponse(Response); end;
@@ -902,6 +1118,8 @@ function Mode:onOptInResponse(Response)
                 content = { sessionID = Context.sessionID, },
             }):send();
         end
+
+        self:resendActionsIfStale(Entry, content.actionsFingerprint, Context.sessionID);
     elseif (content.state == "declined") then
         Entry.status = "declined";
     else
@@ -1194,6 +1412,8 @@ function Mode:finish(reason)
     self.Members = {};
     self.Check = nil;
     self.RefusedOptIns = {};
+    self.actionsChangedAt = nil;
+    self.ActionsSentTo = {};
     GL.User.isPseudoMasterLooter = false;
     GL.DB.GargulMasterLoot.Session = nil;
 
@@ -1462,6 +1682,10 @@ function Mode:respond(Message, sessionID, state, Extra)
     content.state = state;
     content.coverage = self:coverageFingerprint();
 
+    if (state == "accepted" and self.Session and not self:isMasterLooter()) then
+        content.actionsFingerprint = self:actionsFingerprint();
+    end
+
     Message:respond(content);
 end
 
@@ -1509,6 +1733,12 @@ function Mode:onOptInRequest(Message)
     if (self.Session and self.Session.sessionID == content.sessionID) then
         if (not self:isMasterLooter() and self:senderIsMasterLooter(Message)) then
             self.Session.Actions = self.sanitizeActions(content.actions);
+
+            -- After a reload the master looter broadcasts the item rules separately
+            if (content.itemRules ~= nil) then
+                self.Session.ItemRules = self.sanitizeItemRules(content.itemRules);
+            end
+
             self:persist();
         end
 
@@ -1617,6 +1847,7 @@ function Mode:acceptOptIn(content, MasterLooter, Message)
         startedAt = GetServerTime(),
         passes = 0,
         Actions = self.sanitizeActions(content.actions),
+        ItemRules = self.sanitizeItemRules(content.itemRules),
     };
 
     self:persist();
@@ -1705,6 +1936,7 @@ function Mode:onSyncRequest(Message)
         sessionID = content.sessionID,
         active = active,
         actions = active and self:qualityActions() or nil,
+        itemRules = active and self:itemRules() or nil,
     });
 
     if (active) then

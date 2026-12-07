@@ -275,6 +275,24 @@ function GargulMasterLoot:drawQualityActions(Parent)
 
     drawDropdown(L["Recipes"], Mode.RECIPE_KEY);
 
+    Overview:drawSpacer(Parent, nil, 10);
+
+    local ItemRulesButton = AceGUI:Create("Button");
+    ItemRulesButton:SetText((L["Item rules (%d)"]):format(GL:count(Mode:ownItemRules())));
+    ItemRulesButton:SetWidth(180);
+    ItemRulesButton:SetCallback("OnClick", function ()
+        Overview:showSection("GargulMasterLootItemRules");
+    end);
+    ItemRulesButton:SetCallback("OnEnter", function ()
+        GameTooltip:SetOwner(ItemRulesButton.frame, "ANCHOR_TOP");
+        GameTooltip:AddLine(L["Pick an action for specific items, it beats the action of their quality"]);
+        GameTooltip:Show();
+    end);
+    ItemRulesButton:SetCallback("OnLeave", function ()
+        GameTooltip:Hide();
+    end);
+    Parent:AddChild(ItemRulesButton);
+
     Overview:drawSpacer(Parent, nil, 15);
 end
 

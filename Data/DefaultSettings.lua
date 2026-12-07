@@ -138,6 +138,7 @@ GL.Data.DefaultSettings = {
         announceViolations = true,
         autoAcceptFromGuild = false,
         autoRoll = true,
+        ItemRules = {},
         QualityActions = {
             poor = "self",
             common = "self",
