@@ -8,9 +8,17 @@ When a user shares a `/gl bug` output and you need to check specific settings (e
 
 **Use the script:** `Scripts/decode_bug_report.py`
 
-**Input file:** `Scripts/bug_report_input.txt` (gitignored) — convenient place for users to paste `/gl bug` output
+**Never retype the payload.** Don't put the base64 into a Write call, heredoc or command argument: it's kilobytes of random text, which stalls the tool call and corrupts easily. Get it in one of these ways instead:
+1. Run `python Scripts/decode_bug_report.py --clipboard` and ask the user to copy the `/gl bug` output first, if they haven't already. The script reads the clipboard itself (`pbpaste`, `Get-Clipboard` or `xclip`). The sandbox blocks the clipboard, so run it with `required_permissions: ["all"]`.
+2. Ask the user to paste it into `Scripts/bug_report_input.txt`, then decode the file.
+3. Use a decoded JSON file the user attaches, as is.
+
+**Input file:** `Scripts/bug_report_input.txt` — convenient place for users to paste `/gl bug` output. It's tracked as an empty file: empty it again before committing.
 
 ```bash
+# Decode straight from the clipboard
+python Scripts/decode_bug_report.py --clipboard
+
 # Decode and show full payload
 python Scripts/decode_bug_report.py Scripts/bug_report_input.txt
 

@@ -4,6 +4,7 @@ Decode a Gargul /gl bug report (base64 -> zlib -> JSON).
 
 Usage:
   python decode_bug_report.py <path-to-bug-report.txt>
+  python decode_bug_report.py --clipboard   # reads the clipboard (macOS, Windows, Linux)
   python decode_bug_report.py   # reads from stdin
 
 Output: Full JSON payload. Use --key to extract specific settings, e.g.:
@@ -15,8 +16,19 @@ import argparse
 import base64
 import json
 import re
+import subprocess
 import sys
 import zlib
+
+
+def read_clipboard() -> str:
+    if sys.platform == "darwin":
+        command = ["pbpaste"]
+    elif sys.platform == "win32":
+        command = ["powershell", "-NoProfile", "-Command", "Get-Clipboard -Raw"]
+    else:
+        command = ["xclip", "-selection", "clipboard", "-o"]
+    return subprocess.run(command, capture_output=True, text=True, check=True).stdout
 
 
 def decode_bug_report(data: str) -> dict:
@@ -43,9 +55,16 @@ def main():
     parser.add_argument("file", nargs="?", help="Path to bug report file (or stdin)")
     parser.add_argument("--key", "-k", help="Extract key path, e.g. Settings.AutoRoll")
     parser.add_argument("--compact", "-c", action="store_true", help="Compact JSON output")
+    parser.add_argument("--clipboard", "-p", action="store_true", help="Read the bug report from the clipboard")
     args = parser.parse_args()
 
-    if args.file:
+    if args.clipboard:
+        try:
+            data = read_clipboard()
+        except (OSError, subprocess.CalledProcessError) as e:
+            sys.stderr.write(f"Reading the clipboard failed: {e}\n")
+            sys.exit(1)
+    elif args.file:
         with open(args.file, "r", encoding="utf-8") as f:
             data = f.read()
     else:

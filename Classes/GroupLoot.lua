@@ -141,6 +141,31 @@ local function isLootHistory(Frame)
     return false;
 end
 
+---@param value any
+---@return boolean
+local function isSecret(value)
+    return type(issecretvalue) == "function" and issecretvalue(value) == true;
+end
+
+--- Modern clients restrict some frames (auras for example) or return secret values for them, call through pcall
+---
+---@param Frame table
+---@param Held table
+---@return boolean
+local function isHeldRollFrame(Frame, Held)
+    if (Frame.IsForbidden and Frame:IsForbidden()) then
+        return false;
+    end
+
+    if (not Held[frameRollID(Frame) or 0]) then
+        return false;
+    end
+
+    local isShown = Frame:IsShown();
+
+    return not isSecret(isShown) and isShown == true and not isLootHistory(Frame);
+end
+
 --- Blizzard's roll frames and those of add-ons we know about
 ---
 ---@return table Frame => true when it's one of Blizzard's
@@ -231,14 +256,13 @@ function GroupLoot:scanForRollFrames()
     local Frame = _G.EnumerateFrames();
 
     while (Frame) do
-        if (Known[Frame] == nil
-            and not (Frame.IsForbidden and Frame:IsForbidden())
-            and Frame:IsShown()
-            and self.Held[frameRollID(Frame) or 0]
-            and not isLootHistory(Frame)
-        ) then
-            self.Found[Frame] = true;
-            self:hideHeldFrame(Frame, false);
+        if (Known[Frame] == nil) then
+            local success, isHeld = pcall(isHeldRollFrame, Frame, self.Held);
+
+            if (success and isHeld) then
+                self.Found[Frame] = true;
+                self:hideHeldFrame(Frame, false);
+            end
         end
 
         Frame = _G.EnumerateFrames(Frame);
