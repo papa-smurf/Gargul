@@ -197,7 +197,7 @@ function Overview:build()
 
     -- Position move / minimize buttons
     Window.MoveButton:SetPoint("TOPRIGHT", Window, "TOPRIGHT", -22, 0);
-    Window.Minimize:SetPoint("TOPRIGHT", Window, "TOPRIGHT", 4, 4);
+    Interface:anchorMinMaxButton(Window.Minimize, Window, true, 4, 4);
 
     -- Position the Resize button
     Window.Resize:SetPoint("BOTTOMRIGHT", Window, "BOTTOMRIGHT", -3, 2);

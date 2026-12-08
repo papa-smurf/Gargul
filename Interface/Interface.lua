@@ -530,6 +530,26 @@ function Interface:addCloseButton(Element)
     Element.CloseButton = Close;
 end
 
+---@param MinMax Frame A MaximizeMinimizeButtonFrameTemplate frame
+---@param Element Frame
+---@param inCorner boolean|nil Take the close button's spot instead of sitting left of it
+---@param classicX number|nil Override the corner x offset on clients with padded art
+---@param classicY number|nil Override the corner y offset on clients with padded art
+---@return nil
+function Interface:anchorMinMaxButton(MinMax, Element, inCorner, classicX, classicY)
+    -- Retail and Forever use edge-to-edge atlas art, older clients a texture with lots of padding
+    if (MinMax.MinimizeButton:GetNormalTexture():GetAtlas()) then
+        MinMax:SetSize(16, 16);
+        MinMax:SetPoint("TOPRIGHT", Element, "TOPRIGHT", inCorner and -2 or -20, -2);
+    elseif (inCorner) then
+        MinMax:SetSize(29, 29);
+        MinMax:SetPoint("TOPRIGHT", Element, "TOPRIGHT", classicX or 8, classicY or 4);
+    else
+        MinMax:SetSize(29, 29);
+        MinMax:SetPoint("TOPRIGHT", Element, "TOPRIGHT", -13, 4);
+    end
+end
+
 ---@param Element Frame
 ---@param title string|nil
 ---@return nil
@@ -574,8 +594,7 @@ function Interface:addMinimizeButton(Element, title)
 
     ---@type Button
     local Minimize = CreateFrame("Button", Element:GetName() .. ".Minimize", Element, "MaximizeMinimizeButtonFrameTemplate");
-    Minimize:SetPoint("TOPRIGHT", Element, "TOPRIGHT", -13, 4);
-    Minimize:SetSize(29, 29);
+    self:anchorMinMaxButton(Minimize, Element);
     self:addTooltip(Minimize.MinimizeButton, L["Minimize"]);
 
     Minimize.MinimizeButton:Show();
@@ -607,7 +626,7 @@ function Interface:addMinimizeButton(Element, title)
 
     --[[ POSITION ACTION BUTTONS ]]
     MinimizedWindow.MoveButton:SetPoint("TOPRIGHT", MinimizedWindow, "TOPRIGHT", -18, 0);
-    MinimizedWindow.Maximize:SetPoint("TOPRIGHT", MinimizedWindow, "TOPRIGHT", 8, 4);
+    self:anchorMinMaxButton(MinimizedWindow.Maximize, MinimizedWindow, true);
 
     self:restorePosition(MinimizedWindow);
     self:restoreDimensions(MinimizedWindow);
@@ -621,8 +640,7 @@ end
 function Interface:addMaximizeButton(Element, Opens)
     ---@type Frame
     local Maximize = CreateFrame("Button", Element:GetName() .. ".Maximize", Element, "MaximizeMinimizeButtonFrameTemplate");
-    Maximize:SetPoint("TOPRIGHT", Element, "TOPRIGHT", -13, 4);
-    Maximize:SetSize(29, 29);
+    self:anchorMinMaxButton(Maximize, Element);
     self:addTooltip(Maximize.MaximizeButton, L["Maximize"]);
 
     Maximize.MinimizeButton:Hide();
@@ -847,7 +865,7 @@ function Interface:createWindow(
     end
 
     if (Window.Minimize and hideCloseButton) then
-        Window.Minimize:SetPoint("TOPRIGHT", Window, "TOPRIGHT", 8, 4);
+        self:anchorMinMaxButton(Window.Minimize, Window, true);
     end
 
     _G[name] = Window;
