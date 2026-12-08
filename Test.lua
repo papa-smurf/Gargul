@@ -867,6 +867,124 @@ function Test:stopGroupSimulation()
     end
 end
 
+--[[ Show the Gargul Master Loot assign window solo, with a fake roll and simulated players. Nothing is actually assigned.
+/script _G.Gargul.Test:previewGargulMasterLootAssign(25)
+/script _G.Gargul.Test:stopGargulMasterLootAssignPreview()
+]]
+local GML_PREVIEW_TIMER_ID = "Test.previewGargulMasterLootAssign";
+local GML_PREVIEW_ROLL_KEY = "Test.preview";
+local GMLPreview = nil;
+
+---@param numberOfPlayers? number
+---@param seconds? number
+---@param itemID? number
+---@return nil
+function Test:previewGargulMasterLootAssign(numberOfPlayers, seconds, itemID)
+    local Mode = GL.GargulMasterLoot.Mode;
+    local Monitor = GL.GargulMasterLoot.Monitor;
+
+    if (Mode:isActive() or Mode.Check) then
+        GL:warning("Stop Gargul Master Loot first, the preview fakes its players");
+        return;
+    end
+
+    if (GMLPreview) then
+        self:stopGargulMasterLootAssignPreview();
+    end
+
+    numberOfPlayers = numberOfPlayers or 25;
+    seconds = seconds or 60;
+    itemID = itemID or 19019;
+
+    GL:onItemLoadDo(itemID, function (Details)
+        if (not Details or not Details.link) then
+            GL:warning(("Item %s couldn't be loaded"):format(tostring(itemID)));
+            return;
+        end
+
+        local startedSimulation = not groupMembersOverridden;
+        if (startedSimulation) then
+            self:simulateGroup(numberOfPlayers);
+        end
+
+        local Members, Received = {}, {};
+        local selfIdentity = Mode.identity(GL.User.name);
+        for _, Member in pairs(GL.User:groupMembers()) do
+            local id = Mode.memberIdentity(Member);
+
+            if (id ~= selfIdentity and Member.online) then
+                Members[id] = { name = Member.name, fqn = Member.fqn, status = "accepted", online = true, };
+                Received[id] = { bagSpace = math.random(10) > 1, };
+            end
+        end
+
+        local now = GetTime();
+        local Roll = {
+            key = GML_PREVIEW_ROLL_KEY,
+            rollID = 0,
+            itemID = itemID,
+            itemLink = Details.link,
+            startedAt = now,
+            seconds = seconds,
+            deadline = now + seconds,
+            action = GL.Data.Constants.GargulMasterLoot.ItemActions.ASSIGN,
+            actionKnown = true,
+            Received = Received,
+        };
+
+        GMLPreview = {
+            Members = Mode.Members,
+            assign = Monitor.assign,
+            startedSimulation = startedSimulation,
+        };
+
+        Mode.Members = Members;
+        Monitor.OpenRolls[Roll.key] = Roll;
+
+        Monitor.assign = function (Self, AssignedRoll, id, ...)
+            if (AssignedRoll ~= Roll) then
+                return GMLPreview.assign(Self, AssignedRoll, id, ...);
+            end
+
+            local Entry = Members[id];
+            GL:success(("Preview: %s would go to %s"):format(Roll.itemLink, Entry and (Entry.fqn or Entry.name) or GL.User.name));
+            self:stopGargulMasterLootAssignPreview();
+
+            return true;
+        end;
+
+        GL:after(seconds, GML_PREVIEW_TIMER_ID, function ()
+            GL:message(("Preview: time's up, you'd keep %s"):format(Roll.itemLink));
+            self:stopGargulMasterLootAssignPreview();
+        end);
+
+        GL.Interface.GargulMasterLoot.Assign:open();
+    end);
+end
+
+---@return nil
+function Test:stopGargulMasterLootAssignPreview()
+    if (not GMLPreview) then
+        GL:message("No Gargul Master Loot assign preview is running");
+        return;
+    end
+
+    local Monitor = GL.GargulMasterLoot.Monitor;
+    local Preview = GMLPreview;
+    GMLPreview = nil;
+
+    GL:cancelTimer(GML_PREVIEW_TIMER_ID);
+    Monitor.OpenRolls[GML_PREVIEW_ROLL_KEY] = nil;
+    Monitor.assign = Preview.assign;
+    GL.GargulMasterLoot.Mode.Members = Preview.Members;
+
+    if (Preview.startedSimulation) then
+        self:stopGroupSimulation();
+    end
+
+    GL.Interface.GargulMasterLoot.Assign:refresh();
+end
+
 --[[ Test the libcustomglow implementation
 /script _G.Gargul.Test:itemGlow()
 ]]

@@ -169,6 +169,7 @@ function Assign:hide()
         return;
     end
 
+    self.Widgets.Search:Clear();
     GL.Interface:storePosition(self.Window);
     self.Window:Hide();
 end
@@ -305,6 +306,22 @@ function Assign:window()
     Hint:SetPoint("LEFT", Random, "RIGHT", 10, 0);
     Hint:SetWidth(WINDOW_WIDTH - PADDING * 2 - TILE_WIDTH * 2 - TILE_SPACING - 10);
 
+    --[[ SEARCH ]]
+    -- The template's border sticks out on the left, shift it so it lines up with the third column
+    ---@type EditBox
+    local Search = Interface:inputBox(Window, nil, L["Type a name, press Enter to assign"]);
+    Search:SetPoint("LEFT", Random, "RIGHT", TILE_SPACING + 6, 0);
+    Search:SetWidth(TILE_WIDTH * 2 + TILE_SPACING - 6);
+    Search:SetScript("OnTextChanged", function ()
+        self:applySearch();
+    end);
+    Search:SetScript("OnEnterPressed", function ()
+        self:assignSearchMatch();
+    end);
+    Search:SetScript("OnEscapePressed", function ()
+        Search:Clear();
+    end);
+
     self.Widgets = {
         ItemIcon = ItemIcon,
         ItemLabel = ItemLabel,
@@ -313,6 +330,7 @@ function Assign:window()
         KeepIt = KeepIt,
         Random = Random,
         Hint = Hint,
+        Search = Search,
     };
     self.Window = Window;
 
@@ -401,6 +419,7 @@ function Assign:render(Roll, waiting)
 
     if (newRoll) then
         self:closeConfirm();
+        Widgets.Search:Clear();
         Widgets.ItemLabel:SetText(Roll.itemLink);
         Widgets.ItemIcon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark");
         GL:onItemLoadDo(Roll.itemLink, function (Details)
@@ -412,10 +431,9 @@ function Assign:render(Roll, waiting)
 
     Widgets.KeepIt.BagsFull:SetShown(not Candidates[1].bagSpace);
     Widgets.Random:SetEnabled(randomPool >= 2);
-    Widgets.Hint:SetText(#Candidates > 1
-        and L["Click the player who gets this item:"]
-        or L["Waiting for players' Gargul to report this roll..."]
-    );
+    Widgets.Hint:SetText(L["Waiting for players' Gargul to report this roll..."]);
+    Widgets.Hint:SetShown(#Candidates <= 1);
+    Widgets.Search:SetShown(#Candidates > 1);
 
     local Others = {};
     for _, Candidate in ipairs(Candidates) do
@@ -450,6 +468,7 @@ function Assign:render(Roll, waiting)
 
         Tile.candidateID = Candidate.id;
         Tile.fullName = fullName;
+        Tile.searchName = strlower(shortName);
         Tile.bagSpace = Candidate.bagSpace;
         Tile.r, Tile.g, Tile.b = r, g, b;
 
@@ -469,10 +488,76 @@ function Assign:render(Roll, waiting)
     end
 
     for index = #Others + 1, #self.Tiles do
+        self.Tiles[index].candidateID = nil;
         self.Tiles[index]:Hide();
     end
 
+    self:applySearch();
     setHeightKeepingTop(self.Window, GRID_TOP + rows * (TILE_HEIGHT + TILE_SPACING) - TILE_SPACING + PADDING);
+end
+
+--- The player buttons whose name contains what's typed in the search box
+---
+---@return table
+function Assign:searchMatches()
+    local Matches = {};
+    local Search = self.Widgets.Search;
+    local phrase = Search and strlower(strtrim(Search:GetText())) or "";
+
+    for _, Tile in ipairs(self.Tiles) do
+        if (Tile.candidateID
+            and (phrase == "" or strfind(Tile.searchName, phrase, 1, true))
+        ) then
+            table.insert(Matches, Tile);
+        end
+    end
+
+    return Matches;
+end
+
+--- Fade the buttons that don't match the search, without moving them
+---
+---@return nil
+function Assign:applySearch()
+    local Matching = {};
+    for _, Tile in ipairs(self:searchMatches()) do
+        Matching[Tile] = true;
+    end
+
+    for _, Tile in ipairs(self.Tiles) do
+        Tile:SetAlpha(Matching[Tile] and 1 or .2);
+    end
+end
+
+--- Enter in the search box: assign to the only match, or the only exact name match
+---
+---@return nil
+function Assign:assignSearchMatch()
+    local Roll = Monitor().OpenRolls[self.rollKey or ""];
+    local Matches = self:searchMatches();
+    local phrase = strlower(strtrim(self.Widgets.Search:GetText()));
+
+    if (not Roll or phrase == "") then
+        return;
+    end
+
+    local Match = #Matches == 1 and Matches[1] or nil;
+    if (not Match) then
+        for _, Tile in ipairs(Matches) do
+            if (Tile.searchName == phrase) then
+                if (Match) then
+                    return;
+                end
+
+                Match = Tile;
+            end
+        end
+    end
+
+    if (Match) then
+        self.Widgets.Search:ClearFocus();
+        self:assignTo(Roll, Match.candidateID, Match.bagSpace, Match.fullName);
+    end
 end
 
 ---@return nil
