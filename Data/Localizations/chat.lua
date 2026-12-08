@@ -30,6 +30,7 @@ L.CHAT = {
 
         --[[ TRADE TIME ]]
         ["I have the following items left to trade"] = "Ich habe noch folgende Gegenstände zum Handeln übrig",
+        ["%s [BoE]"] = "%s [BoE]",
 
         --[[ BOOSTED ROLLS ]]
         ["Your %s roll is /rnd %d-%d%s"] = "Dein %s-Wurf ist /rnd %d-%d%s",
@@ -156,6 +157,7 @@ L.CHAT = {
 
         --[[ TRADE TIME ]]
         ["I have the following items left to trade"] = "我还有以下物品待交易",
+        ["%s [BoE]"] = "%s [装绑]",
 
         --[[ BOOSTED ROLLS ]]
         ["Your %s roll is /rnd %d-%d%s"] = "你的 %s Roll点为 /rnd %d-%d%s",
@@ -278,6 +280,7 @@ L.CHAT = {
 
         --[[ TRADE TIME ]]
         ["I have the following items left to trade"] = "Me quedan estos objetos por intercambiar",
+        ["%s [BoE]"] = "%s [BoE]",
 
         --[[ BOOSTED ROLLS ]]
         ["Your %s roll is /rnd %d-%d%s"] = "Tu tirada de %s es /rnd %d-%d%s",
@@ -403,6 +406,7 @@ L.CHAT = {
 
         --[[ TRADE TIME ]]
         ["I have the following items left to trade"] = "Il me reste ces objets à échanger",
+        ["%s [BoE]"] = "%s [LqE]",
 
         --[[ BOOSTED ROLLS ]]
         ["Your %s roll is /rnd %d-%d%s"] = "Ton roll %s est /rnd %d-%d%s",
@@ -525,6 +529,7 @@ L.CHAT = {
 
         --[[ TRADE TIME ]]
         ["I have the following items left to trade"] = "Mi restano da scambiare i seguenti oggetti",
+        ["%s [BoE]"] = "%s [BoE]",
 
         --[[ BOOSTED ROLLS ]]
         ["Your %s roll is /rnd %d-%d%s"] = "Il tuo tiro %s è /rnd %d-%d%s",
@@ -647,6 +652,7 @@ L.CHAT = {
 
         --[[ TRADE TIME ]]
         ["I have the following items left to trade"] = "거래할 아이템이 아직 남아 있습니다",
+        ["%s [BoE]"] = "%s [착귀]",
 
         --[[ BOOSTED ROLLS ]]
         ["Your %s roll is /rnd %d-%d%s"] = "내 %s 주사위는 /rnd %d-%d%s입니다",
@@ -769,6 +775,7 @@ L.CHAT = {
 
         --[[ TRADE TIME ]]
         ["I have the following items left to trade"] = "Ainda tenho estes itens para trocar",
+        ["%s [BoE]"] = "%s [BoE]",
 
         --[[ BOOSTED ROLLS ]]
         ["Your %s roll is /rnd %d-%d%s"] = "Sua rolagem %s é /rnd %d-%d%s",
@@ -894,6 +901,7 @@ L.CHAT = {
 
         --[[ TRADE TIME ]]
         ["I have the following items left to trade"] = "У меня остались предметы для обмена",
+        ["%s [BoE]"] = "%s [BoE]",
 
         --[[ BOOSTED ROLLS ]]
         ["Your %s roll is /rnd %d-%d%s"] = "Твой ролл %s: /rnd %d-%d%s",
@@ -1016,6 +1024,7 @@ L.CHAT = {
 
         --[[ TRADE TIME ]]
         ["I have the following items left to trade"] = "我還有以下物品待交易",
+        ["%s [BoE]"] = "%s [裝綁]",
 
         --[[ BOOSTED ROLLS ]]
         ["Your %s roll is /rnd %d-%d%s"] = "你的 %s 擲骰為 /rnd %d-%d%s",

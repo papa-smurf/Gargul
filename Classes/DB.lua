@@ -20,6 +20,7 @@ local Events = GL.Events;
 ---@field Settings table
 ---@field SoftRes table
 ---@field TMB table
+---@field TradeTime table
 ---@field Utility table
 local DB = {
     _initialized = false,
@@ -40,6 +41,7 @@ local DB = {
         "Settings",
         "SoftRes",
         "TMB",
+        "TradeTime",
         "Utility",
     },
 };

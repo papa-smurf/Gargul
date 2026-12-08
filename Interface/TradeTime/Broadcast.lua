@@ -289,8 +289,15 @@ function Broadcast:build()
                 return GL:cancelTimer(INTERVAL_IDENTIFIER)
             end
 
-            local timeString = includeTimeLeft and (" [%s]"):format(GL:secondsToReadable(Details.secondsRemaining)) or "";
-            GL:sendChatMessage(("%s%s"):format(Details.itemLink, timeString), channel, nil, target, false);
+            local message;
+            if (Details.isBoE) then
+                message = (L.CHAT["%s [BoE]"]):format(Details.itemLink);
+            else
+                local timeString = includeTimeLeft and (" [%s]"):format(GL:secondsToReadable(Details.secondsRemaining)) or "";
+                message = ("%s%s"):format(Details.itemLink, timeString);
+            end
+
+            GL:sendChatMessage(message, channel, nil, target, false);
 
             i = i + 1;
         end);
@@ -315,7 +322,7 @@ function Broadcast:getTradeTimeDetails(includeAwarded, includeDisenchanted, incl
 
         (function ()
             -- This item is "too fresh", don't broadcast
-            if (maximumTradeTime) then
+            if (maximumTradeTime and not Details.isBoE) then
                 if (secondsRemaining > maximumTradeTime) then
                     return;
                 end
@@ -323,7 +330,7 @@ function Broadcast:getTradeTimeDetails(includeAwarded, includeDisenchanted, incl
 
             -- The player hid this item and doesn't want to broadcast it
             if (not includeHidden
-                and GL:tableGet(TradeTimeOverview, "HiddenItems." .. Details.itemGUID)
+                and (Details.hidden or GL:tableGet(TradeTimeOverview, "HiddenItems." .. Details.itemGUID))
             ) then
                 return;
             end
@@ -342,6 +349,7 @@ function Broadcast:getTradeTimeDetails(includeAwarded, includeDisenchanted, incl
             end
 
             tinsert(Filtered, {
+                isBoE = Details.isBoE,
                 itemLink = Details.itemLink,
                 secondsRemaining = secondsRemaining,
             });

@@ -109,9 +109,47 @@ function LootTradeTimers:draw(Parent)
                 Interface.TradeTime.Overview:refresh();
             end,
         },
+        {
+            label = L["Include BoE items obtained in raids"],
+            description = L["Show BoE items that enter your bags in a raid instance, so you don't forget to hand them out"],
+            setting = "LootTradeTimers.includeRaidBoEs",
+            callback = function ()
+                Interface.TradeTime.Overview:close();
+            end,
+        },
     };
 
     Overview:drawCheckboxes(Checkboxes, Parent);
+
+    local RaidBoEDuration = GL.AceGUI:Create("Slider");
+    RaidBoEDuration:SetLabel(L["Show raid BoE items for (minutes)"]);
+    RaidBoEDuration.label:SetTextColor(1, .95686, .40784);
+    RaidBoEDuration:SetFullWidth(true);
+    RaidBoEDuration:SetValue(GL.Settings:get("LootTradeTimers.raidBoEDuration", 180));
+    RaidBoEDuration:SetSliderValues(30, 240, 5);
+    RaidBoEDuration:SetCallback("OnValueChanged", function (Slider)
+        local value = tonumber(Slider:GetValue());
+
+        if (value) then
+            GL.Settings:set("LootTradeTimers.raidBoEDuration", value);
+            Interface.TradeTime.Overview:close();
+        end
+    end);
+    Parent:AddChild(RaidBoEDuration);
+
+    local RaidBoEMinimumQuality = GL.AceGUI:Create("Dropdown");
+    RaidBoEMinimumQuality:SetLabel(L["Minimum quality of raid BoE items"]);
+    RaidBoEMinimumQuality.label:SetTextColor(1, .95686, .40784);
+    RaidBoEMinimumQuality:SetWidth(200);
+    RaidBoEMinimumQuality:SetList({
+        [3] = ("|c000070DD%s|r"):format(L["Rare"]),
+        [4] = ("|c00A335EE%s|r"):format(L["Epic"]),
+    });
+    RaidBoEMinimumQuality:SetValue(GL.Settings:get("LootTradeTimers.raidBoEMinimumQuality", 4));
+    RaidBoEMinimumQuality:SetCallback("OnValueChanged", function (_, _, value)
+        GL.Settings:set("LootTradeTimers.raidBoEMinimumQuality", value);
+    end);
+    Parent:AddChild(RaidBoEMinimumQuality);
 
     Spacer = GL.AceGUI:Create("SimpleGroup");
     Spacer:SetLayout("FILL");

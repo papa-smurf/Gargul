@@ -159,7 +159,10 @@ function Overview:startColorTicker()
         for itemGUID, Row in pairs(self.ItemRows) do
             local CountDownBar = Row.CountDownBar;
             if (CountDownBar and CountDownBar.running) then
-                if (CountDownBar.remaining and CountDownBar.remaining > MAXIMUM_TRADE_TIME_LEFT) then
+                if (not Row.Details.isBoE
+                    and CountDownBar.remaining
+                    and CountDownBar.remaining > MAXIMUM_TRADE_TIME_LEFT
+                ) then
                     table.insert(toRelease, itemGUID);
                 else
                     self:updateBarColor(Row);
@@ -411,6 +414,13 @@ function Overview:refreshNow()
     ---@type Frame
     local Window = _G[self.windowName] or self:build();
 
+    -- Raid BoEs remember being hidden across reloads
+    for itemGUID, Details in pairs(State) do
+        if (Details.hidden) then
+            self.HiddenItems[itemGUID] = true;
+        end
+    end
+
     -- This item no longer has a trade time remaining
     -- or the player opted to not show the item on the list
     for itemGUID, Row in pairs(self.ItemRows or {}) do
@@ -430,7 +440,7 @@ function Overview:refreshNow()
         local disenchanted = AwardDetails and AwardDetails.awardedTo == GL.Exporter.disenchantedItemIdentifier;
         local awarded = not disenchanted and not not AwardDetails;
         local awardedToSelf = awarded and not disenchanted and GL:playerNamesMatch(AwardDetails.awardedTo, GL.User.fqn);
-        local itemIsTooNew = Details.secondsRemaining > MAXIMUM_TRADE_TIME_LEFT;
+        local itemIsTooNew = not Details.isBoE and self:secondsRemaining(Details) > MAXIMUM_TRADE_TIME_LEFT;
 
         local shouldHide = itemIsTooNew
             or (awarded and HIDE_AWARDED)
@@ -544,6 +554,19 @@ function Overview:barsEnabled()
     );
 end
 
+--- The trade state is only rebuilt when our bags change, so account for the time that passed since
+---
+---@param Details table
+---@return number
+function Overview:secondsRemaining(Details)
+    return Details.secondsRemaining - (GetServerTime() - (tonumber(Details.measuredAt) or GetServerTime()));
+end
+
+---@return number
+function Overview:raidBoEDuration()
+    return (tonumber(Settings:get("LootTradeTimers.raidBoEDuration")) or 180) * 60;
+end
+
 ---@param Details table
 ---@param ActionButtons Frame
 ---@return Frame
@@ -563,10 +586,10 @@ function Overview:buildItemRow(Details, Window, ActionButtons)
     CountDownBar:Set("itemGUID", Details.itemGUID);
     CountDownBar:Set("owner", ItemRow);
     CountDownBar:SetParent(ItemRow);
-    CountDownBar:SetDuration(Details.secondsRemaining);
+    CountDownBar:SetDuration(math.max(1, self:secondsRemaining(Details)));
     CountDownBar:SetColor(0, 1, 0, .3); -- Reset color to green
     CountDownBar.candyBarLabel:SetFont(FONT, GL:rem(1.2), "OUTLINE");
-    CountDownBar:SetLabel(" " .. Details.itemLink);
+    CountDownBar:SetLabel(" " .. (Details.isBoE and (L["[BoE] %s"]):format(Details.itemLink) or Details.itemLink));
     CountDownBar:SetAllPoints(ItemRow);
     CountDownBar:SetTimeVisibility(false);
 
@@ -642,6 +665,10 @@ function Overview:buildItemRow(Details, Window, ActionButtons)
                 return;
             end
 
+            if (Details.isBoE) then
+                TradeTime:hideRaidBoE(Details.itemGUID);
+            end
+
             self:hideItemRow(Details.itemGUID);
             ActionButtons:Hide();
         end);
@@ -666,7 +693,8 @@ function Overview:buildItemRow(Details, Window, ActionButtons)
         end
     end);
 
-    CountDownBar:Start(7200); -- Default trade duration is two hours
+    -- Default trade duration is two hours
+    CountDownBar:Start(Details.isBoE and self:raidBoEDuration() or 7200);
     ItemRow.CountDownBar = CountDownBar;
 
     self:updateBarColor(ItemRow);
@@ -735,6 +763,8 @@ function Overview:updateBarColor(Row)
         colorKey = "wish";
     elseif (Row.awarded or Row.disenchanted) then
         colorKey = "awarded";
+    elseif (Row.Details and Row.Details.isBoE) then
+        colorKey = "boe";
     else
         local percentageLeft = (CountDownBar.remaining / 7200) * 100;
         if (percentageLeft >= 60) then
@@ -762,6 +792,8 @@ function Overview:updateBarColor(Row)
         CountDownBar:SetColor(1, 1, 1, 1);
     elseif (colorKey == "awarded") then
         CountDownBar:SetColor(0, 0, 0, .6);
+    elseif (colorKey == "boe") then
+        CountDownBar:SetColor(0, .44, .87, .3);
     elseif (colorKey == "green") then
         CountDownBar:SetColor(0, 1, 0, .3);
     elseif (colorKey == "yellow") then
