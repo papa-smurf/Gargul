@@ -315,6 +315,25 @@ function AwardedLoot:deleteWinner(checksum, adjustPoints, broadcast)
     end
 end
 
+--- Append the winner's +1 total to an award message when enabled and above 0
+---
+---@param message string
+---@param winner string
+---@param displayName string
+---@return string
+function AwardedLoot:appendPlusOnes(message, winner, displayName)
+    if (not GL.Settings:get("AwardingLoot.announcePlusOnes")) then
+        return message;
+    end
+
+    local plusOnes = GL.PlusOnes:getPlusOnes(winner);
+    if (not GL:higherThanZero(plusOnes)) then
+        return message;
+    end
+
+    return message .. (L.CHAT[" %s now has +%s"]):format(displayName, plusOnes);
+end
+
 --- Edit the winner of an item
 ---
 ---@param checksum string
@@ -389,7 +408,7 @@ function AwardedLoot:editWinner(checksum, winner, announce)
 
         -- Announce awarded item on RAID or RAID_WARNING
         GL:sendChatMessage(
-            awardMessage,
+            self:appendPlusOnes(awardMessage, winner, winner),
             channel
         );
 
@@ -678,7 +697,7 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
 
         -- Announce awarded item on RAID or RAID_WARNING
         GL:sendChatMessage(
-            awardMessage,
+            self:appendPlusOnes(awardMessage, winner, awardedTo),
             channel
         );
 

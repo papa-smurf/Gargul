@@ -32,6 +32,11 @@ function AwardingLoot:draw(Parent)
             setting = "AwardingLoot.announceAwardMessagesInGuildChat",
         },
         {
+            label = L["Announce winner's +1"],
+            description = L["Announce the winner's +1 total in award messages (only when above 0)"],
+            setting = "AwardingLoot.announcePlusOnes",
+        },
+        {
             label = L["Announce disenchanted items"],
             description = L["Post a message whenever an item is marked as disenchanted"],
             setting = "PackMule.announceDisenchantedItems",

@@ -18,6 +18,7 @@ L.CHAT = {
         ["%s was awarded to %s. Congrats!"] = "%s wurde an %s vergeben. Glückwunsch!",
         ["%s was awarded to %s for %s points. Congrats!"] = "%s wurde an %s vergeben, für %s Punkte. Glückwunsch!",
         ["%s was awarded to %s for %s. Congrats!"] = "%s wurde an %s vergeben, für %s. Glückwunsch!",
+        [" %s now has +%s"] = " %s hat jetzt +%s",
 
         --[[ TRADE DETAILS ]]
         ["I gave %s to %s"] = "Ich habe %s an %s gegeben",
@@ -143,6 +144,7 @@ L.CHAT = {
         ["%s was awarded to %s. Congrats!"] = "%s 已分配给 %s。恭喜！",
         ["%s was awarded to %s for %s points. Congrats!"] = "%s 已分配给 %s，花费 %s 积分。恭喜！",
         ["%s was awarded to %s for %s. Congrats!"] = "%s 已分配给 %s，价格 %s。恭喜！",
+        [" %s now has +%s"] = "%s 当前为 +%s",
 
         --[[ TRADE DETAILS ]]
         ["I gave %s to %s"] = "我把 %s 给了 %s",
@@ -264,6 +266,7 @@ L.CHAT = {
         ["%s was awarded to %s. Congrats!"] = "%s se adjudicó a %s. ¡Enhorabuena!",
         ["%s was awarded to %s for %s points. Congrats!"] = "%s se adjudicó a %s por %s puntos. ¡Enhorabuena!",
         ["%s was awarded to %s for %s. Congrats!"] = "%s se adjudicó a %s por %s. ¡Enhorabuena!",
+        [" %s now has +%s"] = " %s ahora tiene +%s",
 
         --[[ TRADE DETAILS ]]
         ["I gave %s to %s"] = "Di %s a %s",
@@ -388,6 +391,7 @@ L.CHAT = {
         ["%s was awarded to %s. Congrats!"] = "%s a été attribué à %s. Félicitations !",
         ["%s was awarded to %s for %s points. Congrats!"] = "%s a été attribué à %s pour %s points. Félicitations !",
         ["%s was awarded to %s for %s. Congrats!"] = "%s a été attribué à %s pour %s. Félicitations !",
+        [" %s now has +%s"] = " %s a maintenant +%s",
 
         --[[ TRADE DETAILS ]]
         ["I gave %s to %s"] = "J'ai donné %s à %s",
@@ -509,6 +513,7 @@ L.CHAT = {
         ["%s was awarded to %s. Congrats!"] = "%s è stato assegnato a %s. Complimenti!",
         ["%s was awarded to %s for %s points. Congrats!"] = "%s è stato assegnato a %s per %s punti. Complimenti!",
         ["%s was awarded to %s for %s. Congrats!"] = "%s è stato assegnato a %s per %s. Complimenti!",
+        [" %s now has +%s"] = " %s ora ha +%s",
 
         --[[ TRADE DETAILS ]]
         ["I gave %s to %s"] = "Ho dato %s a %s",
@@ -630,6 +635,7 @@ L.CHAT = {
         ["%s was awarded to %s. Congrats!"] = "%s을(를) %s님에게 분배했습니다. 축하합니다!",
         ["%s was awarded to %s for %s points. Congrats!"] = "%s을(를) %s님에게 %s포인트에 분배했습니다. 축하합니다!",
         ["%s was awarded to %s for %s. Congrats!"] = "%s을(를) %s님에게 %s에 분배했습니다. 축하합니다!",
+        [" %s now has +%s"] = " %s님은 이제 +%s입니다",
 
         --[[ TRADE DETAILS ]]
         ["I gave %s to %s"] = "%s을(를) %s님에게 줬습니다",
@@ -751,6 +757,7 @@ L.CHAT = {
         ["%s was awarded to %s. Congrats!"] = "%s foi entregue a %s. Parabéns!",
         ["%s was awarded to %s for %s points. Congrats!"] = "%s foi entregue a %s por %s pontos. Parabéns!",
         ["%s was awarded to %s for %s. Congrats!"] = "%s foi entregue a %s por %s. Parabéns!",
+        [" %s now has +%s"] = " %s agora tem +%s",
 
         --[[ TRADE DETAILS ]]
         ["I gave %s to %s"] = "Dei %s para %s",
@@ -875,6 +882,7 @@ L.CHAT = {
         ["%s was awarded to %s. Congrats!"] = "%s достаётся %s. Поздравляю!",
         ["%s was awarded to %s for %s points. Congrats!"] = "%s достаётся %s за %s очк. Поздравляю!",
         ["%s was awarded to %s for %s. Congrats!"] = "%s достаётся %s за %s. Поздравляю!",
+        [" %s now has +%s"] = " У %s теперь +%s",
 
         --[[ TRADE DETAILS ]]
         ["I gave %s to %s"] = "Я отдал %s игроку %s",
@@ -996,6 +1004,7 @@ L.CHAT = {
         ["%s was awarded to %s. Congrats!"] = "%s 分配給 %s。恭喜！",
         ["%s was awarded to %s for %s points. Congrats!"] = "%s 分配給 %s，花費 %s 點。恭喜！",
         ["%s was awarded to %s for %s. Congrats!"] = "%s 分配給 %s，價格 %s。恭喜！",
+        [" %s now has +%s"] = "%s 目前為 +%s",
 
         --[[ TRADE DETAILS ]]
         ["I gave %s to %s"] = "我把 %s 給了 %s",

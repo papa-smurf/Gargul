@@ -81,6 +81,7 @@ GL.Data.DefaultSettings = {
     AwardingLoot = {
         announceAwardMessagesInGuildChat = false,
         announceAwardMessagesInRW = false,
+        announcePlusOnes = true,
         autoAssignAfterAwardingAnItem = true,
         autoTradeAfterAwardingAnItem = true,
         autoTradeDisenchanter = true,

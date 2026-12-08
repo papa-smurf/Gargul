@@ -890,6 +890,11 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 BRCost = GL.BoostedRolls:consumeSoftresBonus(roller, GL:getItemIDFromLink(itemLink));
             end
 
+            -- Add a +1 if that's expected for this roll bracket
+            if (addPlusOne) then
+                GL.PlusOnes:addPlusOnes(roller);
+            end
+
             -- Add the player we awarded the item to to the item's tooltip
             GL.AwardedLoot:addWinner({
                 winner = roller,
@@ -901,11 +906,6 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 LootCouncil = GL.LootCouncil:awardDetails(roller),
             });
             GL.LootCouncil:endSession();
-
-            -- Add a +1 if that's expected for this roll bracket
-            if (addPlusOne) then
-                GL.PlusOnes:addPlusOnes(roller);
-            end
 
             -- Deduct Boosted Roll points if needed
             if (softresBR) then
@@ -1005,6 +1005,8 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 GL:formatPlayerName(player, { colorize = true, })
             ),
             OnYes = function ()
+                player = GL:addRealm(player);
+
                 local OSCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.OffSpec");
                 if (OSCheckBox) then
                     isOS = GL:toboolean(OSCheckBox:GetValue());
@@ -1015,12 +1017,12 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                     addPlusOne = GL:toboolean(addPlusOneCheckBox:GetValue());
 
                     if (addPlusOne) then
-                        GL.PlusOnes:addPlusOnes(roller);
+                        GL.PlusOnes:addPlusOnes(player);
                     end
                 end
 
                 if (softresBR) then
-                    BRCost = GL.BoostedRolls:consumeSoftresBonus(roller, GL:getItemIDFromLink(itemLink));
+                    BRCost = GL.BoostedRolls:consumeSoftresBonus(player, GL:getItemIDFromLink(itemLink));
 
                     if (BRCost) then
                         GL.Interface.BoostedRolls.Overview:refreshTable();
@@ -1031,7 +1033,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                         BRCost = GL.BoostedRolls:toPoints(boostedRollCostEditBox:GetText());
 
                         if (BRCost) then
-                            GL.BoostedRolls:modifyPoints(roller, -BRCost);
+                            GL.BoostedRolls:modifyPoints(player, -BRCost);
                             GL.Interface.BoostedRolls.Overview:refreshTable();
                         end
                     end
@@ -1039,13 +1041,13 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
 
                 -- Add the player we awarded the item to to the item's tooltip
                 GL.AwardedLoot:addWinner({
-                    winner = roller,
+                    winner = player,
                     itemLink = itemLink,
                     isOS = isOS,
                     BRCost = BRCost,
                     Rolls = Rolls,
                     RollBracket = RollBracket,
-                    LootCouncil = GL.LootCouncil:awardDetails(roller),
+                    LootCouncil = GL.LootCouncil:awardDetails(player),
                 });
                 GL.LootCouncil:endSession();
 
