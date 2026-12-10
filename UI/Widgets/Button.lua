@@ -1,0 +1,313 @@
+---@type GL
+local _, GL = ...;
+
+local UI = GL.UI; ---@type UI
+
+local GLYPHS = {
+    close = "×",
+};
+
+-- Drawn instead of typed, font glyphs sit off-center in their box
+local BAR_GLYPHS = {
+    minimize = "minus",
+    minus = "minus",
+    plus = "plus",
+};
+local LABEL_INSET = 4;
+
+---@class UIButton
+local Button = {};
+
+---@param value string|nil
+---@return table
+function Button:text(value)
+    self:SetText(value or "");
+    self:fit();
+
+    return self:invalidate();
+end
+
+---@return string
+function Button:getText()
+    return self:GetText() or "";
+end
+
+--- default, primary, ghost, outline or link (see the theme's Button styles)
+---
+---@param name string
+---@return table
+function Button:variant(name)
+    self.variantName = name;
+    self:restyle();
+    self:fit();
+
+    return self:invalidate();
+end
+
+---@param enabled boolean
+---@return table
+function Button:enabled(enabled)
+    self.enabledByHover = false;
+    self:SetEnabled(enabled ~= false);
+
+    return self:restyle();
+end
+
+--- Enable a disabled button while it's hovered, so it can still be clicked when we might be wrong
+---
+---@param enable? boolean
+---@return table
+function Button:enableOnHover(enable)
+    self.enableOnHoverFlag = enable ~= false;
+
+    return self;
+end
+
+--- Show a glyph instead of text: close, minimize, restore, plus or minus
+---
+---@param name string
+---@return table
+function Button:glyph(name)
+    self.glyphName = name;
+
+    if (name == "restore" and not self.GlyphBox) then
+        local inset = UI:theme().Button.restoreInset;
+        self.GlyphBox = UI:rounded(self, "Ring", "xs", "ARTWORK", 0, { left = inset, right = inset, top = inset, bottom = inset, });
+    end
+
+    if (self.GlyphBox) then
+        self.GlyphBox:shown(name == "restore");
+    end
+
+    if (BAR_GLYPHS[name] and not self.GlyphBars) then
+        self.GlyphBars = { self:CreateTexture(nil, "OVERLAY"), self:CreateTexture(nil, "OVERLAY"), };
+
+        for _, Bar in ipairs(self.GlyphBars) do
+            Bar:SetColorTexture(1, 1, 1, 1);
+        end
+    end
+
+    self:SetText(GLYPHS[name] or "");
+
+    return self:restyle();
+end
+
+---@return nil
+function Button:handleEnter()
+    if (self.enableOnHoverFlag and not self:IsEnabled()) then
+        self.enabledByHover = true;
+        self:Enable();
+    end
+end
+
+---@return nil
+function Button:handleLeave()
+    if (self.enabledByHover) then
+        self.enabledByHover = false;
+        self:Disable();
+    end
+end
+
+---@return nil
+function Button:handleMouseDown()
+    if (self:IsEnabled()) then
+        self.isPressed = true;
+        self:restyle();
+    end
+end
+
+---@return nil
+function Button:handleMouseUp()
+    self.isPressed = false;
+    self:restyle();
+end
+
+--- A click that hides the button (e.g. minimize) arrives before the mouse up, so it would come back pressed
+---
+---@return nil
+function Button:handleHide()
+    if (self.isPressed or self.isHovered) then
+        self:dispatchLeave();
+    end
+end
+
+---@return string
+function Button:state()
+    if (not self:IsEnabled()) then
+        return "disabled";
+    end
+
+    if (self.isPressed) then
+        return "pressed";
+    end
+
+    return self.isHovered and "hover" or "normal";
+end
+
+--- Draw the theme's button art (a left cap, a stretched middle and a right cap) and its glow
+---
+---@param Art? table
+---@param State table
+---@return nil
+function Button:applyArt(Art, State)
+    local Left, Middle, Right, Glow = self.ArtLeft, self.ArtMiddle, self.ArtRight, self.Glow;
+
+    Left:SetShown(Art ~= nil);
+    Middle:SetShown(Art ~= nil);
+    Right:SetShown(Art ~= nil);
+    Glow:SetShown(Art ~= nil and State.glow ~= nil);
+
+    if (not Art) then
+        return;
+    end
+
+    local file = Art[self:state()] or Art.normal;
+    local capRight, middleRight, width, height = unpack(Art.coords);
+
+    Left:SetTexture(file);
+    Middle:SetTexture(file);
+    Right:SetTexture(file);
+    Left:SetTexCoord(0, capRight, 0, height);
+    Middle:SetTexCoord(capRight, middleRight, 0, height);
+    Right:SetTexCoord(middleRight, width, 0, height);
+    Left:SetWidth(Art.capWidth);
+    Right:SetWidth(Art.capWidth);
+
+    if (State.glow) then
+        Glow:SetTexture(Art.glow);
+        Glow:SetTexCoord(0, width, 0, height);
+        Glow:SetBlendMode("ADD");
+        Glow:SetVertexColor(unpack(State.glow));
+    end
+end
+
+---@param Theme table
+---@return nil
+function Button:applyStyle(Theme)
+    local Style = Theme.Button;
+    local Variant = Style[self.variantName] or Style.default;
+    local State = Variant[self:state()];
+    local radiusKey = Variant.radius or Style.radius;
+    local fontKey, sizeKey = Variant.font or "regular", Variant.size or Style.size;
+
+    -- Textures and fonts only change with the theme or variant, hovering only recolors
+    if (self.styledTheme ~= Theme or self.styledVariant ~= self.variantName) then
+        self.styledTheme, self.styledVariant = Theme, self.variantName;
+        self.Surface:shape(radiusKey, Variant.texture or Style.texture);
+
+        local radius = Theme.radius[radiusKey] or 0;
+        self.Sheen:ClearAllPoints();
+        self.Sheen:SetPoint("TOPLEFT", self, "TOPLEFT", radius, -1);
+        self.Sheen:SetPoint("TOPRIGHT", self, "TOPRIGHT", -radius, -1);
+
+        UI:applyFont(self.Label, fontKey, sizeKey);
+
+        if (self.GlyphBox) then
+            local inset = Style.restoreInset;
+            self.GlyphBox.Insets = { left = inset, right = inset, top = inset, bottom = inset, };
+            self.GlyphBox:apply();
+        end
+    end
+
+    self:applyArt(Variant.art and Style.art, State);
+    self.Surface:colors(State.fill or Theme.color.clear, State.ring);
+    self.Sheen:SetColorTexture(unpack(State.sheen or Theme.color.clear));
+    self.Label:SetTextColor(unpack(State.text));
+    self.Label:ClearAllPoints();
+
+    local yOffset = self.isPressed and -1 or 0;
+    if (self.glyphName) then
+        self.Label:SetPoint("CENTER", self, "CENTER", 0, yOffset);
+    else
+        -- Text that doesn't fit is cut off with an ellipsis instead of spilling onto its neighbours
+        self.Label:SetPoint("LEFT", self, "LEFT", LABEL_INSET, yOffset);
+        self.Label:SetPoint("RIGHT", self, "RIGHT", -LABEL_INSET, yOffset);
+    end
+
+    if (self.GlyphBox) then
+        self.GlyphBox:color(State.text);
+    end
+
+    if (self.GlyphBars) then
+        local shape = BAR_GLYPHS[self.glyphName];
+        local length = Variant.glyphLength or Style.glyphLength;
+        local thickness = Variant.glyphThickness or Style.glyphThickness;
+        local Horizontal, Vertical = self.GlyphBars[1], self.GlyphBars[2];
+
+        Horizontal:SetShown(shape ~= nil);
+        Horizontal:SetSize(length, thickness);
+        Vertical:SetShown(shape == "plus");
+        Vertical:SetSize(thickness, length);
+
+        for _, Bar in ipairs(self.GlyphBars) do
+            Bar:SetVertexColor(unpack(State.text));
+            Bar:ClearAllPoints();
+            Bar:SetPoint("CENTER", self, "CENTER", 0, yOffset);
+        end
+    end
+end
+
+---@return number, number
+function Button:naturalSize()
+    local Style = UI:theme().Button;
+    local width = self.fixedWidth;
+
+    if (not width) then
+        local textWidth = (self.Label.GetUnboundedStringWidth or self.Label.GetStringWidth)(self.Label);
+        width = math.ceil(textWidth) + Style.paddingX * 2;
+    end
+
+    return width, self.fixedHeight or Style.height;
+end
+
+--- Size to the content when no container does it for us
+---
+---@return nil
+function Button:fit()
+    if (not self.LayoutParent) then
+        self:SetSize(self:naturalSize());
+    end
+end
+
+--- A themed, rounded button: UI.Button(Parent):text("Roll"):variant("primary"):onClick(fn)
+---
+---@param Parent Frame
+---@param globalName? string
+---@return table
+function UI.Button(Parent, globalName)
+    local Frame = CreateFrame("Button", globalName, Parent);
+
+    Frame.variantName = "default";
+    Frame.hoverStyle = true;
+    Frame.Surface = UI:surface(Frame, "control");
+    Frame.Sheen = Frame:CreateTexture(nil, "ARTWORK");
+    Frame.Sheen:SetHeight(1);
+    Frame.ArtLeft = Frame:CreateTexture(nil, "BACKGROUND", nil, 2);
+    Frame.ArtLeft:SetPoint("TOPLEFT");
+    Frame.ArtLeft:SetPoint("BOTTOMLEFT");
+    Frame.ArtRight = Frame:CreateTexture(nil, "BACKGROUND", nil, 2);
+    Frame.ArtRight:SetPoint("TOPRIGHT");
+    Frame.ArtRight:SetPoint("BOTTOMRIGHT");
+    Frame.ArtMiddle = Frame:CreateTexture(nil, "BACKGROUND", nil, 2);
+    Frame.ArtMiddle:SetPoint("TOPLEFT", Frame.ArtLeft, "TOPRIGHT");
+    Frame.ArtMiddle:SetPoint("BOTTOMRIGHT", Frame.ArtRight, "BOTTOMLEFT");
+    Frame.Glow = Frame:CreateTexture(nil, "ARTWORK", nil, 1);
+    Frame.Glow:SetAllPoints();
+    Frame.Label = Frame:CreateFontString(nil, "OVERLAY");
+    Frame.Label:SetWordWrap(false);
+    Frame:SetFontString(Frame.Label);
+
+    -- applyStyle offsets pressed labels itself, the engine's offset sticks when a click hides the button
+    Frame:SetPushedTextOffset(0, 0);
+    Frame:SetMotionScriptsWhileDisabled(true);
+
+    UI:adopt(Frame, Parent, Button);
+    UI:enableWidgetScripts(Frame);
+    Frame:SetScript("OnMouseDown", Button.handleMouseDown);
+    Frame:SetScript("OnMouseUp", Button.handleMouseUp);
+    Frame:SetScript("OnHide", Button.handleHide);
+    Frame:restyle();
+    Frame:fit();
+
+    return Frame;
+end

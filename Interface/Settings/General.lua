@@ -101,4 +101,32 @@ function General:draw(Parent)
         GL.Settings:set("soundChannel", channel);
     end);
     Parent:AddChild(SoundChannelDropdown);
+
+    Spacer = GL.AceGUI:Create("SimpleGroup");
+    Spacer:SetLayout("FILL");
+    Spacer:SetFullWidth(true);
+    Spacer:SetHeight(20);
+    Parent:AddChild(Spacer);
+
+    local ThemeLabel = GL.AceGUI:Create("Label");
+    ThemeLabel:SetColor(1, .95686, .40784);
+    ThemeLabel:SetText(L["Window theme"]);
+    ThemeLabel:SetHeight(20);
+    ThemeLabel:SetFullWidth(true);
+    Parent:AddChild(ThemeLabel);
+
+    local themeNames = GL.UI:themes();
+    local Themes = {};
+    for _, name in ipairs(themeNames) do
+        Themes[name] = name;
+    end
+
+    local ThemeDropdown = GL.AceGUI:Create("Dropdown");
+    ThemeDropdown:SetList(Themes, themeNames);
+    ThemeDropdown:SetValue(GL.UI:theme().name);
+    ThemeDropdown:SetWidth(250);
+    ThemeDropdown:SetCallback("OnValueChanged", function (_, _, name)
+        GL.UI:activateTheme(name, true);
+    end);
+    Parent:AddChild(ThemeDropdown);
 end

@@ -74,7 +74,7 @@ function Overview:draw()
     --[[
         SETTINGS BUTTON
     ]]
-    local SettingsButton = GL.UI:createSettingsButton(
+    local SettingsButton = GL.LegacyUI:createSettingsButton(
         Window.frame,
         "PlusOnes"
     );

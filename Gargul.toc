@@ -91,11 +91,28 @@ Utils/Timers.lua
 Utils/Messaging.lua
 Utils/Misc.lua
 
+# UI library
+UI/UI.lua
+UI/Theme.lua
+UI/Themes/Obsidian.lua
+UI/Themes/Azeroth.lua
+UI/Layout.lua
+UI/Widgets/Text.lua
+UI/Widgets/Button.lua
+UI/Widgets/Chip.lua
+UI/Widgets/Card.lua
+UI/Widgets/ItemIcon.lua
+UI/Widgets/ProgressBar.lua
+UI/Widgets/List.lua
+UI/Widgets/Toast.lua
+UI/Widgets/Window.lua
+UI/Widgets/GearPanel.lua
+
 # Class objects
 Classes/Events.lua
 Classes/JSON.lua
 Classes/Base64.lua
-Classes/UI.lua
+Classes/LegacyUI.lua
 Classes/DB.lua
 Classes/Dialog.lua
 Classes/Settings.lua

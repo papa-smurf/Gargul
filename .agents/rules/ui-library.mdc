@@ -1,0 +1,20 @@
+---
+description: Building or changing windows, widgets and themes with the GL.UI library
+globs: "UI/**/*.lua,Classes/*UI*.lua"
+alwaysApply: true
+---
+
+# UI Library
+
+Before adding or changing windows, widgets or themes, read `.agents/reference/ui-library.md`. It holds the API, the theme structure, recipes and known pitfalls.
+
+## Rules
+
+1. New UI is built with `GL.UI` (`UI/`). Don't use `GL.LegacyUI`, `GL.Interface` or AceGUI for it.
+2. No hardcoded colors, fonts, font sizes, radii or spacing in widgets or windows. Use theme tokens (`"muted"`, `"sm"`, `"md"`) or component styles. A new visual value becomes a new token or component key in Obsidian (the default theme every other theme falls back to), other themes only override it when needed.
+3. Everything that depends on the theme is set in the widget's `applyStyle(Theme)`, so `UI:activateTheme()` restyles live widgets.
+4. Lay out with `UI.Stack`/`UI.Row` (`gap`, `padding`, `grow`, `wrap`, `alignSelf`). Only use manual `SetPoint` for overlays and fixed columns.
+5. Keep the public API, global frame names and fields that other code or the E2E tests use (listed in the reference).
+6. Check roll window changes with the test harness and put both macros in the reply:
+   `/run Gargul.Test:themeRoller()` and `/run Gargul.Test:themeRollerClose()`
+7. Added a texture or font file? Say a full client restart is needed; Lua-only changes only need `/reload`.

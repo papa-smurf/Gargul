@@ -1,0 +1,158 @@
+# GL.UI reference
+
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. First user: `Classes/RollerUI.lua`.
+
+## Files and load order
+
+Loaded from `Gargul.toc` in this order (dependencies first), add new widgets to that block:
+
+| File | Holds |
+| --- | --- |
+| `UI/UI.lua` | `GL.UI`, value helpers, the `Widget` base mixin, fonts, rounded surfaces, icon masks, tooltips, position saving |
+| `UI/Theme.lua` | Theme registry: `registerTheme`, `activateTheme`, `theme`, color helpers |
+| `UI/Themes/<Name>.lua` | One theme each, tokens + component styles |
+| `UI/Layout.lua` | `UI.Stack`, `UI.Row`, `UI.Spacer`, batched layout |
+| `UI/Widgets/*.lua` | `Text`, `Button`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `Toast`, `Window`, `GearPanel` |
+
+## Widget basics
+
+Every widget is a real frame or font string with mixins copied on by `UI:adopt(Object, Parent, Mixin)`. Adopting:
+- registers it in the weak `UI.Widgets`, so a theme switch calls its `applyStyle(Theme)`;
+- adds it to `Parent`'s layout when `Parent` is a container.
+
+Shared chainable methods (`UI.Widget`):
+
+| Method | Notes |
+| --- | --- |
+| `point(point, [Relative, relativePoint], x, y)` | Offsets may be space keys: `:point("TOPLEFT", "md", "-md")` |
+| `size(w, h)` / `width(w)` / `height(h)` | Fixed size, the layout respects it |
+| `shown(bool)` | Hidden children take no room in a layout |
+| `grow(bool, basis)` | Take the leftover room; growers shrink too when room runs out. `basis 0` = equally wide siblings |
+| `alignSelf("start"\|"center"\|"end"\|"stretch")` | Overrides the container's `align` |
+| `tooltip(content)` | String, list of lines (first is the title) or `function (Owner, Tooltip)`. Enables mouse scripts |
+| `onClick` / `onEnter` / `onLeave` | Handlers get the widget first |
+| `restyle()` / `invalidate()` / `naturalSize()` | Reapply theme / relayout / size the layout uses |
+
+Value helpers: `UI:space(key)`, `UI:color(keyOrRGBA)`, `UI:classColor(class)`, `UI:qualityColor(quality)`, `UI:rgba("RRGGBB", a)`, `UI:fade(Color, a)`, `UI:hex(Color)` (for `|c` codes), `UI:itemIcon(link)`.
+
+Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"glyph", sizeKey)`, `UI:surface(Parent, radiusKey, { noRing, subLevel, Insets })` (rounded fill + ring, `:shape(radiusKey, textureSet)`, `:colors(fill, ring)`), `UI:rounded(...)` (sets `.radiusKey`/`.textureSet`, then `:apply()`), `UI:maskIcon(Owner, Texture)`, `UI:showTooltip`, `UI:itemTooltip`, `UI:hideTooltip(Owner)`, `UI:savePosition`/`UI:restorePosition(Frame, identifier)`.
+
+## Widgets
+
+| Constructor | Main methods |
+| --- | --- |
+| `UI.Text(Parent)` | `text`, `getText`, `size`, `font`, `color`, `justify`, `wrap`. Font string, no word wrap by default |
+| `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus and minimize are drawn bars sized by `glyphLength`/`glyphThickness`). Labels truncate with an ellipsis |
+| `UI.Chip(Parent)` | `text`, `variant` (a color key in `Theme.Chip`, e.g. `tmb`, `sr`) |
+| `UI.Card(Parent, direction?)` | A Row (or Stack with `"vertical"`) on a card surface |
+| `UI.ItemIcon(Parent)` | `item(linkOrID)`, `texture`, `dimmed`, `interactive` (tooltip + modified clicks) |
+| `UI.ProgressBar(Parent)` | `start(duration, remaining)`, `pause`, `remaining`, `value`, `tone`, `fillShown`, `onTick`, `onFinish` |
+| `UI.List(Parent)` | Pooled rows: `rowBuilder(fn(Row, List))`, `rowFiller(fn(Row, Item, index, List))`, `items`, `onRowClick`, `rowHeight`, `pinned`, `maxRows`, `collapsed`, `scrollBy`, `refresh`. `List.Controls` sits on the last visible row (`onControlsPlaced`) |
+| `UI.Toast()` | `show(text, Anchor)`, `dismiss`, `onHide` |
+| `UI.Window(identifier, globalName?)` | `title`, `width(w, compactWidth)`, `minimizable`, `compact`, `onCompact`, `onClose`, `close`, `closeOnRightClick`, `dragHandle(Frame)`. Children go in `Window.Body` (a Stack); title bar buttons in `Window.Actions` |
+| `UI.GearPanel()` | `toggle(playerFQN, Anchor)`, `showPlayer` |
+
+A window remembers its position under `UI.<identifier>.Position` and sizes its height to `Body`.
+
+## Layout
+
+- `UI.Stack(Parent)` places children top to bottom, stretched to its width. `UI.Row(Parent)` places them left to right, vertically centered. `UI.Spacer(Parent)` pushes later row children to the right.
+- Container methods: `gap`, `padding(all | v, h | t, r, b, l)`, `align`, `wrap`, `add(Child, index)`, `remove`, `onLayout`.
+- Layout is measure then arrange, batched to the next frame. Call `UI:flush()` when you need sizes right away (e.g. right before showing a window).
+- `wrap()` continues a row on the next line. It needs a known width: a fixed width or a parent Stack (a window's `Body` has one). Each line's growers fill that line.
+- A widget's layout size comes from `naturalSize()`: fixed size first, otherwise its content.
+
+## Themes
+
+`UI:registerTheme(name, Definition)`; `UI:activateTheme(name, persist)` switches and restyles everything (saved as `UI.theme`); `UI:theme()` returns the resolved stylesheet.
+
+Definition:
+- `extends = "Name"`: only define what differs, tables merge deeply, lists (colors) are replaced. Without `extends` a theme still falls back to Obsidian, so Obsidian must define every token and component style.
+- Tokens: `textures` (folder path), `font` (`regular`, `bold`, `glyph` for button glyphs, `flags`, `shadow`), `size`, `space`, `radius`, and color groups `color`, `class`, `quality`, `roll`. Colors are `"RRGGBB"` or `{ "RRGGBB", alpha }`.
+- `components = function (T)` gets the resolved tokens and returns the component styles: `Window` (`inset` = border thickness the title bar and body stay clear of), `Text`, `Button` (per variant: `normal`/`hover`/`pressed`/`disabled` with `fill`, `ring`, `text`, `sheen`), `Chip`, `Card`, `ItemIcon`, `Bar`, `List`, `Toast`, `GearPanel`.
+- `Button.art` (optional): texture files per state (`normal`, `pressed`, `disabled`, `glow`), `capWidth` and `coords` (`{ capRight, middleRight, width, height, }`) for a 3-slice button. Variants opt in with `art = true`; a state's `glow` color keeps the `glow` texture on (additive), e.g. Azeroth's gold marked roll.
+- Surface styles (`Window`, `Button` and its variants, `Chip`, `Card`, `ItemIcon`, `List`, `Toast`, `Bar` fill, `Bar.trackTexture`) take an optional `texture` set: `Rounded` (default, flat), `Bevel` (lit from above) or `Frame` (metal border). Textures are grayscale, the style colors tint them.
+
+Each set a theme uses needs `<Set>Fill<r>.tga` and `<Set>Ring<r>.tga` for every radius it's used with, plus `IconMask.tga`, in the theme's `textures` folder. Generate them with `python Scripts/generate_theme_textures.py <Theme> <radii...> [--set Bevel] [--corner 3] [--mask-radius 14]` (the script header lists the commands per theme).
+
+Themes: `Obsidian` (default, flat and modern) and `Azeroth` (extends Obsidian: Friz Quadrata, gold text, red buttons, metal window frame).
+
+## Recipes
+
+**New widget** (`UI/Widgets/Name.lua`, add to the toc block):
+```lua
+---@class UIName
+local Name = {};
+
+---@param value string
+---@return table
+function Name:text(value)
+    self.Label:SetText(value or "");
+
+    return self:invalidate();
+end
+
+---@param Theme table
+---@return nil
+function Name:applyStyle(Theme)
+    local Style = Theme.Name;
+
+    self.Surface.Fill.radiusKey, self.Surface.Ring.radiusKey = Style.radius, Style.radius;
+    self.Surface:apply();
+    self.Surface:colors(Style.fill, Style.ring);
+    UI:applyFont(self.Label, "regular", Style.size);
+end
+
+---@return number, number
+function Name:naturalSize()
+    return self.fixedWidth or 100, self.fixedHeight or UI:theme().Name.height;
+end
+
+---@param Parent Frame
+---@return table
+function UI.Name(Parent)
+    local Frame = CreateFrame("Frame", nil, Parent);
+
+    Frame.Surface = UI:surface(Frame, "card");
+    Frame.Label = Frame:CreateFontString(nil, "OVERLAY");
+    Frame.Label:SetPoint("CENTER");
+
+    UI:adopt(Frame, Parent, Name);
+    Frame:restyle();
+
+    return Frame;
+end
+```
+Then add a `Name = { ... }` component style to Obsidian (other themes inherit it).
+
+**New window:**
+```lua
+local Window = UI.Window("MyFeature", "GargulUI_MyFeature_Window"):title(L["My feature"]):width(360);
+local Header = UI.Row(Window.Body):gap("sm");
+UI.Text(Header):text(L["Hello"]):font("bold"):grow();
+UI.Button(Header):text(L["Close"]):onClick(function () Window:close(); end);
+Window:Show();
+UI:flush();
+```
+Build once and reuse, store per-show state outside the build function.
+
+**New theme:** `UI/Themes/<Name>.lua` with `UI:registerTheme("<Name>", { extends = "Obsidian", color = { accent = "5AA9F0", }, })`, add it to the toc after `Obsidian.lua`. Only generate textures when the theme uses a new `textures` folder or new radii.
+
+## Pitfalls
+
+- Set a font before text: a font string without a font errors on `SetText`. Use `UI:applyFont` in `applyStyle`.
+- Fonts or textures that need a mask, ring or 9-slice must come from the theme, never hardcoded paths.
+- New `.tga`/`.ttf` files only load after a full client restart; a missing file shows green or invisible.
+- Text that should truncate needs a width (both left and right anchors, or `width`), otherwise it spills over.
+- Widgets in a layout are positioned by the layout; don't also `SetPoint` them.
+- Frames built once and reused: refresh every field that other code reads on each show (e.g. `RollerUI.PassButton`).
+- Feature-check newer APIs like `UI:maskIcon` does (`if (not Owner.CreateMaskTexture)`); check `.agents/rules/wow-api-availability.mdc` before using newer APIs.
+- Inter has no CJK glyphs, the theme falls back to `STANDARD_TEXT_FONT` on koKR/zhCN/zhTW.
+
+## Roll window contracts
+
+Other code and the E2E tests rely on these in `Classes/RollerUI.lua`:
+- Globals `GargulUI_RollerUI_Window`, `GargulUI_RollerUI_Pass`.
+- `RollerUI.Window` (set while shown, nil after `hide`), `RollerUI.RollButtons` (roll buttons in order, `[1]:GetText()` is the first roll type), `RollerUI.PassButton`, `RollerUI.RollAcceptedNotification` (set after rolling), `RollerUI.RollTrackerFrame`.
+- Public methods: `show`, `draw`, `showRollAcceptedNotification`, `rollOffStopped`, `markRollOffEnded`, `reopen`, `closeIfRollOffEnded`, `hide`, `refreshRollTracker`, `toggleRollTracker`, `showVoteTooltip`.
+- Test harness: `Test:themeRoller()` / `Test:themeRollerClose()` in `Test.lua` fakes a roll off (and loot council) and drives the real window.

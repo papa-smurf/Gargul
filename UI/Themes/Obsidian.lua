@@ -1,0 +1,243 @@
+---@type GL
+local _, GL = ...;
+
+local UI = GL.UI; ---@type UI
+
+-- Inter has no Korean or Chinese glyphs, those clients keep their own font
+local locale = GetLocale();
+local useInter = locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW";
+local FONTS = "Interface\\AddOns\\Gargul\\Assets\\Fonts\\";
+
+UI:registerTheme("Obsidian", {
+    textures = "Interface\\AddOns\\Gargul\\Assets\\Textures\\Themes\\Obsidian\\",
+
+    font = {
+        regular = useInter and FONTS .. "Inter-Regular.ttf" or STANDARD_TEXT_FONT,
+        bold = useInter and FONTS .. "Inter-SemiBold.ttf" or STANDARD_TEXT_FONT,
+        glyph = useInter and FONTS .. "Inter-Regular.ttf" or STANDARD_TEXT_FONT,
+        flags = "",
+        shadow = { color = { 0, 0, 0, .35, }, x = 0, y = -1, },
+    },
+
+    size = { xs = 10, sm = 11, md = 12, lg = 13, xl = 14, glyph = 16, },
+    space = { xxs = 2, xs = 4, sm = 6, md = 8, lg = 12, xl = 16, },
+
+    -- Every radius needs a RoundedFill/RoundedRing texture pair, see Scripts/generate_theme_textures.py
+    radius = { xs = 3, sm = 4, md = 6, control = 7, card = 8, window = 10, },
+
+    color = {
+        text = "ECEBF2",
+        textHover = "FFFFFF",
+        muted = "A3A2AE",
+        dim = "85848F",
+        disabled = "74737F",
+        accent = "F0BF5A",
+        accentHover = "F5C86A",
+        accentPressed = "DCA847",
+        accentText = "1F1606",
+        danger = "FF6B5E",
+        success = "56D08A",
+        background = { "1E1E26", .95, },
+        border = "34343D",
+        divider = "2B2B33",
+        card = { "FFFFFF", .03, },
+        cardBorder = { "FFFFFF", .07, },
+        well = "1B1B22",
+        rowHover = "2A2A33",
+        rowSelected = "332E2B",
+        clear = { "FFFFFF", 0, },
+        barTrack = "2C2C35",
+        barWarn = "F59A3C",
+        barCrit = "FF5D4F",
+        barDim = "3A3A44",
+        toast = "23232B",
+        tagSR = "8FB0FF",
+        tagTMB = "C58AF0",
+    },
+
+    class = {
+        warrior = "C69B6D", paladin = "F48CBA", hunter = "AAD372", rogue = "FFF468",
+        priest = "FFFFFF", shaman = "0070DD", mage = "3FC7EB", warlock = "8788EE",
+        druid = "FF7C0A", deathknight = "C41E3A", demonhunter = "A330C9", monk = "00FF98",
+        evoker = "33937F",
+    },
+
+    -- Item name colors, rare and epic are lifted a bit so they stay readable on the dark background
+    quality = {
+        poor = "9D9D9D", common = "FFFFFF", uncommon = "1EFF00", rare = "2E8AE3",
+        epic = "B55DF1", legendary = "FF8000", artifact = "E6CC80", heirloom = "00CCFF",
+    },
+
+    roll = {
+        MS = "4FC24F", OS = "6FB0E0", TMB = "C58AF0", SR = "8FB0FF", BR = "F58FA8",
+        PLUSONE = "F2B134", PASS = "8F8B84",
+    },
+
+    components = function (T)
+        local C = T.color;
+        local white = UI:rgba("FFFFFF");
+
+        return {
+            Window = {
+                fill = C.background,
+                ring = C.border,
+                radius = "window",
+                divider = C.divider,
+                inset = 1,
+                titleHeight = 38,
+                padding = "lg",
+                gap = "lg",
+                compactPadding = "md",
+                compactGap = "md",
+                titleSize = "xl",
+                titleColor = C.text,
+                iconFill = UI:fade(C.accent, .14),
+                iconRing = UI:fade(C.accent, .35),
+                iconColor = C.accent,
+
+                -- Soft drop shadow: { spread, alpha } per layer, offset downwards
+                shadow = { { 3, .20, }, { 6, .12, }, { 10, .06, }, },
+                shadowOffset = 5,
+            },
+
+            Text = {
+                size = "md",
+                color = "text",
+            },
+
+            Button = {
+                height = 28,
+                radius = "control",
+                paddingX = 12,
+                size = "md",
+                restoreInset = 5,
+
+                -- Drawn plus/minus/minimize glyphs, even sizes keep them on whole pixels
+                glyphLength = 8,
+                glyphThickness = 1,
+
+                default = {
+                    font = "regular",
+                    normal = { fill = UI:fade(white, .06), ring = UI:fade(white, .08), text = C.text, sheen = UI:fade(white, .06), },
+                    hover = { fill = UI:fade(white, .10), ring = UI:fade(white, .16), text = C.textHover, sheen = UI:fade(white, .09), },
+                    pressed = { fill = UI:fade(white, .03), ring = UI:fade(white, .10), text = UI:rgba("C9C8D2"), sheen = UI:rgba("000000", .25), },
+                    disabled = { fill = UI:fade(white, .03), ring = UI:fade(white, .04), text = C.disabled, sheen = C.clear, },
+                },
+
+                primary = {
+                    font = "bold",
+                    normal = { fill = C.accent, ring = C.accentHover, text = C.accentText, sheen = UI:fade(white, .45), },
+                    hover = { fill = C.accentHover, ring = UI:rgba("FFD889"), text = C.accentText, sheen = UI:fade(white, .55), },
+                    pressed = { fill = C.accentPressed, ring = C.accentPressed, text = C.accentText, sheen = UI:rgba("785000", .30), },
+                    disabled = { fill = UI:fade(C.accent, .18), ring = UI:fade(C.accent, .18), text = UI:rgba("9A8558"), sheen = C.clear, },
+                },
+
+                -- Title bar controls: no surface until hovered
+                ghost = {
+                    font = "regular",
+                    size = "glyph",
+                    radius = "md",
+                    glyphLength = 10,
+                    normal = { fill = C.clear, text = C.dim, sheen = C.clear, },
+                    hover = { fill = UI:fade(white, .08), ring = UI:fade(white, .22), text = C.text, sheen = C.clear, },
+                    pressed = { fill = UI:fade(white, .04), ring = UI:fade(white, .16), text = C.text, sheen = C.clear, },
+                    disabled = { fill = C.clear, text = C.disabled, sheen = C.clear, },
+                },
+
+                -- Small bordered glyph buttons, e.g. vote +/-
+                outline = {
+                    font = "regular",
+                    size = "xl",
+                    radius = "sm",
+                    normal = { fill = UI:fade(white, .06), ring = UI:fade(white, .10), text = C.text, sheen = C.clear, },
+                    hover = { fill = UI:fade(white, .14), ring = UI:fade(white, .22), text = C.textHover, sheen = C.clear, },
+                    pressed = { fill = UI:fade(white, .04), ring = UI:fade(white, .16), text = C.text, sheen = C.clear, },
+                    disabled = { fill = UI:fade(white, .02), ring = UI:fade(white, .05), text = C.disabled, sheen = C.clear, },
+                },
+
+                -- Text only, e.g. the "..." gear toggle
+                link = {
+                    font = "regular",
+                    normal = { fill = C.clear, text = C.muted, sheen = C.clear, },
+                    hover = { fill = C.clear, text = C.accent, sheen = C.clear, },
+                    pressed = { fill = C.clear, text = C.accentPressed, sheen = C.clear, },
+                    disabled = { fill = C.clear, text = C.disabled, sheen = C.clear, },
+                },
+            },
+
+            Chip = {
+                height = 14,
+                radius = "sm",
+                paddingX = 6,
+                size = "xs",
+                fillAlpha = .16,
+                ringAlpha = .40,
+                default = C.muted,
+                tmb = C.tagTMB,
+                sr = C.tagSR,
+            },
+
+            Card = {
+                fill = C.card,
+                ring = C.cardBorder,
+                radius = "card",
+            },
+
+            ItemIcon = {
+                radius = "card",
+                inset = 3,
+                fillAlpha = .22,
+                ring = C.border,
+                dimmedAlpha = .5,
+            },
+
+            Bar = {
+                height = 6,
+                track = C.barTrack,
+                fill = C.accent,
+                warn = C.barWarn,
+                crit = C.barCrit,
+                dim = C.barDim,
+                warnAt = .4,
+                critAt = .2,
+            },
+
+            List = {
+                fill = C.well,
+                ring = C.divider,
+                radius = "card",
+                padding = 3,
+                rowHeight = 26,
+                divider = C.divider,
+                rowClear = C.clear,
+                rowHover = C.rowHover,
+                rowSelected = C.rowSelected,
+                rowRadius = "sm",
+                marker = C.accent,
+                scrollTrack = UI:fade(white, .10),
+                scrollThumb = UI:fade(white, .30),
+                scrollWidth = 3,
+            },
+
+            Toast = {
+                fill = C.toast,
+                ring = C.border,
+                radius = "card",
+                width = 150,
+                height = 36,
+                size = "md",
+                color = C.accent,
+                duration = 2,
+            },
+
+            GearPanel = {
+                width = 270,
+                rowHeight = 24,
+                iconSize = 18,
+                padding = 10,
+                titleHeight = 34,
+                warning = C.barWarn,
+            },
+        };
+    end,
+});

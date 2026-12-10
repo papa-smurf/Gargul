@@ -19,6 +19,7 @@ local Test = {
     },
     PackMule = {},
     ItemLinks = {},
+    RollOff = {},
 };
 
 GL.Test = Test;
@@ -867,6 +868,83 @@ function Test:stopGroupSimulation()
     end
 end
 
+--[[ Award an item to you while other group members share your name, this opens the "name is not unique" player selector.
+The copies of you live on fake realms. Forever has no realms, there they share your full name and only differ in class color,
+whichever you pick the item goes to you.
+Confirming records a real award, in a group it's announced too. Delete it in the awarded loot overview afterwards.
+/script _G.Gargul.Test.RollOff:duplicateWinner()
+/script _G.Gargul.Test.RollOff:duplicateWinner(19019, 3)
+]]
+---@param itemID? number
+---@param duplicates? number How many other group members share your name
+---@return nil
+function Test.RollOff:duplicateWinner(itemID, duplicates)
+    GL:success("Running Test.RollOff:duplicateWinner() ...");
+
+    itemID = itemID == nil and 19019 or itemID;
+    duplicates = duplicates == nil and 2 or duplicates;
+
+    local Classes = {};
+    for _, class in ipairs(Test.Classes) do
+        local classFile = strupper((class:gsub(" ", "")));
+
+        if ((not GL.isEra or class ~= "death knight")
+            and classFile ~= GL.User.classFile
+        ) then
+            tinsert(Classes, classFile);
+        end
+    end
+
+    GL:onItemLoadDo(itemID, function (Details)
+        if (not Details or not Details.link) then
+            GL:warning(("Item %s couldn't be loaded"):format(tostring(itemID)));
+            return;
+        end
+
+        local groupMembers = GL.User.groupMembers;
+        local Players = GL:cloneTable(groupMembers(GL.User));
+
+        for i = 1, duplicates do
+            local realm = GL.isForever and GL.User.realm or ("Testrealm%s"):format(i);
+            local classFile = GL.isForever and Classes[(i - 1) % #Classes + 1] or GL.User.classFile;
+
+            tinsert(Players, {
+                name = GL.User.name,
+                realm = realm,
+                fqn = GL.isForever and GL.User.fqn or ("%s-%s"):format(GL.User.name, realm),
+                rank = 0,
+                subgroup = 1,
+                level = GL.User.level,
+                class = strlower(classFile),
+                classFile = classFile,
+                zone = "Development Land",
+                online = true,
+                isDead = false,
+                role = "",
+                isML = false,
+                isLeader = false,
+                hasAssist = false,
+                index = #Players + 1,
+            });
+        end
+
+        GL.User.groupMembers = function ()
+            return Players;
+        end;
+        GL.User.groupMemberNamesCachedAt = -1;
+
+        -- The selector copies the matching players when it opens, so the real roster can come back right away
+        local success, message = pcall(GL.RollOff.award, GL.RollOff, GL.User.name, Details.link);
+
+        GL.User.groupMembers = groupMembers;
+        GL.User.groupMemberNamesCachedAt = -1;
+
+        if (not success) then
+            error(message, 0);
+        end
+    end);
+end
+
 --[[ Show the Gargul Master Loot assign window solo, with a fake roll and simulated players. Nothing is actually assigned.
 /script _G.Gargul.Test:previewGargulMasterLootAssign(25)
 /script _G.Gargul.Test:stopGargulMasterLootAssignPreview()
@@ -1573,4 +1651,331 @@ function Test:gdkpTestFixture()
     GL:success((
         "Test fixture loaded: 45 players, 90 sales (%d unique items) in '%s'."
     ):format(#Items, Session.title));
+end
+
+--[[ ROLL WINDOW TEST HARNESS
+
+Opens the real roll window (Classes/RollerUI.lua) with fake roll data, next to a panel that adds
+rolls, toggles loot council membership, switches roll buttons, marks the item unusable and ends
+the roll. Your own roll buttons do a real /roll, but nothing tracks it. Closing restores
+everything the harness touched (current roll off, loot council methods, fake gear).
+
+NOTE: WoW only picks up NEW texture and font files after a full client restart, /reload is not enough.
+
+/run Gargul.Test:themeRoller()
+/run Gargul.Test:themeRollerClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local ITEM_ID = 19364;
+    local DURATION = 30;
+    local VOTES_PER_MEMBER = 2;
+    local ROLL_SETS = {
+        [2] = { { "MS", 1, 100, }, { "OS", 1, 99, }, },
+        [4] = { { "MS", 1, 100, }, { "OS", 1, 99, }, { "TMB", 1, 100, }, { "+1", 1, 98, }, },
+        [5] = { { "MS", 1, 100, }, { "OS", 1, 99, }, { "TMB", 1, 100, }, { "+1", 1, 98, }, { "BR", 30, 130, }, },
+    };
+    local ROLL_PRIORITY = { MS = 1, BR = 2, TMB = 3, ["+1"] = 4, OS = 5, };
+    local GEAR_IDS = { 19019, 17182, 19351, 18816, 19346, 17075, };
+    local FAKE_PLAYERS = {
+        { "Brakkus", "WARRIOR", }, { "Gorrak", "HUNTER", }, { "Rineblade", "DEATHKNIGHT", }, { "Ironvow", "PALADIN", },
+        { "Velyssa", "PRIEST", }, { "Kaelith", "MAGE", }, { "Mirelle", "DRUID", }, { "Thornax", "ROGUE", },
+        { "Zulmara", "SHAMAN", }, { "Dreadmaw", "WARLOCK", }, { "Sunshard", "MONK", }, { "Vexil", "DEMONHUNTER", },
+    };
+    local LOOT_COUNCIL_METHODS = {
+        "canSeeVotes", "iVotedFor", "sortByVotes", "tallies", "toggleVote", "userIsMember", "votesFor", "votesLeft", "votesPerMember",
+    };
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    --[[ FAKES ]]
+
+    ---@return number
+    local function myVotesLeft()
+        return VOTES_PER_MEMBER - GL:count(State.MyVotes);
+    end
+
+    --- Swap the loot council methods the roll window uses for ones driven by State
+    ---@return nil
+    local function fakeLootCouncil()
+        local LootCouncil = GL.LootCouncil;
+        local Fake = {
+            canSeeVotes = function () return State.council; end,
+            iVotedFor = function (_, player) return State.MyVotes[player] == true; end,
+            sortByVotes = function () return false; end,
+            userIsMember = function () return State.council; end,
+            votesFor = function (_, player) return State.Votes[player] or 0; end,
+            votesLeft = function () return State.council and myVotesLeft() or 0; end,
+            votesPerMember = function () return VOTES_PER_MEMBER; end,
+
+            tallies = function ()
+                local Tallies = {};
+
+                for player, votes in pairs(State.Votes) do
+                    if (votes > 0) then
+                        table.insert(Tallies, { name = strsplit("-", player), votes = votes, });
+                    end
+                end
+
+                table.sort(Tallies, function (a, b)
+                    return a.votes > b.votes;
+                end);
+
+                return Tallies;
+            end,
+
+            toggleVote = function (_, player, cast)
+                if (cast and myVotesLeft() > 0 and not State.MyVotes[player]) then
+                    State.MyVotes[player] = true;
+                    State.Votes[player] = (State.Votes[player] or 0) + 1;
+                elseif (not cast and State.MyVotes[player]) then
+                    State.MyVotes[player] = nil;
+                    State.Votes[player] = math.max(0, (State.Votes[player] or 0) - 1);
+                end
+
+                GL.RollerUI:refreshRollTracker();
+            end,
+        };
+
+        State.LootCouncil = {};
+        for _, method in ipairs(LOOT_COUNCIL_METHODS) do
+            State.LootCouncil[method] = rawget(LootCouncil, method);
+            LootCouncil[method] = Fake[method];
+        end
+    end
+
+    ---@param name string
+    ---@param withGear boolean
+    ---@return nil
+    local function fakeGear(name, withGear)
+        local playerKey = name .. "-Preview";
+
+        State.GearKeys[playerKey] = true;
+        GL.RollOff.EquippedGearByPlayer[playerKey] = nil;
+        GL.RollOff.GearWasInspectedByPlayer[playerKey] = nil;
+
+        if (not withGear) then
+            return;
+        end
+
+        local Gear = {};
+        for _, slot in ipairs({ 1, 3, 5, 16, 17, }) do
+            if (slot >= 16 or math.random(1, 2) == 1) then
+                Gear[slot] = "item:" .. GEAR_IDS[math.random(1, #GEAR_IDS)];
+            end
+        end
+
+        GL.RollOff.EquippedGearByPlayer[playerKey] = Gear;
+        GL.RollOff.GearWasInspectedByPlayer[playerKey] = math.random(1, 3) == 1 or nil;
+    end
+
+    ---@param Player table { name, class }
+    ---@param classification string
+    ---@param amount number
+    ---@return nil
+    local function addRoll(Player, classification, amount)
+        table.insert(GL.RollOff.CurrentRollOff.Rolls, {
+            player = Player[1] .. "-Preview",
+            class = Player[2],
+            amount = amount,
+            classification = classification,
+            priority = ROLL_PRIORITY[classification] or 10,
+            time = GetServerTime(),
+        });
+
+        fakeGear(Player[1], math.random(1, 4) > 1);
+    end
+
+    --- A roll from a player who didn't roll yet, like one coming in from the server
+    ---@return nil
+    local function addRandomRoll()
+        local Rolled = {};
+        for _, Roll in ipairs(GL.RollOff.CurrentRollOff.Rolls) do
+            Rolled[Roll.player] = true;
+        end
+
+        for _, Player in ipairs(FAKE_PLAYERS) do
+            if (not Rolled[Player[1] .. "-Preview"]) then
+                local Details = ROLL_SETS[4][math.random(1, #ROLL_SETS[4])];
+                addRoll(Player, Details[1], math.random(Details[2], Details[3]));
+
+                return;
+            end
+        end
+    end
+
+    --[[ ROLL WINDOW ]]
+
+    --- (Re)draw the real roll window with the current harness state
+    ---@param seconds? number Defaults to whatever is left on the current countdown
+    ---@return nil
+    local function drawRoller(seconds)
+        local RollerUI = GL.RollerUI;
+        local Current = GL.RollOff.CurrentRollOff;
+
+        if (not seconds) then
+            seconds = RollerUI.Window and not RollerUI.rollOffEnded and RollerUI.Bar:remaining() or DURATION;
+        end
+
+        Current.SupportedRolls = ROLL_SETS[State.rollSet];
+        RollerUI:hide();
+        RollerUI:draw(seconds, Current.itemLink, Current.itemIcon, Current.note, Current.SupportedRolls, not State.cantUse, nil, "BR");
+        RollerUI.Window:SetScale(State.scale);
+    end
+
+    ---@return nil
+    local function restart()
+        State.council, State.cantUse, State.rollSet, State.scale = false, false, 4, 1;
+        State.Votes, State.MyVotes = {}, {};
+        GL.RollOff.CurrentRollOff.Rolls = {};
+
+        for i = 1, 5 do
+            local Details = ROLL_SETS[4][math.random(1, #ROLL_SETS[4])];
+            addRoll(FAKE_PLAYERS[i], Details[1], math.random(Details[2], Details[3]));
+        end
+
+        drawRoller(DURATION);
+    end
+
+    --[[ CONTROLS ]]
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("RollerTestHarness"):title("Roll window test"):width(200);
+        Window:onClose(function ()
+            Test:themeRollerClose();
+            Window:Hide();
+        end);
+
+        local Buttons = {};
+        local function button(label, onClick)
+            local Button = UI.Button(Window.Body):text(label):onClick(function ()
+                onClick();
+                Window:refreshLabels();
+            end);
+            table.insert(Buttons, Button);
+
+            return Button;
+        end
+
+        local Council = button("", function ()
+            State.council = not State.council;
+            drawRoller();
+        end);
+        local CantUse = button("", function ()
+            State.cantUse = not State.cantUse;
+            drawRoller();
+        end);
+        local RollSet = button("", function ()
+            State.rollSet = State.rollSet == 2 and 4 or (State.rollSet == 4 and 5 or 2);
+            drawRoller();
+        end);
+        button("Add a roll", function ()
+            addRandomRoll();
+            GL.RollerUI:refreshRollTracker();
+        end);
+        button("Add 5 rolls (scroll)", function ()
+            for _ = 1, 5 do
+                addRandomRoll();
+            end
+            GL.RollerUI:refreshRollTracker();
+        end);
+        button("Clear rolls", function ()
+            GL.RollOff.CurrentRollOff.Rolls = {};
+            State.Votes, State.MyVotes = {}, {};
+            GL.RollerUI:refreshRollTracker();
+        end);
+        button("End roll", function ()
+            GL.RollerUI:rollOffStopped();
+        end);
+        local Scale = button("", function ()
+            State.scale = State.scale == 1 and 1.25 or (State.scale == 1.25 and 1.5 or 1);
+
+            if (GL.RollerUI.Window) then
+                GL.RollerUI.Window:SetScale(State.scale);
+            end
+        end);
+        button("Restart", restart);
+
+        function Window:refreshLabels()
+            Council:text(("Loot council: %s"):format(State.council and "on" or "off"));
+            CantUse:text(("Can't use item: %s"):format(State.cantUse and "on" or "off"));
+            RollSet:text(("Roll buttons: %d"):format(State.rollSet));
+            Scale:text(("Scale: %d%%"):format(State.scale * 100));
+        end
+
+        return Window;
+    end
+
+    --- Open the real roll window with fake data (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeRoller()
+    ---@return nil
+    function Test:themeRoller()
+        self:themeRollerClose();
+        State = { GearKeys = {}, };
+        fakeLootCouncil();
+
+        GL:onItemLoadDo(ITEM_ID, function (Details)
+            if (not State or not Details) then
+                return;
+            end
+
+            State.CurrentRollOff = GL.RollOff.CurrentRollOff;
+            GL.RollOff.CurrentRollOff = {
+                initiator = GL.User.id,
+                time = DURATION,
+                itemID = ITEM_ID,
+                itemName = Details.name,
+                itemLink = Details.link,
+                itemIcon = Details.icon,
+                SupportedRolls = ROLL_SETS[4],
+                Rolls = {},
+                note = "",
+            };
+
+            restart();
+
+            Harness = Harness or buildHarness();
+            Harness:refreshLabels();
+            Harness:ClearAllPoints();
+            Harness:SetPoint("TOPRIGHT", GL.RollerUI.Window, "TOPLEFT", -12, 0);
+            Harness:Show();
+            UI:flush();
+        end);
+    end
+
+    ---@test /run Gargul.Test:themeRollerClose()
+    ---@return nil
+    function Test:themeRollerClose()
+        if (not State) then
+            return;
+        end
+
+        GL.RollerUI:hide();
+
+        for _, method in ipairs(LOOT_COUNCIL_METHODS) do
+            GL.LootCouncil[method] = State.LootCouncil[method];
+        end
+
+        if (State.CurrentRollOff) then
+            GL.RollOff.CurrentRollOff = State.CurrentRollOff;
+        end
+
+        for playerKey in pairs(State.GearKeys) do
+            GL.RollOff.EquippedGearByPlayer[playerKey] = nil;
+            GL.RollOff.GearWasInspectedByPlayer[playerKey] = nil;
+        end
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        State = nil;
+    end
 end

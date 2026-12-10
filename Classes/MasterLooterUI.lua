@@ -174,7 +174,7 @@ function MasterLooterUI:draw(itemLink)
     --[[
         SETTINGS BUTTON
     ]]
-    local SettingsButton = GL.UI:createSettingsButton(
+    local SettingsButton = GL.LegacyUI:createSettingsButton(
         Window.frame,
         "MasterLooting"
     );
@@ -525,7 +525,7 @@ function MasterLooterUI:draw(itemLink)
                 AWARD HISTORY BUTTON
             ]]
 
-            local AwardHistoryButton = GL.UI:createFrame("Button", "MasterLooterUIAwardHistoryButton" .. GL:uuid(), Window.frame, "UIPanelButtonTemplate");
+            local AwardHistoryButton = GL.LegacyUI:createFrame("Button", "MasterLooterUIAwardHistoryButton" .. GL:uuid(), Window.frame, "UIPanelButtonTemplate");
             AwardHistoryButton:SetSize(22, 20);
             AwardHistoryButton:SetPoint("TOPLEFT", AwardButton.frame, "TOPRIGHT", 1, 0);
             AwardHistoryButton:SetMotionScriptsWhileDisabled(true); -- Make sure tooltip still shows even when button is disabled
@@ -557,7 +557,7 @@ function MasterLooterUI:draw(itemLink)
                 LOOT COUNCIL BUTTON
             ]]
 
-            local CouncilButton = GL.UI:createFrame("Button", "MasterLooterUICouncilButton" .. GL:uuid(), Window.frame, "UIPanelButtonTemplate");
+            local CouncilButton = GL.LegacyUI:createFrame("Button", "MasterLooterUICouncilButton" .. GL:uuid(), Window.frame, "UIPanelButtonTemplate");
             CouncilButton:SetSize(22, 20);
             CouncilButton:SetPoint("TOPLEFT", AwardHistoryButton, "TOPRIGHT", 1, 0);
 
@@ -630,7 +630,7 @@ function MasterLooterUI:draw(itemLink)
         --[[
             TABLE SETTINGS BUTTON
         ]]
-        local RollTrackingSettingsButton = GL.UI:createSettingsButton(
+        local RollTrackingSettingsButton = GL.LegacyUI:createSettingsButton(
             FifthRow.frame,
             "RollTracking",
             nil,
@@ -807,7 +807,7 @@ function MasterLooterUI:drawReopenMasterLooterUIButton()
         PAUSE / PLAY BUTTON
     ]]
 
-    local PlayStopButton = GL.UI:createFrame("Button", "ReopenMasterLooterPlayStopButton" .. GL:uuid(), Button, "UIPanelButtonTemplate");
+    local PlayStopButton = GL.LegacyUI:createFrame("Button", "ReopenMasterLooterPlayStopButton" .. GL:uuid(), Button, "UIPanelButtonTemplate");
     PlayStopButton:SetSize(20, 20);
     PlayStopButton:SetPoint("TOPLEFT", Button, "TOPRIGHT", 2, -1);
 
@@ -840,7 +840,7 @@ function MasterLooterUI:drawReopenMasterLooterUIButton()
         DISENCHANT BUTTON
     ]]
 
-    local DisenchantButton = GL.UI:createFrame("Button", "ReopenMasterLooterDisenchantButton" .. GL:uuid(), Button, "UIPanelButtonTemplate");
+    local DisenchantButton = GL.LegacyUI:createFrame("Button", "ReopenMasterLooterDisenchantButton" .. GL:uuid(), Button, "UIPanelButtonTemplate");
     DisenchantButton:SetSize(20, 20);
     DisenchantButton:SetPoint("TOPLEFT", PlayStopButton, "BOTTOMLEFT", 0, -2);
     DisenchantButton:SetMotionScriptsWhileDisabled(true); -- Make sure tooltip still shows even when button is disabled

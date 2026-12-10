@@ -93,7 +93,7 @@ function Award:window()
     --[[
         SETTINGS BUTTON
     ]]
-    local SettingsButton = GL.UI:createSettingsButton(
+    local SettingsButton = GL.LegacyUI:createSettingsButton(
         Window.frame,
         "AwardingLoot"
     );
@@ -183,7 +183,7 @@ function Award:window()
         AWARD HISTORY BUTTON
     ]]
 
-    local AwardHistoryButton = GL.UI:createFrame("Button", "MasterLooterUIAwardOverviewButton" .. GL:uuid(), Window.frame, "UIPanelButtonTemplate");
+    local AwardHistoryButton = GL.LegacyUI:createFrame("Button", "MasterLooterUIAwardOverviewButton" .. GL:uuid(), Window.frame, "UIPanelButtonTemplate");
     AwardHistoryButton:SetSize(22, 20);
     AwardHistoryButton:SetPoint("TOPLEFT", RandomButton.frame, "TOPRIGHT", 0, 0);
     AwardHistoryButton:SetMotionScriptsWhileDisabled(true); -- Make sure tooltip still shows even when button is disabled

@@ -3,18 +3,36 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
+local UI = GL.UI; ---@type UI
+
 ---@class RollerUI
 GL.RollerUI = GL.RollerUI or {
+    ---@type table|nil The roll window while it's shown
     Window = nil,
     RollTrackerFrame = nil,
     rollOffEnded = false,
     rollTrackerExpanded = false,
-    rollTrackerScrollOffset = 0,
 };
 local RollerUI = GL.RollerUI; ---@type RollerUI
 
-local ROLL_TRACKER_ROW_HEIGHT = 16;
-local ROLL_TRACKER_MAX_VISIBLE = 3;
+local WIDTH = 380;
+local COMPACT_WIDTH = 340;
+local MAX_TRACKER_ROWS = 3;
+local DIE_ICON = "Interface\\Buttons\\UI-GroupLoot-Dice-Up";
+local NO_ICON = "Interface\\RaidFrame\\ReadyCheck-NotReady";
+
+-- Roll tracker columns: x offset, width and the width without loot council columns.
+-- Vote buttons end at 270, gear icons start at 274 on the last row.
+local COLUMNS = {
+    name = { 14, 108, },
+    roll = { 124, 26, },
+    plusOnes = { 156, 22, },
+    classification = { 184, 32, 84, },
+    votes = { 218, 14, },
+    voteButtons = { 236, },
+};
+
+--[[ PUBLIC API ]]
 
 ---@param showRollAccepted? boolean Show "Roll accepted!" when draw completes (e.g. after auto-roll)
 ---@return boolean
@@ -44,1058 +62,56 @@ function RollerUI:show(time, itemLink, itemIcon, note, SupportedRolls, bth, boos
     return true;
 end
 
---- Note: we're not using AceGUI here since getting a SimpleGroup to move properly is a friggin nightmare
----
 ---@param time number The duration of the RollOff
 ---@param itemLink string
 ---@param itemIcon string
 ---@param note string
+---@param SupportedRolls table
+---@param userCanUseItem boolean
 ---@param bth table|nil
 ---@param boostedRollIdentifier string|nil Identifier of the boosted roll button (e.g. "BR")
----@return boolean
+---@return nil
 function RollerUI:draw(time, itemLink, itemIcon, note, SupportedRolls, userCanUseItem, bth, boostedRollIdentifier)
-    local Window = CreateFrame("Frame", "GargulUI_RollerUI_Window", UIParent, Frame);
-    Window:SetSize(350, 48);
-    Window:SetPoint(GL.Interface:getPosition("Roller"));
+    local Window = self:build();
 
-    Window:SetMovable(true);
-    Window:EnableMouse(true);
-    Window:SetClampedToScreen(true);
-    Window:SetFrameStrata("FULLSCREEN_DIALOG");
-    Window:RegisterForDrag("LeftButton");
-    Window:SetScript("OnDragStart", Window.StartMoving);
-    Window:SetScript("OnDragStop", function ()
-        Window:StopMovingOrSizing();
-        GL.Interface:storePosition(Window, "Roller");
-    end);
-    Window:SetScript("OnMouseDown", function (_, button)
-        -- Close the roll window on right-click
-        if (button == "RightButton") then
-            self:hide();
-            return;
-        end
-
-        HandleModifiedItemClick(itemLink, button);
-    end);
-
-    Window:SetScript("OnEnter", function ()
-        GameTooltip:SetOwner(Window, "ANCHOR_TOP");
-        GameTooltip:SetText(L["Right click to close"]);
-        GameTooltip:Show();
-    end);
-    Window:SetScript("OnLeave", function ()
-        if (GameTooltip:IsOwned(Window)) then
-            GameTooltip:Hide();
-        end
-    end);
-    Window:SetScale(GL.Settings:get("Rolling.scale", 1));
-    Window.ownedByGargul = true; -- We used this in the tooltip check later
     self.Window = Window;
     self.rollOffEnded = false;
-
-    local Texture = Window:CreateTexture(nil,"BACKGROUND");
-    Texture:SetColorTexture(0, 0, 0, .6);
-    Texture:SetAllPoints(Window)
-    Window.texture = Texture;
-
-    local RollButtons = {};
-    local numberOfButtons = #SupportedRolls;
-
-    local rollerUIWidth = 0;
-    for i = 1, numberOfButtons do
-        local RollDetails = SupportedRolls[i] or {};
-
-        local identifier = RollDetails[1];
-        local min = math.floor(tonumber(RollDetails[2]) or 0);
-        local max = math.floor(tonumber(RollDetails[3]) or 0);
-
-        -- There are no more buttons to display
-        if (GL:empty(identifier)) then
-            break;
-        end
-
-        -- Roll button
-        local Button = CreateFrame("Button", nil, Window, "GameMenuButtonTemplate");
-        Button:SetText(identifier);
-        Button:SetNormalFontObject("GameFontNormal");
-        Button:SetHighlightFontObject("GameFontNormal");
-
-        -- Base the width on the actual rendered text width rather than byte length
-        local FontString = Button:GetFontString();
-        local textWidth = FontString and FontString:GetStringWidth() or 0;
-        local buttonWidth = math.max(math.ceil(textWidth) + 20, 70);
-        rollerUIWidth = rollerUIWidth + buttonWidth + 4;
-        Button:SetSize(buttonWidth, 20);
-
-        if (not userCanUseItem) then
-            Button:Disable();
-            Button:SetMotionScriptsWhileDisabled(true);
-
-            -- Make sure rolling is still possible in case something was amiss!
-            Button:SetScript("OnEnter", function ()
-                Button:Enable();
-            end);
-
-            Button:SetScript("OnLeave", function ()
-                Button:Disable();
-            end);
-        end
-
-        local isBoostedRollButton = boostedRollIdentifier and GL:iEquals(identifier, boostedRollIdentifier);
-
-        if (isBoostedRollButton) then
-            local existingOnEnter = Button:GetScript("OnEnter");
-            local existingOnLeave = Button:GetScript("OnLeave");
-
-            Button:SetScript("OnEnter", function ()
-                if (existingOnEnter) then
-                    existingOnEnter(Button);
-                end
-
-                GameTooltip:SetOwner(Button, "ANCHOR_TOP");
-                GameTooltip:SetText((L["%s Roll: %s-%s"]):format(identifier, min, max));
-                GameTooltip:Show();
-            end);
-            Button:SetScript("OnLeave", function ()
-                GameTooltip:Hide();
-                if (existingOnLeave) then
-                    existingOnLeave(Button);
-                end
-            end);
-        end
-
-        Button:SetScript("OnClick", function ()
-            RandomRoll(min, max);
-
-            if (GL.Settings:get("Rolling.closeAfterRoll") and not GL.LootCouncil:userIsMember()) then
-                self:hide();
-            else
-                self:showRollAcceptedNotification(Window);
-            end
-        end);
-
-        if (i == 1) then
-            Button:SetPoint("TOPLEFT", Window, "TOPLEFT", 2, -1);
-        else
-            Button:SetPoint("TOPLEFT", RollButtons[i - 1], "TOPRIGHT", 1, 0);
-        end
-
-        tinsert(RollButtons, Button);
-    end
-
-    self.RollButtons = RollButtons;
-
-    -- Auto roll discovery hint: show only for simple MS/OS roll (2 buttons), not when BR or other buttons are present
-    if (not GL.AutoRoll:hasAnyRulesInAnyProfile() and numberOfButtons == 2) then
-        local AutoRollHint = Window:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall");
-        AutoRollHint:SetText(("|c00%s%s: |c00FFFFFF/gl autoroll|r"):format(GL.Data.Constants.addonHexColor, L["Auto Roll"]));
-        AutoRollHint:SetPoint("RIGHT", Window, "TOPRIGHT", -58, -11);
-    end
-
-    local PassButton = CreateFrame("Button", "GargulUI_RollerUI_Pass", Window, "GameMenuButtonTemplate");
-    PassButton:SetPoint("TOPRIGHT", Window, "TOPRIGHT", -3, -1);
-    PassButton:SetSize(50, 20);
-    PassButton:SetText(L["Pass"]);
-    PassButton:SetNormalFontObject("GameFontNormal");
-    PassButton:SetHighlightFontObject("GameFontNormal");
-    PassButton:SetScript("OnClick", function ()
-        -- Council members keep the window for voting, passing only removes the roll buttons
-        if (GL.LootCouncil:userIsMember() and not self.rollOffEnded) then
-            self:markRollOffEnded();
-            return;
-        end
-
-        self:hide();
-    end);
-    self.PassButton = PassButton;
-
-    rollerUIWidth = math.max(rollerUIWidth + 54, 350);
-    Window:SetWidth(rollerUIWidth);
-
-    ---@type Frame
-    local IdentityWindow, position = GL.Interface.Identity:buildForRoller(bth);
-    IdentityWindow:SetParent(Window);
-
-    if (type(position) ~= "function") then
-        IdentityWindow:SetPoint("TOPLEFT", Window, "TOPRIGHT", 0, 0);
-    else
-        position(IdentityWindow, Window);
-    end
-
-    self:drawCountdownBar(time, itemLink, itemIcon, note, userCanUseItem, rollerUIWidth);
-    self:drawRollTracker(rollerUIWidth);
-end
-
---- Draw the countdown bar
----
----@param time number
----@param itemLink string
----@param itemIcon string
----@param note string
----@return nil
-function RollerUI:drawCountdownBar(time, itemLink, itemIcon, note, userCanUseItem, width)
-    -- This shouldn't be possible but you never know!
-    if (not self.Window) then
-        return false;
-    end
-
-    local TimerBar = LibStub("LibCandyBarGargul-3.0"):New(
-        "Interface/AddOns/Gargul/Assets/Textures/timer-bar",
-        width,
-        24
-    );
-    self.TimerBar = TimerBar;
-
-    TimerBar:SetParent(self.Window);
-    TimerBar:SetPoint("BOTTOM", self.Window, "BOTTOM");
-    TimerBar.candyBarLabel:SetFont(GL.FONT, 12, "OUTLINE");
-
-    -- Make the bar turn green/yellow/red based on time left
-    TimerBar:AddUpdateFunction(function (Bar)
-        if (not userCanUseItem) then
-            TimerBar:SetColor(0, 0, 0, .1);
-            return;
-        end
-
-        local percentageLeft = 100 / (time / Bar.remaining);
-
-        if (percentageLeft >= 60) then
-            Bar:SetColor(0, 1, 0, .3);
-        elseif (percentageLeft >= 30) then
-            Bar:SetColor(1, 1, 0, .3);
-        else
-            Bar:SetColor(1, 0, 0, .3);
-        end
-    end);
-
-    -- Close the roll window on rightclick
-    TimerBar:SetScript("OnMouseDown", function (_, button)
-        if (button == "RightButton") then
-            self:hide();
-        end
-    end)
-
-    TimerBar:SetDuration(time);
-
-    -- Without this the bar recycles itself the moment it runs out, leaving us with a stale reference
-    TimerBar:SetPauseWhenDone(true);
-
-    -- Reset color to green or disabled
-    if (userCanUseItem) then
-        TimerBar:SetColor(0, 1, 0, .3);
-    else
-        TimerBar:SetColor(0, 0, 0, .1);
-    end
-
-    note = note or "";
-    TimerBar:SetLabel("  " .. itemLink);
-
-    if (not userCanUseItem) then
-        TimerBar:SetLabel(("  |c00FFFFFF%s|r"):format(L["You can't use this item!"]));
-    end
-
-    TimerBar:SetIcon(itemIcon);
-    TimerBar:Set("type", "ROLLER_UI_COUNTDOWN");
-    TimerBar:Start();
-
-    local lastShiftStatus;
-    local itemTooltipIsShowing = false;
-    local refreshTooltip = function ()
-        GameTooltip:Hide();
-
-        if (not self.Window) then
-            return;
-        end
-
-        GameTooltip:SetOwner(self.Window, "ANCHOR_TOP");
-        GameTooltip:SetHyperlink(itemLink);
-        GameTooltip:Show();
-        itemTooltipIsShowing = true;
-    end;
-
-    -- Show a gametooltip for the item up for roll
-    -- when hovering over the progress bar
-    TimerBar:SetScript("OnEnter", function ()
-        lastShiftStatus = IsShiftKeyDown();
-
-        GameTooltip:SetOwner(self.Window, "ANCHOR_TOP");
-        GameTooltip:SetHyperlink(itemLink);
-        GameTooltip:Show();
-        itemTooltipIsShowing = true;
-    end);
-
-    TimerBar:SetScript("OnLeave", function ()
-        GameTooltip:Hide();
-        itemTooltipIsShowing = false;
-    end);
-
-    GL.Events:register("RollerUIModifierStateChanged", "MODIFIER_STATE_CHANGED", function (_, key, pressed)
-        if (not itemTooltipIsShowing
-            or (key ~= "LSHIFT" and key ~= "RSHIFT")
-        ) then
-            return;
-        end
-
-        if (lastShiftStatus ~= pressed) then
-            refreshTooltip();
-            lastShiftStatus = pressed;
-        end
-    end);
-end
-
---- Show what the vote buttons do, how many votes are left and the current tallies
----
----@param Button Button
----@param description string
----@return nil
-function RollerUI:showVoteTooltip(Button, description)
-    local LootCouncil = GL.LootCouncil;
-
-    GameTooltip:SetOwner(Button, "ANCHOR_TOP");
-    GameTooltip:SetText(description);
-    GameTooltip:AddLine((L["Votes left: %s of %s"]):format(LootCouncil:votesLeft(), LootCouncil:votesPerMember()), 1, 1, 1);
-
-    if (LootCouncil:canSeeVotes()) then
-        for _, Tally in ipairs(LootCouncil:tallies()) do
-            GameTooltip:AddLine(("%s - %s"):format(Tally.name, Tally.votes), .8, .8, .8);
-        end
-    end
-
-    GameTooltip:Show();
-end
-
---- Add the loot council vote count and +/- buttons to a roll row (hidden until filled)
----
----@param Row Frame
----@return nil
-function RollerUI:createVoteWidgets(Row)
-    local VoteText = Row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall");
-    VoteText:SetPoint("LEFT", Row.TypeText, "RIGHT", 2, 0);
-    VoteText:SetWidth(18);
-    VoteText:SetJustifyH("RIGHT");
-    VoteText:Hide();
-
-    local createButton = function (kind)
-        local Button = CreateFrame("Button", nil, Row);
-        Button:SetSize(14, 14);
-        Button:SetNormalTexture(("Interface/Buttons/UI-%sButton-Up"):format(kind));
-        Button:SetPushedTexture(("Interface/Buttons/UI-%sButton-Down"):format(kind));
-        Button:SetHighlightTexture("Interface/Buttons/UI-PlusButton-Hilight");
-        Button:SetMotionScriptsWhileDisabled(true);
-        Button:SetScript("OnLeave", function ()
-            GameTooltip:Hide();
-        end);
-        Button:Hide();
-
-        return Button;
-    end;
-
-    local PlusButton = createButton("Plus");
-    PlusButton:SetPoint("LEFT", VoteText, "RIGHT", 2, 0);
-
-    local MinusButton = createButton("Minus");
-    MinusButton:SetPoint("LEFT", PlusButton, "RIGHT", 1, 0);
-
-    Row.VoteText = VoteText;
-    Row.VotePlus = PlusButton;
-    Row.VoteMinus = MinusButton;
-end
-
---- Update the vote widgets of a row, only council members get to see them
----
----@param Row Frame
----@param Entry table
----@return nil
-function RollerUI:fillVoteWidgets(Row, Entry)
-    if (not Row.VotePlus) then
-        return;
-    end
-
-    local LootCouncil = GL.LootCouncil;
-
-    if (not LootCouncil:userIsMember()) then
-        Row.VoteText:Hide();
-        Row.VotePlus:Hide();
-        Row.VoteMinus:Hide();
-        return;
-    end
-
-    local player = Entry.player;
-    local voted = LootCouncil:iVotedFor(player);
-    local canVote = not voted and LootCouncil:votesLeft() > 0;
-
-    Row.VoteText:SetText(LootCouncil:canSeeVotes() and (Entry.votes or 0) > 0 and tostring(Entry.votes) or "");
-    Row.VoteText:SetTextColor(1, 1, 1);
-    Row.VoteText:Show();
-
-    Row.VotePlus:SetEnabled(canVote);
-    Row.VotePlus:SetAlpha(canVote and 1 or .35);
-    Row.VotePlus:Show();
-    Row.VotePlus:SetScript("OnClick", function ()
-        LootCouncil:toggleVote(player, true);
-    end);
-    Row.VotePlus:SetScript("OnEnter", function ()
-        self:showVoteTooltip(Row.VotePlus, L["Vote for this player"]);
-    end);
-
-    Row.VoteMinus:SetEnabled(voted);
-    Row.VoteMinus:SetAlpha(voted and 1 or .35);
-    Row.VoteMinus:Show();
-    Row.VoteMinus:SetScript("OnClick", function ()
-        LootCouncil:toggleVote(player, false);
-    end);
-    Row.VoteMinus:SetScript("OnEnter", function ()
-        self:showVoteTooltip(Row.VoteMinus, L["Take back your vote for this player"]);
-    end);
-
-    -- Keep an open tooltip in sync with the latest votes
-    for _, Button in pairs({ Row.VotePlus, Row.VoteMinus, }) do
-        if (GameTooltip:IsOwned(Button)) then
-            Button:GetScript("OnEnter")(Button);
-        end
-    end
-end
-
---- Create a single roll row frame with 4 text columns and gear widgets.
----
----@param parent Frame
----@param width number
----@return Frame
-function RollerUI:createRollRow(parent, width)
-    local Row = CreateFrame("Frame", nil, parent);
-    Row:SetSize(width, ROLL_TRACKER_ROW_HEIGHT);
-
-    local NameText = Row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall");
-    NameText:SetPoint("LEFT", Row, "LEFT", 1, 0);
-    NameText:SetWidth(100);
-    NameText:SetJustifyH("LEFT");
-
-    local RollText = Row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall");
-    RollText:SetPoint("LEFT", NameText, "RIGHT", 2, 0);
-    RollText:SetWidth(35);
-    RollText:SetJustifyH("LEFT");
-
-    local PlusOneText = Row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall");
-    PlusOneText:SetPoint("LEFT", RollText, "RIGHT", 2, 0);
-    PlusOneText:SetWidth(35);
-    PlusOneText:SetJustifyH("LEFT");
-
-    local TypeText = Row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall");
-    TypeText:SetPoint("LEFT", PlusOneText, "RIGHT", 2, 0);
-    TypeText:SetWidth(50);
-    TypeText:SetJustifyH("LEFT");
-
-    Row.NameText = NameText;
-    Row.RollText = RollText;
-    Row.PlusOneText = PlusOneText;
-    Row.TypeText = TypeText;
-    self:createVoteWidgets(Row);
-
-    -- Gear panel toggle, matching the master looter table's cell
-    local GearArrow = CreateFrame("Button", nil, Row);
-    GearArrow:SetSize(14, ROLL_TRACKER_ROW_HEIGHT);
-    local GearArrowText = GearArrow:CreateFontString(nil, "OVERLAY", GL.Data.Constants.GearPanelToggle.font);
-    GearArrowText:SetAllPoints(GearArrow);
-    GearArrowText:SetJustifyH("CENTER");
-    GearArrow:Hide();
-    Row.GearArrow = GearArrow;
-    Row.GearArrowText = GearArrowText;
-
-    -- Right gear icon slot
-    local GearIcon2 = CreateFrame("Button", nil, Row);
-    GearIcon2:SetSize(14, 14);
-    GearIcon2.Texture = GearIcon2:CreateTexture(nil, "ARTWORK");
-    GearIcon2.Texture:SetAllPoints(GearIcon2);
-    GearIcon2:Hide();
-    Row.GearIcon2 = GearIcon2;
-
-    -- Left gear icon slot
-    local GearIcon1 = CreateFrame("Button", nil, Row);
-    GearIcon1:SetSize(14, 14);
-    GearIcon1.Texture = GearIcon1:CreateTexture(nil, "ARTWORK");
-    GearIcon1.Texture:SetAllPoints(GearIcon1);
-    GearIcon1:Hide();
-    Row.GearIcon1 = GearIcon1;
-
-    -- Anchor chain from the right, clear of the 5px scroll track region
-    GearArrow:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
-    GearIcon2:SetPoint("RIGHT", GearArrow, "LEFT", -2, 0);
-    GearIcon1:SetPoint("RIGHT", GearIcon2, "LEFT", -2, 0);
-
-    return Row;
-end
-
---- Populate a row frame with roll data
----
----@param Row Frame
----@param Entry table
----@return nil
-function RollerUI:fillRollRow(Row, Entry)
-    local coloredName = GL:classColorize(Entry.displayName, Entry.class);
-    Row.NameText:SetText(coloredName);
-    Row.RollText:SetText(tostring(Entry.amount));
-    Row.RollText:SetTextColor(1, 1, 1);
-
-    if (GL:higherThanZero(Entry.plusOnes)) then
-        Row.PlusOneText:SetText("+" .. Entry.plusOnes);
-    else
-        Row.PlusOneText:SetText("");
-    end
-    Row.PlusOneText:SetTextColor(.8, .8, .8);
-
-    Row.TypeText:SetText(Entry.classification or "");
-    Row.TypeText:SetTextColor(.8, .8, .8);
-
-    self:fillVoteWidgets(Row, Entry);
-    self:fillGearWidgets(Row, Entry);
-end
-
---- Populate the gear icon widgets and panel arrow on a roll row.
----
----@param Row Frame
----@param Entry table
----@return nil
-function RollerUI:fillGearWidgets(Row, Entry)
-    if (not Row.GearIcon1) then
-        return;
-    end
-
-    local Gear = GL.RollOff:gearDisplayForRollEntry(Entry);
-    local placeholderIcon = GL.Data.Constants.gearPlaceholderIcon;
-
-    local function fillIcon(Icon, dehydratedLink, placeholder)
-        if (not dehydratedLink and not placeholder) then
-            Icon:Hide();
-            Icon:SetScript("OnEnter", nil);
-            Icon:SetScript("OnLeave", nil);
-            return;
-        end
-
-        Icon.Texture:SetTexture(placeholderIcon);
-        Icon:SetAlpha(Gear.alpha);
-        Icon:Show();
-
-        if (placeholder) then
-            Icon:SetScript("OnEnter", function ()
-                GameTooltip:SetOwner(Icon, "ANCHOR_TOP");
-                GameTooltip:AddLine(L["No worn gear to compare with this item"]);
-                GameTooltip:Show();
-            end);
-            Icon:SetScript("OnLeave", function ()
-                GameTooltip:Hide();
-            end);
-            return;
-        end
-
-        local itemID = GL:itemIDFromDehydratedLink(dehydratedLink);
-        if (itemID) then
-            GL:onItemLoadDo(itemID, function (Details)
-                if (not Details or not Icon.Texture) then
-                    return;
-                end
-                Icon.Texture:SetTexture(Details.icon or placeholderIcon);
-            end);
-        end
-
-        Icon:SetScript("OnEnter", function ()
-            GameTooltip:SetOwner(Icon, "ANCHOR_TOP");
-            GL:hydrateItemLink(dehydratedLink, function (itemLink)
-                if (itemLink) then
-                    GameTooltip:SetHyperlink(itemLink);
-                    GameTooltip:Show();
-                end
-            end);
-        end);
-        Icon:SetScript("OnLeave", function ()
-            GameTooltip:Hide();
-        end);
-    end
-
-    fillIcon(Row.GearIcon1, Gear.leftLink, false);
-    fillIcon(Row.GearIcon2, Gear.rightLink, Gear.placeholder);
-
-    if (Gear.hasGear and Gear.playerKey) then
-        Row.GearArrowText:SetText(GL.Data.Constants.GearPanelToggle.label);
-        Row.GearArrow:Show();
-        Row.GearArrow:SetScript("OnEnter", function ()
-            GameTooltip:SetOwner(Row.GearArrow, "ANCHOR_TOP");
-            GameTooltip:AddLine(L["Show all worn items"]);
-            GameTooltip:Show();
-        end);
-        Row.GearArrow:SetScript("OnLeave", function ()
-            GameTooltip:Hide();
-        end);
-        local player = Entry.player;
-        Row.GearArrow:SetScript("OnClick", function ()
-            GL.Interface.GearPanel:toggle(
-                player,
-                GL.RollerUI.Window,
-                { point = "TOPLEFT", relativePoint = "TOPRIGHT", x = 6, y = 2, }
-            );
-        end);
-    else
-        Row.GearArrow:Hide();
-    end
-end
-
---- Draw the roll tracker panel below the countdown bar
----
----@param width number
----@return nil
-function RollerUI:drawRollTracker(width)
-    if (not self.Window) then
-        return;
-    end
-
-    if (not GL.Settings:get("Rolling.showRollTracker") and not GL.LootCouncil:userIsMember()) then
-        return;
-    end
-
-    self.rollTrackerScrollOffset = 0;
+    self.itemLink = itemLink;
+    self.userCanUseItem = userCanUseItem;
+    self.selectedRoll = nil;
 
     -- Council members need to see every roll to vote on them
+    self.showTracker = GL.Settings:get("Rolling.showRollTracker") or GL.LootCouncil:userIsMember();
     if (GL.LootCouncil:userIsMember()) then
         self.rollTrackerExpanded = true;
     end
 
-    local Window = self.Window;
-    local Tracker = CreateFrame("Frame", nil, Window);
-    Tracker:SetSize(width, ROLL_TRACKER_ROW_HEIGHT);
-    Tracker:SetPoint("TOPLEFT", Window, "BOTTOMLEFT", 0, 0);
-    Tracker:Hide();
+    Window:SetScale(GL.Settings:get("Rolling.scale", 1));
 
-    Tracker:EnableMouse(true);
-    Tracker:RegisterForDrag("LeftButton");
-    Tracker:SetScript("OnDragStart", function ()
-        Window:StartMoving();
-    end);
-    Tracker:SetScript("OnDragStop", function ()
-        Window:StopMovingOrSizing();
-        GL.Interface:storePosition(Window, "Roller");
-    end);
+    self:drawItem(itemLink);
+    self:drawButtons(SupportedRolls or {}, userCanUseItem, boostedRollIdentifier);
+    self:drawCountdown(time);
+    self:drawRollTracker();
+    self:drawFooter();
+    self:applyCompact(Window.isCompact);
 
-    local TrackerBG = Tracker:CreateTexture(nil, "BACKGROUND");
-    TrackerBG:SetColorTexture(0, 0, 0, .5);
-    TrackerBG:SetAllPoints(Tracker);
-
-    self.RollTrackerFrame = Tracker;
-
-    -- Top row: shows the #1 roll, clickable to expand
-    local TopRow = CreateFrame("Button", nil, Tracker);
-    TopRow:SetSize(width, ROLL_TRACKER_ROW_HEIGHT);
-    TopRow:SetPoint("TOPLEFT", Tracker, "TOPLEFT", 0, 0);
-
-    local TopRowHL = TopRow:CreateTexture(nil, "HIGHLIGHT");
-    TopRowHL:SetColorTexture(1, 1, 1, .08);
-    TopRowHL:SetAllPoints(TopRow);
-
-    local NameText = TopRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall");
-    NameText:SetPoint("LEFT", TopRow, "LEFT", 1, 0);
-    NameText:SetWidth(100);
-    NameText:SetJustifyH("LEFT");
-
-    local RollText = TopRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall");
-    RollText:SetPoint("LEFT", NameText, "RIGHT", 2, 0);
-    RollText:SetWidth(35);
-    RollText:SetJustifyH("LEFT");
-
-    local PlusOneText = TopRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall");
-    PlusOneText:SetPoint("LEFT", RollText, "RIGHT", 2, 0);
-    PlusOneText:SetWidth(35);
-    PlusOneText:SetJustifyH("LEFT");
-
-    local TypeText = TopRow:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall");
-    TypeText:SetPoint("LEFT", PlusOneText, "RIGHT", 2, 0);
-    TypeText:SetWidth(50);
-    TypeText:SetJustifyH("LEFT");
-
-    -- The toggle lives in its own frame so it can follow the last visible row
-    local Controls = CreateFrame("Frame", nil, Tracker);
-    Controls:SetSize(12, ROLL_TRACKER_ROW_HEIGHT);
-    Controls:SetFrameLevel(Tracker:GetFrameLevel() + 10);
-    self.RollTrackerControls = Controls;
-
-    ---@type Button
-    local ToggleButton = CreateFrame("Button", nil, Controls);
-    ToggleButton:SetSize(12, 12);
-    ToggleButton:SetPoint("RIGHT", Controls, "RIGHT", 0, 0);
-    ToggleButton:SetNormalTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Up");
-    ToggleButton:SetHighlightTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Highlight");
-    ToggleButton:SetPushedTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Down");
-    ToggleButton:SetScript("OnEnter", function ()
-        GameTooltip:SetOwner(ToggleButton, "ANCHOR_TOP");
-        GameTooltip:SetText(self.rollTrackerExpanded and L["Hide rolls"] or L["Show rolls (keeps UI open)"]);
-        GameTooltip:Show();
-    end);
-    ToggleButton:SetScript("OnLeave", function ()
-        GameTooltip:Hide();
-    end);
-    ToggleButton:SetScript("OnClick", function ()
-        self:toggleRollTracker();
-    end);
-
-    -- Gear widgets for the top row
-    local TopGearArrow = CreateFrame("Button", nil, TopRow);
-    TopGearArrow:SetSize(14, ROLL_TRACKER_ROW_HEIGHT);
-    local TopGearArrowText = TopGearArrow:CreateFontString(nil, "OVERLAY", GL.Data.Constants.GearPanelToggle.font);
-    TopGearArrowText:SetAllPoints(TopGearArrow);
-    TopGearArrowText:SetJustifyH("CENTER");
-    TopGearArrow:Hide();
-
-    local TopGearIcon2 = CreateFrame("Button", nil, TopRow);
-    TopGearIcon2:SetSize(14, 14);
-    TopGearIcon2.Texture = TopGearIcon2:CreateTexture(nil, "ARTWORK");
-    TopGearIcon2.Texture:SetAllPoints(TopGearIcon2);
-    TopGearIcon2:Hide();
-
-    local TopGearIcon1 = CreateFrame("Button", nil, TopRow);
-    TopGearIcon1:SetSize(14, 14);
-    TopGearIcon1.Texture = TopGearIcon1:CreateTexture(nil, "ARTWORK");
-    TopGearIcon1.Texture:SetAllPoints(TopGearIcon1);
-    TopGearIcon1:Hide();
-
-    TopGearIcon2:SetPoint("RIGHT", TopGearArrow, "LEFT", -2, 0);
-    TopGearIcon1:SetPoint("RIGHT", TopGearIcon2, "LEFT", -2, 0);
-
-    TopRow.GearArrow = TopGearArrow;
-    TopRow.GearArrowText = TopGearArrowText;
-    TopRow.GearIcon2 = TopGearIcon2;
-    TopRow.GearIcon1 = TopGearIcon1;
-
-    TopRow.NameText = NameText;
-    TopRow.RollText = RollText;
-    TopRow.PlusOneText = PlusOneText;
-    TopRow.TypeText = TypeText;
-    self:createVoteWidgets(TopRow);
-    TopRow.ToggleButton = ToggleButton;
-    self.RollTrackerTopRow = TopRow;
-
-    TopRow:SetScript("OnClick", function ()
-        self:toggleRollTracker();
-    end);
-
-    -- Expanded area (hidden by default)
-    local ExpandedFrame = CreateFrame("Frame", nil, Tracker);
-    ExpandedFrame:SetPoint("TOPLEFT", TopRow, "BOTTOMLEFT", 0, 0);
-    ExpandedFrame:SetWidth(width);
-    ExpandedFrame:SetHeight(1);
-    ExpandedFrame:Hide();
-
-    local ExpandedBG = ExpandedFrame:CreateTexture(nil, "BACKGROUND");
-    ExpandedBG:SetColorTexture(0, 0, 0, .5);
-    ExpandedBG:SetAllPoints(ExpandedFrame);
-
-    local Separator = ExpandedFrame:CreateTexture(nil, "ARTWORK");
-    Separator:SetColorTexture(.5, .5, .5, .3);
-    Separator:SetSize(width - 8, 1);
-    Separator:SetPoint("TOPLEFT", ExpandedFrame, "TOPLEFT", 4, 0);
-
-    self.RollTrackerExpandedFrame = ExpandedFrame;
-
-    -- Pre-create row frames for the expanded view
-    local Rows = {};
-    for i = 1, ROLL_TRACKER_MAX_VISIBLE do
-        local Row = self:createRollRow(ExpandedFrame, width);
-        if (i == 1) then
-            Row:SetPoint("TOPLEFT", ExpandedFrame, "TOPLEFT", 0, -2);
-        else
-            Row:SetPoint("TOPLEFT", Rows[i - 1], "BOTTOMLEFT", 0, 0);
-        end
-        Row:Hide();
-        table.insert(Rows, Row);
-    end
-    self.RollTrackerRows = Rows;
-
-    -- Scroll indicator (thin track on the right, shown when scrollable)
-    local ScrollTrack = CreateFrame("Frame", nil, ExpandedFrame);
-    ScrollTrack:SetWidth(3);
-    ScrollTrack:SetPoint("TOPRIGHT", ExpandedFrame, "TOPRIGHT", -2, -4);
-    ScrollTrack:SetPoint("BOTTOMRIGHT", ExpandedFrame, "BOTTOMRIGHT", -2, 4);
-    ScrollTrack:Hide();
-
-    local ScrollTrackBG = ScrollTrack:CreateTexture(nil, "BACKGROUND");
-    ScrollTrackBG:SetColorTexture(1, 1, 1, .1);
-    ScrollTrackBG:SetAllPoints(ScrollTrack);
-
-    local ScrollThumb = ScrollTrack:CreateTexture(nil, "OVERLAY");
-    ScrollThumb:SetColorTexture(1, 1, 1, .3);
-    ScrollThumb:SetWidth(3);
-
-    self.RollTrackerScrollTrack = ScrollTrack;
-    self.RollTrackerScrollThumb = ScrollThumb;
-
-    -- Mousewheel on expanded area
-    ExpandedFrame:EnableMouseWheel(true);
-    ExpandedFrame:SetScript("OnMouseWheel", function (_, delta)
-        self:scrollRollTracker(-delta);
-    end);
-
-    -- Also allow mousewheel on top row when expanded
-    TopRow:EnableMouseWheel(true);
-    TopRow:SetScript("OnMouseWheel", function (_, delta)
-        if (self.rollTrackerExpanded) then
-            self:scrollRollTracker(-delta);
-        end
-    end);
-
-    GL.Events:register("RollerUIRollAcceptedListener", "GL.ROLLOFF_ROLL_ACCEPTED", function ()
-        GL:after(.05, "RollerUIRollTrackerRefresh", function ()
-            self:refreshRollTracker();
-        end);
-    end);
-
-    GL.Events:register("RollerUIGearReceivedListener", "GL.ROLLOFF_GEAR_RECEIVED", function ()
-        GL:after(.05, "RollerUIRollTrackerRefresh", function ()
-            self:refreshRollTracker();
-        end);
-    end);
-
-    -- If the user previously expanded the tracker, restore that state
-    if (self.rollTrackerExpanded) then
-        self.RollTrackerExpandedFrame:Show();
-    end
-
-    self:positionRollTrackerControls();
-
-    -- Catch up with any rolls that arrived before the listener was registered
-    self:refreshRollTracker();
+    Window:Show();
+    UI:flush();
 end
 
---- Anchor the toggle/info icons to the last visible row and keep the gear widgets clear of them
+--- Show "Roll accepted!" for a moment, above anchorFrame or in the center of the screen
 ---
----@return nil
-function RollerUI:positionRollTrackerControls()
-    local Controls = self.RollTrackerControls;
-    local TopRow = self.RollTrackerTopRow;
-
-    if (not Controls or not TopRow) then
-        return;
-    end
-
-    local TargetRow = TopRow;
-    if (self.rollTrackerExpanded and self.RollTrackerRows) then
-        for i = ROLL_TRACKER_MAX_VISIBLE, 1, -1 do
-            local Row = self.RollTrackerRows[i];
-
-            if (Row and Row:IsShown()) then
-                TargetRow = Row;
-                break;
-            end
-        end
-    end
-
-    Controls:ClearAllPoints();
-    Controls:SetPoint("RIGHT", TargetRow, "RIGHT", TargetRow == TopRow and -4 or -8, 0);
-
-    local anchorGear = function (Row)
-        if (not Row or not Row.GearArrow) then
-            return;
-        end
-
-        Row.GearArrow:ClearAllPoints();
-
-        if (Row == TargetRow) then
-            Row.GearArrow:SetPoint("RIGHT", Controls, "LEFT", -4, 0);
-        else
-            Row.GearArrow:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
-        end
-    end;
-
-    anchorGear(TopRow);
-    for _, Row in pairs(self.RollTrackerRows or {}) do
-        anchorGear(Row);
-    end
-end
-
---- Refresh the roll tracker display with current data
----
----@return nil
-function RollerUI:refreshRollTracker()
-    if (not self.RollTrackerFrame or not self.RollTrackerTopRow) then
-        return;
-    end
-
-    local SortedRolls = GL.RollOff:buildSortedRollData();
-
-    if (#SortedRolls < 1) then
-        self.RollTrackerFrame:Hide();
-        return;
-    end
-
-    self.RollTrackerFrame:Show();
-    self.rollTrackerSortedData = SortedRolls;
-
-    -- Fill top row with #1 entry
-    local TopEntry = SortedRolls[1];
-    local TopRow = self.RollTrackerTopRow;
-    local coloredName = GL:classColorize(TopEntry.displayName, TopEntry.class);
-    TopRow.NameText:SetText(coloredName);
-    TopRow.RollText:SetText(tostring(TopEntry.amount));
-    TopRow.RollText:SetTextColor(1, 1, 1);
-
-    if (GL:higherThanZero(TopEntry.plusOnes)) then
-        TopRow.PlusOneText:SetText("+" .. TopEntry.plusOnes);
-    else
-        TopRow.PlusOneText:SetText("");
-    end
-    TopRow.PlusOneText:SetTextColor(.8, .8, .8);
-
-    TopRow.TypeText:SetText(TopEntry.classification or "");
-    TopRow.TypeText:SetTextColor(.8, .8, .8);
-
-    self:fillVoteWidgets(TopRow, TopEntry);
-    self:fillGearWidgets(TopRow, TopEntry);
-
-    if (self.rollTrackerExpanded) then
-        self:refreshExpandedRows();
-    end
-end
-
---- Fill the expanded rows based on scroll offset
----
----@return nil
-function RollerUI:refreshExpandedRows()
-    local SortedRolls = self.rollTrackerSortedData;
-
-    if (not SortedRolls) then
-        return;
-    end
-
-    -- Expanded rows show entries starting from index 2 (top row shows #1)
-    local expandedEntries = #SortedRolls - 1;
-    local maxOffset = math.max(0, expandedEntries - ROLL_TRACKER_MAX_VISIBLE);
-    self.rollTrackerScrollOffset = math.min(self.rollTrackerScrollOffset, maxOffset);
-
-    local visibleCount = math.min(expandedEntries, ROLL_TRACKER_MAX_VISIBLE);
-
-    for i = 1, ROLL_TRACKER_MAX_VISIBLE do
-        local Row = self.RollTrackerRows[i];
-        local dataIndex = i + self.rollTrackerScrollOffset + 1; -- +1 because top row is index 1
-
-        if (dataIndex <= #SortedRolls) then
-            self:fillRollRow(Row, SortedRolls[dataIndex]);
-            Row:Show();
-        else
-            Row:Hide();
-        end
-    end
-
-    self:positionRollTrackerControls();
-
-    -- Update expanded frame height
-    local expandedHeight = (visibleCount * ROLL_TRACKER_ROW_HEIGHT) + 2;
-    self.RollTrackerExpandedFrame:SetHeight(expandedHeight);
-
-    -- Update tracker frame total height
-    self.RollTrackerFrame:SetHeight(ROLL_TRACKER_ROW_HEIGHT + expandedHeight);
-
-    -- Update scroll indicator
-    if (expandedEntries > ROLL_TRACKER_MAX_VISIBLE) then
-        self.RollTrackerScrollTrack:Show();
-
-        local trackHeight = self.RollTrackerScrollTrack:GetHeight();
-        local thumbHeight = math.max(10, trackHeight * (ROLL_TRACKER_MAX_VISIBLE / expandedEntries));
-        self.RollTrackerScrollThumb:SetHeight(thumbHeight);
-
-        local scrollRange = trackHeight - thumbHeight;
-        local thumbOffset = maxOffset > 0 and (scrollRange * (self.rollTrackerScrollOffset / maxOffset)) or 0;
-        self.RollTrackerScrollThumb:ClearAllPoints();
-        self.RollTrackerScrollThumb:SetPoint("TOPLEFT", self.RollTrackerScrollTrack, "TOPLEFT", 0, -thumbOffset);
-    else
-        self.RollTrackerScrollTrack:Hide();
-    end
-end
-
---- Toggle the expanded state of the roll tracker
----
----@return nil
-function RollerUI:toggleRollTracker()
-    if (not self.RollTrackerExpandedFrame) then
-        return;
-    end
-
-    self.rollTrackerExpanded = not self.rollTrackerExpanded;
-    self.rollTrackerScrollOffset = 0;
-
-    if (self.rollTrackerExpanded) then
-        self.RollTrackerExpandedFrame:Show();
-        self:refreshExpandedRows();
-    else
-        self.RollTrackerExpandedFrame:Hide();
-        self.RollTrackerFrame:SetHeight(ROLL_TRACKER_ROW_HEIGHT);
-        self:positionRollTrackerControls();
-    end
-
-    -- Refresh tooltip if the mouse is still over the toggle button
-    local ToggleButton = self.RollTrackerTopRow and self.RollTrackerTopRow.ToggleButton;
-    if (ToggleButton and GameTooltip:IsOwned(ToggleButton)) then
-        GameTooltip:SetText(self.rollTrackerExpanded and L["Hide rolls"] or L["Show rolls (keeps UI open)"]);
-    end
-end
-
---- Scroll the expanded roll tracker by a number of rows
----
----@param direction number Positive = scroll down, negative = scroll up
----@return nil
-function RollerUI:scrollRollTracker(direction)
-    if (not self.rollTrackerExpanded or not self.rollTrackerSortedData) then
-        return;
-    end
-
-    local expandedEntries = #self.rollTrackerSortedData - 1;
-    local maxOffset = math.max(0, expandedEntries - ROLL_TRACKER_MAX_VISIBLE);
-    local newOffset = self.rollTrackerScrollOffset + direction;
-    newOffset = math.max(0, math.min(maxOffset, newOffset));
-
-    if (newOffset ~= self.rollTrackerScrollOffset) then
-        self.rollTrackerScrollOffset = newOffset;
-        self:refreshExpandedRows();
-    end
-end
-
---- Show "Roll accepted!" notification for 2 seconds. Can be used after manual roll or auto-roll.
----@param anchorFrame Frame|nil If provided, position above this frame. Else center of screen.
+---@param anchorFrame Frame|nil
 ---@return nil
 function RollerUI:showRollAcceptedNotification(anchorFrame)
-    if (self.RollAcceptedTimer) then
-        GL:cancelTimer(self.RollAcceptedTimer);
-        self.RollAcceptedTimer = nil;
-    end
-    if (self.RollAcceptedNotification) then
-        self.RollAcceptedNotification.frame:Hide();
-        GL.Interface:release(self.RollAcceptedNotification);
-        self.RollAcceptedNotification = nil;
-    end
-
-    local RollAcceptedNotification = GL.AceGUI:Create("InlineGroup");
-    RollAcceptedNotification:SetLayout("Fill");
-    RollAcceptedNotification:SetWidth(150);
-    RollAcceptedNotification:SetHeight(50);
-    RollAcceptedNotification.frame:SetParent(UIParent);
-    RollAcceptedNotification.frame:SetFrameStrata("FULLSCREEN_DIALOG");
-
-    if (anchorFrame) then
-        RollAcceptedNotification.frame:SetPoint("BOTTOMLEFT", anchorFrame, "TOPLEFT", 0, 4);
-    else
-        RollAcceptedNotification.frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0);
-    end
-
-    local Text = GL.AceGUI:Create("Label");
-    Text:SetText(L["Roll accepted!"]);
-    RollAcceptedNotification:AddChild(Text);
-    Text:SetJustifyH("CENTER");
-
-    RollAcceptedNotification.frame:Show();
-
-    self.RollAcceptedNotification = RollAcceptedNotification;
-    self.RollAcceptedTimer = GL:after(2, nil, function ()
-        if (self.RollAcceptedNotification) then
-            self.RollAcceptedNotification.frame:Hide();
-            GL.Interface:release(self.RollAcceptedNotification);
+    if (not self.Toast) then
+        self.Toast = UI.Toast():onHide(function ()
             self.RollAcceptedNotification = nil;
-        end
-        self.RollAcceptedTimer = nil;
-    end);
+        end);
+    end
+
+    self.Toast:show(L["Roll accepted!"], anchorFrame);
+    self.RollAcceptedNotification = self.Toast;
 end
 
 --- Handle a roll off coming to an end
@@ -1105,10 +121,11 @@ end
 ---
 ---@return nil
 function RollerUI:rollOffStopped()
+    -- The tracker is hidden while minimized, so check for rolls instead of its visibility
     if (not self.Window
         or not (self.rollTrackerExpanded or GL.LootCouncil:userIsMember())
         or not self.RollTrackerFrame
-        or not self.RollTrackerFrame:IsShown()
+        or GL:empty(self.Tracker.Items)
     ) then
         self:hide();
         return;
@@ -1123,28 +140,18 @@ end
 function RollerUI:markRollOffEnded()
     self.rollOffEnded = true;
 
-    -- Rolling is no longer possible, only the item and the rolls remain relevant
-    for _, Button in pairs(self.RollButtons or {}) do
-        Button:Hide();
+    if (not self.Window) then
+        return;
     end
 
-    -- There's nothing left to pass on, all the button does now is close the window
-    if (self.PassButton) then
-        self.PassButton:SetText(L["Close"]);
-
-        local FontString = self.PassButton:GetFontString();
-        local textWidth = FontString and FontString:GetStringWidth() or 0;
-        self.PassButton:SetWidth(math.max(math.ceil(textWidth) + 20, 50));
+    for _, Button in ipairs(self.RollButtons or {}) do
+        Button:shown(false);
     end
 
-    -- There's nothing left to count down, freeze the bar but keep the item visible
-    if (self.TimerBar and self.TimerBar.Pause) then
-        self.TimerBar:Pause();
-        self.TimerBar:SetTimeVisibility(false);
-        self.TimerBar.candyBarBar:SetMinMaxValues(-1, 0);
-        self.TimerBar.candyBarBar:SetValue(0);
-        self.TimerBar:SetColor(0, 0, 0, .3);
-    end
+    self.Pass:text(L["Close"]);
+    self.AutoRollHint:shown(false);
+    self.Bar:pause():fillShown(false);
+    self:refreshCountdownLabels();
 end
 
 --- Bring the roller UI back for the current (or last) roll off, rolls included
@@ -1204,46 +211,682 @@ end
 
 ---@return nil
 function RollerUI:hide()
-    GL.Events:unregister("RollerUIModifierStateChanged");
     GL.Events:unregister("RollerUIRollAcceptedListener");
     GL.Events:unregister("RollerUIGearReceivedListener");
     GL:cancelTimer("RollerUIRollTrackerRefresh");
-    GL.Interface.GearPanel:hide();
     self.rollOffEnded = false;
 
-    if (self.RollAcceptedTimer) then
-        GL:cancelTimer(self.RollAcceptedTimer);
-        self.RollAcceptedTimer = nil;
+    if (self.Toast) then
+        self.Toast:dismiss();
     end
-    if (self.RollAcceptedNotification) then
-        self.RollAcceptedNotification.frame:Hide();
-        GL.Interface:release(self.RollAcceptedNotification);
-        self.RollAcceptedNotification = nil;
+
+    if (self.GearPanel) then
+        self.GearPanel:Hide();
     end
 
     if (not self.Window) then
         return;
     end
 
-    -- We can't release the timer bar because it will be reused later
-    if (self.TimerBar and self.TimerBar.SetParent) then
-        self.TimerBar:SetParent(UIParent);
-        self.TimerBar:Stop();
-        self.TimerBar = nil;
+    -- Only hide the tooltip when one of our own frames shows it
+    local Owner = GameTooltip:GetOwner();
+    while (Owner and Owner ~= self.Window) do
+        Owner = Owner.GetParent and Owner:GetParent();
     end
 
-    self.PassButton = nil;
+    if (Owner) then
+        UI:hideTooltip(GameTooltip:GetOwner());
+    end
+
+    self.Bar:pause();
+    self.Window:Hide();
+
+    self.Window = nil;
     self.RollButtons = nil;
+    self.PassButton = nil;
     self.RollTrackerFrame = nil;
     self.RollTrackerTopRow = nil;
-    self.RollTrackerExpandedFrame = nil;
-    self.RollTrackerControls = nil;
-    self.RollTrackerRows = nil;
-    self.RollTrackerScrollTrack = nil;
-    self.RollTrackerScrollThumb = nil;
-    self.rollTrackerSortedData = nil;
-    self.rollTrackerScrollOffset = 0;
+end
 
-    GL.Interface:release(self.Window);
-    self.Window = nil;
+--- Refresh the roll tracker display with current data
+---
+---@return nil
+function RollerUI:refreshRollTracker()
+    if (not self.Window) then
+        return;
+    end
+
+    local SortedRolls = GL.RollOff:buildSortedRollData();
+    local numberOfRolls = #SortedRolls;
+
+    self.RollCount:text(numberOfRolls > 0 and (L["Rolls: %s"]):format(numberOfRolls) or L["No rolls yet"]);
+
+    if (not self.showTracker) then
+        return;
+    end
+
+    self.Tracker:shown(numberOfRolls > 0 and not self.Window.isCompact);
+    self.Tracker:items(SortedRolls);
+    self.RollTrackerTopRow = self.Tracker.Rows[1];
+end
+
+---@return nil
+function RollerUI:toggleRollTracker()
+    if (not self.RollTrackerFrame) then
+        return;
+    end
+
+    self.rollTrackerExpanded = not self.rollTrackerExpanded;
+    self.Tracker:collapsed(not self.rollTrackerExpanded);
+    self:refreshToggle();
+end
+
+--- Show what the vote buttons do, how many votes are left and the current tallies
+---
+---@param Button Button
+---@param description string
+---@return nil
+function RollerUI:showVoteTooltip(Button, description)
+    local LootCouncil = GL.LootCouncil;
+
+    GameTooltip:SetOwner(Button, "ANCHOR_TOP");
+    GameTooltip:SetText(description);
+    GameTooltip:AddLine((L["Votes left: %s of %s"]):format(LootCouncil:votesLeft(), LootCouncil:votesPerMember()), 1, 1, 1);
+
+    if (LootCouncil:canSeeVotes()) then
+        for _, Tally in ipairs(LootCouncil:tallies()) do
+            GameTooltip:AddLine(("%s - %s"):format(Tally.name, Tally.votes), .8, .8, .8);
+        end
+    end
+
+    GameTooltip:Show();
+end
+
+--[[ DRAWING ]]
+
+---@param itemLink string
+---@return nil
+function RollerUI:drawItem(itemLink)
+    self.ItemIcon:item(itemLink);
+    self.CompactIcon:item(itemLink);
+    self.ItemName:text(itemLink);
+    self.CompactName:text(itemLink);
+    self.ItemInfo:text("");
+
+    GL:onItemLoadDo(itemLink, function (Details)
+        if (not Details or self.itemLink ~= itemLink) then
+            return;
+        end
+
+        local Parts = {};
+        local inventoryType = Details.inventoryType;
+        local equipLocation = inventoryType and not strfind(inventoryType, "NON_EQUIP") and _G[inventoryType];
+        local subType = select(7, GL.GetItemInfo(itemLink));
+
+        if (not GL:empty(equipLocation)) then
+            table.insert(Parts, equipLocation);
+        end
+
+        if (not GL:empty(subType) and subType ~= equipLocation) then
+            table.insert(Parts, subType);
+        end
+
+        -- Quest items, recipes and the like all report item level 1
+        if (not GL:empty(equipLocation) and GL:higherThanZero(Details.level)) then
+            table.insert(Parts, (L["Item level %s"]):format(Details.level));
+        end
+
+        self.ItemInfo:text(table.concat(Parts, "  ·  "));
+    end);
+
+    local numberOfTMBEntries = GL.TMB:available() and GL:count(GL.TMB:byItemLink(itemLink)) or 0;
+    local numberOfReserves = GL.SoftRes:available() and #GL.SoftRes:byItemLink(itemLink) or 0;
+
+    self.TMBChip:text(("%s %d"):format(L["TMB"], numberOfTMBEntries)):shown(numberOfTMBEntries > 0);
+    self.SRChip:text(("%s %d"):format(L["SR"], numberOfReserves)):shown(numberOfReserves > 0);
+end
+
+---@param Button table
+---@return nil
+local function truncatedLabelTooltip(Button)
+    if (Button.Label:IsTruncated()) then
+        UI:showTooltip(Button, Button:getText());
+    end
+end
+
+---@param SupportedRolls table
+---@param userCanUseItem boolean
+---@param boostedRollIdentifier string|nil
+---@return nil
+function RollerUI:drawButtons(SupportedRolls, userCanUseItem, boostedRollIdentifier)
+    local RollButtons = {};
+
+    for i = 1, #SupportedRolls do
+        local RollDetails = SupportedRolls[i] or {};
+        local identifier = RollDetails[1];
+
+        -- There are no more buttons to display
+        if (GL:empty(identifier)) then
+            break;
+        end
+
+        local Button = self.ButtonPool[i] or self:createRollButton(i);
+        local min = math.floor(tonumber(RollDetails[2]) or 0);
+        local max = math.floor(tonumber(RollDetails[3]) or 0);
+        local isBoosted = boostedRollIdentifier and GL:iEquals(identifier, boostedRollIdentifier);
+
+        Button.identifier, Button.min, Button.max = identifier, min, max;
+        Button:text(identifier)
+            :enabled(userCanUseItem)
+            :enableOnHover(not userCanUseItem)
+            :tooltip(isBoosted and (L["%s Roll: %s-%s"]):format(identifier, min, max) or truncatedLabelTooltip)
+            :shown(true);
+
+        table.insert(RollButtons, Button);
+    end
+
+    for i = #RollButtons + 1, #self.ButtonPool do
+        self.ButtonPool[i]:shown(false);
+    end
+
+    self.RollButtons = RollButtons;
+    self.PassButton = self.Pass:text(L["Pass"]);
+    self:highlightRollButton();
+
+    -- Auto roll discovery hint: only for a simple MS/OS roll, not when BR or other buttons are present
+    self.AutoRollHint.Label:text(("%s: |c%s/gl autoroll|r"):format(L["Auto Roll"], UI:hex(UI:theme().color.accent)));
+    self.AutoRollHint:shown(not GL.AutoRoll:hasAnyRulesInAnyProfile() and #SupportedRolls == 2);
+end
+
+--- Gold marks the roll you picked, nothing is highlighted until you've rolled
+---
+---@return nil
+function RollerUI:highlightRollButton()
+    for _, Button in ipairs(self.RollButtons or {}) do
+        local selected = self.selectedRoll ~= nil and self.selectedRoll == Button.identifier;
+
+        Button:variant(selected and "primary" or "default");
+    end
+end
+
+---@param Button table
+---@return nil
+function RollerUI:roll(Button)
+    RandomRoll(Button.min, Button.max);
+
+    self.selectedRoll = Button.identifier;
+    self:highlightRollButton();
+
+    if (GL.Settings:get("Rolling.closeAfterRoll") and not GL.LootCouncil:userIsMember()) then
+        self:hide();
+    else
+        self:showRollAcceptedNotification(self.Window);
+    end
+end
+
+---@param time number
+---@return nil
+function RollerUI:drawCountdown(time)
+    self.Bar:tone(not self.userCanUseItem and "dim" or nil):fillShown(true):start(time, time);
+    self:refreshCountdownLabels();
+end
+
+---@return nil
+function RollerUI:refreshCountdownLabels()
+    if (self.rollOffEnded) then
+        self.CountLabel:text(L["Roll ended"]):color("dim");
+        self.CountValue:text("");
+        self.CompactTime:text(L["Ended"]):color("dim");
+    elseif (not self.userCanUseItem) then
+        self.CountLabel:text(L["You can't use this item!"]):color("danger");
+        self.CompactTime:text(L["Can't use"]):color("danger");
+    else
+        self.CountLabel:text(L["Roll ends in"]):color("muted");
+    end
+end
+
+---@param Bar table
+---@param remaining number
+---@return nil
+function RollerUI:tick(Bar, remaining)
+    if (self.rollOffEnded) then
+        return;
+    end
+
+    local time = ("%.1fs"):format(remaining);
+
+    self.CountValue:text(time):color(Bar.currentColor);
+
+    if (self.userCanUseItem) then
+        self.CompactTime:text(time):color(Bar.currentColor);
+    end
+end
+
+---@return nil
+function RollerUI:drawRollTracker()
+    self.RollTrackerFrame = self.showTracker and self.Tracker or nil;
+    self.RollTrackerTopRow = nil;
+    self.Tracker:shown(false);
+
+    -- Also without the tracker: the footer counts the rolls
+    local refresh = function ()
+        GL:after(.05, "RollerUIRollTrackerRefresh", function ()
+            self:refreshRollTracker();
+        end);
+    end;
+
+    GL.Events:register("RollerUIRollAcceptedListener", "GL.ROLLOFF_ROLL_ACCEPTED", refresh);
+    GL.Events:register("RollerUIGearReceivedListener", "GL.ROLLOFF_GEAR_RECEIVED", refresh);
+
+    if (not self.showTracker) then
+        return;
+    end
+
+    self.Tracker.offset = 0;
+    self.Tracker:collapsed(not self.rollTrackerExpanded);
+    self:refreshToggle();
+end
+
+---@return nil
+function RollerUI:drawFooter()
+    local initiator = GL.RollOff.CurrentRollOff.initiator;
+    local Initiator = initiator and GL.Player.fromID(initiator);
+
+    if (Initiator and Initiator.name) then
+        local name = ("|c%s%s|r"):format(UI:hex(UI:classColor(Initiator.class)), Initiator.name);
+        self.StartedBy:text((L["Started by %s"]):format(name)):shown(true);
+    else
+        self.StartedBy:text(""):shown(false);
+    end
+
+    -- Also fills the roll count, catching up on rolls that arrived before the window was drawn
+    self:refreshRollTracker();
+end
+
+--- Switch between the full window and the minimized one (item, countdown and buttons only)
+---
+---@param compact boolean
+---@return nil
+function RollerUI:applyCompact(compact)
+    self.CompactHeader:shown(compact);
+    self.ItemCard:shown(not compact);
+    self.CountRow:shown(not compact);
+    self.Footer:shown(not compact);
+
+    -- The compact view keeps the buttons on one line, long names get cut off instead
+    self.ButtonRow:wrap(not compact);
+
+    if (compact and self.GearPanel) then
+        self.GearPanel:Hide();
+    end
+
+    self:refreshRollTracker();
+end
+
+--[[ ROLL TRACKER ROWS ]]
+
+---@return nil
+function RollerUI:refreshToggle()
+    local Toggle = self.Toggle;
+    local hovered = Toggle.isHovered;
+
+    Toggle.Badge:SetShown(self.rollTrackerExpanded);
+    Toggle.Icon:SetDesaturated(not hovered);
+    Toggle.Icon:SetAlpha(hovered and 1 or .55);
+    Toggle.Badge:SetAlpha(hovered and 1 or .8);
+
+    if (hovered) then
+        UI:showTooltip(Toggle, self.rollTrackerExpanded and L["Hide rolls"] or L["Show rolls (keeps UI open)"]);
+    end
+end
+
+---@param Row table
+---@param name string
+---@param justify? string
+---@return table
+local function column(Row, name, justify)
+    local Column = COLUMNS[name];
+
+    return UI.Text(Row)
+        :width(Column[2])
+        :justify(justify or "LEFT")
+        :point("LEFT", Row, "LEFT", Column[1], 0);
+end
+
+---@param Row table
+---@return table
+local function gearIcon(Row)
+    local Icon = CreateFrame("Frame", nil, Row);
+
+    Icon:SetSize(16, 16);
+    Icon.Texture = Icon:CreateTexture(nil, "ARTWORK");
+    Icon.Texture:SetAllPoints();
+    Icon.Texture:SetTexCoord(.07, .93, .07, .93);
+    UI:maskIcon(Icon, Icon.Texture);
+    UI:adopt(Icon, nil);
+    Icon:tooltip(function (Owner)
+        if (not Owner.dehydratedLink) then
+            UI:showTooltip(Owner, L["No worn gear to compare with this item"]);
+            return;
+        end
+
+        GL:hydrateItemLink(Owner.dehydratedLink, function (itemLink)
+            if (itemLink and Owner.isHovered) then
+                UI:itemTooltip(Owner, itemLink);
+            end
+        end);
+    end);
+
+    return Icon;
+end
+
+---@param Row table
+---@return nil
+function RollerUI:buildRow(Row)
+    Row.NameText = column(Row, "name");
+    Row.RollText = column(Row, "roll", "RIGHT");
+    Row.PlusOneText = column(Row, "plusOnes"):size("sm"):color("muted");
+    Row.TypeText = column(Row, "classification");
+    Row.VoteText = column(Row, "votes", "RIGHT"):size("sm");
+
+    -- Hovering the row reveals names and roll types that were cut off
+    Row:HookScript("OnEnter", function ()
+        local Lines = {};
+
+        for _, Text in ipairs({ Row.NameText, Row.TypeText, }) do
+            if (Text:IsTruncated()) then
+                table.insert(Lines, ("|c%s%s|r"):format(UI:hex({ Text:GetTextColor(), }), Text:getText()));
+            end
+        end
+
+        if (Lines[1]) then
+            UI:showTooltip(Row, Lines);
+        end
+    end);
+    Row:HookScript("OnLeave", function ()
+        UI:hideTooltip(Row);
+    end);
+
+    Row.VotePlus = UI.Button(Row):variant("outline"):glyph("plus"):size(16, 16)
+        :point("LEFT", Row, "LEFT", COLUMNS.voteButtons[1], 0)
+        :tooltip(function (Owner)
+            self:showVoteTooltip(Owner, L["Vote for this player"]);
+        end)
+        :onClick(function ()
+            GL.LootCouncil:toggleVote(Row.Item.player, true);
+        end);
+
+    Row.VoteMinus = UI.Button(Row):variant("outline"):glyph("minus"):size(16, 16)
+        :point("LEFT", Row.VotePlus, "RIGHT", 2, 0)
+        :tooltip(function (Owner)
+            self:showVoteTooltip(Owner, L["Take back your vote for this player"]);
+        end)
+        :onClick(function ()
+            GL.LootCouncil:toggleVote(Row.Item.player, false);
+        end);
+
+    Row.GearArrow = UI.Button(Row):variant("link"):text(GL.Data.Constants.GearPanelToggle.label)
+        :size(16, UI:theme().List.rowHeight)
+        :tooltip(L["Show all worn items"])
+        :onClick(function ()
+            self.GearPanel:toggle(Row.Item.player, self.Frame);
+        end);
+
+    Row.GearIcon2 = gearIcon(Row);
+    Row.GearIcon2:SetPoint("RIGHT", Row.GearArrow, "LEFT", -2, 0);
+    Row.GearIcon1 = gearIcon(Row);
+    Row.GearIcon1:SetPoint("RIGHT", Row.GearIcon2, "LEFT", -2, 0);
+
+    self.Frame:dragHandle(Row);
+end
+
+---@param Row table
+---@param Entry table
+---@param index number
+---@return nil
+function RollerUI:fillRow(Row, Entry, index)
+    Row.selected = index == 1;
+    Row.NameText:text(Entry.displayName):color(UI:classColor(Entry.class));
+    Row.RollText:text(Entry.amount);
+    Row.PlusOneText:text(GL:higherThanZero(Entry.plusOnes) and "+" .. Entry.plusOnes or "");
+    Row.TypeText:text(Entry.classification or ""):color(UI:theme().roll[Entry.classification] or "muted");
+
+    self:fillVoteWidgets(Row, Entry);
+    self:fillGearWidgets(Row, Entry);
+end
+
+---@param Row table
+---@param Entry table
+---@return nil
+function RollerUI:fillVoteWidgets(Row, Entry)
+    local LootCouncil = GL.LootCouncil;
+    local isMember = LootCouncil:userIsMember();
+
+    Row.TypeText:width(COLUMNS.classification[isMember and 2 or 3]);
+    Row.VoteText:shown(isMember);
+    Row.VotePlus:shown(isMember);
+    Row.VoteMinus:shown(isMember);
+
+    if (not isMember) then
+        return;
+    end
+
+    local voted = LootCouncil:iVotedFor(Entry.player);
+    local canVote = not voted and LootCouncil:votesLeft() > 0;
+
+    Row.VoteText:text(LootCouncil:canSeeVotes() and (Entry.votes or 0) > 0 and Entry.votes or "");
+    Row.VotePlus:enabled(canVote);
+    Row.VoteMinus:enabled(voted);
+
+    -- Keep an open tooltip in sync with the latest votes
+    for _, Button in ipairs({ Row.VotePlus, Row.VoteMinus, }) do
+        if (Button.isHovered) then
+            UI:showTooltip(Button, Button.tooltipContent);
+        end
+    end
+end
+
+---@param Icon table
+---@param dehydratedLink string|nil
+---@param placeholder boolean
+---@param alpha number
+---@return nil
+local function fillGearIcon(Icon, dehydratedLink, placeholder, alpha)
+    Icon.dehydratedLink = dehydratedLink;
+    Icon:SetShown(dehydratedLink ~= nil or placeholder);
+
+    if (not Icon:IsShown()) then
+        return;
+    end
+
+    -- The placeholder only says "nothing to compare", keep it in the background
+    Icon:SetAlpha(dehydratedLink and alpha or .35);
+    Icon.Texture:SetDesaturated(not dehydratedLink);
+    Icon.Texture:SetTexture(dehydratedLink and UI:itemIcon(GL:itemIDFromDehydratedLink(dehydratedLink)) or GL.Data.Constants.gearPlaceholderIcon);
+end
+
+---@param Row table
+---@param Entry table
+---@return nil
+function RollerUI:fillGearWidgets(Row, Entry)
+    local Gear = GL.RollOff:gearDisplayForRollEntry(Entry);
+
+    fillGearIcon(Row.GearIcon1, Gear.leftLink, false, Gear.alpha);
+    fillGearIcon(Row.GearIcon2, Gear.rightLink, Gear.placeholder, Gear.alpha);
+    Row.GearArrow:shown(Gear.hasGear and Gear.playerKey ~= nil);
+end
+
+--- The die toggle sits on the last visible row, keep that row's gear widgets clear of it
+---
+---@param List table
+---@param TargetRow table
+---@return nil
+function RollerUI:placeGearArrows(List, TargetRow)
+    for _, Row in ipairs(List.Rows) do
+        Row.GearArrow:ClearAllPoints();
+
+        if (Row == TargetRow) then
+            Row.GearArrow:SetPoint("RIGHT", List.Controls, "LEFT", -4, 0);
+        else
+            Row.GearArrow:SetPoint("RIGHT", Row, "RIGHT", -10, 0);
+        end
+    end
+end
+
+--[[ CONSTRUCTION ]]
+
+--- Show the item tooltip on hover, support shift/ctrl clicks and keep dragging and right-click-to-close working
+---
+---@param Frame table
+---@return nil
+function RollerUI:makeItemHandle(Frame)
+    Frame:EnableMouse(true);
+    Frame:tooltip(function (Owner)
+        UI:itemTooltip(Owner, self.itemLink);
+    end);
+    Frame:SetScript("OnMouseDown", function (_, mouseButton)
+        if (mouseButton ~= "RightButton" and self.itemLink) then
+            HandleModifiedItemClick(self.itemLink);
+        end
+    end);
+    self.Frame:dragHandle(Frame);
+end
+
+---@param index number
+---@return table
+function RollerUI:createRollButton(index)
+    local Button = UI.Button(self.ButtonRow):grow(true, 0);
+
+    self.ButtonRow:add(Button, index);
+    Button:onClick(function ()
+        self:roll(Button);
+    end);
+    self.ButtonPool[index] = Button;
+
+    return Button;
+end
+
+--- The window is built once and reused for every roll off
+---
+---@return table
+function RollerUI:build()
+    if (self.Frame) then
+        return self.Frame;
+    end
+
+    local Window = UI.Window("Roller", "GargulUI_RollerUI_Window")
+        :title(L["Roll"])
+        :width(WIDTH, COMPACT_WIDTH)
+        :minimizable(true)
+        :closeOnRightClick(true)
+        :tooltip(L["Right click to close"])
+        :onClose(function ()
+            self:hide();
+        end)
+        :onCompact(function (_, compact)
+            self:applyCompact(compact);
+        end);
+    Window.Minimize:tooltip(L["Minimize"]);
+    Window.Restore:tooltip(L["Restore"]);
+    Window.ownedByGargul = true;
+    self.Frame = Window;
+    self.ButtonPool = {};
+
+    -- Measured by the layout so a theme with another font still fits, the padding keeps it off the buttons
+    self.AutoRollHint = UI.Row(Window.Actions):padding(0, "md", 0, 0);
+    self.AutoRollHint.Label = UI.Text(self.AutoRollHint):size("sm"):color("muted");
+    Window.Actions:add(self.AutoRollHint, 1);
+
+    local Body = Window.Body;
+
+    -- Minimized header: icon, name, time left and the restore/close buttons
+    self.CompactHeader = UI.Row(Body):gap("md");
+    self.CompactIcon = UI.ItemIcon(self.CompactHeader):size(28, 28);
+    self.CompactName = UI.Text(self.CompactHeader):font("bold"):grow();
+    self.CompactTime = UI.Text(self.CompactHeader):font("bold"):color("accent");
+    self.CompactHeader:add(Window.CompactActions);
+    self:makeItemHandle(self.CompactHeader);
+
+    -- Item card
+    self.ItemCard = UI.Card(Body):padding("md"):gap("md");
+    self.ItemIcon = UI.ItemIcon(self.ItemCard):size(40, 40);
+    local Info = UI.Stack(self.ItemCard):gap("xs"):grow();
+    self.ItemName = UI.Text(Info):font("bold"):size("lg");
+    local Meta = UI.Row(Info):gap("sm");
+    self.ItemInfo = UI.Text(Meta):size("sm"):color("muted");
+    self.TMBChip = UI.Chip(Meta):variant("tmb");
+    self.SRChip = UI.Chip(Meta):variant("sr");
+    self:makeItemHandle(self.ItemCard);
+
+    -- Countdown
+    local Countdown = UI.Stack(Body):gap("sm");
+    self.CountRow = UI.Row(Countdown);
+    self.CountLabel = UI.Text(self.CountRow):size("sm"):color("muted"):grow();
+    self.CountValue = UI.Text(self.CountRow):font("bold"):color("accent"):justify("RIGHT");
+    self.Bar = UI.ProgressBar(Countdown):onTick(function (Bar, remaining)
+        self:tick(Bar, remaining);
+    end);
+
+    -- Roll buttons, created on demand in front of the pass button
+    self.ButtonRow = UI.Row(Body):gap("sm"):wrap();
+    self.Pass = UI.Button(self.ButtonRow, "GargulUI_RollerUI_Pass"):text(L["Pass"]);
+    self.Pass:onClick(function ()
+        -- Council members keep the window for voting, passing only removes the roll buttons
+        if (GL.LootCouncil:userIsMember() and not self.rollOffEnded) then
+            self:markRollOffEnded();
+            return;
+        end
+
+        self:hide();
+    end);
+
+    -- Roll tracker: the winner is pinned, the rest scrolls
+    self.Tracker = UI.List(Body)
+        :pinned(1)
+        :maxRows(MAX_TRACKER_ROWS)
+        :rowBuilder(function (Row)
+            self:buildRow(Row);
+        end)
+        :rowFiller(function (Row, Entry, index)
+            self:fillRow(Row, Entry, index);
+        end)
+        :onRowClick(function (Row)
+            if (Row.index == 1) then
+                self:toggleRollTracker();
+            end
+        end)
+        :onControlsPlaced(function (List, Row)
+            self:placeGearArrows(List, Row);
+        end);
+
+    local Toggle = CreateFrame("Button", nil, self.Tracker.Controls);
+    Toggle:SetSize(16, 16);
+    Toggle:SetPoint("RIGHT");
+    Toggle.Icon = Toggle:CreateTexture(nil, "OVERLAY");
+    Toggle.Icon:SetTexture(DIE_ICON);
+    Toggle.Icon:SetAllPoints();
+    Toggle.Badge = Toggle:CreateTexture(nil, "OVERLAY", nil, 1);
+    Toggle.Badge:SetTexture(NO_ICON);
+    Toggle.Badge:SetSize(10, 10);
+    Toggle.Badge:SetPoint("BOTTOMRIGHT", Toggle.Icon, "BOTTOMRIGHT", 3, -3);
+    UI:adopt(Toggle, nil);
+    UI:enableWidgetScripts(Toggle);
+    Toggle:onEnter(function ()
+        self:refreshToggle();
+    end):onLeave(function ()
+        UI:hideTooltip(Toggle);
+        self:refreshToggle();
+    end):onClick(function ()
+        self:toggleRollTracker();
+    end);
+    self.Toggle = Toggle;
+
+    -- Footer
+    self.Footer = UI.Row(Body);
+    self.StartedBy = UI.Text(self.Footer):size("sm"):color("muted"):grow();
+    self.RollCount = UI.Text(self.Footer):size("sm"):color("muted"):justify("RIGHT");
+
+    self.GearPanel = UI.GearPanel();
+
+    return Window;
 end

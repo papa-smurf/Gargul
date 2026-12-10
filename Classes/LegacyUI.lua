@@ -1,10 +1,10 @@
 ---@type GL
 local _, GL = ...;
 
----@class UI
-GL.UI = {};
+---@class LegacyUI
+GL.LegacyUI = {};
 
-local UI = GL.UI; ---@type UI
+local UI = GL.LegacyUI; ---@type LegacyUI
 
 UI.components = {};
 

@@ -196,7 +196,7 @@ function Overview:build()
     --[[
         SETTINGS BUTTON
     ]]
-    local Cogwheel = GL.UI:createSettingsButton(
+    local Cogwheel = GL.LegacyUI:createSettingsButton(
         Window.frame,
         "GDKP"
     );
