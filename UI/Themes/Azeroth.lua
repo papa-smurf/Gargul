@@ -129,6 +129,18 @@ UI:registerTheme("Azeroth", {
                 },
             },
 
+            -- The game's own yellow check on a stone box
+            Checkbox = {
+                texture = "Bevel",
+                desaturate = false,
+                check = white,
+                normal = { fill = C.stone, ring = C.stoneRing, },
+                hover = { fill = C.stoneHover, ring = UI:rgba("A88A4E"), },
+                checked = { fill = C.stone, ring = C.stoneRing, },
+                checkedHover = { fill = C.stoneHover, ring = UI:rgba("A88A4E"), },
+                disabled = { fill = UI:rgba("2A2724"), ring = UI:rgba("3E3830"), check = C.nativeDisabled, },
+            },
+
             ItemIcon = {
                 inset = 2,
                 ring = UI:fade(C.border, .6),
@@ -140,6 +152,13 @@ UI:registerTheme("Azeroth", {
             },
 
             List = {
+                ring = C.cardBorder,
+                scrollTrack = UI:fade(C.border, .20),
+                scrollThumb = UI:fade(C.border, .85),
+                scrollWidth = 4,
+            },
+
+            TextArea = {
                 ring = C.cardBorder,
                 scrollTrack = UI:fade(C.border, .20),
                 scrollThumb = UI:fade(C.border, .85),

@@ -12,7 +12,7 @@ Loaded from `Gargul.toc` in this order (dependencies first), add new widgets to 
 | `UI/Theme.lua` | Theme registry: `registerTheme`, `activateTheme`, `theme`, color helpers |
 | `UI/Themes/<Name>.lua` | One theme each, tokens + component styles |
 | `UI/Layout.lua` | `UI.Stack`, `UI.Row`, `UI.Spacer`, batched layout |
-| `UI/Widgets/*.lua` | `Text`, `Button`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `Toast`, `Window`, `GearPanel` |
+| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Window`, `GearPanel` |
 
 ## Widget basics
 
@@ -43,11 +43,13 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 | --- | --- |
 | `UI.Text(Parent)` | `text`, `getText`, `size`, `font`, `color`, `justify`, `wrap`. Font string, no word wrap by default |
 | `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus and minimize are drawn bars sized by `glyphLength`/`glyphThickness`). Labels truncate with an ellipsis |
+| `UI.Checkbox(Parent, globalName?)` | `checked`, `isChecked`, `text` (optional label), `enabled`, `onChange(fn(Checkbox, checked))` |
 | `UI.Chip(Parent)` | `text`, `variant` (a color key in `Theme.Chip`, e.g. `tmb`, `sr`) |
 | `UI.Card(Parent, direction?)` | A Row (or Stack with `"vertical"`) on a card surface |
 | `UI.ItemIcon(Parent)` | `item(linkOrID)`, `texture`, `dimmed`, `interactive` (tooltip + modified clicks) |
 | `UI.ProgressBar(Parent)` | `start(duration, remaining)`, `pause`, `remaining`, `value`, `tone`, `fillShown`, `onTick`, `onFinish` |
-| `UI.List(Parent)` | Pooled rows: `rowBuilder(fn(Row, List))`, `rowFiller(fn(Row, Item, index, List))`, `items`, `onRowClick`, `rowHeight`, `pinned`, `maxRows`, `collapsed`, `scrollBy`, `refresh`. `List.Controls` sits on the last visible row (`onControlsPlaced`) |
+| `UI.List(Parent)` | Pooled rows: `rowBuilder(fn(Row, List))`, `rowFiller(fn(Row, Item, index, List))`, `items`, `onRowClick`, `rowHeight`, `pinned`, `maxRows`, `collapsed`, `scrollBy`, `reveal(index, atTop)`, `refresh`. `List.Controls` sits on the last visible row (`onControlsPlaced`) |
+| `UI.TextArea(Parent)` | Scrollable multi-line text, read only (still copyable) by default: `text`, `getText`, `readOnly`, `scrollToBottom` (sticks to the end until the player scrolls up), `scrollBy` |
 | `UI.Toast()` | `show(text, Anchor)`, `dismiss`, `onHide` |
 | `UI.Window(identifier, globalName?)` | `title`, `width(w, compactWidth)`, `minimizable`, `compact`, `onCompact`, `onClose`, `close`, `closeOnRightClick`, `dragHandle(Frame)`. Children go in `Window.Body` (a Stack); title bar buttons in `Window.Actions` |
 | `UI.GearPanel()` | `toggle(playerFQN, Anchor)`, `showPlayer` |
@@ -69,7 +71,7 @@ A window remembers its position under `UI.<identifier>.Position` and sizes its h
 Definition:
 - `extends = "Name"`: only define what differs, tables merge deeply, lists (colors) are replaced. Without `extends` a theme still falls back to Obsidian, so Obsidian must define every token and component style.
 - Tokens: `textures` (folder path), `font` (`regular`, `bold`, `glyph` for button glyphs, `flags`, `shadow`), `size`, `space`, `radius`, and color groups `color`, `class`, `quality`, `roll`. Colors are `"RRGGBB"` or `{ "RRGGBB", alpha }`.
-- `components = function (T)` gets the resolved tokens and returns the component styles: `Window` (`inset` = border thickness the title bar and body stay clear of), `Text`, `Button` (per variant: `normal`/`hover`/`pressed`/`disabled` with `fill`, `ring`, `text`, `sheen`), `Chip`, `Card`, `ItemIcon`, `Bar`, `List`, `Toast`, `GearPanel`.
+- `components = function (T)` gets the resolved tokens and returns the component styles: `Window` (`inset` = border thickness the title bar and body stay clear of), `Text`, `Button` (per variant: `normal`/`hover`/`pressed`/`disabled` with `fill`, `ring`, `text`, `sheen`), `Checkbox` (`normal`/`hover`/`checked`/`checkedHover`/`disabled` with `fill`, `ring`, `check`), `Chip`, `Card`, `ItemIcon`, `Bar`, `List`, `TextArea`, `Toast`, `GearPanel`.
 - `Button.art` (optional): texture files per state (`normal`, `pressed`, `disabled`, `glow`), `capWidth` and `coords` (`{ capRight, middleRight, width, height, }`) for a 3-slice button. Variants opt in with `art = true`; a state's `glow` color keeps the `glow` texture on (additive), e.g. Azeroth's gold marked roll.
 - Surface styles (`Window`, `Button` and its variants, `Chip`, `Card`, `ItemIcon`, `List`, `Toast`, `Bar` fill, `Bar.trackTexture`) take an optional `texture` set: `Rounded` (default, flat), `Bevel` (lit from above) or `Frame` (metal border). Textures are grayscale, the style colors tint them.
 

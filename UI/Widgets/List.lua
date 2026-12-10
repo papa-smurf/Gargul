@@ -190,6 +190,27 @@ function List:scrollBy(delta)
     return self;
 end
 
+--- Scroll just far enough to show the item, or put it at the top
+---
+---@param itemIndex number
+---@param atTop? boolean
+---@return table
+function List:reveal(itemIndex, atTop)
+    local position = itemIndex - self.pinnedCount;
+
+    if (position < 1 or self.isCollapsed) then
+        return self;
+    end
+
+    if (atTop or position <= self.offset) then
+        self.offset = position - 1;
+    elseif (position > self.offset + self.maxRowsValue) then
+        self.offset = position - self.maxRowsValue;
+    end
+
+    return self:refresh();
+end
+
 --[[ RENDERING ]]
 
 ---@return number
@@ -258,6 +279,12 @@ function List:refresh()
             Row:Hide();
             Row.Item = nil;
         end
+    end
+
+    -- Rows left over from a higher maxRows
+    for slot = self.pinnedCount + self.maxRowsValue + 1, #self.Rows do
+        self.Rows[slot]:Hide();
+        self.Rows[slot].Item = nil;
     end
 
     local showDivider = self.pinnedCount > 0 and visible > self.pinnedCount;
