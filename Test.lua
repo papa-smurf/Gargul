@@ -1177,7 +1177,7 @@ function Test:identity(itemLinkOrID)
             GameTooltip:Show();
 
             ---@type Frame
-            local Bidder = _G["GARGUL_GDKP_BIDDER_WINDOW"];
+            local Bidder = _G["GargulUI_Bidder_Window"];
             Bidder:ClearAllPoints();
             Bidder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 200, 150);
 
@@ -1977,5 +1977,216 @@ do
         end
 
         State = nil;
+    end
+end
+
+--[[ BID WINDOW TEST HARNESS
+
+Opens the real GDKP bid window (Interface/GDKP/Bidder.lua) with a fake auction, next to a panel that
+lets other players outbid you, triggers anti snipe and changes the scale. Bid, Minimum and Auto Bid
+work against the fake auction, nothing is sent to chat. Closing restores the real auction state.
+
+/run Gargul.Test:themeBidder()
+/run Gargul.Test:themeBidderClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local ITEM_ID = 19364;
+    local DURATION = 30;
+    local ANTI_SNIPE = 10;
+    local MINIMUM_BID = 500;
+    local INCREMENT = 100;
+    local FAKE_BIDDERS = {
+        { "Brakkus", "WARRIOR", }, { "Velyssa", "PRIEST", }, { "Kaelith", "MAGE", }, { "Thornax", "ROGUE", },
+    };
+    local AUCTION_FIELDS = { "Current", "inProgress", "autoBiddingIsActive", "maxBid", "lastBidAt", };
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    ---@param Player table { name, class, uuid }
+    ---@param amount number
+    ---@return nil
+    local function placeBid(Player, amount)
+        local Auction = GL.GDKP.Auction;
+
+        Auction.Current.TopBid = { bid = amount, bidder = Player.name, Bidder = Player, };
+        GL.Interface.GDKP.Bidder:refresh();
+
+        -- Like a bid coming in from chat: auto bid answers it
+        if (not Auction:userIsTopBidder()) then
+            Auction:autoBid();
+        end
+    end
+
+    --- Stands in for GDKP.Auction:bid, accepts our own bids without sending them to chat
+    ---@param Auction table
+    ---@param message string|number
+    ---@return boolean
+    local function fakeBid(Auction, message)
+        if (not Auction.inProgress) then
+            return false;
+        end
+
+        local lowestValidBid = Auction:lowestValidBid();
+        local amount = Auction:messageToBid(tostring(message), lowestValidBid);
+
+        if (not GL:higherThanZero(amount)) then
+            return false;
+        end
+
+        Auction.lastBidAt = GetTime();
+
+        -- The auctioneer ignores bids that are too low, it doesn't tell the bidder either
+        if (GL:lt(amount, lowestValidBid)) then
+            return true;
+        end
+
+        Auction.Current.iBid = true;
+        placeBid({ name = GL.User.name, class = GL.User.class, uuid = GL.User.id, }, amount);
+
+        return true;
+    end
+
+    ---@return nil
+    local function restart()
+        local Auction = GL.GDKP.Auction;
+
+        Auction:stopAutoBid();
+        Auction.lastBidAt = 0;
+        Auction.Current = {
+            itemID = ITEM_ID,
+            itemLink = State.itemLink,
+            itemIcon = State.itemIcon,
+            duration = DURATION,
+            minimumBid = MINIMUM_BID,
+            minimumIncrement = INCREMENT,
+            precision = 0,
+            initiatorID = GL.User.id,
+            initiatorName = GL.User.name,
+            Bids = {},
+            TopBid = {},
+            Settings = {},
+        };
+
+        GL.Interface.GDKP.Bidder:draw(DURATION, State.itemLink);
+        GL.Interface.GDKP.Bidder.Window:SetScale(State.scale);
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("BidderTestHarness"):title("Bid window test"):width(200);
+        Window:onClose(function ()
+            Test:themeBidderClose();
+            Window:Hide();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(function ()
+                onClick();
+                Window:refreshLabels();
+            end);
+        end
+
+        button("Outbid me", function ()
+            local Player = FAKE_BIDDERS[math.random(1, #FAKE_BIDDERS)];
+
+            placeBid({ name = Player[1], class = Player[2], uuid = "Preview-" .. Player[1], }, GL.GDKP.Auction:lowestValidBid());
+        end);
+        button("Clear bids", function ()
+            GL.GDKP.Auction.Current.TopBid = {};
+            GL.GDKP.Auction.Current.iBid = nil;
+            GL.Interface.GDKP.Bidder:refresh();
+        end);
+        button(("Anti snipe (%ds)"):format(ANTI_SNIPE), function ()
+            GL.Interface.GDKP.Bidder:changeDuration(ANTI_SNIPE);
+        end);
+        local Scale = button("", function ()
+            State.scale = State.scale == 1 and 1.25 or (State.scale == 1.25 and 1.5 or 1);
+
+            if (GL.Interface.GDKP.Bidder.Window) then
+                GL.Interface.GDKP.Bidder.Window:SetScale(State.scale);
+            end
+        end);
+        button("Restart", restart);
+
+        function Window:refreshLabels()
+            Scale:text(("Scale: %d%%"):format(State.scale * 100));
+        end
+
+        return Window;
+    end
+
+    --- Open the real bid window with a fake auction (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeBidder()
+    ---@return nil
+    function Test:themeBidder()
+        self:themeBidderClose();
+
+        local Auction = GL.GDKP.Auction;
+        State = { scale = 1, Auction = {}, };
+
+        for _, field in ipairs(AUCTION_FIELDS) do
+            State.Auction[field] = Auction[field];
+        end
+        State.bid = rawget(Auction, "bid");
+
+        GL:onItemLoadDo(ITEM_ID, function (Details)
+            if (not State or not Details) then
+                return;
+            end
+
+            State.itemLink, State.itemIcon = Details.link, Details.icon;
+            Auction.bid = fakeBid;
+            Auction.inProgress = true;
+            restart();
+
+            -- Closing the bid window (X, right-click, Pass) ends the harness, so the fakes never outlive it
+            local Window = GL.Interface.GDKP.Bidder.Window;
+            if (not Window.closesBidderHarness) then
+                Window.closesBidderHarness = true;
+                Window:HookScript("OnHide", function ()
+                    Test:themeBidderClose();
+                end);
+            end
+
+            Harness = Harness or buildHarness();
+            Harness:refreshLabels();
+            Harness:ClearAllPoints();
+            Harness:SetPoint("TOPRIGHT", GL.Interface.GDKP.Bidder.Window, "TOPLEFT", -12, 0);
+            Harness:Show();
+            UI:flush();
+        end);
+    end
+
+    ---@test /run Gargul.Test:themeBidderClose()
+    ---@return nil
+    function Test:themeBidderClose()
+        if (not State) then
+            return;
+        end
+
+        -- Cleared first: hiding the bid window calls this again
+        local Saved = State;
+        State = nil;
+
+        local Auction = GL.GDKP.Auction;
+
+        GL.Interface.GDKP.Bidder:hide();
+        Auction:stopAutoBid();
+        Auction.bid = Saved.bid;
+
+        for _, field in ipairs(AUCTION_FIELDS) do
+            Auction[field] = Saved.Auction[field];
+        end
+
+        if (Harness) then
+            Harness:Hide();
+        end
     end
 end

@@ -99,8 +99,9 @@ function TestsWindow:refresh()
 
     Window:title(running and (Runner.title or L["Test Runner"]) or "E2E Tests");
     self.SelectToggle:text(Launcher:allSelected() and "Select none" or "Select all"):shown(not running);
-    self.List:maxRows(running and RUN_ROWS or #Launcher:availableScenarios());
+    -- Items first: maxRows redraws, and the old rows may point at scenarios that were reset
     self.List:items(running and Runner:items() or self:scenarioItems());
+    self.List:maxRows(running and RUN_ROWS or #Launcher:availableScenarios());
     self.LogPanel:shown(running);
     self.Back:shown(running):enabled(not busy);
     self.ShowLogs:shown(running and not busy);

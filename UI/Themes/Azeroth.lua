@@ -141,6 +141,13 @@ UI:registerTheme("Azeroth", {
                 disabled = { fill = UI:rgba("2A2724"), ring = UI:rgba("3E3830"), check = C.nativeDisabled, },
             },
 
+            Input = {
+                height = 24,
+                normal = { fill = C.well, ring = C.stoneRing, },
+                hover = { fill = C.well, ring = UI:rgba("A88A4E"), },
+                focus = { fill = C.well, ring = C.accent, },
+            },
+
             ItemIcon = {
                 inset = 2,
                 ring = UI:fade(C.border, .6),

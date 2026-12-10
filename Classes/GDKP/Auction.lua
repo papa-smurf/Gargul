@@ -1501,7 +1501,7 @@ function Auction:start(CommMessage)
 
         -- Don't show the bid UI if the user disabled it
         if (Settings:get("GDKP.showBidWindow")) then
-            GL.Interface.GDKP.Bidder:show(duration, Details.link, Details.icon, content.bth);
+            GL.Interface.GDKP.Bidder:show(duration, Details.link);
         end
 
         -- Announce auction start and stop
@@ -1790,10 +1790,8 @@ function Auction:setAutoBid(max, queuedItemChecksum)
         self:bid(lowestMinimumBid);
     end
 
-    -- Make sure the stop auto bid button is shown on the
-    if (GL.Interface.GDKP.Bidder.StopAutoBidButton and self.inProgress) then
-        GL.Interface.GDKP.Bidder.AutoBidButton:Hide();
-        GL.Interface.GDKP.Bidder.StopAutoBidButton:Show();
+    if (self.inProgress) then
+        GL.Interface.GDKP.Bidder:autoBidChanged();
     end
 
     return true;
@@ -1845,7 +1843,7 @@ function Auction:stopAutoBid()
     GL:cancelTimer(self.AutoBidTimer);
     self.AutoBidTimer = nil;
 
-    GL.Interface.GDKP.Bidder:autoBidStopped();
+    GL.Interface.GDKP.Bidder:autoBidChanged();
 end
 
 --- Are we the highest bidder on the current auction?

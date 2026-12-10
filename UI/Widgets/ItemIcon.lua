@@ -1,3 +1,5 @@
+local L = Gargul_L;
+
 ---@type GL
 local _, GL = ...;
 
@@ -18,6 +20,32 @@ local QUALITY_KEYS = {
 ---@return table|nil
 function UI:qualityColor(quality)
     return quality and self:theme().quality[QUALITY_KEYS[quality]];
+end
+
+--- Slot, type and item level of a loaded item, e.g. "Head  ·  Plate  ·  Item level 76"
+---
+---@param Details table From GL:onItemLoadDo
+---@return string
+function UI:itemSummary(Details)
+    local Parts = {};
+    local inventoryType = Details.inventoryType;
+    local equipLocation = inventoryType and not strfind(inventoryType, "NON_EQUIP") and _G[inventoryType];
+    local subType = select(7, GL.GetItemInfo(Details.link));
+
+    if (not GL:empty(equipLocation)) then
+        table.insert(Parts, equipLocation);
+    end
+
+    if (not GL:empty(subType) and subType ~= equipLocation) then
+        table.insert(Parts, subType);
+    end
+
+    -- Quest items, recipes and the like all report item level 1
+    if (not GL:empty(equipLocation) and GL:higherThanZero(Details.level)) then
+        table.insert(Parts, (L["Item level %s"]):format(Details.level));
+    end
+
+    return table.concat(Parts, "  ·  ");
 end
 
 ---@class UIItemIcon

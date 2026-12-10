@@ -184,6 +184,19 @@ UI:registerTheme("Obsidian", {
                 disabled = { fill = UI:fade(white, .02), ring = UI:fade(white, .08), check = C.disabled, },
             },
 
+            Input = {
+                width = 100,
+                height = 28,
+                radius = "control",
+                paddingX = 10,
+                size = "md",
+                text = C.text,
+                placeholder = C.dim,
+                normal = { fill = C.well, ring = UI:fade(white, .10), },
+                hover = { fill = C.well, ring = UI:fade(white, .20), },
+                focus = { fill = C.well, ring = C.accent, },
+            },
+
             Chip = {
                 height = 14,
                 radius = "sm",

@@ -69,6 +69,13 @@ function Base:runStep(i)
         return;
     end
     self.runnerStep = i;
+
+    -- An open theme test harness fakes the roll off or auction the test is about to use
+    if (i == 1) then
+        GL.Test:themeRollerClose();
+        GL.Test:themeBidderClose();
+    end
+
     local step = steps[i];
     local fn = self[step.fn];
     if (type(fn) == "function") then

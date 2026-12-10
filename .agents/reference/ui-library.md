@@ -1,6 +1,6 @@
 # GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. First user: `Classes/RollerUI.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/Tests/Window.lua`.
 
 ## Files and load order
 
@@ -12,7 +12,7 @@ Loaded from `Gargul.toc` in this order (dependencies first), add new widgets to 
 | `UI/Theme.lua` | Theme registry: `registerTheme`, `activateTheme`, `theme`, color helpers |
 | `UI/Themes/<Name>.lua` | One theme each, tokens + component styles |
 | `UI/Layout.lua` | `UI.Stack`, `UI.Row`, `UI.Spacer`, batched layout |
-| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Window`, `GearPanel` |
+| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Window`, `GearPanel` |
 
 ## Widget basics
 
@@ -33,7 +33,7 @@ Shared chainable methods (`UI.Widget`):
 | `onClick` / `onEnter` / `onLeave` | Handlers get the widget first |
 | `restyle()` / `invalidate()` / `naturalSize()` | Reapply theme / relayout / size the layout uses |
 
-Value helpers: `UI:space(key)`, `UI:color(keyOrRGBA)`, `UI:classColor(class)`, `UI:qualityColor(quality)`, `UI:rgba("RRGGBB", a)`, `UI:fade(Color, a)`, `UI:hex(Color)` (for `|c` codes), `UI:itemIcon(link)`.
+Value helpers: `UI:space(key)`, `UI:color(keyOrRGBA)`, `UI:classColor(class)`, `UI:qualityColor(quality)`, `UI:rgba("RRGGBB", a)`, `UI:fade(Color, a)`, `UI:hex(Color)` (for `|c` codes), `UI:itemIcon(link)`, `UI:itemSummary(Details)` ("Head  ·  Plate  ·  Item level 76" from `GL:onItemLoadDo` details).
 
 Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"glyph", sizeKey)`, `UI:surface(Parent, radiusKey, { noRing, subLevel, Insets })` (rounded fill + ring, `:shape(radiusKey, textureSet)`, `:colors(fill, ring)`), `UI:rounded(...)` (sets `.radiusKey`/`.textureSet`, then `:apply()`), `UI:maskIcon(Owner, Texture)`, `UI:showTooltip`, `UI:itemTooltip`, `UI:hideTooltip(Owner)`, `UI:savePosition`/`UI:restorePosition(Frame, identifier)`.
 
@@ -44,13 +44,14 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 | `UI.Text(Parent)` | `text`, `getText`, `size`, `font`, `color`, `justify`, `wrap`. Font string, no word wrap by default |
 | `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus and minimize are drawn bars sized by `glyphLength`/`glyphThickness`). Labels truncate with an ellipsis |
 | `UI.Checkbox(Parent, globalName?)` | `checked`, `isChecked`, `text` (optional label), `enabled`, `onChange(fn(Checkbox, checked))` |
+| `UI.Input(Parent, globalName?)` | Single line text box: `text`, `getText`, `placeholder`, `onSubmit(fn(Input, text))` (enter), `focus`, `clearFocus`. `globalName` names the inner `EditBox`. Use `onSubmit`, `onEnter` is the hover handler |
 | `UI.Chip(Parent)` | `text`, `variant` (a color key in `Theme.Chip`, e.g. `tmb`, `sr`) |
 | `UI.Card(Parent, direction?)` | A Row (or Stack with `"vertical"`) on a card surface |
 | `UI.ItemIcon(Parent)` | `item(linkOrID)`, `texture`, `dimmed`, `interactive` (tooltip + modified clicks) |
 | `UI.ProgressBar(Parent)` | `start(duration, remaining)`, `pause`, `remaining`, `value`, `tone`, `fillShown`, `onTick`, `onFinish` |
 | `UI.List(Parent)` | Pooled rows: `rowBuilder(fn(Row, List))`, `rowFiller(fn(Row, Item, index, List))`, `items`, `onRowClick`, `rowHeight`, `pinned`, `maxRows`, `collapsed`, `scrollBy`, `reveal(index, atTop)`, `refresh`. `List.Controls` sits on the last visible row (`onControlsPlaced`) |
 | `UI.TextArea(Parent)` | Scrollable multi-line text, read only (still copyable) by default: `text`, `getText`, `readOnly`, `scrollToBottom` (sticks to the end until the player scrolls up), `scrollBy` |
-| `UI.Toast()` | `show(text, Anchor)`, `dismiss`, `onHide` |
+| `UI.Toast()` | `show(text, Anchor, color?)` (color key, e.g. `"danger"`), `dismiss`, `onHide` |
 | `UI.Window(identifier, globalName?)` | `title`, `width(w, compactWidth)`, `minimizable`, `compact`, `onCompact`, `onClose`, `close`, `closeOnRightClick`, `dragHandle(Frame)`. Children go in `Window.Body` (a Stack); title bar buttons in `Window.Actions` |
 | `UI.GearPanel()` | `toggle(playerFQN, Anchor)`, `showPlayer` |
 
@@ -71,7 +72,7 @@ A window remembers its position under `UI.<identifier>.Position` and sizes its h
 Definition:
 - `extends = "Name"`: only define what differs, tables merge deeply, lists (colors) are replaced. Without `extends` a theme still falls back to Obsidian, so Obsidian must define every token and component style.
 - Tokens: `textures` (folder path), `font` (`regular`, `bold`, `glyph` for button glyphs, `flags`, `shadow`), `size`, `space`, `radius`, and color groups `color`, `class`, `quality`, `roll`. Colors are `"RRGGBB"` or `{ "RRGGBB", alpha }`.
-- `components = function (T)` gets the resolved tokens and returns the component styles: `Window` (`inset` = border thickness the title bar and body stay clear of), `Text`, `Button` (per variant: `normal`/`hover`/`pressed`/`disabled` with `fill`, `ring`, `text`, `sheen`), `Checkbox` (`normal`/`hover`/`checked`/`checkedHover`/`disabled` with `fill`, `ring`, `check`), `Chip`, `Card`, `ItemIcon`, `Bar`, `List`, `TextArea`, `Toast`, `GearPanel`.
+- `components = function (T)` gets the resolved tokens and returns the component styles: `Window` (`inset` = border thickness the title bar and body stay clear of), `Text`, `Button` (per variant: `normal`/`hover`/`pressed`/`disabled` with `fill`, `ring`, `text`, `sheen`), `Checkbox` (`normal`/`hover`/`checked`/`checkedHover`/`disabled` with `fill`, `ring`, `check`), `Input` (`normal`/`hover`/`focus` with `fill`, `ring`), `Chip`, `Card`, `ItemIcon`, `Bar`, `List`, `TextArea`, `Toast`, `GearPanel`.
 - `Button.art` (optional): texture files per state (`normal`, `pressed`, `disabled`, `glow`), `capWidth` and `coords` (`{ capRight, middleRight, width, height, }`) for a 3-slice button. Variants opt in with `art = true`; a state's `glow` color keeps the `glow` texture on (additive), e.g. Azeroth's gold marked roll.
 - Surface styles (`Window`, `Button` and its variants, `Chip`, `Card`, `ItemIcon`, `List`, `Toast`, `Bar` fill, `Bar.trackTexture`) take an optional `texture` set: `Rounded` (default, flat), `Bevel` (lit from above) or `Frame` (metal border). Textures are grayscale, the style colors tint them.
 
@@ -158,3 +159,11 @@ Other code and the E2E tests rely on these in `Classes/RollerUI.lua`:
 - `RollerUI.Window` (set while shown, nil after `hide`), `RollerUI.RollButtons` (roll buttons in order, `[1]:GetText()` is the first roll type), `RollerUI.PassButton`, `RollerUI.RollAcceptedNotification` (set after rolling), `RollerUI.RollTrackerFrame`.
 - Public methods: `show`, `draw`, `showRollAcceptedNotification`, `rollOffStopped`, `markRollOffEnded`, `reopen`, `closeIfRollOffEnded`, `hide`, `refreshRollTracker`, `toggleRollTracker`, `showVoteTooltip`.
 - Test harness: `Test:themeRoller()` / `Test:themeRollerClose()` in `Test.lua` fakes a roll off (and loot council) and drives the real window.
+
+## Bid window contracts
+
+Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
+- Globals `GargulUI_Bidder_Window`, `GargulUI_Bidder_Minimum` (clicked by `Tests/E2E/GDKPAuction.lua`).
+- `Bidder.Window` (set while shown, nil after `hide`), its scale comes from `GDKP.bidderScale`.
+- Public methods called by `Classes/GDKP/Auction.lua`: `show(time, itemLink)`, `hide`, `refresh` (top bid line), `changeDuration` (anti snipe), `autoBidChanged`.
+- Test harness: `Test:themeBidder()` / `Test:themeBidderClose()` in `Test.lua` fakes an auction (our bids never reach chat) and drives the real window.

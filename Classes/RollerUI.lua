@@ -318,25 +318,7 @@ function RollerUI:drawItem(itemLink)
             return;
         end
 
-        local Parts = {};
-        local inventoryType = Details.inventoryType;
-        local equipLocation = inventoryType and not strfind(inventoryType, "NON_EQUIP") and _G[inventoryType];
-        local subType = select(7, GL.GetItemInfo(itemLink));
-
-        if (not GL:empty(equipLocation)) then
-            table.insert(Parts, equipLocation);
-        end
-
-        if (not GL:empty(subType) and subType ~= equipLocation) then
-            table.insert(Parts, subType);
-        end
-
-        -- Quest items, recipes and the like all report item level 1
-        if (not GL:empty(equipLocation) and GL:higherThanZero(Details.level)) then
-            table.insert(Parts, (L["Item level %s"]):format(Details.level));
-        end
-
-        self.ItemInfo:text(table.concat(Parts, "  ·  "));
+        self.ItemInfo:text(UI:itemSummary(Details));
     end);
 
     local numberOfTMBEntries = GL.TMB:available() and GL:count(GL.TMB:byItemLink(itemLink)) or 0;

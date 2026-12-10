@@ -100,6 +100,7 @@ UI/Layout.lua
 UI/Widgets/Text.lua
 UI/Widgets/Button.lua
 UI/Widgets/Checkbox.lua
+UI/Widgets/Input.lua
 UI/Widgets/Chip.lua
 UI/Widgets/Card.lua
 UI/Widgets/ItemIcon.lua

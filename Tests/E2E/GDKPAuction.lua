@@ -392,7 +392,7 @@ function E2E:step10_AssertBidderShown()
     self.retryCount = (self.retryCount or 0) + 1;
     self:log("Step 10: Assert Bidder shown... (attempt " .. self.retryCount .. ")");
 
-    local bidderWindow = _G["GARGUL_GDKP_BIDDER_WINDOW"];
+    local bidderWindow = _G["GargulUI_Bidder_Window"];
     if (bidderWindow and bidderWindow:IsShown()) then
         self.retryCount = 0;
         self:success("Bidder window visible");
@@ -411,7 +411,7 @@ function E2E:step11_ClickMinimum()
 
     self:log("Step 11: Clicking Minimum...");
 
-    local minButton = _G["GARGUL_GDKP_BIDDER_MINIMUM_BUTTON"];
+    local minButton = _G["GargulUI_Bidder_Minimum"];
     if (not minButton) then
         self:error("Bidder Minimum button not found");
         return;
@@ -437,10 +437,12 @@ function E2E:step12_AssertBidWentThrough()
     local bidderName = topBid and topBid.Bidder and topBid.Bidder.name;
     local myName = GL.User and GL.User.name;
 
-    if (bidderName and GL:playerNamesMatch(bidderName, myName) and bid and bid >= 500) then
+    if (bidderName and GL:playerNamesMatch(bidderName, myName) and bid == 500) then
         self.retryCount = 0;
         self:success("Bid went through (min 500)");
         self:next();
+    elseif (bid and bid ~= 500) then
+        self:error(("Top bid is %s by %s, expected 500 by self"):format(tostring(bid), tostring(bidderName)));
     elseif (self.retryCount >= MAX_RETRIES.step12) then
         self:error("Bid not reflected after " .. MAX_RETRIES.step12 .. " attempts: expected self as top bidder at 500");
     else
@@ -504,7 +506,7 @@ function E2E:step14_AssertItemAwarded()
     end
 
     if (not price or price ~= 500) then
-        self:error("Award price is not 500");
+        self:error(("Award price is %s, expected 500"):format(tostring(price)));
         return;
     end
 
@@ -566,7 +568,7 @@ function E2E:step17_CloseWindows()
     end
 
     local auctioneerShown = GL.Interface.GDKP.Auctioneer.isVisible;
-    local bidderWindow = _G["GARGUL_GDKP_BIDDER_WINDOW"];
+    local bidderWindow = _G["GargulUI_Bidder_Window"];
     local bidderShown = bidderWindow and bidderWindow:IsShown();
 
     if (auctioneerShown or bidderShown) then

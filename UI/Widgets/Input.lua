@@ -1,0 +1,155 @@
+---@type GL
+local _, GL = ...;
+
+local UI = GL.UI; ---@type UI
+
+---@class UIInput
+local Input = {};
+
+---@param value? string|number
+---@return table
+function Input:text(value)
+    self.EditBox:SetText(value == nil and "" or tostring(value));
+    self:refreshPlaceholder();
+
+    return self;
+end
+
+---@return string
+function Input:getText()
+    return self.EditBox:GetText() or "";
+end
+
+--- Shown in the empty box while it doesn't have focus
+---
+---@param value? string
+---@return table
+function Input:placeholder(value)
+    self.Placeholder:SetText(value or "");
+    self:refreshPlaceholder();
+
+    return self;
+end
+
+--- Called with (Input, text) when the player presses enter
+---
+---@param handler function|nil
+---@return table
+function Input:onSubmit(handler)
+    self.onSubmitHandler = handler;
+
+    return self;
+end
+
+---@return table
+function Input:focus()
+    self.EditBox:SetFocus();
+
+    return self;
+end
+
+---@return table
+function Input:clearFocus()
+    self.EditBox:ClearFocus();
+
+    return self;
+end
+
+---@return nil
+function Input:refreshPlaceholder()
+    self.Placeholder:SetShown(not self.hasFocus and self:getText() == "");
+end
+
+---@return string
+function Input:state()
+    if (self.hasFocus) then
+        return "focus";
+    end
+
+    return self.isHovered and "hover" or "normal";
+end
+
+---@param Theme table
+---@return nil
+function Input:applyStyle(Theme)
+    local Style = Theme.Input;
+    local State = Style[self:state()];
+
+    -- Textures and fonts only change with the theme, hovering and focus only recolor
+    if (self.styledTheme ~= Theme) then
+        self.styledTheme = Theme;
+        self.Surface:shape(Style.radius, Style.texture);
+        self.EditBox:SetTextInsets(Style.paddingX, Style.paddingX, 0, 0);
+        UI:applyFont(self.EditBox, "regular", Style.size);
+        UI:applyFont(self.Placeholder, "regular", Style.size);
+        self.Placeholder:ClearAllPoints();
+        self.Placeholder:SetPoint("LEFT", self, "LEFT", Style.paddingX, 0);
+        self.Placeholder:SetPoint("RIGHT", self, "RIGHT", -Style.paddingX, 0);
+    end
+
+    self.Surface:colors(State.fill, State.ring);
+    self.EditBox:SetTextColor(unpack(Style.text));
+    self.Placeholder:SetTextColor(unpack(Style.placeholder));
+end
+
+---@return number, number
+function Input:naturalSize()
+    local Style = UI:theme().Input;
+
+    return self.fixedWidth or Style.width, self.fixedHeight or Style.height;
+end
+
+--- A themed single line text box: UI.Input(Parent):placeholder("Amount"):onSubmit(fn)
+---
+---@param Parent Frame
+---@param globalName? string Name of the edit box, the part that takes the text
+---@return table
+function UI.Input(Parent, globalName)
+    local Frame = CreateFrame("Frame", nil, Parent);
+
+    Frame.hoverStyle = true;
+    Frame.Surface = UI:surface(Frame, "control");
+
+    local EditBox = CreateFrame("EditBox", globalName, Frame);
+    EditBox:SetAllPoints();
+    EditBox:SetAutoFocus(false);
+    EditBox:SetMaxLetters(64);
+    Frame.EditBox = EditBox;
+
+    Frame.Placeholder = Frame:CreateFontString(nil, "OVERLAY");
+    Frame.Placeholder:SetJustifyH("LEFT");
+    Frame.Placeholder:SetWordWrap(false);
+
+    UI:adopt(Frame, Parent, Input);
+
+    -- The edit box covers the frame, so it takes the hover for it
+    EditBox:SetScript("OnEnter", function ()
+        Frame:dispatchEnter();
+    end);
+    EditBox:SetScript("OnLeave", function ()
+        Frame:dispatchLeave();
+    end);
+    EditBox:SetScript("OnEditFocusGained", function ()
+        Frame.hasFocus = true;
+        Frame:refreshPlaceholder();
+        Frame:restyle();
+    end);
+    EditBox:SetScript("OnEditFocusLost", function ()
+        Frame.hasFocus = false;
+        Frame:refreshPlaceholder();
+        Frame:restyle();
+    end);
+    EditBox:SetScript("OnTextChanged", function ()
+        Frame:refreshPlaceholder();
+    end);
+    EditBox:SetScript("OnEscapePressed", EditBox.ClearFocus);
+    EditBox:SetScript("OnEnterPressed", function ()
+        if (Frame.onSubmitHandler) then
+            Frame.onSubmitHandler(Frame, Frame:getText());
+        end
+    end);
+
+    Frame:restyle();
+
+    return Frame;
+end

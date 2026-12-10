@@ -10,10 +10,13 @@ local Toast = {};
 ---
 ---@param text string
 ---@param Anchor? Frame
+---@param color? string|table Defaults to the theme's Toast color
 ---@return table
-function Toast:show(text, Anchor)
+function Toast:show(text, Anchor, color)
     local Theme = UI:theme();
 
+    self.colorValue = color;
+    self.Label:SetTextColor(unpack(UI:color(color or Theme.Toast.color)));
     self.Label:SetText(text);
     self:SetWidth(math.max(Theme.Toast.width, math.ceil(self.Label:GetStringWidth()) + Theme.space.xl * 2));
     self:ClearAllPoints();
@@ -75,7 +78,7 @@ function Toast:applyStyle(Theme)
     self.Surface:colors(Style.fill, Style.ring);
     self:SetHeight(Style.height);
     UI:applyFont(self.Label, "bold", Style.size);
-    self.Label:SetTextColor(unpack(UI:color(Style.color)));
+    self.Label:SetTextColor(unpack(UI:color(self.colorValue or Style.color)));
 end
 
 --- A small notification bubble, create it once and call :show() as often as needed
