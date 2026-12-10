@@ -35,7 +35,7 @@ python Scripts/decode_bug_report.py Scripts/bug_report_input.txt --key Settings.
 - `Context.Time` — `generatedAt` (server epoch), `localTime`, `realmTime`; use to place "it happened X ago" on a timeline
 - `Context.Client` — build, locale, region, Classic season ID, hardcore/self-found
 - `Context.Group` / `Context.Instance` — group size, loot method, lead/assist/ML, instance and difficulty
-- `Context.Features` — comm trace on, active GDKP session, GML active, SoftRes/TMB metadata
+- `Context.Features` — comm trace on, active GDKP session, GML active, SoftRes/TMB metadata, active UI theme
 - `AddonData[name]` — `{ version, enabled, loaded, reason it couldn't load }`
 
 **Common settings paths:**
