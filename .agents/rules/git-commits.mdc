@@ -11,6 +11,12 @@ alwaysApply: true
 - **Write for players, not programmers.** Describe what changed for the player, not how the code changed.
 - Only stage files belonging to the change; leave unrelated work in the tree untouched.
 
+## After commit and push
+
+When the user asked to commit and push and both succeeded, end the reply with a chat title they can copy, as its own last line in a code span: `Done: <4 words about the change>`. Agents can't rename chats, the user does that by hand.
+
+- ✅ `Done: Shared clickable player grid`
+
 ## Examples
 
 - ✅ `Fix: GDKP multi-auction error when a bid arrives right as the timer ends`
