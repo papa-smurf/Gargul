@@ -346,14 +346,15 @@ function Base:packMuleTimerState()
     local Timer = GL.PackMule.LootChangedTimer;
     local RegisteredTimer = GL.Timers["PackMule.LootChangedTimer"];
 
-    return ("%.3f windowOpen=%s timer=%s registered=%s sameTimer=%s processing=%s enabled=%s"):format(
+    return ("%.3f windowOpen=%s timer=%s registered=%s sameTimer=%s processing=%s enabled=%s masterLooter=%s"):format(
         GetTime(),
         tostring(GL.DroppedLoot.lootWindowIsOpened == true),
         tostring(Timer ~= nil),
         tostring(RegisteredTimer ~= nil),
         tostring(Timer ~= nil and Timer == RegisteredTimer),
         tostring(GL.PackMule.processing == true),
-        tostring(GL.Settings:get("PackMule.enabledForMasterLoot") == true)
+        tostring(GL.Settings:get("PackMule.enabledForMasterLoot") == true),
+        tostring(GL.User.isMasterLooter == true)
     );
 end
 

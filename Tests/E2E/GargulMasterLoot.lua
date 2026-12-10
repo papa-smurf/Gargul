@@ -1564,11 +1564,6 @@ function E2E:onSetup()
     Saved.freeBagSlots = GL.GargulMasterLoot.Monitor.freeBagSlots;
     GL.GargulMasterLoot.Monitor.freeBagSlots = function () return 100; end;
 
-    -- The real refresh reads the actual group (and fires group events), keep the fake group intact
-    Saved.refresh = rawget(GL.User, "refresh");
-    Saved.refreshStubbed = true;
-    GL.User.refresh = function () end;
-
     Saved.grace = Config.missingPassGraceSeconds;
     Config.missingPassGraceSeconds = .3;
 
@@ -1610,10 +1605,6 @@ function E2E:onTeardown()
 
     if (Saved.finish) then
         GL.GargulMasterLoot.Mode.finish = Saved.finish;
-    end
-
-    if (Saved.refreshStubbed) then
-        GL.User.refresh = Saved.refresh;
     end
 
     if (Saved.hideRollFrame) then

@@ -408,9 +408,13 @@ function Loot:install()
     self.Originals.GLWarning = GL.warning;
     self.Originals.GLLootFrameNumButtons = GL.LOOTFRAME_NUMBUTTONS;
     self.Originals.AlertsFire = GL.Interface.Alerts and GL.Interface.Alerts.fire;
+    self.Originals.UserRefresh = rawget(GL.User, "refresh");
 
     Env:activate();
     GL.LOOTFRAME_NUMBUTTONS = self.pageSize;
+
+    -- Incoming comm messages and roster updates call refresh, which would replace the fake group flags with the real ones
+    GL.User.refresh = function () end;
 
     Env:set("GetNumLootItems", function ()
         self:trace({ event = "Tests.Fakes.Loot:GetNumLootItems", count = #self.items, });
@@ -619,6 +623,7 @@ function Loot:uninstall()
     GL.error = self.Originals.GLError;
     GL.warning = self.Originals.GLWarning;
     GL.LOOTFRAME_NUMBUTTONS = self.Originals.GLLootFrameNumButtons;
+    GL.User.refresh = self.Originals.UserRefresh;
     if (GL.Interface.Alerts and self.Originals.AlertsFire) then
         GL.Interface.Alerts.fire = self.Originals.AlertsFire;
     end
