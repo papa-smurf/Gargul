@@ -1,0 +1,57 @@
+name: Republish existing tag
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to package, e.g. v8.1.6'
+        required: true
+      game_types:
+        description: 'Game types to upload everywhere (comma separated, e.g. titan,cata,mists)'
+        required: false
+        default: ''
+      github_only:
+        description: 'Game types to attach to the GitHub release only (comma separated, e.g. wrath)'
+        required: false
+        default: ''
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          GAME_TYPES: ${{ inputs.game_types }}
+          GITHUB_ONLY: ${{ inputs.github_only }}
+        run: |
+          to_json() { tr ',' '\n' <<< "$1" | tr -d ' ' | sed '/^$/d' | jq -R --argjson gh "$2" '{game: ., github_only: $gh}'; }
+          matrix=$( { to_json "$GAME_TYPES" false; to_json "$GITHUB_ONLY" true; } | jq -sc '{include: .}' )
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      # Sequential so each run sees the release.json written by the previous one
+      max-parallel: 1
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+
+    env:
+      CF_API_KEY: ${{ !matrix.github_only && secrets.CF_API_KEY || '' }}
+      WAGO_API_TOKEN: ${{ !matrix.github_only && secrets.WAGO_API_TOKEN || '' }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Clone project
+        uses: actions/checkout@v3
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Package and release ${{ matrix.game }}
+        uses: BigWigsMods/packager@master
+        with:
+          args: "-o -u -S -m .pkgmeta -g ${{ matrix.game }}"
