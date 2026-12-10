@@ -106,7 +106,8 @@ function Settings:applyChatLocale()
     });
 
     self:onChange("chatLocale", function ()
-        if (self:get("chatLocale") ~= chatLocale) then
+        -- No chat locale means English, switching between the two needs no reload
+        if ((self:get("chatLocale") or "enUS") ~= (chatLocale or "enUS")) then
             GL.ReloadUI();
         end
     end);
