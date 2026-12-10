@@ -3,225 +3,165 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-GL.ScrollingTable = GL.ScrollingTable or LibStub("ScrollingTable");
+local PlayerGrid = GL.Interface.PlayerGrid; ---@type PlayerGrid
 
-local AceGUI = GL.AceGUI;
+--[[ CONSTANTS ]]
+local WINDOW_NAME = "Gargul.Interface.PlayerSelector.Window";
+local PADDING = 20;
+local DESCRIPTION_TOP = 42;
+local SPACING = 10;
+local SEARCH_HEIGHT = 20;
 
+--- Pick one of the given group members, e.g. who gets an item or who disenchants
 ---@class PlayerSelectorInterface
-GL.Interface.PlayerSelector = {
+---@field Window Frame|nil
+---@field Widgets table
+---@field Grid PlayerGrid|nil
+---@field callback function|nil Gets the name of the player that was picked
+---@field isVisible boolean
+local PlayerSelector = {
+    Window = nil,
+    Widgets = {},
+    Grid = nil,
+    callback = nil,
     isVisible = false,
 };
-local PlayerSelector = GL.Interface.PlayerSelector; ---@type PlayerSelectorInterface
-local ScrollingTable = GL.ScrollingTable;
+
+GL.Interface.PlayerSelector = PlayerSelector; ---@type PlayerSelectorInterface
+
+--- The confirmation a pick opens shares our strata, make sure it's not hidden behind us
+---
+---@return nil
+local function raiseDialogs()
+    for _, Dialog in pairs({ GL.Interface.Dialogs.PopupDialog, GL.Interface.Dialogs.AwardDialog, }) do
+        local Current = Dialog.Current;
+
+        if (Current and Current.frame and Current.frame:IsShown()) then
+            Current.frame:Raise();
+        end
+    end
+end
 
 ---@param description string
 ---@param PlayerNames string|table
 ---@param callback function
 ---@return nil
 function PlayerSelector:draw(description, PlayerNames, callback)
-    if (self.isVisible) then
-        return;
+    if (type(PlayerNames) ~= "table") then
+        PlayerNames = { PlayerNames, };
     end
 
+    local Window = self:window();
+    local Widgets = self.Widgets;
+    self.callback = callback;
+
+    local Players = {};
+    for _, Member in pairs(GL.User:groupMembers()) do
+        local realmlessMemberName = GL:stripRealm(Member.name);
+
+        for _, playerName in pairs(PlayerNames) do
+            if (GL:playerNamesMatch(realmlessMemberName, GL:stripRealm(playerName))) then
+                table.insert(Players, {
+                    id = Member.fqn,
+                    name = Member.fqn,
+                    classFile = Member.classFile,
+                });
+
+                break;
+            end
+        end
+    end
+
+    Widgets.Description:SetText(description);
+    Widgets.Search:Clear();
+    self.Grid:setPlayers(Players);
+
+    PlayerGrid.setHeightKeepingTop(Window, DESCRIPTION_TOP
+        + Widgets.Description:GetStringHeight()
+        + SPACING + SEARCH_HEIGHT + SPACING
+        + self.Grid:height()
+        + PADDING
+    );
+
+    Window:Show();
+    Window:Raise();
     self.isVisible = true;
 
-    -- Create a container/parent frame
-    local Window = AceGUI:Create("Frame");
-    Window:SetTitle((L["Gargul v%s"]):format(GL.version));
-    Window:SetLayout("FLOW");
-    Window:SetWidth(430);
-    Window:SetHeight(292);
-    Window:EnableResize(false);
-    Window.statustext:GetParent():Hide(); -- Hide the statustext bar
-    Window:SetCallback("OnClose", function ()
-        self:close();
-    end);
-    Window:SetPoint(GL.Interface:getPosition("PlayerSelector"));
-    GL.Interface:set(self, "Window", Window);
-
-    -- Make sure the window can be closed by pressing the escape button
-    _G.GARGUL_PLAYER_SELECTOR_WINDOW = Window.frame;
-    tinsert(UISpecialFrames, "GARGUL_PLAYER_SELECTOR_WINDOW");
-
-    local DescriptionFrame = AceGUI:Create("SimpleGroup");
-    DescriptionFrame:SetLayout("FILL");
-    DescriptionFrame:SetFullWidth(true);
-    DescriptionFrame:SetHeight(25);
-    Window:AddChild(DescriptionFrame);
-
-    local Description = AceGUI:Create("Label");
-    Description:SetFontObject(_G.GameFontNormal);
-    Description:SetFullWidth(true);
-    Description:SetJustifyH("CENTER");
-    Description:SetText("\n" .. description);
-    DescriptionFrame:AddChild(Description);
-
-    --[[
-        SECOND ROW (player name box)
-    ]]
-
-    local SecondRow = AceGUI:Create("SimpleGroup");
-    SecondRow:SetLayout("Flow");
-    SecondRow:SetFullWidth(true);
-    SecondRow:SetHeight(24);
-    Window:AddChild(SecondRow);
-
-    local Spacer = AceGUI:Create("SimpleGroup");
-    Spacer:SetLayout("Fill");
-    Spacer:SetWidth(18);
-    Spacer:SetHeight(20);
-    SecondRow:AddChild(Spacer);
-
-    local PlayerNameLabel = AceGUI:Create("Label");
-    PlayerNameLabel:SetText(L["Type player name here"]);
-    PlayerNameLabel:SetHeight(20);
-    PlayerNameLabel:SetWidth(128); -- Minimum is 122
-    SecondRow:AddChild(PlayerNameLabel);
-
-    local ConfirmButton;
-    local PlayerNameBox = AceGUI:Create("EditBox");
-    PlayerNameBox:SetHeight(20);
-    PlayerNameBox:SetWidth(120);
-    PlayerNameBox:SetCallback("OnEnterPressed", function ()
-        local player = PlayerNameBox:GetText();
-
-        if (not GL:empty(player)) then
-            callback(player);
-        end
-    end); -- Award
-    PlayerNameBox:SetFocus();
-    SecondRow:AddChild(PlayerNameBox);
-    GL.Interface:set(self, "PlayerName", PlayerNameBox);
-
-    Spacer = AceGUI:Create("SimpleGroup");
-    Spacer:SetLayout("Fill");
-    Spacer:SetWidth(6);
-    Spacer:SetHeight(20);
-    SecondRow:AddChild(Spacer);
-
-    local PlayerNameLabelSuffix = AceGUI:Create("Label");
-    PlayerNameLabelSuffix:SetText(L["or select one below"]);
-    PlayerNameLabelSuffix:SetHeight(20);
-    PlayerNameLabelSuffix:SetWidth(104); -- Minimum is 104
-    SecondRow:AddChild(PlayerNameLabelSuffix);
-
-    local TableFrame = GL.AceGUI:Create("SimpleGroup");
-    TableFrame:SetLayout("FILL");
-    TableFrame:SetFullWidth(true);
-    TableFrame:SetHeight(156);
-    Window:AddChild(TableFrame);
-
-    ConfirmButton = AceGUI:Create("Button");
-    ConfirmButton:SetText(L["Ok"]);
-    ConfirmButton:SetWidth(140);
-    ConfirmButton:SetHeight(20);
-    ConfirmButton:SetCallback("OnClick", function ()
-        local PlayersTable = GL.Interface:get(self, "Table.Players");
-        local selected = PlayersTable:GetRow(PlayersTable:GetSelection());
-
-        if (not selected or type(selected) ~= "table") then
-            return;
-        end
-
-        local player = selected.cols[1].value;
-
-        callback(player);
-    end);
-
-    GL.Interface:set(self, "Ok", ConfirmButton);
-    Window:AddChild(ConfirmButton);
-
-    if (type(PlayerNames) ~= "table") then
-        PlayerNames = { PlayerNames };
-    end
-
-    self:drawPlayersTable(TableFrame.frame, PlayerNames);
+    Widgets.Search:SetFocus();
 end
 
 ---@return nil
 function PlayerSelector:close()
-    local Window = GL.Interface:get(self, "Window");
-
-    if (not Window) then
-        return;
+    if (self.Window and self.Window:IsShown()) then
+        self.Window:Hide();
     end
-
-    GL.Interface:storePosition(Window, "PlayerSelector");
-    local PlayersTable = GL.Interface:get(self, "Table.Players");
-    PlayersTable:ClearSelection();
-    PlayersTable:SetData({}, true);
-    PlayersTable:Hide();
-    Window:Hide();
-
-    self.isVisible = false;
 end
 
----@param Parent table
----@param PlayerNames table
----@return nil
-function PlayerSelector:drawPlayersTable(Parent, PlayerNames)
-    -- Combined width of all colums should be 340
-    local columns = {
-        {
-            name = "",
-            width = 340,
-            align = "LEFT",
-            color = {
-                r = 0.5,
-                g = 0.5,
-                b = 1.0,
-                a = 1.0
-            },
-            colorargs = nil,
-            sort = GL.Data.Constants.ScrollingTable.ascending,
-        },
-    };
-
-    local TableRows = {};
-    for _, Player in pairs(GL.User:groupMembers()) do
-        local realmlessMemberName = GL:stripRealm(Player.name);
-
-        for _, playerName in pairs(PlayerNames) do
-            local realmlessPlayerName = GL:stripRealm(playerName);
-
-            if (GL:playerNamesMatch(realmlessMemberName, realmlessPlayerName)) then
-                tinsert(TableRows, {
-                    cols = {
-                        {
-                            value = GL:formatPlayerName(Player.fqn),
-                            color = GL:classRGBAColor(Player.class),
-                        },
-                    },
-                });
-            end
-        end
+--- Build the window once, it's hidden and shown from then on
+---
+---@return Frame
+function PlayerSelector:window()
+    if (self.Window) then
+        return self.Window;
     end
 
-    local Table = ScrollingTable:CreateST(columns, 8, 15, nil, Parent);
-    Table:EnableSelection(true);
-    Table.frame:SetPoint("BOTTOM", Parent, "BOTTOM", 0, 10);
-    Table:SetData(TableRows);
-    GL.Interface:set(self, "Players", Table);
+    local Interface = GL.Interface;
 
-    Table:RegisterEvents({
-        OnClick = function (_, _, data, _, _, realrow)
-            -- Make sure something is actually selected, better safe than lua error
-            if (not GL:higherThanZero(realrow)
-                or type(data) ~= "table"
-                or not data[realrow]
-                or not data[realrow].cols
-                or not data[realrow].cols[1]
-            ) then
-                return;
-            end
-
-            local selectedPlayer = data[realrow].cols[1].value;
-            local EditBox = GL.Interface:get(self, "EditBox.PlayerName");
-
-            if (EditBox and EditBox.SetText) then
-                EditBox:SetText(GL:capitalize(selectedPlayer));
-            end
-        end
+    local Window = Interface:createWindow({
+        name = WINDOW_NAME,
+        width = PADDING * 2 + PlayerGrid.WIDTH,
+        height = 200,
+        hideMinimizeButton = true,
+        hideResizeButton = true,
+        hideWatermark = true,
     });
+    Window:Hide();
+
+    -- Drag anywhere, not just by the move button
+    Window:RegisterForDrag("LeftButton");
+    Window:SetScript("OnDragStart", function () Window:StartMoving(); end);
+    Window:SetScript("OnDragStop", function ()
+        Window:StopMovingOrSizing();
+        Interface:storePosition(Window);
+    end);
+
+    local Title = Interface:createFontString(Window, ("|c00%s%s|r"):format(GL.Data.Constants.addonHexColor, (L["Gargul v%s"]):format(GL.version)));
+    Title:SetFont(1.25, "OUTLINE");
+    Title:SetPoint("TOP", Window, "TOP", 0, -18);
+
+    local Description = Interface:createFontString(Window, "");
+    Description:SetWidth(PlayerGrid.WIDTH);
+    Description:SetJustifyH("CENTER");
+    Description:SetPoint("TOPLEFT", Window, "TOPLEFT", PADDING, -DESCRIPTION_TOP);
+
+    -- The template's border sticks out on the left, shift it so it lines up with the buttons
+    ---@type EditBox
+    local Search = Interface:inputBox(Window, nil, L["Type player name here"]);
+    Search:SetPoint("TOPLEFT", Description, "BOTTOMLEFT", 6, -SPACING);
+    Search:SetWidth(PlayerGrid.TILE_WIDTH * 2 + PlayerGrid.TILE_SPACING - 6);
+
+    local Grid = PlayerGrid.new(Window, function (Player)
+        if (self.callback) then
+            self.callback(GL:formatPlayerName(Player.name));
+            raiseDialogs();
+        end
+    end);
+    Grid.Frame:SetPoint("TOPLEFT", Search, "BOTTOMLEFT", -6, -SPACING);
+    Grid:attachSearch(Search);
+
+    self.Widgets = {
+        Description = Description,
+        Search = Search,
+    };
+    self.Grid = Grid;
+    self.Window = Window;
+
+    Window:SetScript("OnHide", function ()
+        self.isVisible = false;
+        self.callback = nil;
+        Search:Clear();
+        Interface:storePosition(Window);
+    end);
+
+    return Window;
 end

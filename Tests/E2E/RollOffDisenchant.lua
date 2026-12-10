@@ -27,7 +27,7 @@ local E2E = {
         { title = "Assert roll stopped", fn = "stepAssertStopped", },
         { title = "Click Disenchant", fn = "stepClickDisenchant", },
         { title = "Assert player selector", fn = "stepAssertPlayerSelector", },
-        { title = "Select yourself and click Ok", fn = "stepSelectDisenchanter", },
+        { title = "Click yourself in the player selector", fn = "stepSelectDisenchanter", },
         { title = "Click Yes to set the disenchanter", fn = "stepConfirmDisenchanter", },
         { title = "Assert disenchant award", fn = "stepAssertDisenchantAward", },
         { title = "Clean up", fn = "stepCleanup", },
@@ -76,14 +76,24 @@ function E2E:stepClickDisenchant()
     self:next();
 end
 
+---@return Button|nil
+local function firstPlayerButton()
+    local Grid = GL.Interface.PlayerSelector.Grid;
+
+    for _, Tile in ipairs(Grid and Grid.Tiles or {}) do
+        if (Tile.Player and Tile:IsShown()) then
+            return Tile;
+        end
+    end
+end
+
 ---@return nil
 function E2E:stepAssertPlayerSelector()
     self:poll(10, .3, function ()
-        local Window = GL.Interface:get(GL.Interface.PlayerSelector, "Window");
-        local Table = GL.Interface:get(GL.Interface.PlayerSelector, "Table.Players");
+        local Window = GL.Interface.PlayerSelector.Window;
 
-        return Window and Window.frame:IsShown()
-            and Table and #(Table.data or {}) >= 1
+        return Window and Window:IsShown()
+            and firstPlayerButton()
             and not ml("Window").frame:IsShown();
     end, "Player selector shown, Master Looter UI closed", "Player selector did not appear");
 end
@@ -92,19 +102,16 @@ end
 function E2E:stepSelectDisenchanter()
     if (not self.isRunning) then return; end
 
-    local Table = GL.Interface:get(GL.Interface.PlayerSelector, "Table.Players");
-    local Cell = Table and Table.rows[1] and Table.rows[1].cols[1];
-    if (not Cell) then
-        self:error("Player selector row not found");
+    local Button = firstPlayerButton();
+    if (not Button) then
+        self:error("Player selector button not found");
         return;
     end
 
-    Cell:Click("LeftButton");
-
     GL.Interface.Dialogs.PopupDialog.Current = nil;
-    if (not self:clickWidget(GL.Interface:get(GL.Interface.PlayerSelector, "Button.Ok"), "Ok button")) then return; end
+    Button:Click("LeftButton");
 
-    self:success("Player selected and confirmed");
+    self:success("Player picked");
     self:next();
 end
 

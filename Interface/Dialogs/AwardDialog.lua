@@ -58,4 +58,6 @@ function AwardDialog:open(Dialog)
 
         BoostedRollsCostEditBox:SetText(cost);
     end
+
+    self.Current = Frame;
 end

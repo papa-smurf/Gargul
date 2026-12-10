@@ -994,7 +994,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
         return;
     end
 
-    local description = (L["The winner's name is not unique, select the player you'd like to award %s to"]):format(itemLink);
+    local description = (L["Several players share this name, who gets %s?"]):format(itemLink);
 
     GL.Interface.PlayerSelector:draw(description, roller, function (player)
         -- Make sure the initiator has to confirm his choices

@@ -143,6 +143,7 @@ Classes/GargulMasterLoot/Client.lua
 # UI objects
 Interface/AceGUIWidget-LibScrollingTable.lua
 Interface/Interface.lua
+Interface/PlayerGrid.lua
 Interface/ItemPicker.lua
 Interface/GearPanel.lua
 Interface/GearOverview.lua
