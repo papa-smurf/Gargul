@@ -646,6 +646,7 @@ L["Group Manager"] = "Gerente de grupo";
 L["Guild ranks whose members are part of the council"] = "Patentes da guilda cujos membros fazem parte do conselho";
 L["Guild ranks: join a guild to include entire guild ranks in the council"] = "Patentes: entre em uma guilda para incluir patentes inteiras no conselho";
 L["Guild runs only"] = "Apenas runs de guilda";
+L["HR"] = "RR";
 L["Halt"] = "Parar";
 L["Hard-reserved are highlighted\n(red glow)"] = "Reservas rígidas são destacadas\n(brilho vermelho)";
 L["Header"] = "Cabeçalho";

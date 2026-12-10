@@ -15,7 +15,8 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
 3. Everything that depends on the theme is set in the widget's `applyStyle(Theme)`, so `UI:activateTheme()` restyles live widgets.
 4. Lay out with `UI.Stack`/`UI.Row` (`gap`, `padding`, `grow`, `wrap`, `alignSelf`). Only use manual `SetPoint` for overlays and fixed columns.
 5. Keep the public API, global frame names and fields that other code or the E2E tests use (listed in the reference).
-6. Check roll and bid window changes with their test harness and put both macros in the reply:
+6. Check roll, bid and trade timer window changes with their test harness and put both macros in the reply:
    roll window: `/run Gargul.Test:themeRoller()` and `/run Gargul.Test:themeRollerClose()`
    bid window: `/run Gargul.Test:themeBidder()` and `/run Gargul.Test:themeBidderClose()`
+   trade timers: `/run Gargul.Test:themeTradeTimers()` and `/run Gargul.Test:themeTradeTimersClose()`
 7. Added a texture or font file? Say a full client restart is needed; Lua-only changes only need `/reload`.

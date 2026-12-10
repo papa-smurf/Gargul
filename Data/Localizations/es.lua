@@ -646,6 +646,7 @@ L["Group Manager"] = "Gestor de grupos";
 L["Guild ranks whose members are part of the council"] = "Rangos de hermandad cuyos miembros forman parte del consejo";
 L["Guild ranks: join a guild to include entire guild ranks in the council"] = "Rangos de hermandad: únete a una hermandad para incluir rangos enteros en el consejo";
 L["Guild runs only"] = "Solo bandas de hermandad";
+L["HR"] = "HR";
 L["Halt"] = "Detener";
 L["Hard-reserved are highlighted\n(red glow)"] = "Reservas estrictas resaltadas\n(brillo rojo)";
 L["Header"] = "Encabezado";

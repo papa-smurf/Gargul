@@ -9,6 +9,7 @@ local GLYPHS = {
 
 -- Drawn instead of typed, font glyphs sit off-center in their box
 local BAR_GLYPHS = {
+    menu = "menu",
     minimize = "minus",
     minus = "minus",
     plus = "plus",
@@ -63,7 +64,7 @@ function Button:enableOnHover(enable)
     return self;
 end
 
---- Show a glyph instead of text: close, minimize, restore, plus or minus
+--- Show a glyph instead of text: close, menu, minimize, restore, plus or minus
 ---
 ---@param name string
 ---@return table
@@ -80,7 +81,7 @@ function Button:glyph(name)
     end
 
     if (BAR_GLYPHS[name] and not self.GlyphBars) then
-        self.GlyphBars = { self:CreateTexture(nil, "OVERLAY"), self:CreateTexture(nil, "OVERLAY"), };
+        self.GlyphBars = { self:CreateTexture(nil, "OVERLAY"), self:CreateTexture(nil, "OVERLAY"), self:CreateTexture(nil, "OVERLAY"), };
 
         for _, Bar in ipairs(self.GlyphBars) do
             Bar:SetColorTexture(1, 1, 1, 1);
@@ -232,17 +233,23 @@ function Button:applyStyle(Theme)
         local shape = BAR_GLYPHS[self.glyphName];
         local length = Variant.glyphLength or Style.glyphLength;
         local thickness = Variant.glyphThickness or Style.glyphThickness;
-        local Horizontal, Vertical = self.GlyphBars[1], self.GlyphBars[2];
+        local gap = Variant.glyphGap or Style.glyphGap;
+        local Horizontal, Second, Third = unpack(self.GlyphBars);
+        local isMenu = shape == "menu";
 
         Horizontal:SetShown(shape ~= nil);
         Horizontal:SetSize(length, thickness);
-        Vertical:SetShown(shape == "plus");
-        Vertical:SetSize(thickness, length);
+        Second:SetShown(shape == "plus" or isMenu);
+        Second:SetSize(isMenu and length or thickness, isMenu and thickness or length);
+        Third:SetShown(isMenu);
+        Third:SetSize(length, thickness);
 
-        for _, Bar in ipairs(self.GlyphBars) do
+        for i, Bar in ipairs(self.GlyphBars) do
+            local barOffset = isMenu and ({ 0, gap + thickness, -gap - thickness, })[i] or 0;
+
             Bar:SetVertexColor(unpack(State.text));
             Bar:ClearAllPoints();
-            Bar:SetPoint("CENTER", self, "CENTER", 0, yOffset);
+            Bar:SetPoint("CENTER", self, "CENTER", 0, yOffset + barOffset);
         end
     end
 end

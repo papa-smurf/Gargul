@@ -53,6 +53,9 @@ UI:registerTheme("Obsidian", {
         toast = "23232B",
         tagSR = "8FB0FF",
         tagTMB = "C58AF0",
+        tagHR = "FF6B5E",
+        tagPrio = "F59A3C",
+        tagBoE = "56C2D6",
     },
 
     class = {
@@ -112,9 +115,10 @@ UI:registerTheme("Obsidian", {
                 size = "md",
                 restoreInset = 5,
 
-                -- Drawn plus/minus/minimize glyphs, even sizes keep them on whole pixels
+                -- Drawn plus/minus/minimize/menu glyphs, even sizes keep them on whole pixels
                 glyphLength = 8,
                 glyphThickness = 1,
+                glyphGap = 2,
 
                 default = {
                     font = "regular",
@@ -207,6 +211,9 @@ UI:registerTheme("Obsidian", {
                 default = C.muted,
                 tmb = C.tagTMB,
                 sr = C.tagSR,
+                hr = C.tagHR,
+                prio = C.tagPrio,
+                boe = C.tagBoE,
             },
 
             Card = {
@@ -282,6 +289,31 @@ UI:registerTheme("Obsidian", {
                 padding = 10,
                 titleHeight = 34,
                 warning = C.barWarn,
+            },
+
+            Menu = {
+                fill = C.background,
+                ring = C.border,
+                radius = "card",
+                padding = "xs",
+                minWidth = 170,
+                itemHeight = 24,
+                itemPaddingX = "md",
+                itemRadius = "sm",
+                itemHover = C.rowHover,
+                size = "md",
+                labelSize = "sm",
+                divider = C.divider,
+                dividerSpacing = 4,
+            },
+
+            TradeTimers = {
+                rowHeight = 36,
+                iconSize = 26,
+                badgeSize = 18,
+                barHeight = 4,
+                nameSize = "md",
+                timeSize = "sm",
             },
         };
     end,

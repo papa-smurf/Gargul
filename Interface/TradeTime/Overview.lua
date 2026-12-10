@@ -1,9 +1,10 @@
 local L = Gargul_L;
-local CandyBar = LibStub("LibCandyBarGargul-3.0");
 
 ---@type GL
 local _, GL = ...;
-GL.Interface.TradeTime = GL.Interface and GL.Interface.TradeTime or {};
+GL.Interface.TradeTime = GL.Interface.TradeTime or {};
+
+local UI = GL.UI; ---@type UI
 
 ---@type Constants
 local Constants = GL.Data.Constants;
@@ -23,34 +24,99 @@ local TradeTime = GL.TradeTime;
 ---@type SoftRes
 local SoftRes = GL.SoftRes;
 
----@type Interface
-local Interface = GL.Interface;
-
+--- Items in your bags that can still be traded, and how long you have left to do so
 ---@class TradeTimeOverviewInterface
-GL.Interface.TradeTime.Overview = {
+local Overview = {
     _initialized = false,
 
-    ---@type string
-    windowName = "Gargul.Interface.TradeTime.Overview.Window",
+    ---@type table|nil The window while it's shown
+    Window = nil,
 
-    ---@type table
+    ---@type table<string, boolean> Items the player hid, by item GUID (read by the broadcast window)
     HiddenItems = {},
 
-    ---@type table
-    ItemRows = {},
+    ---@type table[] What the list shows, soonest to expire first
+    Items = {},
+
+    hintIndex = 1,
 };
+GL.Interface.TradeTime.Overview = Overview; ---@type TradeTimeOverviewInterface
 
----@type TradeTimeOverviewInterface
-local Overview = GL.Interface.TradeTime.Overview;
+-- Same identifier as the old window, so players keep its position
+local IDENTIFIER = "Gargul.Interface.TradeTime.Overview.Window";
+local WIDTH = 300;
+local COMPACT_WIDTH = 270;
+local TRADE_DURATION = 7200;
+local HINT_INTERVAL = 10;
+local SCALE_STEP, MINIMUM_SCALE, MAXIMUM_SCALE = .05, .5, 2;
+local TROPHY_ICON = "Interface/AddOns/Gargul/Assets/Icons/trophy";
+local DISENCHANT_ICON = "Interface/AddOns/Gargul/Assets/Icons/disenchant";
+local LONGEST_TIME = "0:00:00";
 
---[[ LOCALS ]]
-local FONT;
-local HEADER_HEIGHT = 20 + GL:remOffset();
-local ROW_HEIGHT = 16 + GL:remOffset();
-local HIDE_AWARDED = false;
-local HIDE_AWARDED_TO_SELF = false;
-local HIDE_DISENCHANTED = false;
-local MAXIMUM_TRADE_TIME_LEFT = 7200; -- Two hours in seconds
+---@return table<string, string>
+local function hotkeyLabels()
+    return {
+        SHIFT_CLICK = L["Shift + Click"],
+        ALT_CLICK = L["Alt + Click"],
+        ALT_SHIFT_CLICK = L["Alt + Shift + Click"],
+        CTRL_CLICK = L["Control + Click"],
+        CTRL_SHIFT_CLICK = L["Control + Shift + Click"],
+        CTRL_ALT_CLICK = L["Control + Alt + Click"],
+        CTRL_ALT_SHIFT_CLICK = L["Control + Alt + Shift + Click"],
+    };
+end
+
+--- 1:05:09 or 5:09
+---
+---@param seconds number
+---@return string
+local function clock(seconds)
+    seconds = math.max(0, math.floor(seconds));
+    local hours, minutes = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60);
+
+    if (hours > 0) then
+        return ("%d:%02d:%02d"):format(hours, minutes, seconds % 60);
+    end
+
+    return ("%d:%02d"):format(minutes, seconds % 60);
+end
+
+--- The most important reservation tag: text and chip variant
+---
+---@param Flags table
+---@return string|nil, string|nil
+local function reservation(Flags)
+    if (Flags.hardReserved) then
+        return L["HR"], "hr";
+    elseif (Flags.softReserved) then
+        return L["SR"], "sr";
+    elseif (Flags.prioritized) then
+        return L["PL"], "prio";
+    elseif (Flags.wishListed) then
+        return L["WL"], "tmb";
+    end
+end
+
+--- Soonest to expire first, then quality (high to low), name and GUID so the order stays put between refreshes
+---
+---@param a table
+---@param b table
+---@return boolean
+local function sortItems(a, b)
+    if (a.sortSeconds ~= b.sortSeconds) then
+        return a.sortSeconds < b.sortSeconds;
+    end
+
+    if (a.sortQuality ~= b.sortQuality) then
+        return a.sortQuality > b.sortQuality;
+    end
+
+    if (a.sortName ~= b.sortName) then
+        return a.sortName < b.sortName;
+    end
+
+    return tostring(a.Details.itemGUID) < tostring(b.Details.itemGUID);
+end
 
 ---@return nil
 function Overview:_init()
@@ -59,19 +125,12 @@ function Overview:_init()
     end
 
     self._initialized = true;
-    FONT = GL.FONT;
-
-    -- We fetch these values once on boot in order to increase performance
-    HIDE_AWARDED = Settings:get("LootTradeTimers.hideAwarded");
-    HIDE_AWARDED_TO_SELF = Settings:get("LootTradeTimers.hideAwardedToSelf");
-    HIDE_DISENCHANTED = Settings:get("LootTradeTimers.hideDisenchanted");
-    MAXIMUM_TRADE_TIME_LEFT = Settings:get("LootTradeTimers.maximumTradeTimeLeft") * 60;
 
     Events:register({
         "GL.USER_LOST_MASTER_LOOTER",
         "GL.USER_OBTAINED_MASTER_LOOTER",
-    }, function (_)
-        GL:after(2, "TradeTimeOverviewInit", function ()
+    }, function ()
+        GL:after(2, "TradeTimeOverviewMasterLooterChanged", function ()
             self:refresh();
         end);
     end);
@@ -80,316 +139,31 @@ function Overview:_init()
         "GL.ITEM_AWARDED",
         "GL.ITEM_UNAWARDED",
         "GL.TRADE_TIME_DURATIONS_CHANGED",
-    }, function (_)
+    }, function ()
         self:refresh();
     end);
 
     Events:register({
         { "TradeTimeOverviewSoftresImported", "GL.SOFTRES_IMPORTED", },
-        { "TradeTimeOverviewSoftresCleared",  "GL.SOFTRES_CLEARED", },
-        { "TradeTimeOverviewTMBImported",     "GL.TMB_IMPORTED", },
-        { "TradeTimeOverviewTMBCleared",      "GL.TMB_CLEARED", },
+        { "TradeTimeOverviewSoftresCleared", "GL.SOFTRES_CLEARED", },
+        { "TradeTimeOverviewTMBImported", "GL.TMB_IMPORTED", },
+        { "TradeTimeOverviewTMBCleared", "GL.TMB_CLEARED", },
     }, function ()
-        for _, Row in pairs(self.ItemRows) do
-            self:updateReservationDetails(Row);
-        end
+        self:refresh();
     end);
 
-    -- Refresh every 60 seconds so that we can dynamically show
-    -- items that meet the user's maximumTradeTimeLeft setting
+    -- Items only show up once they have less than maximumTradeTimeLeft left
     GL:after(10, "TradeTimeOverviewRefreshInterval", function ()
         GL:interval(60, "TradeTimeOverviewRefreshInterval", function ()
             self:refresh();
         end);
     end);
-
-    -- Make sure to update setting values whenever the user changes a relevant setting
-    GL:after(2, "TradeTimeOverviewSettingChangeTimer", function ()
-        Settings:onChange("LootTradeTimers.hideAwarded", function ()
-            HIDE_AWARDED = Settings:get("LootTradeTimers.hideAwarded");
-        end);
-
-        Settings:onChange("LootTradeTimers.hideAwardedToSelf", function ()
-            HIDE_AWARDED_TO_SELF = Settings:get("LootTradeTimers.hideAwardedToSelf");
-        end);
-
-        Settings:onChange("LootTradeTimers.hideDisenchanted", function ()
-            HIDE_DISENCHANTED = Settings:get("LootTradeTimers.hideDisenchanted");
-        end);
-
-        Settings:onChange("LootTradeTimers.maximumTradeTimeLeft", function ()
-            MAXIMUM_TRADE_TIME_LEFT = Settings:get("LootTradeTimers.maximumTradeTimeLeft") * 60;
-        end);
-    end);
 end
 
----@return Frame
-function Overview:open()
-    local Window = _G[self.windowName] or self:build();
+--[[ PUBLIC API ]]
 
-    self:setWindowHeight();
-    Window:Show();
-    self:startColorTicker();
-    return Window;
-end
-
----@return nil
-function Overview:close()
-    for key, Row in pairs(self.ItemRows) do
-        if (Row) then
-            self:releaseItemRow(Row);
-            Row = nil;
-            self.ItemRows[key] = nil;
-        end
-    end
-
-    GL:cancelTimer("TradeTimeOverviewColorTick");
-
-    return _G[self.windowName] and _G[self.windowName]:Hide();
-end
-
----@return nil
-function Overview:startColorTicker()
-    if (GL.Timers and GL.Timers["TradeTimeOverviewColorTick"]) then
-        return;
-    end
-
-    GL:interval(.5, "TradeTimeOverviewColorTick", function ()
-        local toRelease = {};
-        for itemGUID, Row in pairs(self.ItemRows) do
-            local CountDownBar = Row.CountDownBar;
-            if (CountDownBar and CountDownBar.running) then
-                if (not Row.Details.isBoE
-                    and CountDownBar.remaining
-                    and CountDownBar.remaining > MAXIMUM_TRADE_TIME_LEFT
-                ) then
-                    table.insert(toRelease, itemGUID);
-                else
-                    self:updateBarColor(Row);
-                end
-            end
-        end
-
-        for _, itemGUID in pairs(toRelease) do
-            self:releaseItemRow(self.ItemRows[itemGUID]);
-            self.ItemRows[itemGUID] = nil;
-        end
-    end);
-end
-
----@return Frame
-function Overview:build()
-    if (_G[self.windowName]) then
-        return _G[self.windowName];
-    end
-
-    ---@type Frame
-    local Window = Interface:createWindow({
-        name = self.windowName,
-        width = 250,
-        height = 100,
-        minWidth = 206,
-        minHeight = 60,
-        maxWidth = 1600,
-        maxHeight = 900,
-        hideCloseButton = true,
-        closeWithEscape = false,
-        hideWatermark = true,
-        template = false,
-    });
-
-    -- Position move / minimize buttons
-    Window.MoveButton:SetPoint("TOPRIGHT", Window, "TOPRIGHT", -22, 0);
-    Interface:anchorMinMaxButton(Window.Minimize, Window, true, 4, 4);
-
-    -- Position the Resize button
-    Window.Resize:SetPoint("BOTTOMRIGHT", Window, "BOTTOMRIGHT", -3, 2);
-    Window.Resize:SetFrameLevel(500);
-
-    -- Change its default texture to the "up" variant to increase visibility
-    Window.Resize.NormalTexture:SetTexture("Interface/ChatFrame/UI-ChatIM-SizeGrabber-Up");
-    Window.Resize:SetSize(10, 10);
-
-    -- Only allow changing the width of the window
-    Window:HookScript("OnSizeChanged", function ()
-        Overview:setWindowHeight();
-    end);
-
-    local WindowBackgroundTexture = Window:CreateTexture(nil,"BACKGROUND");
-    WindowBackgroundTexture:SetColorTexture(0, 0, 0, .6);
-    WindowBackgroundTexture:SetAllPoints(Window)
-    Window.texture = WindowBackgroundTexture;
-    GL.Interface:set(self, "Window", Window);
-
-    local howToRollText = (L["%s to roll out loot!"]):format(GL.Settings:get("ShortcutKeys.rollOffOrAuction"));
-    local howToAwardText =(L["%s to award loot!"]):format(GL.Settings:get("ShortcutKeys.award"));
-
-    local Title = Interface:createFontString(Window, howToRollText);
-    Title:SetPoint("TOPLEFT", 22, -5);
-    Title:SetTextColor(1, 1, 1, 1);
-    Title.headerTextType = "howToRoll";
-
-    -- Keep switching the text in the header from how to roll to how to award
-    if (not self.HeaderSwitchTimer) then
-        GL:debug("Schedule new TimeLeft.HeaderSwitchTimer");
-        self.HeaderSwitchTimer = GL:interval(10, "TradeTime.Overview.HeaderSwitchTimer", function ()
-            GL:debug("Run TimeLeft.HeaderSwitchTimer");
-
-            if (Title.headerTextType == "howToRoll") then
-                Title:SetText(howToAwardText);
-                Title.headerTextType = "howToAward";
-            else
-                Title:SetText(howToRollText);
-                Title.headerTextType = "howToRoll";
-            end
-
-            -- There are no bars shown, stop the timer
-            if (not Window:IsVisible()) then
-                GL:debug("Cancel TimeLeft.HeaderSwitchTimer");
-
-                GL:cancelTimer(self.HeaderSwitchTimer);
-                self.HeaderSwitchTimer = nil;
-            end
-        end);
-    end
-
-    --[[ ADD THE SETTINGS MENU IN THE TOP LEFT OF THE WINDOW ]]
-    Interface:addWindowOptions(Window, {
-        { text = L["Broadcast"], notCheckable = true, func = function ()
-            Interface.TradeTime.Broadcast:open();
-            CloseMenus();
-        end },
-        "divider",
-        {text = L["Hide"], notCheckable = true, SubMenu = {
-            {
-                text = L["Hide all awarded items"],
-                checked = function ()
-                    return Settings:get("LootTradeTimers.hideAwarded");
-                end,
-                func = function (Entry)
-                    Settings:set("LootTradeTimers.hideAwarded", Entry.checked);
-                end,
-            },
-            {
-                text = L["Hide items awarded to self"],
-                checked = function ()
-                    return Settings:get("LootTradeTimers.hideAwardedToSelf");
-                end,
-                func = function (Entry)
-                    Settings:set("LootTradeTimers.hideAwardedToSelf", Entry.checked);
-                end,
-            },
-            {
-                text = L["Hide disenchanted items"],
-                checked = function ()
-                    return Settings:get("LootTradeTimers.hideDisenchanted");
-                end,
-                func = function (Entry)
-                    Settings:set("LootTradeTimers.hideDisenchanted", Entry.checked);
-                end,
-            },
-        }},
-        "divider",
-        {text = L["Window"], isTitle = true, notCheckable = true },
-        {text = L["Adjust Scale"], notCheckable = true, func = function ()
-            Interface:openScaler(Window);
-            CloseMenus();
-        end},
-        "divider",
-        {text = L["All Settings"], notCheckable = true, func = function ()
-            Settings:draw("LootTradeTimers");
-            CloseMenus();
-        end },
-    });
-
-    --[[ CUSTOM MINIMIZED FRAME ]]
-    local top, left;
-    local oldOnSizeChanged = Window:GetScript("OnSizeChanged");
-    local oldOnDragStop = Window.MoveButton:GetScript("OnDragStop");
-    Window.Minimize.MinimizeButton:SetScript("OnClick", function ()
-        top, left = Window:GetTop(), Window:GetLeft();
-        Window:SetScript("OnSizeChanged", function () end);
-        Window.MoveButton:SetScript("OnDragStop", function ()
-            Window:StopMovingOrSizing();
-            Window.MoveButton:SetButtonState("NORMAL");
-            top, left = Window:GetTop(), Window:GetLeft();
-        end);
-        Window:ClearAllPoints();
-        Window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top);
-        Window.Minimize.MinimizeButton:Hide();
-        Window.Minimize.MaximizeButton:Show();
-        Window.Resize:Hide();
-
-        self.minimized = true;
-        self:refresh();
-        Settings:set("LootTradeTimers.minimize", true);
-    end);
-    Window.Minimize.MaximizeButton:SetScript("OnClick", function ()
-        Window:SetScript("OnSizeChanged", oldOnSizeChanged);
-        Window.MoveButton:SetScript("OnDragStop", oldOnDragStop);
-        Interface:restoreDimensions(Window);
-        Window:ClearAllPoints();
-        Window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top);
-        Window.Minimize.MinimizeButton:Show();
-        Window.Minimize.MaximizeButton:Hide();
-        Window.Resize:Show();
-
-        self.minimized = false;
-        self:refresh();
-        Settings:set("LootTradeTimers.minimize", false);
-    end);
-
-    ---@type Frame
-    local ActionButtons;
-
-    do -- [[ ACTION BUTTONS ]]
-        ---@type Frame
-        ActionButtons = CreateFrame("Frame", nil, Window);
-        ActionButtons:SetSize(ROW_HEIGHT, ROW_HEIGHT);
-        ActionButtons:Hide();
-
-        --[[ BID BUTTON ]]
-        ---@type Button
-        local HideButton = CreateFrame("Button", nil, ActionButtons, "UIPanelButtonTemplate");
-        HideButton:SetSize(ROW_HEIGHT, ROW_HEIGHT);
-        HideButton:SetPoint("TOPLEFT", ActionButtons, "TOPLEFT");
-
-        ---@type Texture
-        local NormalTexture = HideButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/eye");
-        NormalTexture:SetAllPoints(HideButton);
-        HideButton:SetNormalTexture(NormalTexture);
-
-        ---@type Texture
-        local HighlightTexture = HideButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/bag");
-        NormalTexture:SetAllPoints(HideButton);
-        HideButton:SetHighlightTexture(HighlightTexture);
-
-        Interface:addTooltip(HideButton, L["Hide"]);
-
-        HideButton:HookScript("OnLeave", function ()
-            if (Interface:mouseIsOnFrame(Window)) then
-                return;
-            end
-
-            ActionButtons:Hide();
-        end);
-
-        ActionButtons.HideButton = HideButton;
-    end
-
-    Window.ActionButtons = ActionButtons;
-
-    if (Settings:get("LootTradeTimers.minimize")) then
-        Window.Minimize.MinimizeButton:Click();
-    end
-
-    _G[self.windowName] = Window;
-    return Window;
-end
-
---- Coalesces bursts of refresh requests into a single rebuild on the next frame.
+--- Bursts of refresh requests result in a single refresh on the next frame
+---
 ---@return nil
 function Overview:refresh()
     GL:after(0, "TradeTimeOverviewRefresh", function ()
@@ -399,159 +173,89 @@ end
 
 ---@return nil
 function Overview:refreshNow()
-    local State = TradeTime:getState() or {};
+    local State = TradeTime:getState();
 
-    -- There's nothing to show!
-    if (type(State) ~= "table" or GL:empty(State)) then
-        return self:close();
+    if (type(State) ~= "table" or GL:empty(State) or not self:barsEnabled()) then
+        self:close();
+        return;
     end
 
-    -- Check if we're allowed to show bars based on settings
-    if (not self:barsEnabled()) then
-        return self:close();
-    end
+    local Items = {};
 
-    ---@type Frame
-    local Window = _G[self.windowName] or self:build();
-
-    -- Raid BoEs remember being hidden across reloads
     for itemGUID, Details in pairs(State) do
+        -- Raid BoEs remember being hidden across reloads
         if (Details.hidden) then
             self.HiddenItems[itemGUID] = true;
         end
-    end
 
-    -- This item no longer has a trade time remaining
-    -- or the player opted to not show the item on the list
-    for itemGUID, Row in pairs(self.ItemRows or {}) do
-        if (not State[itemGUID] or self.HiddenItems[itemGUID]) then
-            self:releaseItemRow(Row);
-            Row = nil;
-            self.ItemRows[itemGUID] = nil;
+        local Item = not self.HiddenItems[itemGUID] and self:describe(Details);
+        if (Item) then
+            table.insert(Items, Item);
         end
     end
 
-    ---@type Frame
-    local ActionButtons = Window.ActionButtons;
+    table.sort(Items, sortItems);
+    self.Items = Items;
 
-    -- Add newly acquired items to the list
-    for itemGUID, Details in pairs(State) do
-        local AwardDetails = DB:get("RecentlyAwardedItems." .. Details.itemGUID);
-        local disenchanted = AwardDetails and AwardDetails.awardedTo == GL.Exporter.disenchantedItemIdentifier;
-        local awarded = not disenchanted and not not AwardDetails;
-        local awardedToSelf = awarded and not disenchanted and GL:playerNamesMatch(AwardDetails.awardedTo, GL.User.fqn);
-        local itemIsTooNew = not Details.isBoE and self:secondsRemaining(Details) > MAXIMUM_TRADE_TIME_LEFT;
-
-        local shouldHide = itemIsTooNew
-            or (awarded and HIDE_AWARDED)
-            or (awardedToSelf and HIDE_AWARDED_TO_SELF)
-            or (disenchanted and HIDE_DISENCHANTED);
-
-        if (self.ItemRows[itemGUID] and shouldHide) then
-            self:releaseItemRow(self.ItemRows[itemGUID]);
-            self.ItemRows[itemGUID] = nil;
-        end
-
-        if (not self.ItemRows[itemGUID]
-            and not self.HiddenItems[itemGUID]
-            and not shouldHide
-        ) then
-            ---@type Frame
-            local ItemRow = self:buildItemRow(Details, Window, ActionButtons);
-            self.ItemRows[itemGUID] = ItemRow;
-        end
-    end
-
-    local Values = GL:tableValues(State);
-
-    -- Precompute the values used to break ties so we don't recalculate
-    -- them on every comparison during the sort below
-    for _, Details in pairs(Values) do
-        Details.sortSecondsRemaining = tonumber(Details.secondsRemaining) or math.huge;
-        Details.sortQuality = tonumber(GL:getItemQualityFromLink(Details.itemLink)) or -1;
-        Details.sortName = GL:getItemNameFromLink(Details.itemLink) or "";
-    end
-
-    -- Sort by time remaining (low > high). Items with the same number of
-    -- seconds remaining are ordered by quality (high > low), then name (ASC),
-    -- and finally itemGUID so the order stays stable across refreshes
-    table.sort(Values, function (a, b)
-        if (a.sortSecondsRemaining ~= b.sortSecondsRemaining) then
-            return a.sortSecondsRemaining < b.sortSecondsRemaining;
-        end
-
-        if (a.sortQuality ~= b.sortQuality) then
-            return a.sortQuality > b.sortQuality;
-        end
-
-        if (a.sortName ~= b.sortName) then
-            return a.sortName < b.sortName;
-        end
-
-        return tostring(a.itemGUID) < tostring(b.itemGUID);
-    end);
-
-    -- Order all items based on their time remaining
-    local i = 1;
-    for _, Details in pairs(Values or {}) do
-        if (self.ItemRows[Details.itemGUID]) then
-            self.ItemRows[Details.itemGUID].order = i;
-            i = i + 1;
-            self.ItemRows[Details.itemGUID]:Hide();
-        end
-    end
-
-    -- Position the items according to their time remaining
-    local rowsShown = 0;
-    local maxNumberOfItems = GL.Settings:get("LootTradeTimers.maximumNumberOfBars");
-    for _, ItemRow in pairs(self.ItemRows or {}) do
-        (function ()
-            -- No need to show more than one item if we're minimized
-            if (self.minimized and ItemRow.order > 1) then
-                return;
-            end
-
-            -- We don't want to show this many items
-            if (ItemRow.order > maxNumberOfItems) then
-                return;
-            end
-
-            ItemRow:SetPoint("TOP", Window, "TOP", 0, (ItemRow.order - 1) * -ROW_HEIGHT - 20);
-
-            -- Make sure the icon is correct (item icon / disenchanted / awarded
-            ItemRow.updateIcon();
-
-            -- Show the item
-            ItemRow:Show();
-
-            rowsShown = rowsShown + 1;
-        end)();
-    end
-
-    self.rowsShown = rowsShown;
-    if (rowsShown <= 0) then
-        return self:close();
+    if (not Items[1]) then
+        self:close();
+        return;
     end
 
     self:open();
 end
 
---- Determine the window height based on the number of items shown
----
----@return nil
-function Overview:setWindowHeight()
-    local Window = _G[self.windowName] or self:build();
-    Window:SetHeight(HEADER_HEIGHT + (self.rowsShown * ROW_HEIGHT));
+---@return table
+function Overview:open()
+    local Window = self:build();
+    local wasShown = Window:IsShown();
+
+    self.Window = Window;
+    self:draw();
+
+    if (not wasShown) then
+        Window:Show();
+        self:startTimers();
+    end
+
+    UI:flush();
+
+    return Window;
 end
 
---- Check whether we should be showing the bars at all
+---@return nil
+function Overview:close()
+    GL:cancelTimer("TradeTimeOverviewTick");
+    GL:cancelTimer("TradeTimeOverviewHint");
+
+    if (self.Menu) then
+        self.Menu:Hide();
+    end
+
+    if (not self.Window) then
+        return;
+    end
+
+    -- Only hide the tooltip when one of our own frames shows it
+    local Owner = GameTooltip:GetOwner();
+    while (Owner and Owner ~= self.Window) do
+        Owner = Owner.GetParent and Owner:GetParent();
+    end
+
+    if (Owner) then
+        UI:hideTooltip(GameTooltip:GetOwner());
+    end
+
+    self.Window:Hide();
+    self.Window = nil;
+end
+
+--- Whether the timers should be shown at all
+---
 ---@return boolean
 function Overview:barsEnabled()
-    return (GL.Settings:get("LootTradeTimers.enabled")
-        and (GL.User.isMasterLooter
-            or not GL.Settings:get("LootTradeTimers.showOnlyWhenMasterLooting")
-        )
-    );
+    return Settings:get("LootTradeTimers.enabled")
+        and (GL.User.isMasterLooter or not Settings:get("LootTradeTimers.showOnlyWhenMasterLooting"));
 end
 
 --- The trade state is only rebuilt when our bags change, so account for the time that passed since
@@ -567,262 +271,508 @@ function Overview:raidBoEDuration()
     return (tonumber(Settings:get("LootTradeTimers.raidBoEDuration")) or 180) * 60;
 end
 
----@param Details table
----@param ActionButtons Frame
----@return Frame
-function Overview:buildItemRow(Details, Window, ActionButtons)
-    ---@type Frame
-    local ItemRow = CreateFrame("Frame", nil, Window);
-    ItemRow:SetHeight(ROW_HEIGHT);
-    ItemRow:SetPoint("LEFT", Window, "LEFT", 0, 0);
-    ItemRow:SetPoint("RIGHT", Window, "RIGHT", 0, 0);
-
-    local CountDownBar = CandyBar:New(
-        "Interface/AddOns/Gargul/Assets/Textures/timer-bar",
-        240,
-        ROW_HEIGHT
-    );
-    CountDownBar:Set("type", "TRADE_TIME_LEFT");
-    CountDownBar:Set("itemGUID", Details.itemGUID);
-    CountDownBar:Set("owner", ItemRow);
-    CountDownBar:SetParent(ItemRow);
-    CountDownBar:SetDuration(math.max(1, self:secondsRemaining(Details)));
-    CountDownBar:SetColor(0, 1, 0, .3); -- Reset color to green
-    CountDownBar.candyBarLabel:SetFont(FONT, GL:rem(1.2), "OUTLINE");
-    CountDownBar:SetLabel(" " .. (Details.isBoE and (L["[BoE] %s"]):format(Details.itemLink) or Details.itemLink));
-    CountDownBar:SetAllPoints(ItemRow);
-    CountDownBar:SetTimeVisibility(false);
-
-    CountDownBar:SetScript("OnMouseUp", function (_, mouseButtonPressed)
-        -- Allow selling an item from the trade timer bars by right clicking
-        if (mouseButtonPressed == "RightButton") then
-            if (GL.merchantIsShown) then
-                local bag, slot = GL:getBagAndSlotByGUID(Details.itemGUID);
-
-                if (bag) then
-                    GL.UseContainerItem(bag, slot);
-                end
-            end
-
-            return;
-        end
-
-        HandleModifiedItemClick(Details.itemLink, mouseButtonPressed);
-    end);
-
-    ItemRow.updateIcon = function ()
-        ItemRow.awarded = false;
-        ItemRow.disenchanted = false;
-
-        local newIcon = Details.itemIcon;
-        local AwardDetails = DB:get("RecentlyAwardedItems." .. Details.itemGUID);
-
-        if (AwardDetails) then
-            if (AwardDetails.awardedTo == GL.Exporter.disenchantedItemIdentifier) then
-                newIcon = "Interface/AddOns/Gargul/Assets/Icons/disenchant";
-                ItemRow.awarded = true;
-            else
-                newIcon = "Interface/AddOns/Gargul/Assets/Icons/trophy";
-                ItemRow.disenchanted = true;
-            end
-        end
-
-        if (newIcon ~= ItemRow.iconKey) then
-            ItemRow.iconKey = newIcon;
-            CountDownBar:SetIcon(newIcon);
-        end
-    end
-    ItemRow.updateIcon();
-
-    CountDownBar:SetScript("OnLeave", function ()
-        CountDownBar:SetTimeVisibility(false);
-
-        GameTooltip:Hide();
-
-        if (not Interface:mouseIsOnFrame(ActionButtons)) then
-            ActionButtons:Hide();
-        end
-    end);
-
-    -- Show a tooltip for the item up for roll
-    -- when hovering over the progress bar
-    CountDownBar:SetScript("OnEnter", function ()
-        CountDownBar:SetTimeVisibility(true);
-
-        GameTooltip:SetOwner(ItemRow);
-        GameTooltip:SetHyperlink(Details.itemLink);
-        GameTooltip:Show();
-
-        ActionButtons:ClearAllPoints();
-        ActionButtons:SetPoint("TOPLEFT", ItemRow, "TOPLEFT", 0, 0);
-        ActionButtons:SetFrameLevel(CountDownBar:GetFrameLevel() + 1);
-
-        ActionButtons:Show();
-
-        -- Hide this item
-        ActionButtons.HideButton:SetScript("OnClick", function ()
-            if (IsModifierKeyDown()) then
-                return;
-            end
-
-            if (Details.isBoE) then
-                TradeTime:hideRaidBoE(Details.itemGUID);
-            end
-
-            self:hideItemRow(Details.itemGUID);
-            ActionButtons:Hide();
-        end);
-    end);
-
-    ItemRow.Details = Details;
-    self:updateReservationDetails(ItemRow);
-
-    CandyBar.RegisterCallback(GL.Ace, "LibCandyBar_Stop", function (_, Bar)
-        if (Bar
-            and Bar.Get
-            and Bar:Get("type") == "TRADE_TIME_LEFT"
-            and not Bar:Get("stopping")
-        ) then
-            local itemGUID = Bar:Get("itemGUID");
-
-            if (type(itemGUID) == "string"
-                and not GL:empty(itemGUID)
-            ) then
-                self:hideItemRow(itemGUID, false);
-            end
-        end
-    end);
-
-    -- Default trade duration is two hours
-    CountDownBar:Start(Details.isBoE and self:raidBoEDuration() or 7200);
-    ItemRow.CountDownBar = CountDownBar;
-
-    self:updateBarColor(ItemRow);
-
-    return ItemRow;
-end
-
 ---@param itemGUID string
 ---@return nil
 function Overview:hideItemRow(itemGUID)
     self.HiddenItems[itemGUID] = true;
-
     self:refresh();
 end
 
---- Populate/refresh the reservation and TMB priority flags on a row.
+--[[ DATA ]]
+
+--- What the list needs to show an item, nil when the item shouldn't be shown
 ---
----@param Row Frame
----@return nil
-function Overview:updateReservationDetails(Row)
-    local Details = Row.Details;
-    if (not Details) then
-        return;
-    end
+---@param Details table
+---@return table|nil
+function Overview:describe(Details)
+    local Flags = self:itemFlags(Details);
+    local secondsRemaining = self:secondsRemaining(Details);
+    local maximumTradeTimeLeft = (tonumber(Settings:get("LootTradeTimers.maximumTradeTimeLeft")) or 120) * 60;
 
-    Row.itemIsHardReserved = SoftRes:linkIsHardReserved(Details.itemLink);
-    Row.itemIsSoftReserved = not Row.itemIsHardReserved and SoftRes:linkIsReserved(Details.itemLink);
-    Row.itemIsWishListed = false;
-    Row.itemIsPrioritized = false;
-
-    local TMBInfo = GL.TMB:byItemLink(Details.itemLink) or {};
-    for _, Entry in pairs(TMBInfo) do
-        Row.itemIsWishListed = true;
-
-        if (Entry.type == Constants.tmbTypePrio) then
-            Row.itemIsPrioritized = true;
-            break;
-        end
-    end
-
-    Row.itemIsWishListed = not Row.itemIsPrioritized and Row.itemIsWishListed;
-
-    -- Force the next updateBarColor call to re-apply, since reservation state
-    -- changes can flip which color bucket the bar belongs to
-    Row.colorKey = nil;
-end
-
---- Apply the bar color that matches the row's current reservation/time state.
----
----@param Row Frame
----@return nil
-function Overview:updateBarColor(Row)
-    local CountDownBar = Row.CountDownBar;
-    if (not CountDownBar or not CountDownBar.remaining) then
-        return;
-    end
-
-    local colorKey;
-    if (Row.itemIsHardReserved) then
-        colorKey = "hard";
-    elseif (Row.itemIsSoftReserved) then
-        colorKey = "soft";
-    elseif (Row.itemIsPrioritized) then
-        colorKey = "prio";
-    elseif (Row.itemIsWishListed) then
-        colorKey = "wish";
-    elseif (Row.awarded or Row.disenchanted) then
-        colorKey = "awarded";
-    elseif (Row.Details and Row.Details.isBoE) then
-        colorKey = "boe";
-    else
-        local percentageLeft = (CountDownBar.remaining / 7200) * 100;
-        if (percentageLeft >= 60) then
-            colorKey = "green";
-        elseif (percentageLeft >= 30) then
-            colorKey = "yellow";
-        else
-            colorKey = "red";
-        end
-    end
-
-    if (Row.colorKey == colorKey) then
-        return;
-    end
-
-    Row.colorKey = colorKey;
-
-    if (colorKey == "hard") then
-        CountDownBar:SetColor(.77, .12, .23, 1);
-    elseif (colorKey == "soft") then
-        CountDownBar:SetColor(.95686, .5490, .72941, 1);
-    elseif (colorKey == "prio") then
-        CountDownBar:SetColor(1, .48627, .0392, 1);
-    elseif (colorKey == "wish") then
-        CountDownBar:SetColor(1, 1, 1, 1);
-    elseif (colorKey == "awarded") then
-        CountDownBar:SetColor(0, 0, 0, .6);
-    elseif (colorKey == "boe") then
-        CountDownBar:SetColor(0, .44, .87, .3);
-    elseif (colorKey == "green") then
-        CountDownBar:SetColor(0, 1, 0, .3);
-    elseif (colorKey == "yellow") then
-        CountDownBar:SetColor(1, 1, 0, .3);
-    elseif (colorKey == "red") then
-        CountDownBar:SetColor(1, 0, 0, .3);
-    end
-end
-
---- Release an ItemRow (aka remove it, hide it, take care of the countdown bar it holds)
----
----@param ItemRow Frame
----@return nil
-function Overview:releaseItemRow(ItemRow)
-    if (type(ItemRow) ~= "table") then
-        return;
-    end
-
-    -- Stopped bars get recycled, so only stop it if it's still running and still ours
-    local CountDownBar = ItemRow.CountDownBar;
-    if (type(CountDownBar) == "table"
-        and CountDownBar.running
-        and CountDownBar:Get("owner") == ItemRow
-        and not CountDownBar:Get("stopping")
+    if (secondsRemaining <= 0
+        or (not Details.isBoE and secondsRemaining > maximumTradeTimeLeft)
+        or (Flags.awarded and Settings:get("LootTradeTimers.hideAwarded"))
+        or (Flags.awardedToSelf and Settings:get("LootTradeTimers.hideAwardedToSelf"))
+        or (Flags.disenchanted and Settings:get("LootTradeTimers.hideDisenchanted"))
     ) then
-        CountDownBar:SetParent(UIParent);
-        CountDownBar:Set("stopping", true);
-        CountDownBar:Stop();
+        return nil;
     end
 
-    Interface:release(ItemRow);
+    return {
+        Details = Details,
+        Flags = Flags,
+        duration = Details.isBoE and self:raidBoEDuration() or TRADE_DURATION,
+        sortSeconds = secondsRemaining,
+        sortQuality = tonumber(GL:getItemQualityFromLink(Details.itemLink)) or -1,
+        sortName = GL:getItemNameFromLink(Details.itemLink) or "",
+    };
+end
+
+--- What happened to the item (awarded, disenchanted) and who's after it (reserves, TMB)
+---
+---@param Details table
+---@return table
+function Overview:itemFlags(Details)
+    local itemLink = Details.itemLink;
+    local AwardDetails = DB:get("RecentlyAwardedItems." .. Details.itemGUID);
+    local disenchanted = AwardDetails and AwardDetails.awardedTo == GL.Exporter.disenchantedItemIdentifier or false;
+    local awarded = AwardDetails and not disenchanted and true or false;
+    local hardReserved = SoftRes:linkIsHardReserved(itemLink);
+    local prioritized, wishListed = false, false;
+
+    for _, Entry in pairs(GL.TMB:byItemLink(itemLink) or {}) do
+        if (Entry.type == Constants.tmbTypePrio) then
+            prioritized = true;
+        else
+            wishListed = true;
+        end
+    end
+
+    return {
+        awarded = awarded,
+        awardedToSelf = awarded and GL:playerNamesMatch(AwardDetails.awardedTo, GL.User.fqn),
+        disenchanted = disenchanted,
+        hardReserved = hardReserved,
+        softReserved = not hardReserved and SoftRes:linkIsReserved(itemLink),
+        prioritized = prioritized,
+        wishListed = not prioritized and wishListed,
+    };
+end
+
+--[[ DRAWING ]]
+
+---@return nil
+function Overview:draw()
+    local compact = self.Frame.isCompact;
+    local maximumNumberOfRows = math.max(1, tonumber(Settings:get("LootTradeTimers.maximumNumberOfBars")) or 5);
+
+    self.List:maxRows(compact and 1 or maximumNumberOfRows):items(self.Items);
+    self.MoreCount:text(("+%d"):format(#self.Items - 1)):shown(#self.Items > 1);
+end
+
+--- Switch between the full window and the minimized one (only the item that expires first)
+---
+---@param compact boolean
+---@return nil
+function Overview:applyCompact(compact)
+    self.CompactHeader:shown(compact);
+    self:refreshHint();
+    Settings:set("LootTradeTimers.minimize", compact);
+
+    if (compact and self.Menu) then
+        self.Menu:Hide();
+    end
+
+    self:draw();
+end
+
+---@return nil
+function Overview:startTimers()
+    GL:interval(1, "TradeTimeOverviewTick", function ()
+        self:tick();
+    end);
+
+    self:refreshHint();
+    GL:interval(HINT_INTERVAL, "TradeTimeOverviewHint", function ()
+        self.hintIndex = self.hintIndex % 2 + 1;
+        self:refreshHint();
+    end);
+end
+
+--- Update the countdowns of the visible rows, refresh when one of them ran out
+---
+---@return nil
+function Overview:tick()
+    if (not self.Window) then
+        return;
+    end
+
+    local expired = false;
+
+    for _, Row in ipairs(self.List.Rows) do
+        if (Row:IsShown() and Row.Item and not self:updateRowTime(Row)) then
+            expired = true;
+        end
+    end
+
+    if (expired) then
+        self:refresh();
+    end
+end
+
+--- How to roll out or award an item, switching between the two. Nil when both shortcuts are disabled
+---
+---@return string|nil
+function Overview:hint()
+    if (not Settings:get("LootTradeTimers.showHotkeyReminder")) then
+        return nil;
+    end
+
+    local Labels = hotkeyLabels();
+    local Hints = {
+        { Labels[Settings:get("ShortcutKeys.rollOffOrAuction")], L["%s to roll out loot!"], },
+        { Labels[Settings:get("ShortcutKeys.award")], L["%s to award loot!"], },
+    };
+
+    -- Fall back to the other hint when this shortcut is disabled
+    local Hint = Hints[self.hintIndex][1] and Hints[self.hintIndex] or Hints[self.hintIndex % 2 + 1];
+
+    if (not Hint[1]) then
+        return nil;
+    end
+
+    return Hint[2]:format(("|c%s%s|r"):format(UI:hex(UI:theme().color.accent), Hint[1]));
+end
+
+---@return nil
+function Overview:refreshHint()
+    local hint = self:hint();
+
+    self.Hint:text(hint or ""):shown(hint ~= nil and not self.Frame.isCompact);
+end
+
+--[[ ROWS ]]
+
+---@class TradeTimerRow
+local TimerRow = {};
+
+---@param Theme table
+---@return nil
+function TimerRow:applyStyle(Theme)
+    local Style = Theme.TradeTimers;
+    local padding, gap = UI:space("md"), UI:space("sm");
+    local iconTop = (Style.rowHeight - Style.iconSize) / 2;
+
+    self.Icon:size(Style.iconSize, Style.iconSize);
+    self.Icon:ClearAllPoints();
+    self.Icon:SetPoint("LEFT", self, "LEFT", padding, 0);
+    self.Badge:SetSize(Style.badgeSize, Style.badgeSize);
+    self.Badge:ClearAllPoints();
+    self.Badge:SetPoint("CENTER", self.Icon, "BOTTOMRIGHT", -Style.badgeSize / 4, Style.badgeSize / 4);
+
+    self.Name:size(Style.nameSize);
+    self.Time:size(Style.timeSize);
+
+    -- A fixed width keeps the name from shifting as the digits change
+    self.Time:SetText(LONGEST_TIME);
+    self.Time:width(math.ceil(self.Time:GetStringWidth()) + 1);
+
+    -- The name, tags, time and hide button share a line along the top of the icon, the bar runs along its bottom
+    local lineCenter = -(iconTop + self.Name.lineHeight / 2);
+
+    self.HideButton:ClearAllPoints();
+    self.HideButton:SetPoint("RIGHT", self, "TOPRIGHT", -UI:space("xs"), lineCenter);
+    self.lineCenter = lineCenter;
+    self:placeTime();
+
+    self.Chips:ClearAllPoints();
+    self.Chips:SetPoint("RIGHT", self.Time, "LEFT", -gap, 0);
+
+    self.Name:ClearAllPoints();
+    self.Name:SetPoint("LEFT", self, "TOPLEFT", padding + Style.iconSize + gap, lineCenter);
+    self.Name:SetPoint("RIGHT", self.Chips, "LEFT", -gap, 0);
+
+    self.Bar:ClearAllPoints();
+    self.Bar:SetPoint("BOTTOMLEFT", self.Icon, "BOTTOMRIGHT", gap, 1);
+    self.Bar:SetPoint("RIGHT", self, "RIGHT", -padding, 0);
+    self.Bar:SetHeight(Style.barHeight);
+
+    if (self.Item) then
+        Overview:updateRowTime(self);
+    end
+end
+
+--- The hide button takes the time's spot while the row is hovered
+---
+---@return nil
+function TimerRow:placeTime()
+    self.Time:ClearAllPoints();
+
+    if (self.HideButton:IsShown()) then
+        self.Time:SetPoint("RIGHT", self.HideButton, "LEFT", -UI:space("xs"), 0);
+    else
+        self.Time:SetPoint("RIGHT", self, "TOPRIGHT", -UI:space("md"), self.lineCenter);
+    end
+end
+
+---@param shown boolean
+---@return nil
+function TimerRow:showActions(shown)
+    if (self.HideButton:IsShown() == shown) then
+        return;
+    end
+
+    self.HideButton:shown(shown);
+    self:placeTime();
+end
+
+--- Row frames come from the list's pool and show a different item after every refresh
+---
+---@param Row table
+---@return nil
+function Overview:buildRow(Row)
+    Row:RegisterForClicks("LeftButtonUp", "RightButtonUp");
+
+    Row.Icon = UI.ItemIcon(Row);
+    Row.Badge = Row.Icon:CreateTexture(nil, "OVERLAY");
+    Row.Name = UI.Text(Row);
+    Row.Time = UI.Text(Row):justify("RIGHT");
+    Row.Chips = UI.Row(Row):gap("xxs");
+    Row.ReserveChip = UI.Chip(Row.Chips);
+    Row.BoEChip = UI.Chip(Row.Chips):variant("boe"):text(L["BOE"]);
+    Row.Bar = UI.ProgressBar(Row);
+
+    Row.HideButton = UI.Button(Row):variant("ghost"):glyph("close"):size(18, 18):tooltip(L["Hide"]):shown(false);
+    Row.HideButton:onClick(function ()
+        if (IsModifierKeyDown() or not Row.Item) then
+            return;
+        end
+
+        local itemGUID = Row.Item.Details.itemGUID;
+
+        if (Row.Item.Details.isBoE) then
+            TradeTime:hideRaidBoE(itemGUID);
+        end
+
+        self:hideItemRow(itemGUID);
+    end);
+    Row.HideButton:onLeave(function ()
+        if (not Row:IsMouseOver()) then
+            Row:showActions(false);
+        end
+    end);
+
+    Row:HookScript("OnEnter", function ()
+        if (Row.Item) then
+            UI:itemTooltip(Row, Row.Item.Details.itemLink);
+            Row:showActions(true);
+        end
+    end);
+    Row:HookScript("OnLeave", function ()
+        UI:hideTooltip(Row);
+
+        if (not Row.HideButton:IsMouseOver()) then
+            Row:showActions(false);
+        end
+    end);
+
+    UI:adopt(Row, nil, TimerRow);
+    Row:restyle();
+    self.Frame:dragHandle(Row);
+end
+
+---@param Row table
+---@param Item table
+---@return nil
+function Overview:fillRow(Row, Item)
+    local Details, Flags = Item.Details, Item.Flags;
+    local processed = Flags.awarded or Flags.disenchanted;
+    local reserveText, reserveVariant = reservation(Flags);
+
+    if (Row.itemLink ~= Details.itemLink) then
+        Row.itemLink = Details.itemLink;
+        Row.Icon:item(Details.itemLink);
+        Row.Name:text(Details.itemLink);
+    end
+
+    Row.Icon:dimmed(processed);
+    Row.Name:SetAlpha(processed and UI:theme().ItemIcon.dimmedAlpha or 1);
+    Row.Badge:SetTexture(Flags.disenchanted and DISENCHANT_ICON or TROPHY_ICON);
+    Row.Badge:SetShown(processed);
+
+    Row.ReserveChip:text(reserveText):variant(reserveVariant):shown(reserveText ~= nil);
+    Row.BoEChip:shown(Details.isBoE == true);
+    Row.Bar:tone(processed and "dim" or nil);
+
+    self:updateRowTime(Row);
+
+    if (Row.isHovered) then
+        UI:itemTooltip(Row, Details.itemLink);
+    elseif (not Row.HideButton:IsMouseOver()) then
+        Row:showActions(false);
+    end
+end
+
+--- Update the bar and time left of a row
+---
+---@param Row table
+---@return boolean Whether the item can still be traded
+function Overview:updateRowTime(Row)
+    local Item = Row.Item;
+    local remaining = math.max(0, self:secondsRemaining(Item.Details));
+    local fraction = remaining / Item.duration;
+    local color = "muted";
+
+    Row.Bar:value(fraction);
+
+    if (Item.Flags.awarded or Item.Flags.disenchanted) then
+        color = "dim";
+    elseif (fraction <= UI:theme().Bar.warnAt) then
+        color = Row.Bar.currentColor;
+    end
+
+    Row.Time:text(clock(remaining)):color(color);
+
+    return remaining > 0;
+end
+
+---@param Item table
+---@param mouseButton string
+---@return nil
+function Overview:clickRow(Item, mouseButton)
+    if (mouseButton ~= "RightButton") then
+        HandleModifiedItemClick(Item.Details.itemLink, mouseButton);
+        return;
+    end
+
+    -- Right clicking sells the item while a vendor is open
+    if (GL.merchantIsShown) then
+        local bag, slot = GL:getBagAndSlotByGUID(Item.Details.itemGUID);
+
+        if (bag) then
+            GL.UseContainerItem(bag, slot);
+        end
+    end
+end
+
+--[[ OPTIONS ]]
+
+---@param delta number
+---@return nil
+function Overview:changeScale(delta)
+    local scale = (tonumber(Settings:get("LootTradeTimers.scale")) or 1) + delta;
+
+    scale = math.floor(math.min(MAXIMUM_SCALE, math.max(MINIMUM_SCALE, scale)) * 100 + .5) / 100;
+    Settings:set("LootTradeTimers.scale", scale);
+    self.Frame:rescale(scale);
+
+    -- Reopen so the menu follows the new scale
+    if (self.Menu:IsShown()) then
+        self.Menu:open(self.MenuButton);
+    end
+end
+
+---@param setting string
+---@return function, function
+local function toggle(setting)
+    return function ()
+        return Settings:get(setting) and true or false;
+    end, function (checked)
+        Settings:set(setting, checked);
+        Overview:refresh();
+    end;
+end
+
+---@return table
+function Overview:menu()
+    if (self.Menu) then
+        return self.Menu;
+    end
+
+    local Menu = UI.Menu();
+    self.Menu = Menu;
+
+    Menu:item(L["Broadcast"], function ()
+        GL.Interface.TradeTime.Broadcast:open();
+    end);
+    Menu:divider();
+    Menu:check(L["Hide all awarded items"], toggle("LootTradeTimers.hideAwarded"));
+    Menu:check(L["Hide items awarded to self"], toggle("LootTradeTimers.hideAwardedToSelf"));
+    Menu:check(L["Hide disenchanted items"], toggle("LootTradeTimers.hideDisenchanted"));
+    Menu:divider();
+
+    local ScaleRow = Menu:row();
+    UI.Text(ScaleRow):text(L["Window Scale"]):grow();
+    UI.Button(ScaleRow):variant("outline"):glyph("minus"):size(18, 18):onClick(function ()
+        self:changeScale(-SCALE_STEP);
+    end);
+    local ScaleValue = UI.Text(ScaleRow):justify("CENTER"):width(36);
+    UI.Button(ScaleRow):variant("outline"):glyph("plus"):size(18, 18):onClick(function ()
+        self:changeScale(SCALE_STEP);
+    end);
+    Menu:onOpen(function ()
+        ScaleValue:text(("%d%%"):format(math.floor((tonumber(Settings:get("LootTradeTimers.scale")) or 1) * 100 + .5)));
+    end);
+
+    Menu:divider();
+    Menu:item(L["All Settings"], function ()
+        Settings:draw("LootTradeTimers");
+    end);
+
+    return Menu;
+end
+
+--[[ CONSTRUCTION ]]
+
+--- The old window kept its scale with its dimensions
+---
+---@return nil
+function Overview:migrateScale()
+    local key = ("UI.%s.Dimensions"):format(IDENTIFIER);
+    local scale = tonumber(Settings:get(key .. ".scale"));
+
+    if (scale) then
+        Settings:set("LootTradeTimers.scale", scale);
+        Settings:set(key, nil);
+    end
+end
+
+--- The window is built once and reused
+---
+---@return table
+function Overview:build()
+    if (self.Frame) then
+        return self.Frame;
+    end
+
+    self:migrateScale();
+
+    local Window = UI.Window(IDENTIFIER, "GargulUI_TradeTimers_Window")
+        :title(L["Loot trade timers"])
+        :width(WIDTH, COMPACT_WIDTH)
+        :minimizable(true)
+        :onCompact(function (_, compact)
+            self:applyCompact(compact);
+        end);
+    Window.Close:shown(false);
+    Window.CompactClose:shown(false);
+    Window.Minimize:tooltip(L["Minimize"]);
+    Window.Restore:tooltip(L["Restore"]);
+    Window.ownedByGargul = true;
+    Window:SetScale(tonumber(Settings:get("LootTradeTimers.scale")) or 1);
+    self.Frame = Window;
+
+    self.MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
+    self.MenuButton:onClick(function (Button)
+        self:menu():toggle(Button);
+    end);
+    Window.Actions:add(self.MenuButton, 1);
+
+    local Body = Window.Body;
+
+    -- Minimized header: title, how many more items there are and the restore button
+    self.CompactHeader = UI.Row(Body):gap("sm");
+    UI.Text(self.CompactHeader):text(L["Loot trade timers"]):font("bold"):grow();
+    self.MoreCount = UI.Text(self.CompactHeader):size("sm"):color("muted");
+    self.CompactHeader:add(Window.CompactActions);
+
+    self.Hint = UI.Text(Body):size("sm"):color("muted");
+
+    self.List = UI.List(Body)
+        :rowHeight(UI:theme().TradeTimers.rowHeight)
+        :rowBuilder(function (Row)
+            self:buildRow(Row);
+        end)
+        :rowFiller(function (Row, Item)
+            self:fillRow(Row, Item);
+        end)
+        :onRowClick(function (_, Item, mouseButton)
+            self:clickRow(Item, mouseButton);
+        end);
+
+    local minimized = Settings:get("LootTradeTimers.minimize") and true or false;
+    self:applyCompact(false);
+    Window:compact(minimized);
+
+    return Window;
 end

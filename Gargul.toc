@@ -108,6 +108,7 @@ UI/Widgets/ProgressBar.lua
 UI/Widgets/List.lua
 UI/Widgets/TextArea.lua
 UI/Widgets/Toast.lua
+UI/Widgets/Menu.lua
 UI/Widgets/Window.lua
 UI/Widgets/GearPanel.lua
 

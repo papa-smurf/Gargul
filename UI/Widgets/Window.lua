@@ -124,6 +124,24 @@ function Window:dragHandle(Handle)
     return self;
 end
 
+--- Change the scale without moving the top right corner, e.g. a scale button stays under the mouse
+---
+---@param scale number
+---@return table
+function Window:rescale(scale)
+    local right, top, oldScale = self:GetRight(), self:GetTop(), self:GetScale();
+
+    self:SetScale(scale);
+
+    if (right and top) then
+        self:ClearAllPoints();
+        self:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right * oldScale / scale, top * oldScale / scale);
+        UI:savePosition(self, self.identifier);
+    end
+
+    return self;
+end
+
 ---@return nil
 function Window:applyWidth()
     local width = self.isCompact and self.compactWidth or self.normalWidth;

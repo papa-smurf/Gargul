@@ -650,6 +650,7 @@ L["Group Manager"] = "Менеджер групп";
 L["Guild ranks whose members are part of the council"] = "Ранги гильдии, члены которых входят в совет";
 L["Guild ranks: join a guild to include entire guild ranks in the council"] = "Ранги гильдии: вступи в гильдию, чтобы включать в совет целые ранги";
 L["Guild runs only"] = "Только гильдейские рейды";
+L["HR"] = "HR";
 L["Halt"] = "Стоп";
 L["Hard-reserved are highlighted\n(red glow)"] = "Хард-резервы подсвечены\n(красное свечение)";
 L["Header"] = "Заголовок";

@@ -2190,3 +2190,189 @@ do
         end
     end
 end
+
+--[[ TRADE TIMERS TEST HARNESS
+
+Opens the real loot trade timers window (Interface/TradeTime/Overview.lua) with fake items in every state:
+hard and soft reserved, prio and wish listed, raid BoE, awarded, disenchanted and almost expired. The panel next
+to it adds, expires and removes items. Closing restores the real trade timers.
+
+/run Gargul.Test:themeTradeTimers()
+/run Gargul.Test:themeTradeTimersClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local ITEM_IDS = { 19019, 19364, 17076, 18814, 19137, 16922, 19347, 21126, 18832, 19348, };
+
+    -- Seconds left, flags and whether it's a raid BoE
+    local FAKE_ITEMS = {
+        { 25, { hardReserved = true, }, },
+        { 600, { softReserved = true, }, },
+        { 1500, { prioritized = true, }, },
+        { 2400, { wishListed = true, }, },
+        { 4000, {}, true, },
+        { 5200, { awarded = true, }, },
+        { 6100, { disenchanted = true, }, },
+    };
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    ---@param seconds number
+    ---@param Flags table
+    ---@param isBoE? boolean
+    ---@return nil
+    local function addItem(seconds, Flags, isBoE)
+        State.count = State.count + 1;
+
+        local Item = State.Loaded[(State.count - 1) % #State.Loaded + 1];
+        local itemGUID = "Preview-" .. State.count;
+
+        State.Items[itemGUID] = {
+            itemGUID = itemGUID,
+            itemID = Item.id,
+            itemLink = Item.link,
+            itemIcon = Item.icon,
+            isBoE = isBoE == true,
+            secondsRemaining = seconds,
+            measuredAt = GetServerTime(),
+        };
+        State.Flags[itemGUID] = Flags;
+    end
+
+    ---@return nil
+    local function addRandomItem()
+        local Fake = FAKE_ITEMS[math.random(1, #FAKE_ITEMS)];
+
+        addItem(math.random(60, 7000), Fake[2], Fake[3]);
+    end
+
+    ---@return nil
+    local function forgetHiddenItems()
+        local Overview = GL.Interface.TradeTime.Overview;
+
+        for itemGUID in pairs(Overview.HiddenItems) do
+            if (strfind(itemGUID, "^Preview%-")) then
+                Overview.HiddenItems[itemGUID] = nil;
+            end
+        end
+    end
+
+    ---@return nil
+    local function restart()
+        State.Items, State.Flags, State.count = {}, {}, 0;
+        forgetHiddenItems();
+
+        for _, Fake in ipairs(FAKE_ITEMS) do
+            addItem(Fake[1], Fake[2], Fake[3]);
+        end
+
+        GL.Interface.TradeTime.Overview:refreshNow();
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("TradeTimersTestHarness"):title("Trade timers test"):width(200);
+        Window:onClose(function ()
+            Test:themeTradeTimersClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(function ()
+                onClick();
+                GL.Interface.TradeTime.Overview:refresh();
+            end);
+        end
+
+        button("Add an item", addRandomItem);
+        button("Add 5 items (scroll)", function ()
+            for _ = 1, 5 do
+                addRandomItem();
+            end
+        end);
+        button("Expire the first item", function ()
+            local Overview = GL.Interface.TradeTime.Overview;
+            local First = Overview.Items[1];
+
+            if (First) then
+                First.Details.secondsRemaining = 3;
+                First.Details.measuredAt = GetServerTime();
+            end
+        end);
+        button("Show hidden items", forgetHiddenItems);
+        button("Remove all items", function ()
+            State.Items, State.Flags = {}, {};
+        end);
+        button("Restart", restart);
+
+        return Window;
+    end
+
+    --- Open the real trade timers window with fake items (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeTradeTimers()
+    ---@return nil
+    function Test:themeTradeTimers()
+        self:themeTradeTimersClose();
+
+        local Overview = GL.Interface.TradeTime.Overview;
+        State = {
+            getState = rawget(GL.TradeTime, "getState"),
+            barsEnabled = rawget(Overview, "barsEnabled"),
+            itemFlags = rawget(Overview, "itemFlags"),
+        };
+
+        GL:onItemLoadDo(ITEM_IDS, function (Loaded)
+            if (not State or not Loaded or not Loaded[1]) then
+                return;
+            end
+
+            State.Loaded = Loaded;
+            GL.TradeTime.getState = function ()
+                return State.Items;
+            end;
+            Overview.barsEnabled = function ()
+                return true;
+            end;
+            Overview.itemFlags = function (_, Details)
+                return State.Flags[Details.itemGUID] or {};
+            end;
+
+            restart();
+
+            Harness = Harness or buildHarness();
+            Harness:ClearAllPoints();
+            Harness:SetPoint("TOPRIGHT", Overview.Window, "TOPLEFT", -12, 0);
+            Harness:Show();
+            UI:flush();
+        end);
+    end
+
+    ---@test /run Gargul.Test:themeTradeTimersClose()
+    ---@return nil
+    function Test:themeTradeTimersClose()
+        if (not State) then
+            return;
+        end
+
+        local Saved = State;
+        State = nil;
+
+        local Overview = GL.Interface.TradeTime.Overview;
+        GL.TradeTime.getState = Saved.getState;
+        Overview.barsEnabled = Saved.barsEnabled;
+        Overview.itemFlags = Saved.itemFlags;
+        forgetHiddenItems();
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Overview:close();
+        Overview:refresh();
+    end
+end

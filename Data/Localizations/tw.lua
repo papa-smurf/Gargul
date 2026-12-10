@@ -649,6 +649,7 @@ L["Group Manager"] = "隊伍管理";
 L["Guild ranks whose members are part of the council"] = "其成員屬於議會的公會階級";
 L["Guild ranks: join a guild to include entire guild ranks in the council"] = "公會階級：加入公會後，可將整個公會階級納入議會";
 L["Guild runs only"] = "僅限公會團";
+L["HR"] = "HR";
 L["Halt"] = "暫停";
 L["Hard-reserved are highlighted\n(red glow)"] = "硬預留會高亮顯示\n（紅色光暈）";
 L["Header"] = "標題";

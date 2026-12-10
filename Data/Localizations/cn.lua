@@ -650,6 +650,7 @@ L["Group Manager"] = "团队管理";
 L["Guild ranks whose members are part of the council"] = "成员属于议会的公会等级";
 L["Guild ranks: join a guild to include entire guild ranks in the council"] = "公会等级：加入公会后才能将整个公会等级加入议会";
 L["Guild runs only"] = "仅限公会团";
+L["HR"] = "HR";
 L["Halt"] = "暂停";
 L["Hard-reserved are highlighted\n(red glow)"] = "硬预定的物品会高亮\n（红色光效）";
 L["Header"] = "表头";

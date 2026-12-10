@@ -646,6 +646,7 @@ L["Group Manager"] = "파티 관리자";
 L["Guild ranks whose members are part of the council"] = "위원회에 포함할 길드 등급";
 L["Guild ranks: join a guild to include entire guild ranks in the council"] = "길드 등급: 길드에 가입하면 길드 등급 전체를 위원회에 포함할 수 있습니다";
 L["Guild runs only"] = "길드 공격대 전용";
+L["HR"] = "HR";
 L["Halt"] = "중지";
 L["Hard-reserved are highlighted\n(red glow)"] = "하드 리저브 강조\n(빨간 빛)";
 L["Header"] = "헤더";

@@ -1,6 +1,6 @@
 # GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
 ## Files and load order
 
@@ -12,7 +12,7 @@ Loaded from `Gargul.toc` in this order (dependencies first), add new widgets to 
 | `UI/Theme.lua` | Theme registry: `registerTheme`, `activateTheme`, `theme`, color helpers |
 | `UI/Themes/<Name>.lua` | One theme each, tokens + component styles |
 | `UI/Layout.lua` | `UI.Stack`, `UI.Row`, `UI.Spacer`, batched layout |
-| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Window`, `GearPanel` |
+| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Menu`, `Window`, `GearPanel` |
 
 ## Widget basics
 
@@ -42,7 +42,7 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 | Constructor | Main methods |
 | --- | --- |
 | `UI.Text(Parent)` | `text`, `getText`, `size`, `font`, `color`, `justify`, `wrap`. Font string, no word wrap by default |
-| `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus and minimize are drawn bars sized by `glyphLength`/`glyphThickness`). Labels truncate with an ellipsis |
+| `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"menu"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus, minimize and menu are drawn bars sized by `glyphLength`/`glyphThickness`/`glyphGap`). Labels truncate with an ellipsis |
 | `UI.Checkbox(Parent, globalName?)` | `checked`, `isChecked`, `text` (optional label), `enabled`, `onChange(fn(Checkbox, checked))` |
 | `UI.Input(Parent, globalName?)` | Single line text box: `text`, `getText`, `placeholder`, `onSubmit(fn(Input, text))` (enter), `focus`, `clearFocus`. `globalName` names the inner `EditBox`. Use `onSubmit`, `onEnter` is the hover handler |
 | `UI.Chip(Parent)` | `text`, `variant` (a color key in `Theme.Chip`, e.g. `tmb`, `sr`) |
@@ -52,7 +52,8 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 | `UI.List(Parent)` | Pooled rows: `rowBuilder(fn(Row, List))`, `rowFiller(fn(Row, Item, index, List))`, `items`, `onRowClick`, `rowHeight`, `pinned`, `maxRows`, `collapsed`, `scrollBy`, `reveal(index, atTop)`, `refresh`. `List.Controls` sits on the last visible row (`onControlsPlaced`) |
 | `UI.TextArea(Parent)` | Scrollable multi-line text, read only (still copyable) by default: `text`, `getText`, `readOnly`, `scrollToBottom` (sticks to the end until the player scrolls up), `scrollBy` |
 | `UI.Toast()` | `show(text, Anchor, color?)` (color key, e.g. `"danger"`), `dismiss`, `onHide` |
-| `UI.Window(identifier, globalName?)` | `title`, `width(w, compactWidth)`, `minimizable`, `compact`, `onCompact`, `onClose`, `close`, `closeOnRightClick`, `dragHandle(Frame)`. Children go in `Window.Body` (a Stack); title bar buttons in `Window.Actions` |
+| `UI.Menu()` | Popup options menu: `item(text, fn)` (closes the menu), `check(text, isChecked, onChange)` (`isChecked` is read on every open), `label`, `divider`, `row()` (custom content), `onOpen(fn)`, `toggle(Anchor)` / `open(Anchor)`. Opens below `Anchor`, a click outside closes it |
+| `UI.Window(identifier, globalName?)` | `title`, `width(w, compactWidth)`, `minimizable`, `compact`, `onCompact`, `onClose`, `close`, `closeOnRightClick`, `dragHandle(Frame)`, `rescale(scale)` (keeps the top right corner in place). Children go in `Window.Body` (a Stack); title bar buttons in `Window.Actions` |
 | `UI.GearPanel()` | `toggle(playerFQN, Anchor)`, `showPlayer` |
 
 A window remembers its position under `UI.<identifier>.Position` and sizes its height to `Body`.
@@ -72,7 +73,7 @@ A window remembers its position under `UI.<identifier>.Position` and sizes its h
 Definition:
 - `extends = "Name"`: only define what differs, tables merge deeply, lists (colors) are replaced. Without `extends` a theme still falls back to Obsidian, so Obsidian must define every token and component style.
 - Tokens: `textures` (folder path), `font` (`regular`, `bold`, `glyph` for button glyphs, `flags`, `shadow`), `size`, `space`, `radius`, and color groups `color`, `class`, `quality`, `roll`. Colors are `"RRGGBB"` or `{ "RRGGBB", alpha }`.
-- `components = function (T)` gets the resolved tokens and returns the component styles: `Window` (`inset` = border thickness the title bar and body stay clear of), `Text`, `Button` (per variant: `normal`/`hover`/`pressed`/`disabled` with `fill`, `ring`, `text`, `sheen`), `Checkbox` (`normal`/`hover`/`checked`/`checkedHover`/`disabled` with `fill`, `ring`, `check`), `Input` (`normal`/`hover`/`focus` with `fill`, `ring`), `Chip`, `Card`, `ItemIcon`, `Bar`, `List`, `TextArea`, `Toast`, `GearPanel`.
+- `components = function (T)` gets the resolved tokens and returns the component styles: `Window` (`inset` = border thickness the title bar and body stay clear of), `Text`, `Button` (per variant: `normal`/`hover`/`pressed`/`disabled` with `fill`, `ring`, `text`, `sheen`), `Checkbox` (`normal`/`hover`/`checked`/`checkedHover`/`disabled` with `fill`, `ring`, `check`), `Input` (`normal`/`hover`/`focus` with `fill`, `ring`), `Chip`, `Card`, `ItemIcon`, `Bar`, `List`, `TextArea`, `Toast`, `Menu`, `GearPanel`, `TradeTimers`.
 - `Button.art` (optional): texture files per state (`normal`, `pressed`, `disabled`, `glow`), `capWidth` and `coords` (`{ capRight, middleRight, width, height, }`) for a 3-slice button. Variants opt in with `art = true`; a state's `glow` color keeps the `glow` texture on (additive), e.g. Azeroth's gold marked roll.
 - Surface styles (`Window`, `Button` and its variants, `Chip`, `Card`, `ItemIcon`, `List`, `Toast`, `Bar` fill, `Bar.trackTexture`) take an optional `texture` set: `Rounded` (default, flat), `Bevel` (lit from above) or `Frame` (metal border). Textures are grayscale, the style colors tint them.
 
@@ -167,3 +168,12 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 - `Bidder.Window` (set while shown, nil after `hide`), its scale comes from `GDKP.bidderScale`.
 - Public methods called by `Classes/GDKP/Auction.lua`: `show(time, itemLink)`, `hide`, `refresh` (top bid line), `changeDuration` (anti snipe), `autoBidChanged`.
 - Test harness: `Test:themeBidder()` / `Test:themeBidderClose()` in `Test.lua` fakes an auction (our bids never reach chat) and drives the real window.
+
+## Trade timers window contracts
+
+`Interface/TradeTime/Overview.lua` (`GL.Interface.TradeTime.Overview`):
+- Global `GargulUI_TradeTimers_Window`. Its position identifier is the old window name, so players keep their position.
+- `Overview.HiddenItems` (read by `Interface/TradeTime/Broadcast.lua`), `Overview.Window` (set while shown).
+- Public methods: `_init` (from `Classes/TradeTime.lua`), `refresh`, `refreshNow`, `open`, `close` (from the settings page), `barsEnabled`, `secondsRemaining`, `raidBoEDuration`, `hideItemRow`.
+- Settings: `LootTradeTimers.scale` (menu), `LootTradeTimers.minimize` (compact view), `LootTradeTimers.showHotkeyReminder` (hint line).
+- Test harness: `Test:themeTradeTimers()` / `Test:themeTradeTimersClose()` in `Test.lua` swaps in fake items in every state (reserves, raid BoE, awarded, disenchanted, almost expired).

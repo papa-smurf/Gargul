@@ -646,6 +646,7 @@ L["Group Manager"] = "Gruppenverwaltung";
 L["Guild ranks whose members are part of the council"] = "Gildenränge, deren Mitglieder zum Council gehören";
 L["Guild ranks: join a guild to include entire guild ranks in the council"] = "Gildenränge: Tritt einer Gilde bei, um ganze Gildenränge in den Council aufzunehmen";
 L["Guild runs only"] = "Nur Gildenruns";
+L["HR"] = "HR";
 L["Halt"] = "Stopp";
 L["Hard-reserved are highlighted\n(red glow)"] = "Hard-Reserves werden hervorgehoben\n(rotes Leuchten)";
 L["Header"] = "Kopfzeile";
