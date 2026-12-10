@@ -1,17 +1,14 @@
 ---@type GL
 local _, GL = ...;
 
-local L = Gargul_L;
-local Interface = GL.Interface;
+GL.Interface.Tests = GL.Interface.Tests or {};
 
---- Launcher UI for E2E scenarios: select scenarios (all checked by default), Start to run selected, Stop to stop all running.
+--- Pick E2E scenarios (all selected by default) and run the selected ones one after the other
 --- Use via GL.Interface.Tests.Launcher:open()
 ---@class Launcher
 local Launcher = {
-    Window = nil,
-    checkboxes = {},
-    StartButton = nil,
-    StopButton = nil,
+    --- Scenario keys the player unchecked are false
+    Selected = {},
     refreshTimerID = nil,
     pendingQueue = {},
     currentRunningKey = nil,
@@ -19,6 +16,7 @@ local Launcher = {
     nextScenarioTimerID = nil,
     runnerOpenedForQueue = false,
 };
+GL.Interface.Tests.Launcher = Launcher; ---@type Launcher
 
 --- Seconds to wait between finishing one scenario and starting the next.
 local QUEUE_DELAY_SECONDS = 3;
@@ -47,11 +45,13 @@ local E2E_SCENARIOS = {
     { key = "GDKPAuction", label = "GDKP Auction E2E", },
 };
 
-local CHECKBOX_ROW_HEIGHT = 28;
-local WINDOW_CHROME_HEIGHT = 120;
+---@return TestsWindow
+local function window()
+    return GL.Interface.Tests.Window;
+end
 
 ---@return table
-local function availableScenarios()
+function Launcher:availableScenarios()
     local Scenarios = {};
     for _, entry in ipairs(E2E_SCENARIOS) do
         if (type(entry.available) ~= "function" or entry.available()) then
@@ -61,6 +61,51 @@ local function availableScenarios()
 
     return Scenarios;
 end
+
+--[[ SELECTION ]]
+
+---@param key string
+---@return boolean
+function Launcher:isSelected(key)
+    return self.Selected[key] ~= false;
+end
+
+---@param key string
+---@param selected boolean
+---@return nil
+function Launcher:setSelected(key, selected)
+    self.Selected[key] = selected and true or false;
+    window():refresh();
+end
+
+---@param selected boolean
+---@return nil
+function Launcher:setAllSelected(selected)
+    for _, entry in ipairs(self:availableScenarios()) do
+        self.Selected[entry.key] = selected and true or false;
+    end
+
+    window():refresh();
+end
+
+---@return number
+function Launcher:selectedCount()
+    local count = 0;
+    for _, entry in ipairs(self:availableScenarios()) do
+        if (self:isSelected(entry.key)) then
+            count = count + 1;
+        end
+    end
+
+    return count;
+end
+
+---@return boolean
+function Launcher:allSelected()
+    return self:selectedCount() == #self:availableScenarios();
+end
+
+--[[ RUNNING ]]
 
 ---@return boolean
 function Launcher:isAnyRunning()
@@ -79,16 +124,8 @@ function Launcher:isQueueInProgress()
     return self.currentRunningKey ~= nil or self.queueWaitScheduled or #self.pendingQueue > 0;
 end
 
----@return nil
-function Launcher:refreshButtons()
-    if (not self.StopButton or not self.StartButton) then
-        return;
-    end
-    local anyRunning = self:isAnyRunning();
-    self.StopButton:SetEnabled(anyRunning);
-    self.StartButton:SetEnabled(not self:isQueueInProgress());
-end
-
+--- Moves the queue along and keeps the window up to date, also while it's closed
+---
 ---@return nil
 function Launcher:startRefreshTimer()
     if (self.refreshTimerID) then
@@ -96,13 +133,8 @@ function Launcher:startRefreshTimer()
     end
     self.refreshTimerID = REFRESH_TIMER_ID;
     GL:interval(1, REFRESH_TIMER_ID, function ()
-        if (not self.Window or not self.Window:IsShown()) then
-            GL:cancelTimer(self.refreshTimerID);
-            self.refreshTimerID = nil;
-            return;
-        end
         self:checkScenarioFinished();
-        self:refreshButtons();
+        window():refresh();
         if (not self:isAnyRunning() and not self:isQueueInProgress()) then
             GL:cancelTimer(self.refreshTimerID);
             self.refreshTimerID = nil;
@@ -161,7 +193,7 @@ end
 function Launcher:startNextInQueue()
     if (#self.pendingQueue == 0) then
         self.runnerOpenedForQueue = false;
-        self:refreshButtons();
+        window():refresh();
         return;
     end
     local key = self.pendingQueue[1];
@@ -183,7 +215,7 @@ function Launcher:startNextInQueue()
 
     scenario:start(true);
     self.currentRunningKey = key;
-    self:refreshButtons();
+    window():refresh();
 end
 
 ---@return nil
@@ -202,7 +234,7 @@ function Launcher:stop()
             scenario:stop();
         end
     end
-    self:refreshButtons();
+    window():refresh();
 end
 
 ---@return nil
@@ -213,9 +245,8 @@ function Launcher:startSelected()
     self:startRefreshTimer();
     self.runnerOpenedForQueue = false;
     self.pendingQueue = {};
-    for _, entry in ipairs(E2E_SCENARIOS) do
-        local cb = self.checkboxes[entry.key];
-        if (cb and cb:GetChecked()) then
+    for _, entry in ipairs(self:availableScenarios()) do
+        if (self:isSelected(entry.key)) then
             tinsert(self.pendingQueue, entry.key);
         end
     end
@@ -225,95 +256,16 @@ function Launcher:startSelected()
     self:startNextInQueue();
 end
 
+--[[ WINDOW ]]
+
+--- Closing only hides the window, a run in progress keeps going
+---
 ---@return nil
 function Launcher:close()
-    if (self.refreshTimerID) then
-        GL:cancelTimer(self.refreshTimerID);
-        self.refreshTimerID = nil;
-    end
-    if (self.nextScenarioTimerID) then
-        GL:cancelTimer(self.nextScenarioTimerID);
-        self.nextScenarioTimerID = nil;
-    end
-    self.pendingQueue = {};
-    self.currentRunningKey = nil;
-    self.queueWaitScheduled = false;
-    if (self.Window) then
-        self.Window:Hide();
-        self.Window = nil;
-    end
-    self.checkboxes = {};
+    window():hide();
 end
 
 ---@return nil
 function Launcher:open()
-    if (self.Window) then
-        self.Window:Show();
-        self:refreshButtons();
-        return;
-    end
-
-    local Scenarios = availableScenarios();
-    local Window = Interface:createWindow({
-        name = "GargulTestsLauncher",
-        width = 280,
-        height = WINDOW_CHROME_HEIGHT + #Scenarios * CHECKBOX_ROW_HEIGHT,
-        hideMinimizeButton = true,
-        hideResizeButton = true,
-        hideWatermark = true,
-        OnClose = function ()
-            self:close();
-        end,
-    });
-
-    self.Window = Window;
-
-    local Title = Interface:createFontString(Window, "E2E Tests");
-    Title:SetFont(1.25, "OUTLINE");
-    Title:SetPoint("TOP", Window, "TOP", 0, -18);
-
-    local leftMargin = 20;
-    local topOffset = 50;
-
-    for i, entry in ipairs(Scenarios) do
-        ---@type CheckButton
-        local Checkbox = Interface:createCheckbox({
-            Parent = Window,
-            name = "GargulTestsLauncher_" .. entry.key,
-            checked = entry.checked ~= false,
-            label = entry.label,
-            callback = function ()
-                self:refreshButtons();
-            end,
-        });
-        if (i == 1) then
-            Checkbox:SetPoint("TOPLEFT", Window, "TOPLEFT", leftMargin, -topOffset);
-        else
-            local prev = self.checkboxes[Scenarios[i - 1].key];
-            Checkbox:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -8);
-        end
-        self.checkboxes[entry.key] = Checkbox;
-    end
-
-    local StartButton = Interface:dynamicPanelButton(Window, "Start");
-    StartButton:SetPoint("BOTTOMLEFT", Window, "BOTTOMLEFT", 20, 20);
-    StartButton:SetScript("OnClick", function ()
-        self:startSelected();
-    end);
-    self.StartButton = StartButton;
-
-    local StopButton = Interface:dynamicPanelButton(Window, "Stop");
-    StopButton:SetPoint("BOTTOMRIGHT", Window, "BOTTOMRIGHT", -20, 20);
-    StopButton:SetScript("OnClick", function ()
-        self:stop();
-    end);
-    self.StopButton = StopButton;
-
-    Interface:makeCloseableWithEscape(Window, Window:GetName());
-    self:refreshButtons();
-    self:startRefreshTimer();
-    Window:Show();
+    window():show();
 end
-
-GL.Interface.Tests = GL.Interface.Tests or {};
-GL.Interface.Tests.Launcher = Launcher; ---@type Launcher

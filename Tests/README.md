@@ -56,7 +56,7 @@ Scripts\bin\lua5.1.exe Tests\Offline\GargulMasterLoot.lua  # Windows
 
 ### E2E tests (Launcher)
 
-Open the E2E launcher (via the addon’s test entry point), select scenarios, and click **Start**. The Runner window shows step progress; when running multiple scenarios, the active one is expanded and the previous one collapses when the next starts. All scenarios are checked by default. The Forever names scenario is only listed on the Forever client.
+Type `/gl t`, select scenarios (all are checked by default) and click **Start**. The same window then shows step progress: the active scenario is expanded and the previous one collapses when the next starts. The log below follows the running step, click a step to pin its log (click again to follow again). Closing the window doesn't stop the run, `/gl t` brings it back. When everything is done, **Show logs** opens `/gl xda` and **Back** returns to the scenario list. The Forever names scenario is only listed on the Forever client.
 
 ### E2E tests (manual)
 

@@ -99,11 +99,13 @@ UI/Themes/Azeroth.lua
 UI/Layout.lua
 UI/Widgets/Text.lua
 UI/Widgets/Button.lua
+UI/Widgets/Checkbox.lua
 UI/Widgets/Chip.lua
 UI/Widgets/Card.lua
 UI/Widgets/ItemIcon.lua
 UI/Widgets/ProgressBar.lua
 UI/Widgets/List.lua
+UI/Widgets/TextArea.lua
 UI/Widgets/Toast.lua
 UI/Widgets/Window.lua
 UI/Widgets/GearPanel.lua
@@ -272,6 +274,7 @@ Interface/Alerts.lua
 Interface/Alerts.xml
 
 # Test classes
+Interface/Tests/Window.lua
 Interface/Tests/Runner.lua
 Interface/Tests/Launcher.lua
 Test.lua
