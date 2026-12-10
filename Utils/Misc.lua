@@ -400,6 +400,7 @@ function GL:bugReportContext()
                 gml = GL.GargulMasterLoot.Mode:isActive(),
                 softRes = SoftResData,
                 tmb = GL.TMB:available() and GL.DB:get("TMB.MetaData") or false,
+                theme = GL.UI:theme().name,
             };
         end),
     };
