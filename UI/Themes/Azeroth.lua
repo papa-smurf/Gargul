@@ -148,6 +148,13 @@ UI:registerTheme("Azeroth", {
                 focus = { fill = C.well, ring = C.accent, },
             },
 
+            Select = {
+                height = 24,
+                normal = { fill = C.well, ring = C.stoneRing, },
+                hover = { fill = C.well, ring = UI:rgba("A88A4E"), },
+                open = { fill = C.well, ring = C.accent, },
+            },
+
             ItemIcon = {
                 inset = 2,
                 ring = UI:fade(C.border, .6),

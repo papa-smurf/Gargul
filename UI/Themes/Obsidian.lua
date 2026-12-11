@@ -201,6 +201,38 @@ UI:registerTheme("Obsidian", {
                 focus = { fill = C.well, ring = C.accent, },
             },
 
+            Select = {
+                width = 140,
+                height = 28,
+                radius = "control",
+                paddingX = 10,
+                size = "md",
+                text = C.text,
+                arrow = C.muted,
+                arrowSize = 12,
+                arrowTexture = "Interface\\Buttons\\Arrow-Down-Up",
+                normal = { fill = C.well, ring = UI:fade(white, .10), },
+                hover = { fill = C.well, ring = UI:fade(white, .20), },
+                open = { fill = C.well, ring = C.accent, },
+            },
+
+            Slider = {
+                width = 160,
+                height = 20,
+                trackHeight = 6,
+                radius = "xs",
+                track = C.barTrack,
+                fill = C.accent,
+                thumbSize = 14,
+                thumbRadius = "control",
+                thumbNormal = { fill = C.text, ring = C.border, },
+                thumbHover = { fill = C.textHover, ring = C.accent, },
+                thumbDrag = { fill = C.accentHover, ring = C.accent, },
+                valueWidth = 34,
+                size = "md",
+                text = C.text,
+            },
+
             Chip = {
                 height = 14,
                 radius = "sm",
