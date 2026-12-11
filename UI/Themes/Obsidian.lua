@@ -209,8 +209,9 @@ UI:registerTheme("Obsidian", {
                 size = "md",
                 text = C.text,
                 arrow = C.muted,
-                arrowSize = 12,
-                arrowTexture = "Interface\\Buttons\\Arrow-Down-Up",
+
+                -- Width of the drawn arrow in pixels (even, it gets 2 narrower per row)
+                arrowSize = 8,
                 normal = { fill = C.well, ring = UI:fade(white, .10), },
                 hover = { fill = C.well, ring = UI:fade(white, .20), },
                 open = { fill = C.well, ring = C.accent, },
@@ -337,6 +338,27 @@ UI:registerTheme("Obsidian", {
                 labelSize = "sm",
                 divider = C.divider,
                 dividerSpacing = 4,
+            },
+
+            -- Class colored buttons to pick a group member with
+            PlayerGrid = {
+                columns = 4,
+                tileHeight = 24,
+                gap = "xs",
+                radius = "sm",
+                paddingX = "sm",
+                size = "md",
+                fillAlpha = .14,
+                hoverFillAlpha = .30,
+                ringAlpha = .30,
+                hoverRingAlpha = .75,
+                highlightRing = C.accent,
+                dimmedAlpha = .25,
+                disabledAlpha = .4,
+                fullBagsAlpha = .45,
+                fullBags = C.danger,
+                fullBagsTexture = "Interface\\Icons\\INV_Misc_Bag_08",
+                fullBagsSize = 14,
             },
 
             TradeTimers = {

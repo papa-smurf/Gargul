@@ -935,18 +935,13 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 GL:formatPlayerName(roller, { colorize = true, })
             ),
             OnYes = function ()
-                local OSCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.OffSpec");
-                if (OSCheckBox) then
-                    isOS = GL:toboolean(OSCheckBox:GetValue());
-                end
+                local AwardDialog = GL.Interface.Dialogs.AwardDialog;
 
-                local addPlusOneCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.PlusOne");
-                if (addPlusOneCheckBox) then
-                    addPlusOne = GL:toboolean(addPlusOneCheckBox:GetValue());
+                isOS = AwardDialog:offSpec();
+                addPlusOne = AwardDialog:plusOne();
 
-                    if (addPlusOne) then
-                        GL.PlusOnes:addPlusOnes(roller);
-                    end
+                if (addPlusOne) then
+                    GL.PlusOnes:addPlusOnes(roller);
                 end
 
                 if (softresBR) then
@@ -956,9 +951,9 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                         GL.Interface.BoostedRolls.Overview:refreshTable();
                     end
                 else
-                    local BoostedRollCostEditBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "EditBox.Cost");
-                    if (BoostedRollCostEditBox) then
-                        BRCost = GL.BoostedRolls:toPoints(BoostedRollCostEditBox:GetText());
+                    local boostedRollCostText = AwardDialog:boostedRollCost();
+                    if (boostedRollCostText ~= nil) then
+                        BRCost = GL.BoostedRolls:toPoints(boostedRollCostText);
 
                         if (BRCost) then
                             GL.BoostedRolls:modifyPoints(roller, -BRCost);
@@ -1007,18 +1002,13 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
             OnYes = function ()
                 player = GL:addRealm(player);
 
-                local OSCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.OffSpec");
-                if (OSCheckBox) then
-                    isOS = GL:toboolean(OSCheckBox:GetValue());
-                end
+                local AwardDialog = GL.Interface.Dialogs.AwardDialog;
 
-                local addPlusOneCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.PlusOne");
-                if (addPlusOneCheckBox) then
-                    addPlusOne = GL:toboolean(addPlusOneCheckBox:GetValue());
+                isOS = AwardDialog:offSpec();
+                addPlusOne = AwardDialog:plusOne();
 
-                    if (addPlusOne) then
-                        GL.PlusOnes:addPlusOnes(player);
-                    end
+                if (addPlusOne) then
+                    GL.PlusOnes:addPlusOnes(player);
                 end
 
                 if (softresBR) then
@@ -1028,9 +1018,9 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                         GL.Interface.BoostedRolls.Overview:refreshTable();
                     end
                 else
-                    local boostedRollCostEditBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "EditBox.Cost");
-                    if (boostedRollCostEditBox) then
-                        BRCost = GL.BoostedRolls:toPoints(boostedRollCostEditBox:GetText());
+                    local boostedRollCostText = AwardDialog:boostedRollCost();
+                    if (boostedRollCostText ~= nil) then
+                        BRCost = GL.BoostedRolls:toPoints(boostedRollCostText);
 
                         if (BRCost) then
                             GL.BoostedRolls:modifyPoints(player, -BRCost);

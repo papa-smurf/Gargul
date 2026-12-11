@@ -1,0 +1,30 @@
+---
+description: Commands and macros the user has to run go in the reply, one per code block
+alwaysApply: true
+---
+
+# Copyable Commands
+
+Whenever the user is expected to run a command or macro (slash command, `/run`, `/script`, `/dump`, shell command), put it in the reply.
+
+## Rules
+
+1. **One command per code block**, so each can be copied on its own. Never put several commands in one block.
+2. Order the blocks in the order they should be run, with a short line before each saying when or why.
+3. Write the exact text to paste, no placeholders unless the user must fill one in (then say what).
+4. Don't bury commands in prose or bullet text. Use inline code only for commands that are mentioned, not expected to be run.
+5. Applies to test harness macros too (e.g. both the open and the close macro of a theme harness, each in its own block).
+
+## Example
+
+Open the harness:
+
+```
+/run Gargul.Test:themeAward()
+```
+
+Close it again:
+
+```
+/run Gargul.Test:themeAwardClose()
+```

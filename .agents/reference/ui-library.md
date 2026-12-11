@@ -1,6 +1,6 @@
 # GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
 ## Files and load order
 
@@ -12,7 +12,7 @@ Loaded from `Gargul.toc` in this order (dependencies first), add new widgets to 
 | `UI/Theme.lua` | Theme registry: `registerTheme`, `activateTheme`, `theme`, color helpers |
 | `UI/Themes/<Name>.lua` | One theme each, tokens + component styles |
 | `UI/Layout.lua` | `UI.Stack`, `UI.Row`, `UI.Spacer`, batched layout |
-| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Menu`, `Window`, `GearPanel` |
+| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Menu`, `Window`, `GearPanel`, `PlayerGrid` |
 
 ## Widget basics
 
@@ -55,6 +55,7 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 | `UI.Menu()` | Popup options menu: `item(text, fn)` (closes the menu), `check(text, isChecked, onChange)` (`isChecked` is read on every open), `label`, `divider`, `row()` (custom content), `onOpen(fn)`, `toggle(Anchor)` / `open(Anchor)`. Opens below `Anchor`, a click outside closes it |
 | `UI.Window(identifier, globalName?)` | `title`, `width(w, compactWidth)`, `minimizable`, `compact`, `onCompact`, `onClose`, `close`, `closeOnRightClick`, `dragHandle(Frame)`, `rescale(scale)` (keeps the top right corner in place). Children go in `Window.Body` (a Stack); title bar buttons in `Window.Actions` |
 | `UI.GearPanel()` | `toggle(playerFQN, Anchor)`, `showPlayer` |
+| `UI.PlayerGrid(Parent)` | Class colored buttons to pick a group member, sorted by name and filled column by column. Stretches to its parent's width. `players({ { id, name, classFile, bagsFull, highlight, }, })`, `onPick(fn(Player))`, `attachSearch(Input)` (fades non matches, Enter picks the match or the highlighted player), `search(text)`, `enabled`, `columns` (theme `PlayerGrid.columns` by default). Style: `Theme.PlayerGrid` |
 
 A window remembers its position under `UI.<identifier>.Position` and sizes its height to `Body`.
 
@@ -169,6 +170,20 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 - Public methods called by `Classes/GDKP/Auction.lua`: `show(time, itemLink)`, `hide`, `refresh` (top bid line), `changeDuration` (anti snipe), `autoBidChanged`.
 - Test harness: `Test:themeBidder()` / `Test:themeBidderClose()` in `Test.lua` fakes an auction (our bids never reach chat) and drives the real window.
 
+## Award window contracts
+
+`Interface/Award/Award.lua` (`GL.Interface.Award.Award`, opened by `/gl award` and alt-click):
+- Global `GargulUI_Award_Window`, its position identifier is `Award` (same as the old window).
+- `Award.Window` (built once), `Award.ItemBox` (a `UI.Input`, accepts typed links, drag and drop and shift-click while focused), `Award.Search`, `Award.Grid`.
+- Public methods: `draw(itemLink?, callback?)`, `close`, `passItemLink`, `itemLink`, `reset`, `topPrioForItem` (used elsewhere).
+
+## Award dialog contracts
+
+`Interface/Dialogs/AwardDialog.lua` (`GL.Interface.Dialogs.AwardDialog`), the confirmation with the award options. Built once and reused, global `GargulUI_AwardDialog_Window`:
+- `open({ question, OnYes, OnNo, checkPlusOne, checkOS, isBR, boostedRollCost, })`. The dialog closes before `OnYes`/`OnNo` runs.
+- Read the options (from `OnYes` or later) with `offSpec()`, `plusOne()`, `boostedRollCost()` (typed text, nil when not asked) and `gdkpPrice()` (number, nil when not asked). They keep answering for the last dialog after it closed.
+- `isOpen`, `close`, `yes`, `no`; `Current` (the window), `Yes` and `No` (buttons, the E2E tests click them).
+
 ## Trade timers window contracts
 
 `Interface/TradeTime/Overview.lua` (`GL.Interface.TradeTime.Overview`):
@@ -176,4 +191,5 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 - `Overview.HiddenItems` (read by `Interface/TradeTime/Broadcast.lua`), `Overview.Window` (set while shown).
 - Public methods: `_init` (from `Classes/TradeTime.lua`), `refresh`, `refreshNow`, `open`, `close` (from the settings page), `barsEnabled`, `secondsRemaining`, `raidBoEDuration`, `hideItemRow`.
 - Settings: `LootTradeTimers.scale` (menu), `LootTradeTimers.minimize` (compact view), `LootTradeTimers.showHotkeyReminder` (hint line).
+- Theme test harnesses: every controls window starts with `Test:themeSelector(Window.Body)` (theme dropdown, not saved) and its close method calls `Test:themeRestore()`.
 - Test harness: `Test:themeTradeTimers()` / `Test:themeTradeTimersClose()` in `Test.lua` swaps in fake items in every state (reserves, raid BoE, awarded, disenchanted, almost expired).

@@ -113,6 +113,7 @@ UI/Widgets/Toast.lua
 UI/Widgets/Menu.lua
 UI/Widgets/Window.lua
 UI/Widgets/GearPanel.lua
+UI/Widgets/PlayerGrid.lua
 
 # Class objects
 Classes/Events.lua
@@ -258,7 +259,6 @@ Interface/MinimapButton.lua
 
 # Popup dialogs
 Interface/Dialogs/AwardDialog.lua
-Interface/Dialogs/AwardDialogWidget.lua
 Interface/Dialogs/ConfirmWithSingleInputDialog.lua
 Interface/Dialogs/ConfirmWithSingleInputDialogWidget.lua
 Interface/Dialogs/IncomingBoostedRollDataDialog.lua

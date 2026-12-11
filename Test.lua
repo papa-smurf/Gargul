@@ -1653,6 +1653,59 @@ function Test:gdkpTestFixture()
     ):format(#Items, Session.title));
 end
 
+--[[ THEME SELECTOR
+
+Every theme test harness has a theme dropdown in its controls window: add it with Test:themeSelector(Window.Body)
+and call Test:themeRestore() when the harness closes. Picking a theme here isn't saved.
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    ---@type string|nil The theme from before the first pick, nil while untouched
+    local originalTheme;
+
+    ---@param Parent table
+    ---@return table
+    function Test:themeSelector(Parent)
+        local Select = UI.Select(Parent);
+
+        local function sync()
+            local Options = {};
+
+            for _, name in ipairs(UI:themes()) do
+                table.insert(Options, { value = name, text = name, });
+            end
+
+            UI:theme();
+            Select:options(Options):value(UI.themeName);
+        end
+
+        Select:onChange(function (_, name)
+            originalTheme = originalTheme or UI.themeName;
+            UI:activateTheme(name);
+        end);
+
+        -- The theme can change while the harness is hidden
+        Select:HookScript("OnShow", sync);
+        sync();
+
+        return Select;
+    end
+
+    --- Back to the theme from before the harness changed it
+    ---
+    ---@return nil
+    function Test:themeRestore()
+        if (not originalTheme) then
+            return;
+        end
+
+        local name = originalTheme;
+        originalTheme = nil;
+        UI:activateTheme(name);
+    end
+end
+
 --[[ ROLL WINDOW TEST HARNESS
 
 Opens the real roll window (Classes/RollerUI.lua) with fake roll data, next to a panel that adds
@@ -1847,6 +1900,7 @@ do
     ---@return table
     local function buildHarness()
         local Window = UI.Window("RollerTestHarness"):title("Roll window test"):width(200);
+        Test:themeSelector(Window.Body);
         Window:onClose(function ()
             Test:themeRollerClose();
             Window:Hide();
@@ -1976,6 +2030,7 @@ do
             Harness:Hide();
         end
 
+        Test:themeRestore();
         State = nil;
     end
 end
@@ -2080,6 +2135,7 @@ do
     ---@return table
     local function buildHarness()
         local Window = UI.Window("BidderTestHarness"):title("Bid window test"):width(200);
+        Test:themeSelector(Window.Body);
         Window:onClose(function ()
             Test:themeBidderClose();
             Window:Hide();
@@ -2188,6 +2244,8 @@ do
         if (Harness) then
             Harness:Hide();
         end
+
+        Test:themeRestore();
     end
 end
 
@@ -2277,6 +2335,7 @@ do
     ---@return table
     local function buildHarness()
         local Window = UI.Window("TradeTimersTestHarness"):title("Trade timers test"):width(200);
+        Test:themeSelector(Window.Body);
         Window:onClose(function ()
             Test:themeTradeTimersClose();
         end);
@@ -2374,5 +2433,201 @@ do
 
         Overview:close();
         Overview:refresh();
+        Test:themeRestore();
+    end
+end
+
+--[[ AWARD TEST HARNESS
+
+Opens the real award window (Interface/Award/Award.lua) with a simulated group, so the player grid has players to show.
+Picking a player opens the real award dialog. Nothing is really awarded, announced or deducted: confirming only prints
+what would have happened. The panel next to the window changes the item and the group size, closing restores everything.
+
+/run Gargul.Test:themeAward()
+/run Gargul.Test:themeAwardClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local ITEM_IDS = { 19019, 19364, 17076, 18814, 19137, };
+    local GROUP_SIZES = { 5, 10, 25, 40, };
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    --- Replace a method until the harness closes
+    ---
+    ---@param Owner table
+    ---@param key string
+    ---@param replacement function
+    ---@return nil
+    local function stub(Owner, key, replacement)
+        table.insert(State.Stubs, { Owner = Owner, key = key, original = rawget(Owner, key), });
+        Owner[key] = replacement;
+    end
+
+    ---@return nil
+    local function showItem()
+        local Details = State.Loaded[State.itemIndex];
+
+        GL.Interface.Award.Award:draw(Details.link);
+        UI:flush();
+    end
+
+    ---@return nil
+    local function simulate()
+        Test:simulateGroup(GROUP_SIZES[State.sizeIndex]);
+        GL.Interface.Award.Award:populatePlayers();
+    end
+
+    ---@return nil
+    local function installStubs()
+        local Award = GL.Interface.Award.Award;
+
+        stub(GL.AwardedLoot, "addWinner", function (_, Details)
+            GL:success(("Award preview: %s would go to %s%s"):format(
+                Details.itemLink,
+                Details.winner,
+                Details.isOS and " (OS)" or ""
+            ));
+        end);
+        stub(GL.PlusOnes, "addPlusOnes", function (_, winner)
+            GL:success(("Award preview: %s would get a +1"):format(tostring(winner)));
+        end);
+        stub(GL.BoostedRolls, "modifyPoints", function (_, winner, points)
+            GL:success(("Award preview: %s would get %s boosted roll points"):format(tostring(winner), tostring(points)));
+        end);
+        stub(GL.GDKP.Auction, "create", function (_, itemLink, price, winner)
+            GL:success(("Award preview: %s would be sold to %s for %sg"):format(itemLink, tostring(winner), tostring(price)));
+        end);
+        stub(GL.PackMule, "disenchant", function (_, itemLink, _, callback)
+            GL:success(("Award preview: %s would be disenchanted"):format(tostring(itemLink)));
+
+            if (type(callback) == "function") then
+                callback(true);
+            end
+        end);
+        -- Dry runs ("pretend") still go through, other code checks what they return
+        local sendChatMessage = GL.sendChatMessage;
+        stub(GL, "sendChatMessage", function (Self, message, chatType, language, channel, stw, pretend)
+            if (pretend) then
+                return sendChatMessage(Self, message, chatType, language, channel, stw, pretend);
+            end
+        end);
+
+        -- A random group member is top prio, so the highlight shows
+        stub(Award, "topPrioForItem", function ()
+            local Members = GL.User:groupMembers();
+
+            return Members[math.random(1, #Members)].name;
+        end);
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("AwardTestHarness"):title("Award window test"):width(200);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeAwardClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("Open window", showItem);
+        button("Next item", function ()
+            State.itemIndex = State.itemIndex % #State.Loaded + 1;
+            showItem();
+        end);
+        button("Clear item", function ()
+            GL.Interface.Award.Award:draw();
+            GL.Interface.Award.Award:reset();
+        end);
+
+        local Size = button("", function ()
+            State.sizeIndex = State.sizeIndex % #GROUP_SIZES + 1;
+            simulate();
+            Window:refreshLabels();
+        end);
+        button("New top prio", function ()
+            GL.Interface.Award.Award:populatePlayers();
+        end);
+        button("Re-simulate group", simulate);
+
+        function Window:refreshLabels()
+            Size:text(("Group size: %d"):format(GROUP_SIZES[State.sizeIndex]));
+        end
+
+        return Window;
+    end
+
+    --- Open the real award window with a simulated group (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeAward()
+    ---@return nil
+    function Test:themeAward()
+        self:themeAwardClose();
+
+        State = { Stubs = {}, itemIndex = 1, sizeIndex = 3, startedSimulation = not groupMembersOverridden, };
+
+        GL:onItemLoadDo(ITEM_IDS, function (Loaded)
+            if (not State or not Loaded or not Loaded[1]) then
+                return;
+            end
+
+            State.Loaded = Loaded;
+            installStubs();
+
+            if (State.startedSimulation) then
+                self:simulateGroup(GROUP_SIZES[State.sizeIndex]);
+            end
+
+            showItem();
+
+            Harness = Harness or buildHarness();
+            Harness:refreshLabels();
+            Harness:ClearAllPoints();
+            Harness:SetPoint("TOPRIGHT", GL.Interface.Award.Award.Window, "TOPLEFT", -12, 0);
+            Harness:Show();
+            UI:flush();
+        end);
+    end
+
+    ---@test /run Gargul.Test:themeAwardClose()
+    ---@return nil
+    function Test:themeAwardClose()
+        if (not State) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = State;
+        State = nil;
+
+        for _, Stub in ipairs(Saved.Stubs) do
+            Stub.Owner[Stub.key] = Stub.original;
+        end
+
+        local Award = GL.Interface.Award.Award;
+        if (Award.Window) then
+            Award:reset();
+            Award:close();
+        end
+
+        GL.Interface.Dialogs.AwardDialog:close();
+
+        if (Saved.startedSimulation) then
+            self:stopGroupSimulation();
+        end
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
     end
 end

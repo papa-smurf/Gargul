@@ -5,8 +5,7 @@ local _, GL = ...;
 
 GL.Interface.Award = GL.Interface.Award or {};
 
-local AceGUI = GL.AceGUI;
-local PlayerGrid = GL.Interface.PlayerGrid; ---@type PlayerGrid
+local UI = GL.UI; ---@type UI
 
 ---@type Settings
 local Settings = GL.Settings;
@@ -18,27 +17,23 @@ local TMB = GL.TMB;
 local GDKPAuction = GL.GDKP.Auction;
 
 --[[ CONSTANTS ]]
--- AceGUI's frame puts its content 17 from the sides, 27 from the top and 40 from the bottom. Its Flow layout puts 3 above every row.
-local CONTENT_INSET = 17;
-local CONTENT_TOP = 27;
-local CONTENT_BOTTOM = 40;
-local ROW_SPACING = 3;
-local SEARCH_HEIGHT = 20;
+local WIDTH = 480;
+local GLOBAL_NAME = "GargulUI_Award_Window";
 
 ---@class AwardInterface
 ---@field Window table|nil
----@field FirstRow table|nil
----@field GridRow table|nil
----@field Grid PlayerGrid|nil
----@field Search EditBox|nil
+---@field ItemBox table|nil
+---@field ItemIcon table|nil
+---@field Search table|nil
+---@field Grid table|nil
 ---@field callback function Runs after awarding
 local Award = {
     ItemBoxHoldsValidItem = false,
     Window = nil,
-    FirstRow = nil,
-    GridRow = nil,
-    Grid = nil,
+    ItemBox = nil,
+    ItemIcon = nil,
     Search = nil,
+    Grid = nil,
     callback = function () end,
     Defaults = {
         itemIcon = "Interface/Icons/INV_Misc_QuestionMark",
@@ -48,13 +43,31 @@ local Award = {
 
 GL.Interface.Award.Award = Award; ---@type AwardInterface
 
----@param itemLink string
----@param callback function
+-- Shift-click an item into the item box while it has focus. Must stay a post-hook: replacing the global
+-- taints every secure path that calls it (e.g. bag item clicks)
+hooksecurefunc("HandleModifiedItemClick", function (link)
+    if (not Award.Window
+        or not Award.Window:IsVisible()
+        or not IsModifiedClick("CHATLINK")
+        or type(link) ~= "string"
+        or link == ""
+    ) then
+        return;
+    end
+
+    if (GetCurrentKeyBoardFocus() == Award.ItemBox.EditBox) then
+        Award:passItemLink(link);
+    end
+end);
+
+---@param itemLink? string
+---@param callback? function
 ---@return nil
 function Award:draw(itemLink, callback)
     local Window = self:window();
     self.callback = callback or function () end;
-    self.Search:Clear();
+    self.Search:text("");
+    self.CloseOnAward:checked(Settings:get("UI.Award.closeOnAward", true));
 
     if (not Window:IsShown()) then
         Window:Show();
@@ -65,6 +78,8 @@ function Award:draw(itemLink, callback)
     else
         self:populatePlayers();
     end
+
+    UI:flush();
 end
 
 --- Build the window once, it's hidden and shown from then on
@@ -75,240 +90,104 @@ function Award:window()
         return self.Window;
     end
 
-    local Spacer;
-
-    -- Create a container/parent frame
-    local Window = AceGUI:Create("Frame");
-    Window:SetTitle((L["Gargul v%s"]):format(GL.version));
-    Window:SetLayout("Flow");
-    Window:SetWidth(PlayerGrid.WIDTH + CONTENT_INSET * 2);
-    Window:EnableResize(false);
-    Window.statustext:GetParent():Hide(); -- Hide the statustext bar
-    Window:SetCallback("OnClose", function ()
-        self:close();
-    end);
-    GL.Interface:restorePosition(Window, "Award");
+    local Window = UI.Window("Award", GLOBAL_NAME):title(L["Award"]):width(WIDTH);
+    Window.ownedByGargul = true;
     self.Window = Window;
 
-    --[[
-        SETTINGS BUTTON
-    ]]
-    local SettingsButton = GL.LegacyUI:createSettingsButton(
-        Window.frame,
-        "AwardingLoot"
-    );
-    self.SettingsButton = SettingsButton;
+    -- Closes on escape, and whenever it's hidden the search starts over
+    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:HookScript("OnHide", function ()
+        self.Search:text("");
+    end);
 
-    -- Make sure the window can be closed by pressing the escape button
-    _G.GARGUL_AWARD_WINDOW = Window.frame;
-    tinsert(UISpecialFrames, "GARGUL_AWARD_WINDOW");
+    local SettingsButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
+    SettingsButton:onClick(function ()
+        Settings:draw("AwardingLoot");
+    end);
+    Window.Actions:add(SettingsButton, 1);
 
-    --[[
-        FIRST ROW (ITEM AND BUTTONS)
-    ]]
-
-    local FirstRow = AceGUI:Create("SimpleGroup");
-    FirstRow:SetLayout("Flow");
-    FirstRow:SetFullWidth(true);
-    FirstRow:SetHeight(30);
-    Window:AddChild(FirstRow);
-    self.FirstRow = FirstRow;
+    local Body = Window.Body;
 
     --[[
-        ITEM ICON
+        ITEM
     ]]
+    local ItemRow = UI.Row(Body):gap("md");
 
-    local ItemIcon = AceGUI:Create("Icon");
-    ItemIcon:SetImage(Award.Defaults.itemIcon);
-    ItemIcon:SetImageSize(30, 30);
-    ItemIcon:SetWidth(40);
-    FirstRow:AddChild(ItemIcon);
-    GL.Interface:set(self, "Item", ItemIcon);
-
-    --[[
-        ITEM TEXTBOX
-    ]]
-    local ItemBox = AceGUI:Create("EditBox");
-
-    ItemBox:DisableButton(true);
-    ItemBox:SetHeight(20);
-    ItemBox:SetWidth(150);
-    ItemBox:SetCallback("OnTextChanged", function () self:ItemBoxChanged() end); -- Update item info when input value changes
-    ItemBox:SetCallback("OnEnterPressed", function () self:ItemBoxChanged() end); -- Update item info when item is dragged on top (makes no sense to use OnEnterPressed I know)
-    GL.Interface:set(self, "Item", ItemBox);
-
-    FirstRow:AddChild(ItemBox);
-
-    -- Show a gametooltip if the icon shown belongs to an item
-    ItemIcon:SetCallback("OnEnter", function ()
-        if (not Award.ItemBoxHoldsValidItem) then
-            GameTooltip:SetOwner(ItemIcon.frame, "ANCHOR_TOP");
-            GameTooltip:AddLine(L["Drag and drop or shift+click an item in the box on the right"]);
-            GameTooltip:Show();
+    self.ItemIcon = UI.ItemIcon(ItemRow):size(32, 32):texture(Award.Defaults.itemIcon):interactive():tooltip(function (Owner)
+        if (self.ItemBoxHoldsValidItem) then
+            UI:itemTooltip(Owner, self:itemLink());
             return;
         end
 
-        local tooltipItemLink = ItemBox:GetText();
-        GameTooltip:SetOwner(ItemIcon.frame, "ANCHOR_TOP");
-        GameTooltip:SetHyperlink(tooltipItemLink);
-        GameTooltip:Show();
-    end)
+        UI:showTooltip(Owner, L["Drag and drop or shift+click an item in the box on the right"]);
+    end);
 
-    ItemIcon:SetCallback("OnLeave", function ()
-        GameTooltip:Hide();
-    end)
+    self.ItemBox = UI.Input(ItemRow, "GargulUI_Award_Item"):placeholder(L["Item"]):grow();
+    self.ItemBox.EditBox:SetMaxLetters(0); -- Item links are long
+    self.ItemBox.EditBox:HookScript("OnTextChanged", function ()
+        self:update();
+    end);
+    self.ItemBox:onSubmit(function ()
+        self:update();
+    end);
 
-    Spacer = AceGUI:Create("SimpleGroup");
-    Spacer:SetLayout("Flow");
-    Spacer:SetWidth(4);
-    Spacer:SetHeight(20);
-    FirstRow:AddChild(Spacer);
+    -- Dragging an item onto the box or its icon fills in the link
+    local onDrop = function (itemID, itemLink)
+        self:passItemLink(itemLink or select(2, GL.GetItemInfo(itemID)) or ("item:%d"):format(itemID));
+    end;
+    GL.Interface.ItemPicker.acceptDrops(self.ItemBox.EditBox, onDrop);
+    GL.Interface.ItemPicker.acceptDrops(self.ItemIcon, onDrop);
 
     --[[
-        RANDOM BUTTON
+        BUTTONS
     ]]
+    local Buttons = UI.Row(Body):gap("sm");
 
-    local RandomButton = AceGUI:Create("Button");
-    RandomButton:SetText(L["Random"]);
-    RandomButton:SetWidth(90);
-    RandomButton:SetHeight(20);
-    RandomButton:SetDisabled(true);
-    RandomButton:SetCallback("OnClick", function ()
+    self.RandomButton = UI.Button(Buttons):text(L["Random"]):enabled(false):grow(true, 0):onClick(function ()
         self:confirmRandom();
     end);
-    FirstRow:AddChild(RandomButton);
-    GL.Interface:set(self, "Random", RandomButton);
 
-    --[[
-        AWARD HISTORY BUTTON
-    ]]
-
-    local AwardHistoryButton = GL.LegacyUI:createFrame("Button", "MasterLooterUIAwardOverviewButton" .. GL:uuid(), Window.frame, "UIPanelButtonTemplate");
-    AwardHistoryButton:SetSize(22, 20);
-    AwardHistoryButton:SetPoint("TOPLEFT", RandomButton.frame, "TOPRIGHT", 0, 0);
-    AwardHistoryButton:SetMotionScriptsWhileDisabled(true); -- Make sure tooltip still shows even when button is disabled
-
-    local AwardHistoryButtonHighlight = AwardHistoryButton:CreateTexture();
-    AwardHistoryButtonHighlight:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/award");
-    AwardHistoryButtonHighlight:SetPoint("CENTER", AwardHistoryButton, "CENTER", 0, 0);
-    AwardHistoryButtonHighlight:SetSize(22, 20);
-
-    AwardHistoryButton:SetNormalTexture("Interface/AddOns/Gargul/Assets/Buttons/award");
-    AwardHistoryButton:SetDisabledTexture("Interface/AddOns/Gargul/Assets/Buttons/award-disabled");
-    AwardHistoryButton:SetHighlightTexture(AwardHistoryButtonHighlight);
-
-    AwardHistoryButton:SetScript("OnEnter", function ()
-        GameTooltip:SetOwner(AwardHistoryButton, "ANCHOR_TOP");
-        GameTooltip:SetText(L["Award history"]);
-        GameTooltip:Show();
-    end);
-
-    AwardHistoryButton:SetScript("OnLeave", function ()
-        GameTooltip:Hide();
-    end);
-
-    AwardHistoryButton:SetScript("OnClick", function ()
-        GL.Interface.Award.Overview:open();
-    end);
-
-    Spacer = AceGUI:Create("SimpleGroup");
-    Spacer:SetLayout("Flow");
-    Spacer:SetWidth(22);
-    Spacer:SetHeight(20);
-    FirstRow:AddChild(Spacer);
-
-    --[[
-        DISENCHANT BUTTON
-    ]]
-    local DisenchantButton = AceGUI:Create("Button");
-    DisenchantButton:SetText(L["Disenchant"]);
-    DisenchantButton:SetWidth(100);
-    DisenchantButton:SetHeight(20);
-    DisenchantButton:SetDisabled(true);
-    DisenchantButton:SetCallback("OnClick", function ()
+    self.DisenchantButton = UI.Button(Buttons):text(L["Disenchant"]):enabled(false):grow(true, 0):onClick(function ()
         GL.PackMule:disenchant(self:itemLink(), false, function (disenchanted)
             if (disenchanted and Settings:get("UI.Award.closeOnAward", true)) then
                 self:close();
             end
         end);
     end);
-    FirstRow:AddChild(DisenchantButton);
-    GL.Interface:set(self, "Disenchant", DisenchantButton);
 
-    --[[
-        SECOND ROW (SEARCH)
-    ]]
-
-    local SecondRow = AceGUI:Create("SimpleGroup");
-    SecondRow:SetLayout("Fill");
-    SecondRow:SetFullWidth(true);
-    SecondRow:SetHeight(SEARCH_HEIGHT);
-    Window:AddChild(SecondRow);
-
-    -- The template's border sticks out on the left, shift it so it lines up with the buttons
-    ---@type EditBox
-    local Search = GL.Interface:inputBox(SecondRow.frame, nil, L["Type player name here"]);
-    Search:SetPoint("LEFT", SecondRow.frame, "LEFT", 6, 0);
-    Search:SetWidth(PlayerGrid.TILE_WIDTH * 2 + PlayerGrid.TILE_SPACING - 6);
-    self.Search = Search;
-
-    --[[
-        THIRD ROW (PLAYERS)
-    ]]
-
-    local GridRow = AceGUI:Create("SimpleGroup");
-    GridRow:SetLayout("Fill");
-    GridRow:SetFullWidth(true);
-    GridRow:SetHeight(PlayerGrid.TILE_HEIGHT);
-    Window:AddChild(GridRow);
-    self.GridRow = GridRow;
-
-    local Grid = PlayerGrid.new(GridRow.frame, function (Player)
-        self:confirmAward(GL:formatPlayerName(Player.name));
+    UI.Button(Buttons):text(L["Award history"]):grow(true, 0):onClick(function ()
+        GL.Interface.Award.Overview:open();
     end);
-    Grid.Frame:SetPoint("TOPLEFT", GridRow.frame, "TOPLEFT");
-    Grid:attachSearch(Search);
-    Grid:setEnabled(false);
-    self.Grid = Grid;
 
     --[[
-        FOURTH ROW (AUTO CLOSE CHECKBOX)
+        PLAYERS
     ]]
+    self.Search = UI.Input(Body, "GargulUI_Award_Search"):placeholder(L["Type player name here"]);
 
-    local FourthRow = AceGUI:Create("SimpleGroup");
-    FourthRow:SetLayout("Flow");
-    FourthRow:SetFullWidth(true);
-    FourthRow:SetHeight(50);
-    Window:AddChild(FourthRow);
+    self.Grid = UI.PlayerGrid(Body)
+        :onPick(function (Player)
+            self:confirmAward(GL:formatPlayerName(Player.name));
+        end)
+        :attachSearch(self.Search)
+        :enabled(false);
 
-    local CloseOnAward = AceGUI:Create("CheckBox");
-    CloseOnAward:SetLabel(L["Close on award"]);
-    CloseOnAward:SetValue(Settings:get("UI.Award.closeOnAward", true));
-    CloseOnAward:SetCallback("OnValueChanged", function (widget)
-        Settings:set("UI.Award.closeOnAward", widget:GetValue());
+    self.CloseOnAward = UI.Checkbox(Body):text(L["Close on award"]):alignSelf("start"):onChange(function (_, checked)
+        Settings:set("UI.Award.closeOnAward", checked);
     end);
-    CloseOnAward:SetWidth(150);
-    FourthRow:AddChild(CloseOnAward);
 
     return Window;
 end
 
 ---@return nil
 function Award:close()
-    local Window = self.Window;
-
-    if (not Window) then
-        return;
+    if (self.Window) then
+        self.Window:Hide();
     end
-
-    self.Search:Clear();
-    GL.Interface:storePosition(Window, "Award");
-    Window:Hide();
 end
 
 ---@return string
 function Award:itemLink()
-    return GL.Interface:get(self, "EditBox.Item"):GetText();
+    return self.ItemBox and self.ItemBox:getText() or "";
 end
 
 --- Ask to confirm, with the award options (offspec, +1, boosted roll cost, GDKP price)
@@ -361,29 +240,24 @@ function Award:award(itemLink, winner, random)
     local GDKPPrice = nil;
 
     if (not random) then
-        local OSCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.OffSpec");
-        if (OSCheckBox) then
-            isOS = GL:toboolean(OSCheckBox:GetValue());
-        end
+        local AwardDialog = GL.Interface.Dialogs.AwardDialog;
 
-        local addPlusOneCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.PlusOne");
-        if (addPlusOneCheckBox and GL:toboolean(addPlusOneCheckBox:GetValue())) then
+        isOS = AwardDialog:offSpec();
+
+        if (AwardDialog:plusOne()) then
             GL.PlusOnes:addPlusOnes(winner);
         end
 
-        local BoostedRollCostEditBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "EditBox.Cost");
-        if (BoostedRollCostEditBox) then
-            boostedRollCost = GL.BoostedRolls:toPoints(BoostedRollCostEditBox:GetText());
+        local boostedRollCostText = AwardDialog:boostedRollCost();
+        if (boostedRollCostText ~= nil) then
+            boostedRollCost = GL.BoostedRolls:toPoints(boostedRollCostText);
 
             if (boostedRollCost) then
                 GL.BoostedRolls:modifyPoints(winner, -boostedRollCost);
             end
         end
 
-        local GDKPPriceEditBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "EditBox.GDKPPrice");
-        if (GDKPPriceEditBox) then
-            GDKPPrice = tonumber(GDKPPriceEditBox:GetText());
-        end
+        GDKPPrice = AwardDialog:gdkpPrice();
     end
 
     if (GL:higherThanZero(GDKPPrice) and GL.GDKP.Session:activeSessionID()) then
@@ -519,25 +393,12 @@ function Award:populatePlayers()
         });
     end
 
-    self.Grid:setPlayers(Players);
-
-    -- The content ends at the grid, the close on award checkbox below it sits in the bottom bar next to the close button
-    local gridHeight = self.Grid:height();
-    local aboveGrid = CONTENT_TOP + ROW_SPACING * 3 + self.FirstRow.frame:GetHeight() + SEARCH_HEIGHT;
-    self.GridRow:SetHeight(gridHeight);
-    PlayerGrid.setHeightKeepingTop(self.Window, aboveGrid + gridHeight + CONTENT_BOTTOM);
-    self.Window:DoLayout();
+    self.Grid:players(Players);
 end
 
---- The item box contents changed
----@return nil
-function Award:ItemBoxChanged()
-    Award:passItemLink(self:itemLink());
-end
-
---- Pass an item link to the master looter UI
+--- Pass an item link to the award window
 --- This method is used when alt clicking an item
---- in a loot window or when executing /gl roll [itemlink]
+--- in a loot window or when executing /gl award [itemlink]
 ---
 ---@param itemLink string
 ---@return nil
@@ -546,62 +407,51 @@ function Award:passItemLink(itemLink)
         return;
     end
 
-    GL.Interface:get(self, "EditBox.Item"):SetText(itemLink);
-    Award:update();
+    self.ItemBox:text(itemLink);
+    self:update();
 end
 
---- Update the master looter UI based on the value of the ItemBox input
+--- Update the window based on the value of the item box
 ---
 ---@return nil
 function Award:update()
-    local IconWidget = GL.Interface:get(self, "Icon.Item");
     local itemLink = self:itemLink();
 
-    -- If the item link is not valid then
-    --   Show the default question mark icon
-    if (not itemLink or itemLink == "") then
-        GL:debug("Award:update. Item link is invalid");
-
-        Award.ItemBoxHoldsValidItem = false;
-        IconWidget:SetImage(Award.Defaults.itemIcon);
-
-        Award:updateWidgets();
-        return;
-    end
-
     -- The item's icon is in the 10th position
-    local icon = select(10, GL.GetItemInfo(itemLink));
+    local icon = itemLink ~= "" and select(10, GL.GetItemInfo(itemLink));
 
     if (icon) then
-        IconWidget:SetImage(icon);
-        Award.ItemBoxHoldsValidItem = true;
+        self.ItemIcon:item(itemLink);
+        self.ItemBoxHoldsValidItem = true;
     else
-        Award.ItemBoxHoldsValidItem = false;
-        IconWidget:SetImage(Award.Defaults.itemIcon);
+        GL:debug("Award:update. Item link is invalid");
+
+        self.ItemIcon:texture(Award.Defaults.itemIcon);
+        self.ItemBoxHoldsValidItem = false;
     end
 
-    Award:updateWidgets();
+    self:updateWidgets();
 end
 
---- Reset the roll off UI to its defaults
+--- Reset the window to its defaults
 ---
 ---@return nil
 function Award:reset()
-    GL.Interface:get(self, "Icon.Item"):SetImage(Award.Defaults.itemIcon);
-    GL.Interface:get(self, "EditBox.Item"):SetText(Award.Defaults.itemBoxText);
-    Award.ItemBoxHoldsValidItem = false;
+    self.ItemBox:text(Award.Defaults.itemBoxText);
+    self.ItemIcon:texture(Award.Defaults.itemIcon);
+    self.ItemBoxHoldsValidItem = false;
 
-    Award:updateWidgets();
+    self:updateWidgets();
 end
 
 --- Players can only be picked when there's a valid item
 ---
 ---@return nil
 function Award:updateWidgets()
-    local disabled = not Award.ItemBoxHoldsValidItem;
+    local enabled = self.ItemBoxHoldsValidItem;
 
-    GL.Interface:get(self, "Button.Random"):SetDisabled(disabled);
-    GL.Interface:get(self, "Button.Disenchant"):SetDisabled(disabled);
-    self.Grid:setEnabled(not disabled);
+    self.RandomButton:enabled(enabled);
+    self.DisenchantButton:enabled(enabled);
+    self.Grid:enabled(enabled);
     self:populatePlayers();
 end

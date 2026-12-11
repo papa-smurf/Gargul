@@ -36,8 +36,11 @@ local function raiseDialogs()
     for _, Dialog in pairs({ GL.Interface.Dialogs.PopupDialog, GL.Interface.Dialogs.AwardDialog, }) do
         local Current = Dialog.Current;
 
-        if (Current and Current.frame and Current.frame:IsShown()) then
-            Current.frame:Raise();
+        -- Legacy dialogs wrap their frame, GL.UI windows are the frame
+        local Frame = Current and (Current.frame or Current);
+
+        if (Frame and Frame.IsShown and Frame:IsShown()) then
+            Frame:Raise();
         end
     end
 end

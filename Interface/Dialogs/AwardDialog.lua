@@ -1,63 +1,198 @@
+local L = Gargul_L;
+
 ---@type GL
 local _, GL = ...;
 
+local UI = GL.UI; ---@type UI
+
+local WIDTH = 340;
+local GLOBAL_NAME = "GargulUI_AwardDialog_Window";
+
+--- The confirmation shown before an item is awarded, with the award options (+1, offspec, boosted roll cost, GDKP price)
 ---@class AwardDialogInterface
+---@field Current table|nil The dialog window, kept after it closes so the options of the last award can still be read
+---@field Dialog table|nil The details of the last open call
 GL:tableSet(GL, "Interface.Dialogs.AwardDialog", {});
 local AwardDialog = GL.Interface.Dialogs.AwardDialog; ---@type AwardDialogInterface
 
+--[[ PUBLIC API ]]
+
+--- Ask to confirm an award. Dialog: question, OnYes, OnNo, checkPlusOne, checkOS, isBR, boostedRollCost
+---
+---@param Dialog table
+---@return nil
 function AwardDialog:open(Dialog)
-    local AceGUI = GL.AceGUI;
+    Dialog = Dialog or {};
 
-    Dialog.checkPlusOne = GL:toboolean(Dialog.checkPlusOne);
-    Dialog.checkOS = GL:toboolean(Dialog.checkOS);
-    Dialog.checkPlusOne = GL:toboolean(Dialog.checkPlusOne);
-    Dialog.checkOS = GL:toboolean(Dialog.checkOS);
-    Dialog.checkPlusOne = GL:toboolean(Dialog.checkPlusOne);
-    Dialog.boostedRollCost = GL.BoostedRolls:toPoints(Dialog.boostedRollCost);
+    local Window = self:build();
+    self.Dialog = Dialog;
 
-    -- Create a container/parent frame
-    local Frame = AceGUI:Create("GargulAwardDialog");
-    Frame:SetLayout("Flow");
-    Frame:SetWidth(320);
-    Frame:SetQuestion(Dialog.question);
-    Frame:OnYes(Dialog.OnYes or function () end);
-    Frame:OnNo(Dialog.OnNo or function () end);
+    self.Question:text(Dialog.question or "");
+    self.Question:height(math.max(self.Question.lineHeight or 0, math.ceil(self.Question:GetStringHeight())));
 
-    if (Dialog.checkPlusOne) then
-        local PlusOneCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.PlusOne");
+    self.PlusOne:checked(GL:toboolean(Dialog.checkPlusOne));
+    self.OffSpec:checked(GL:toboolean(Dialog.checkOS));
 
-        if (PlusOneCheckBox) then
-            PlusOneCheckBox:SetValue(true);
-        end
-    end
+    local showCost = GL.BoostedRolls:enabled() and not GL.BoostedRolls:importedFromSoftres();
+    self.CostRow:shown(showCost);
 
-    if (Dialog.checkOS) then
-        local OSCheckBox = GL.Interface:get(self, "CheckBox.OffSpec");
-
-        if (OSCheckBox) then
-            OSCheckBox:SetValue(true);
-        end
-    end
-
-    if (Dialog.checkPlusOne) then
-        local PlusOneCheckBox = GL.Interface:get(self, "CheckBox.PlusOne");
-
-        if (PlusOneCheckBox) then
-            PlusOneCheckBox:SetValue(true);
-        end
-    end
-
-    --- Adjust the value of the boosted roll cost editbox
-    local BoostedRollsCostEditBox = GL.Interface:get(self, "EditBox.Cost");
-
-    if (BoostedRollsCostEditBox) then
+    if (showCost) then
         local cost = 0;
+
         if (Dialog.isBR) then
-            cost = Dialog.boostedRollCost;
+            cost = GL.BoostedRolls:toPoints(Dialog.boostedRollCost);
         end
 
-        BoostedRollsCostEditBox:SetText(cost);
+        self.Cost:text(cost);
     end
 
-    self.Current = Frame;
+    local showPrice = GL.GDKP.Session:activeSessionID() and not GL.GDKP.Session:getActive().lockedAt;
+    self.PriceRow:shown(showPrice and true or false);
+
+    if (showPrice) then
+        self.Price:text("");
+    end
+
+    Window:Show();
+    Window:Raise();
+    UI:flush();
+
+    if (showPrice) then
+        self.Price:focus();
+    end
+end
+
+--- Whether the last dialog had "OS" checked
+---
+---@return boolean
+function AwardDialog:offSpec()
+    return self.OffSpec ~= nil and self.OffSpec:isChecked();
+end
+
+--- Whether the last dialog had "Add a +1" checked
+---
+---@return boolean
+function AwardDialog:plusOne()
+    return self.PlusOne ~= nil and self.PlusOne:isChecked();
+end
+
+--- The boosted roll cost as typed, nil when the last dialog didn't ask for one
+---
+---@return string|nil
+function AwardDialog:boostedRollCost()
+    if (not self.CostRow or not self.CostRow:IsShown()) then
+        return nil;
+    end
+
+    return self.Cost:getText();
+end
+
+--- The GDKP price as typed, nil when the last dialog didn't ask for one (or it wasn't a number)
+---
+---@return number|nil
+function AwardDialog:gdkpPrice()
+    if (not self.PriceRow or not self.PriceRow:IsShown()) then
+        return nil;
+    end
+
+    return tonumber(self.Price:getText());
+end
+
+---@return boolean
+function AwardDialog:isOpen()
+    return self.Current ~= nil and self.Current:IsShown();
+end
+
+---@return nil
+function AwardDialog:close()
+    if (self.Current) then
+        self.Current:Hide();
+    end
+end
+
+--[[ ACTIONS ]]
+
+--- Close first: the callback reads the options and can open other windows
+---
+---@return nil
+function AwardDialog:yes()
+    local Dialog = self.Dialog or {};
+
+    self:close();
+
+    if (type(Dialog.OnYes) == "function") then
+        Dialog.OnYes();
+    end
+end
+
+---@return nil
+function AwardDialog:no()
+    local Dialog = self.Dialog or {};
+
+    self:close();
+
+    if (type(Dialog.OnNo) == "function") then
+        Dialog.OnNo();
+    end
+end
+
+--[[ CONSTRUCTION ]]
+
+--- A label with an input next to it
+---
+---@param Parent table
+---@param label string
+---@param width number
+---@return table, table The row and the input
+local function inputRow(Parent, label, width)
+    local Row = UI.Row(Parent):gap("md");
+    UI.Text(Row):text(label):grow();
+
+    return Row, UI.Input(Row):width(width);
+end
+
+--- The window is built once and reused
+---
+---@return table
+function AwardDialog:build()
+    if (self.Current) then
+        return self.Current;
+    end
+
+    local Window = UI.Window("AwardDialog", GLOBAL_NAME)
+        :title(L["Award"])
+        :width(WIDTH)
+        :closeOnRightClick(true);
+    Window.ownedByGargul = true;
+    self.Current = Window;
+    tinsert(UISpecialFrames, GLOBAL_NAME);
+
+    local Body = Window.Body;
+    local Style = UI:theme().Window;
+
+    self.Question = UI.Text(Body):size("lg"):justify("CENTER"):wrap(true):width(WIDTH - Style.inset * 2 - UI:space(Style.padding) * 2);
+
+    local Options = UI.Card(Body, "vertical"):padding("md"):gap("md");
+
+    local Checks = UI.Row(Options):gap("xl");
+    self.PlusOne = UI.Checkbox(Checks):text(L["Add a +1"]);
+    self.OffSpec = UI.Checkbox(Checks):text(L["OS"]);
+
+    local submit = function ()
+        self:yes();
+    end;
+
+    self.CostRow, self.Cost = inputRow(Options, L["Boosted Roll Cost:"], 70);
+    self.Cost:onSubmit(submit);
+
+    self.PriceRow, self.Price = inputRow(Options, L["GDKP Price:"], 70);
+    self.Price:onSubmit(submit);
+
+    local Buttons = UI.Row(Body):gap("sm");
+    self.Yes = UI.Button(Buttons, "GargulUI_AwardDialog_Yes"):text(L["Yes"]):variant("primary"):grow(true, 0):onClick(submit);
+    self.No = UI.Button(Buttons, "GargulUI_AwardDialog_No"):text(L["No"]):grow(true, 0):onClick(function ()
+        self:no();
+    end);
+
+    return Window;
 end

@@ -227,9 +227,9 @@ function RollOffBase:stop()
     self:resetRunnerState();
 
     -- Dialogs first so nothing is left waiting on an answer
-    local No = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "Button.No");
-    if (isShown(No)) then
-        No.frame:Click();
+    local AwardDialog = GL.Interface.Dialogs.AwardDialog;
+    if (AwardDialog:isOpen()) then
+        AwardDialog.No:Click();
     end
 
     local PopupDialog = GL.Interface.Dialogs.PopupDialog;
@@ -553,9 +553,9 @@ end
 function RollOffBase:stepConfirmAward()
     local Dialogs = GL.Interface.Dialogs.AwardDialog;
     self:poll(10, .3, function ()
-        return isShown(GL.Interface:get(Dialogs, "Button.Yes"));
+        return Dialogs:isOpen();
     end, "Award confirmed", "Award dialog did not appear", function ()
-        GL.Interface:get(Dialogs, "Button.Yes").frame:Click();
+        Dialogs.Yes:Click();
     end);
 end
 
