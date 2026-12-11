@@ -769,25 +769,10 @@ function Auctioneer:award()
             "|c00FFF569" .. bid .. "|r"
         ),
         OnYes = function ()
-            local isOS, addPlusOne;
-            local OSCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.OffSpec");
-            if (OSCheckBox) then
-                isOS = GL:toboolean(OSCheckBox:GetValue());
-            end
-
-            local addPlusOneCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.PlusOne");
-            if (addPlusOneCheckBox) then
-                addPlusOne = GL:toboolean(addPlusOneCheckBox:GetValue());
-
-                if (addPlusOne) then
-                    GL.PlusOnes:addPlusOne(winner);
-                end
-            end
-
+            -- This confirmation has no +1 or OS options, so there's nothing to read from the award dialog
             local awardChecksum = GL.AwardedLoot:addWinner({
                 broadcast = false,
                 gdkpCost = bid,
-                isOS = isOS,
                 itemLink = Auction.Current.itemLink,
                 winner = winner,
             });
