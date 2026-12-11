@@ -3,9 +3,7 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-
-local AceGUI = GL.AceGUI;
+local UI = GL.UI; ---@type UI
 
 ---@class MasterLooterPopupInterface
 GL.Interface.MasterLooterDialog = {
@@ -104,6 +102,83 @@ function MasterLooterDialog:flightAttendant()
     end
 end
 
+--- Build the window once, it's hidden and shown from then on
+---
+---@return table
+function MasterLooterDialog:window()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Window = UI.Window("MasterLooterDialog", "GargulUI_MasterLooterDialog_Window")
+        :title((L["Gargul v%s"]):format(GL.version))
+        :width(500)
+        :closeOnRightClick(true);
+    Window.ownedByGargul = true;
+    Window:SetScript("OnHide", function ()
+        self.isVisible = false;
+    end);
+    tinsert(UISpecialFrames, "GargulUI_MasterLooterDialog_Window");
+    self.Window = Window;
+
+    UI.Text(Window.Body):text(L["You were given the role of Master Looter"]):size("lg"):justify("CENTER");
+
+    local Buttons = UI.Row(Window.Body):gap("sm");
+
+    self.SoftRes = UI.Button(Buttons):grow(true, 0):onClick(function ()
+        if (GL.SoftRes:available()) then
+            GL.SoftRes:clear();
+            self:refreshButtons();
+            return;
+        end
+
+        GL.SoftRes:draw();
+    end);
+
+    self.TMB = UI.Button(Buttons):grow(true, 0):onClick(function ()
+        if (GL.TMB:available()) then
+            GL.TMB:clear();
+            self:refreshButtons();
+            return;
+        end
+
+        GL.TMB:draw();
+    end);
+
+    UI.Button(Buttons):text(L["GDKP"]):grow(true, 0):onClick(function ()
+        GL.Interface.GDKP.Overview:open();
+    end);
+
+    UI.Button(Buttons):text(L["+1"]):onClick(function ()
+        GL.Interface.PlusOnes.Overview:draw();
+    end);
+
+    self.AutoOpen = UI.Checkbox(Window.Body):text(L["Open this window automatically"]):onChange(function (_, checked)
+        GL.Settings:set("MasterLooting.autoOpenMasterLooterDialog", checked);
+    end);
+
+    GL.Events:register("MasterLooterSoftResImportedListener", "GL.SOFTRES_IMPORTED", function ()
+        self:refreshButtons();
+    end);
+    GL.Events:register("MasterLooterTMBImportedListener", "GL.TMB_IMPORTED", function ()
+        self:refreshButtons();
+    end);
+
+    return Window;
+end
+
+--- Import or clear, depending on what's loaded
+---
+---@return nil
+function MasterLooterDialog:refreshButtons()
+    if (not self.Window) then
+        return;
+    end
+
+    self.SoftRes:text(GL.SoftRes:available() and L["Clear Softres"] or L["Import Softres"]);
+    self.TMB:text(GL.TMB:available() and L["Clear TMB"] or L["Import TMB"]);
+end
+
 ---@return nil
 ---
 ---@test /script _G.Gargul.Interface.MasterLooterDialog:draw();
@@ -114,165 +189,21 @@ function MasterLooterDialog:draw()
 
     self.isVisible = true;
 
-    -- Create a container/parent frame
-    local Window = AceGUI:Create("Frame");
-    Window:SetTitle((L["Gargul v%s"]):format(GL.version));
-    Window:SetLayout("FLOW");
-    Window:SetWidth(500);
-    Window:SetHeight(160);
-    Window:EnableResize(false);
-    Window.statustext:GetParent():Hide(); -- Hide the statustext bar
-    Window:SetCallback("OnClose", function ()
-        self:close();
-    end);
-    Window:SetPoint(GL.Interface:getPosition("MasterLooterDialog"));
-    GL.Interface:set(self, "Window", Window);
+    local Window = self:window();
 
-    -- Make sure the window can be closed by pressing the escape button
-    _G.GARGUL_MASTER_LOOTER_DIALOG_WINDOW = Window.frame;
-    tinsert(UISpecialFrames, "GARGUL_MASTER_LOOTER_DIALOG_WINDOW");
+    self:refreshButtons();
+    self.AutoOpen:checked(GL.Settings:get("MasterLooting.autoOpenMasterLooterDialog", true) and true or false);
 
-    local DescriptionFrame = AceGUI:Create("SimpleGroup");
-    DescriptionFrame:SetLayout("FILL");
-    DescriptionFrame:SetFullWidth(true);
-    DescriptionFrame:SetHeight(25);
-    Window:AddChild(DescriptionFrame);
-
-    local Description = AceGUI:Create("Label");
-    Description:SetFontObject(_G.GameFontNormal);
-    Description:SetFullWidth(true);
-    Description:SetJustifyH("CENTER");
-    Description:SetText(L["You were given the role of Master Looter"]);
-    DescriptionFrame:AddChild(Description);
-
-    -- SoftRes
-    local SoftResButtonText = L["Clear Softres"];
-    if (not GL.SoftRes:available()) then
-        SoftResButtonText = L["Import Softres"];
-    end
-
-    local SoftResButton = AceGUI:Create("Button");
-    SoftResButton:SetText(SoftResButtonText);
-    SoftResButton:SetHeight(20);
-    SoftResButton:SetWidth(124);
-    SoftResButton:SetCallback("OnClick", function ()
-        if (GL.SoftRes:available()) then
-            GL.SoftRes:clear();
-            SoftResButton:SetText(L["Import Softres"]);
-            return;
-        end
-
-        GL.SoftRes:draw();
-    end);
-    Window:AddChild(SoftResButton);
-
-    GL.Events:register("MasterLooterSoftResImportedListener", "GL.SOFTRES_IMPORTED", function ()
-        SoftResButton:SetText(L["Clear Softres"]);
-    end);
-
-    local VerticalSpacer = AceGUI:Create("SimpleGroup");
-    VerticalSpacer:SetLayout("FILL");
-    VerticalSpacer:SetWidth(12);
-    VerticalSpacer:SetHeight(10);
-    Window:AddChild(VerticalSpacer);
-
-    -- TMB
-    local TMBButtonText = L["Clear TMB"];
-    if (not GL.TMB:available()) then
-        TMBButtonText = L["Import TMB"];
-    end
-
-    local TMBButton = AceGUI:Create("Button");
-    TMBButton:SetText(TMBButtonText);
-    TMBButton:SetHeight(20);
-    TMBButton:SetWidth(120);
-    TMBButton:SetCallback("OnClick", function ()
-        if (GL.TMB:available()) then
-            TMBButton:SetText(L["Import TMB"]);
-            GL.TMB:clear();
-            return;
-        end
-
-        GL.TMB:draw();
-    end);
-    Window:AddChild(TMBButton);
-
-    GL.Events:register("MasterLooterTMBImportedListener", "GL.TMB_IMPORTED", function ()
-        TMBButton:SetText(L["Clear TMB"]);
-    end);
-
-    VerticalSpacer = AceGUI:Create("SimpleGroup");
-    VerticalSpacer:SetLayout("FILL");
-    VerticalSpacer:SetWidth(12);
-    VerticalSpacer:SetHeight(10);
-    Window:AddChild(VerticalSpacer);
-
-    local GDKPButton = AceGUI:Create("Button");
-    GDKPButton:SetText(L["GDKP"]);
-    GDKPButton:SetHeight(20);
-    GDKPButton:SetWidth(120);
-    GDKPButton:SetCallback("OnClick", function ()
-        GL.Interface.GDKP.Overview:open();
-    end);
-    Window:AddChild(GDKPButton);
-
-    VerticalSpacer = AceGUI:Create("SimpleGroup");
-    VerticalSpacer:SetLayout("FILL");
-    VerticalSpacer:SetWidth(12);
-    VerticalSpacer:SetHeight(10);
-    Window:AddChild(VerticalSpacer);
-
-    local PlusOneButton = AceGUI:Create("Button");
-    PlusOneButton:SetText(L["+1"]);
-    PlusOneButton:SetHeight(20);
-    PlusOneButton:SetWidth(50);
-    PlusOneButton:SetCallback("OnClick", function ()
-        GL.Interface.PlusOnes.Overview:draw();
-    end);
-    Window:AddChild(PlusOneButton);
-
-    local HorizontalSpacer = AceGUI:Create("SimpleGroup");
-    HorizontalSpacer:SetLayout("FILL");
-    HorizontalSpacer:SetFullWidth(true);
-    HorizontalSpacer:SetHeight(10);
-    Window:AddChild(HorizontalSpacer);
-
-    -- Auto open checkbox
-    local AutoOpenCheckbox = AceGUI:Create("CheckBox");
-    AutoOpenCheckbox:SetLabel("");
-    AutoOpenCheckbox:SetDescription("");
-    AutoOpenCheckbox:SetHeight(20);
-    AutoOpenCheckbox:SetWidth(24);
-    AutoOpenCheckbox:SetValue(GL.Settings:get("MasterLooting.autoOpenMasterLooterDialog", true));
-    AutoOpenCheckbox:SetCallback("OnValueChanged", function (Checkbox)
-        GL.Settings:set("MasterLooting.autoOpenMasterLooterDialog", Checkbox:GetValue());
-    end);
-    Window:AddChild(AutoOpenCheckbox);
-
-    -- Auto open label
-    local CheckBoxLabel = AceGUI:Create("InteractiveLabel");
-    CheckBoxLabel:SetFontObject(_G.GameFontNormal);
-    CheckBoxLabel:SetWidth(200);
-    CheckBoxLabel:SetText(L["Open this window automatically"]);
-
-    CheckBoxLabel:SetCallback("OnClick", function ()
-        AutoOpenCheckbox:ToggleChecked();
-        AutoOpenCheckbox:Fire("OnValueChanged");
-    end);
-
-    Window:AddChild(CheckBoxLabel);
+    Window:Show();
+    Window:Raise();
+    UI:flush();
 end
 
 ---@return nil
 function MasterLooterDialog:close()
-    local Window = GL.Interface:get(self, "Window");
-
-    if (not Window) then
-        return;
+    if (self.Window) then
+        self.Window:Hide();
     end
-
-    GL.Interface:storePosition(Window, "MasterLooterDialog");
-    Window:Hide();
 
     self.isVisible = false;
 end

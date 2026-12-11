@@ -234,7 +234,7 @@ function RollOffBase:stop()
 
     local PopupDialog = GL.Interface.Dialogs.PopupDialog;
     if (PopupDialog.Current and isShown(PopupDialog.Current)) then
-        PopupDialog.Current.frame:Hide();
+        PopupDialog.Current:Hide();
     end
     PopupDialog.Current = nil;
 

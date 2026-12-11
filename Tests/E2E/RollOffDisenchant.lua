@@ -119,9 +119,9 @@ end
 function E2E:stepConfirmDisenchanter()
     self:poll(10, .3, function ()
         local Dialog = GL.Interface.Dialogs.PopupDialog.Current;
-        return Dialog and Dialog.Yes and Dialog.frame:IsShown();
+        return Dialog and Dialog.Yes and Dialog:IsShown();
     end, "Disenchanter confirmed", "Disenchanter popup did not appear", function ()
-        GL.Interface.Dialogs.PopupDialog.Current.Yes.frame:Click();
+        GL.Interface.Dialogs.PopupDialog.Current.Yes:Click();
     end);
 end
 

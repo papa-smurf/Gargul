@@ -2631,3 +2631,104 @@ do
         Test:themeRestore();
     end
 end
+
+--[[ DIALOGS TEST HARNESS
+
+Opens the real popup dialogs (Interface/Dialogs/) next to a panel with one button per kind: a plain
+question, a question with Cancel, a question with an input, a link to copy, and the incoming +1 and
+boosted roll data confirmations. Nothing is applied when you answer.
+
+/run Gargul.Test:themeDialogs()
+/run Gargul.Test:themeDialogsClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+    local Dialogs = GL.Interface.Dialogs;
+
+    local Harness;
+
+    local LONG_QUESTION = "Are you sure you want to update your existing data with data from a very enthusiastic raid leader?\n\nYour latest update was on 2026-12-01 18:00, theirs on 2026-12-11 20:00.";
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("DialogsTestHarness"):title("Dialogs test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeDialogsClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("Question", function ()
+            Dialogs.PopupDialog:open({ question = "Do you want to continue?", });
+        end);
+        button("Question with cancel", function ()
+            Dialogs.PopupDialog:open({ question = LONG_QUESTION, withCancel = true, });
+        end);
+        button("Question, no escape", function ()
+            Dialogs.PopupDialog:open({ question = "Answer me!", closeOnEscape = false, });
+        end);
+        button("Question with input", function ()
+            Dialogs.ConfirmWithSingleInputDialog:open({
+                question = "How much gold?",
+                inputValue = "1000",
+                focus = true,
+                OnYes = function (value)
+                    GL:success("Dialog test: yes with " .. tostring(value));
+                end,
+            });
+        end);
+        button("Link", function ()
+            Dialogs.HyperlinkDialog:open({
+                description = "Copy this link:",
+                hyperlink = "https://github.com/papa-smurf/Gargul/wiki/This-is-a-fairly-long-link-to-see-how-it-behaves",
+            });
+        end);
+        button("Incoming +1 data", function ()
+            Dialogs.IncomingPlusOneDataDialog:open({
+                question = LONG_QUESTION,
+                sender = UnitName("player"),
+            });
+        end);
+        button("Incoming boosted rolls", function ()
+            Dialogs.IncomingBoostedRollDataDialog:open({
+                question = LONG_QUESTION,
+                sender = UnitName("player"),
+            });
+        end);
+        button("Master looter window", function ()
+            GL.Interface.MasterLooterDialog:close();
+            GL.Interface.MasterLooterDialog:draw();
+        end);
+
+        return Window;
+    end
+
+    ---@test /run Gargul.Test:themeDialogs()
+    ---@return nil
+    function Test:themeDialogs()
+        Harness = Harness or buildHarness();
+        Harness:Show();
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeDialogsClose()
+    ---@return nil
+    function Test:themeDialogsClose()
+        for _, Kind in pairs({ Dialogs.PopupDialog, Dialogs.ConfirmWithSingleInputDialog, Dialogs.HyperlinkDialog, Dialogs.IncomingPlusOneDataDialog, Dialogs.IncomingBoostedRollDataDialog, }) do
+            for _, Window in ipairs(Kind.Windows or {}) do
+                Window:Hide();
+            end
+        end
+
+        GL.Interface.MasterLooterDialog:close();
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end

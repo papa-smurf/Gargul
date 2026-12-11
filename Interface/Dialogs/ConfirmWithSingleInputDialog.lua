@@ -1,53 +1,64 @@
 ---@type GL
 local _, GL = ...;
 
+local UI = GL.UI; ---@type UI
+
+local GLOBAL_NAME = "GargulUI_ConfirmWithSingleInputDialog_Window";
+
 ---@class ConfirmWithSingleInputDialog
+---@field Current table|nil The dialog opened last
+---@field Windows table Every window built so far, a closed one is reused
 GL:tableSet(GL, "Interface.Dialogs.ConfirmWithSingleInputDialog", {});
 local Dialog = GL.Interface.Dialogs.ConfirmWithSingleInputDialog; ---@type ConfirmWithSingleInputDialog
+Dialog.Windows = {};
 
+--- A dialog with an input, Yes answers with what was typed
+---
+---@param number number
+---@return table
+local function create(number)
+    local Window = UI.Dialog("PopupDialog", GLOBAL_NAME .. number);
+
+    Window.Content:shown(true);
+    Window.Input = UI.Input(Window.Content, GLOBAL_NAME .. number .. "_Input");
+    Window.Input.EditBox:SetMaxLetters(0);
+
+    local yes = function ()
+        Window:answer("OnYes", Window.Input:getText());
+    end;
+
+    Window.Input:onSubmit(yes);
+    Window.Yes:onClick(yes);
+
+    return Window;
+end
+
+--- Ask a question with an input. Details: question, OnYes(text), OnNo(text), inputValue, focus
+---
+---@param Details table
+---@return nil
 function Dialog:open(Details)
-    local AceGUI = GL.AceGUI;
+    local Window = UI:freeDialog(self.Windows, create);
 
-    -- Create a container/parent frame
-    local Frame = AceGUI:Create("ConfirmWithSingleInputDialog");
-    Frame:SetLayout("Flow");
-    Frame:SetWidth(320);
-    Frame:SetQuestion(Details.question);
-
-    local InputField = GL.Interface:get(self, "EditBox.Input");
-
-    Frame:OnYes(function ()
-        if (Details.OnYes) then
-            local inputFieldValue = "";
-            if (InputField) then
-                inputFieldValue = InputField:GetText();
+    Window:question(Details.question);
+    Window:handlers({
+        OnYes = function (value)
+            if (Details.OnYes) then
+                Details.OnYes(value);
             end
-
-            Details.OnYes(inputFieldValue);
-        end
-    end);
-
-    Frame:OnNo(function ()
-        if (Details.OnNo) then
-            local inputFieldValue = "";
-            if (InputField) then
-                inputFieldValue = InputField:GetText();
+        end,
+        OnNo = function ()
+            if (Details.OnNo) then
+                Details:OnNo(Window.Input:getText());
             end
+        end,
+    });
 
-            Details:OnNo(inputFieldValue);
-        end
-    end);
-
-    if (not InputField) then
-        return;
-    end
-
-    if (Details.inputValue) then
-        --- Adjust the value of the input if a default is given
-        InputField:SetText(Details.inputValue);
-    end
+    Window.Input:text(Details.inputValue or "");
+    Window:open();
+    self.Current = Window;
 
     if (Details.focus) then
-        InputField:SetFocus();
+        Window.Input:focus();
     end
 end

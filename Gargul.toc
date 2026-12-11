@@ -112,6 +112,7 @@ UI/Widgets/TextArea.lua
 UI/Widgets/Toast.lua
 UI/Widgets/Menu.lua
 UI/Widgets/Window.lua
+UI/Widgets/Dialog.lua
 UI/Widgets/GearPanel.lua
 UI/Widgets/PlayerGrid.lua
 
@@ -260,16 +261,12 @@ Interface/MinimapButton.lua
 # Popup dialogs
 Interface/Dialogs/AwardDialog.lua
 Interface/Dialogs/ConfirmWithSingleInputDialog.lua
-Interface/Dialogs/ConfirmWithSingleInputDialogWidget.lua
+Interface/Dialogs/IncomingDataDialog.lua
 Interface/Dialogs/IncomingBoostedRollDataDialog.lua
-Interface/Dialogs/IncomingBoostedRollDataDialogWidget.lua
 Interface/Dialogs/IncomingPlusOneDataDialog.lua
-Interface/Dialogs/IncomingPlusOneDataDialogWidget.lua
 Interface/Dialogs/HyperlinkDialog.lua
-Interface/Dialogs/HyperlinkDialogWidget.lua
 Interface/Dialogs/MasterLooterDialog.lua
 Interface/Dialogs/PopupDialog.lua
-Interface/Dialogs/PopupDialogWidget.lua
 Interface/ReminderToAssignLootUsingGargul.lua
 Interface/ShortcutKeysLegend.lua
 

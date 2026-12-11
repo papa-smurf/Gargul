@@ -98,13 +98,13 @@ function Assign:assignTo(Roll, id, bagSpace, name)
 
     -- Same strata as the assign window, make sure it's not hidden behind it
     self.Confirm = GL.Interface.Dialogs.PopupDialog.Current;
-    self.Confirm.frame:Raise();
+    self.Confirm:Raise();
 end
 
 ---@return nil
 function Assign:closeConfirm()
     if (self.Confirm) then
-        self.Confirm.frame:Hide();
+        self.Confirm:Hide();
         self.Confirm = nil;
     end
 end
