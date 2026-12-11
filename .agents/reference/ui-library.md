@@ -1,6 +1,6 @@
 # GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
 ## Files and load order
 
@@ -12,7 +12,7 @@ Loaded from `Gargul.toc` in this order (dependencies first), add new widgets to 
 | `UI/Theme.lua` | Theme registry: `registerTheme`, `activateTheme`, `theme`, color helpers |
 | `UI/Themes/<Name>.lua` | One theme each, tokens + component styles |
 | `UI/Layout.lua` | `UI.Stack`, `UI.Row`, `UI.Spacer`, batched layout |
-| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Menu`, `Window`, `GearPanel`, `PlayerGrid` |
+| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Menu`, `Window`, `Dialog`, `GearPanel`, `PlayerGrid` |
 
 ## Widget basics
 
@@ -54,6 +54,7 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 | `UI.Toast()` | `show(text, Anchor, color?)` (color key, e.g. `"danger"`), `dismiss`, `onHide` |
 | `UI.Menu()` | Popup options menu: `item(text, fn)` (closes the menu), `check(text, isChecked, onChange)` (`isChecked` is read on every open), `label`, `divider`, `row()` (custom content), `onOpen(fn)`, `toggle(Anchor)` / `open(Anchor)`. Opens below `Anchor`, a click outside closes it |
 | `UI.Window(identifier, globalName?)` | `title`, `width(w, compactWidth)`, `minimizable`, `compact`, `onCompact`, `onClose`, `close`, `closeOnRightClick`, `dragHandle(Frame)`, `rescale(scale)` (keeps the top right corner in place). Children go in `Window.Body` (a Stack); title bar buttons in `Window.Actions` |
+| `UI.Dialog(identifier, globalName?, width?)` | A `UI.Window` with a wrapped `Question`, a `Content` Stack (hidden until a dialog uses it) and `Yes`/`No`/`Cancel` buttons (`Cancel` hidden). `question(text)`, `handlers({ OnYes, OnNo, OnCancel, OnClose, closeOnEscape, }, withCancel)` (`OnClose` also fires after an answer), `answer(name, ...)` (runs the handler, then hides), `escape(bool)`, `open()` (restores the position, shows, raises). Dialogs share the `PopupDialog` position. Several can be open at once: `UI:freeDialog(Pool, create)` returns a hidden window of the pool or builds a new one |
 | `UI.GearPanel()` | `toggle(playerFQN, Anchor)`, `showPlayer` |
 | `UI.PlayerGrid(Parent)` | Class colored buttons to pick a group member, sorted by name and filled column by column. Stretches to its parent's width. `players({ { id, name, classFile, bagsFull, highlight, }, })`, `onPick(fn(Player))`, `attachSearch(Input)` (fades non matches, Enter picks the match or the highlighted player), `search(text)`, `enabled`, `columns` (theme `PlayerGrid.columns` by default). Style: `Theme.PlayerGrid` |
 
@@ -193,3 +194,11 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 - Settings: `LootTradeTimers.scale` (menu), `LootTradeTimers.minimize` (compact view), `LootTradeTimers.showHotkeyReminder` (hint line).
 - Theme test harnesses: every controls window starts with `Test:themeSelector(Window.Body)` (theme dropdown, not saved) and its close method calls `Test:themeRestore()`.
 - Test harness: `Test:themeTradeTimers()` / `Test:themeTradeTimersClose()` in `Test.lua` swaps in fake items in every state (reserves, raid BoE, awarded, disenchanted, almost expired).
+
+## Dialog contracts
+
+`Interface/Dialogs/` (all built on `UI.Dialog`, pooled windows, position shared as `PopupDialog`):
+- `PopupDialog:open({ question, OnYes, OnNo, OnCancel, OnClose, withCancel, closeOnEscape, })`. `PopupDialog.Current` is the last window, `Current.Yes`/`No`/`Cancel` are its buttons (the E2E tests click them). Globals `GargulUI_PopupDialog_Window<n>`.
+- `ConfirmWithSingleInputDialog:open({ question, OnYes(text), OnNo(text), inputValue, focus, })`, `HyperlinkDialog:open({ description, hyperlink, OnConfirm(value), closeOnConfirm, })` (returns the window), `IncomingPlusOneDataDialog:open` and `IncomingBoostedRollDataDialog:open({ question, sender, OnYes, OnNo, })` (made by `IncomingDataDialog:new`).
+- `MasterLooterDialog:draw`/`close`, global `GargulUI_MasterLooterDialog_Window`.
+- Test harness: `Test:themeDialogs()` / `Test:themeDialogsClose()` in `Test.lua`.
