@@ -468,9 +468,8 @@ function TimerRow:applyStyle(Theme)
     self.Chips:ClearAllPoints();
     self.Chips:SetPoint("RIGHT", self.Time, "LEFT", -gap, 0);
 
-    self.Name:ClearAllPoints();
-    self.Name:SetPoint("LEFT", self, "TOPLEFT", padding + Style.iconSize + gap, lineCenter);
-    self.Name:SetPoint("RIGHT", self.Chips, "LEFT", -gap, 0);
+    self.nameLeft = padding + Style.iconSize + gap;
+    self:placeName();
 
     self.Bar:ClearAllPoints();
     self.Bar:SetPoint("BOTTOMLEFT", self.Icon, "BOTTOMRIGHT", gap, 1);
@@ -479,6 +478,22 @@ function TimerRow:applyStyle(Theme)
 
     if (self.Item) then
         Overview:updateRowTime(self);
+    end
+end
+
+--- The name stops before the tags, or before the time when there are none (an empty tag row has no size to anchor to)
+---
+---@return nil
+function TimerRow:placeName()
+    local hasChips = self.ReserveChip:IsShown() or self.BoEChip:IsShown();
+
+    self.Name:ClearAllPoints();
+    self.Name:SetPoint("LEFT", self, "TOPLEFT", self.nameLeft, self.lineCenter);
+
+    if (hasChips) then
+        self.Name:SetPoint("RIGHT", self.Chips, "LEFT", -UI:space("sm"), 0);
+    else
+        self.Name:SetPoint("RIGHT", self.Time, "LEFT", -UI:space("sm"), 0);
     end
 end
 
@@ -582,6 +597,7 @@ function Overview:fillRow(Row, Item)
 
     Row.ReserveChip:text(reserveText):variant(reserveVariant):shown(reserveText ~= nil);
     Row.BoEChip:shown(Details.isBoE == true);
+    Row:placeName();
     Row.Bar:tone(processed and "dim" or nil);
 
     self:updateRowTime(Row);
@@ -648,7 +664,7 @@ function Overview:changeScale(delta)
 
     -- Reopen so the menu follows the new scale
     if (self.Menu:IsShown()) then
-        self.Menu:open(self.MenuButton);
+        self.Menu:open(self.Menu.Anchor);
     end
 end
 
@@ -747,6 +763,13 @@ function Overview:build()
         self:menu():toggle(Button);
     end);
     Window.Actions:add(self.MenuButton, 1);
+
+    -- The minimized header gets its own settings button
+    self.CompactMenuButton = UI.Button(Window.CompactActions):variant("ghost"):glyph("menu"):size(18, 18):tooltip(L["Settings"]);
+    self.CompactMenuButton:onClick(function (Button)
+        self:menu():toggle(Button);
+    end);
+    Window.CompactActions:add(self.CompactMenuButton, 1);
 
     local Body = Window.Body;
 

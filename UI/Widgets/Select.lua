@@ -136,10 +136,16 @@ function Select:applyStyle(Theme)
     if (self.styledTheme ~= Theme) then
         self.styledTheme = Theme;
         self.Surface:shape(Style.radius, Style.texture);
-        self.Arrow:SetTexture(Style.arrowTexture);
-        self.Arrow:SetSize(Style.arrowSize, Style.arrowSize);
+        self.Arrow:SetSize(Style.arrowSize, #self.Arrow.Rows);
         self.Arrow:ClearAllPoints();
         self.Arrow:SetPoint("RIGHT", self, "RIGHT", -Style.paddingX, 0);
+
+        -- A down pointing triangle, one pixel row at a time so it's exactly centered
+        for i, Row in ipairs(self.Arrow.Rows) do
+            Row:ClearAllPoints();
+            Row:SetPoint("TOP", self.Arrow, "TOP", 0, -(i - 1));
+            Row:SetSize(math.max(Style.arrowSize - (i - 1) * 2, 2), 1);
+        end
         UI:applyFont(self.Label, "regular", Style.size);
         self.Label:ClearAllPoints();
         self.Label:SetPoint("LEFT", self, "LEFT", Style.paddingX, 0);
@@ -148,7 +154,10 @@ function Select:applyStyle(Theme)
 
     self.Surface:colors(State.fill, State.ring);
     self.Label:SetTextColor(unpack(Style.text));
-    self.Arrow:SetVertexColor(unpack(Style.arrow));
+
+    for _, Row in ipairs(self.Arrow.Rows) do
+        Row:SetColorTexture(unpack(Style.arrow));
+    end
 end
 
 ---@return number, number
@@ -168,7 +177,13 @@ function UI.Select(Parent)
     Frame.Options = {};
     Frame.hoverStyle = true;
     Frame.Surface = UI:surface(Frame, "control");
-    Frame.Arrow = Frame:CreateTexture(nil, "OVERLAY");
+    Frame.Arrow = CreateFrame("Frame", nil, Frame);
+    Frame.Arrow.Rows = {};
+
+    for i = 1, 4 do
+        Frame.Arrow.Rows[i] = Frame.Arrow:CreateTexture(nil, "OVERLAY");
+    end
+
     Frame.Label = Frame:CreateFontString(nil, "OVERLAY");
     Frame.Label:SetJustifyH("LEFT");
     Frame.Label:SetWordWrap(false);
