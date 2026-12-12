@@ -96,7 +96,8 @@ UI:registerTheme("Obsidian", {
                 titleColor = C.text,
                 iconFill = UI:fade(C.accent, .14),
                 iconRing = UI:fade(C.accent, .35),
-                iconColor = C.accent,
+                icon = "Interface\\AddOns\\Gargul\\Assets\\Buttons\\minimap",
+                iconInset = 1,
 
                 -- Soft drop shadow: { spread, alpha } per layer, offset downwards
                 shadow = { { 3, .20, }, { 6, .12, }, { 10, .06, }, },

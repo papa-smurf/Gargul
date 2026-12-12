@@ -193,9 +193,11 @@ function Window:applyStyle(Theme)
     self.TitleBar.Divider:SetColorTexture(unpack(Style.divider));
     self.Icon.Surface:apply();
     self.Icon.Surface:colors(Style.iconFill, Style.iconRing);
-    UI:applyFont(self.Icon.Glyph, "bold", Style.titleSize);
-    self.Icon.Glyph:SetText("G");
-    self.Icon.Glyph:SetTextColor(unpack(Style.iconColor));
+    self.Icon.Logo:SetTexture(Style.icon);
+    self.Icon.Logo:ClearAllPoints();
+    self.Icon.Logo:SetPoint("TOPLEFT", self.Icon, "TOPLEFT", Style.iconInset, -Style.iconInset);
+    self.Icon.Logo:SetPoint("BOTTOMRIGHT", self.Icon, "BOTTOMRIGHT", -Style.iconInset, Style.iconInset);
+    UI:maskIcon(self.Icon, self.Icon.Logo);
     self.Title:size(Style.titleSize):color(Style.titleColor);
 
     self.Body:ClearAllPoints();
@@ -257,8 +259,7 @@ function UI.Window(identifier, globalName)
     Icon:SetSize(22, 22);
     Icon:SetPoint("LEFT", TitleBar, "LEFT", 12, 0);
     Icon.Surface = UI:surface(Icon, "md");
-    Icon.Glyph = Icon:CreateFontString(nil, "OVERLAY");
-    Icon.Glyph:SetPoint("CENTER", Icon, "CENTER", 0, 0);
+    Icon.Logo = Icon:CreateTexture(nil, "OVERLAY");
     Frame.Icon = Icon;
 
     Frame.Actions = UI.Row(TitleBar):gap("xxs");
