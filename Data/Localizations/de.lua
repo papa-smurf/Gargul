@@ -408,7 +408,6 @@ L["Cancel"] = "Abbrechen";
 L["Cancelled"] = "Abgebrochen";
 L["Change chat message language"] = "Sprache der Chatnachrichten ändern";
 L["Change settings in /gl minimap"] = "Einstellungen unter /gl minimap ändern";
-L["Change this at any time with %s"] = "Jederzeit änderbar mit %s";
 L["Changelog"] = "Änderungsprotokoll";
 L["Changes how Gargul's windows look"] = "Bestimmt das Aussehen der Gargul-Fenster";
 L["Channel"] = "Kanal";
@@ -631,7 +630,6 @@ L["Gargul has a few tricks up its sleeve that you might not be aware of. Have a 
 L["Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer."] = "Gargul ist dank unserer großartigen Community kostenlos.\nÜberleg dir, ihr beizutreten, wenn dir gefällt, was es bietet.";
 L["Gargul is recruiting, click for more info!"] = "Gargul sucht Verstärkung, klick für mehr Infos!";
 L["Gargul makes handing out loot super easy, click the button below to get started!"] = "Gargul macht das Verteilen von Beute super einfach, klick unten auf den Button, um loszulegen!";
-L["Gargul posts its chat messages in this language"] = "Gargul schreibt seine Chatnachrichten in dieser Sprache";
 L["Gargul status"] = "Gargul-Status";
 L["Gargul uses item priorities (if available) when rolling off items. Enabling this means you can use your custom default note instead"] = "Gargul nutzt beim Auswürfeln von Gegenständen deren Prioritäten (falls vorhanden). Wenn du das aktivierst, kannst du stattdessen deine eigene Standardnotiz verwenden";
 L["Gargul v%s"] = "Gargul v%s";

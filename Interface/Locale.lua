@@ -9,6 +9,7 @@ local UI = GL.UI; ---@type UI
 local Settings = GL.Settings;
 
 --- The chat language and window theme picker, shown the first time a player types /gl
+--- Its content is also the first slide of the quick start guide (/gl start)
 ---@class LocaleInterface
 local Locale = {
     ---@type table|nil
@@ -17,12 +18,10 @@ local Locale = {
     originalTheme = nil,
     saved = false,
     selectedLocale = "enUS",
-    selectedTheme = nil,
 };
 GL.Interface.Locale = Locale; ---@type LocaleInterface
 
-local WIDTH = 440;
-local COLUMNS = 3;
+local WIDTH = 580;
 
 ---@return table[]
 local function locales()
@@ -54,35 +53,173 @@ function Locale:options()
     return Options;
 end
 
----@return table[]
-local function themes()
-    local Themes = {};
-
-    for _, name in ipairs(UI:themes()) do
-        table.insert(Themes, { key = name, label = name, });
-    end
-
-    return Themes;
-end
-
 ---@return string
-local function currentLocale()
+function Locale:current()
     return Settings:get("chatLocale") or "enUS";
 end
+
+--[[ PICKER ]]
+
+--- A bold title with a muted explanation below it
+---
+---@param Parent table
+---@param title string
+---@param description string
+---@return table
+local function section(Parent, title, description)
+    local Section = UI.Stack(Parent):gap("xs");
+
+    UI.Text(Section):text(title):font("bold");
+    UI.Text(Section):text(description):size("sm"):color("muted"):fitHeight();
+
+    return Section;
+end
+
+--- Looks like a small window of its theme, the picked one gets an accent ring
+---
+---@param Tile table
+---@param Theme table
+---@return nil
+local function styleThemeTile(Tile, Theme)
+    local Style = Theme.Window;
+
+    Tile.Surface:shape(Style.radius, Style.texture);
+    Tile.Surface:colors(Style.fill, Tile.isSelected and Theme.color.accent or Style.ring);
+    Tile:padding(Style.inset + UI:space("md"));
+end
+
+--- A mini roll window drawn in the given theme, with a button in the active theme below it to pick it
+---
+---@param Parent table
+---@param name string
+---@param onPick function Called with the theme name
+---@return table
+local function themeTile(Parent, name, onPick)
+    local Column = UI.Stack(Parent):gap("sm"):grow(true, 0);
+    local Tile = UI.Card(Column, "vertical"):gap("sm"):grow();
+
+    Tile.applyStyle = styleThemeTile;
+    Tile:pinTheme(name);
+
+    local function pick()
+        onPick(name);
+    end
+
+    Tile:EnableMouse(true);
+    Tile:SetScript("OnMouseUp", pick);
+
+    local Item = UI.Row(Tile):gap("sm");
+    UI.ItemIcon(Item):size(28, 28):texture("Interface/Icons/INV_Sword_39");
+    UI.Text(Item):text("Betrayer of Humanity"):font("bold"):grow():themeColor("quality", "epic");
+
+    UI.ProgressBar(Tile):value(.65);
+
+    local Rolls = UI.Row(Tile):gap("xs");
+    UI.Button(Rolls):text(L["MS"]):variant("primary"):grow(true, 0):onClick(pick);
+    UI.Button(Rolls):text(L["OS"]):grow(true, 0):onClick(pick);
+    UI.Button(Rolls):text(L["Pass"]):onClick(pick);
+
+    Tile.name = name;
+    Tile.Pick = UI.Button(Column):onClick(pick);
+
+    return Tile;
+end
+
+--- Where to change the language and theme later
+---
+---@param Parent table
+---@return table
+function Locale:changeLaterNote(Parent)
+    local Card = UI.Card(Parent, "vertical"):padding("md");
+    local command = ("|c00%s%s|r"):format(GL.Data.Constants.commandHexColor, "/gl locale");
+
+    UI.Text(Card):text((L["Change the language and theme at any time with %s"]):format(command)):fitHeight();
+
+    return Card;
+end
+
+--- Chat language select and a preview tile per theme
+---
+---@param Parent table
+---@param Options table { onLocale = function (locale), onTheme = function (name), notice = string, perCharacter? = boolean, }
+---@return table Picker { Select, Notice, PerCharacter?, ThemeTiles, }
+function Locale:buildPicker(Parent, Options)
+    local Picker = { ThemeTiles = {}, };
+    local Sections = UI.Stack(Parent):gap("xl");
+
+    local Language = section(
+        Sections,
+        L["Chat language"],
+        L["Only for the messages Gargul posts in chat. Gargul's windows use your game language, set in the Battle.net app"]
+    );
+    Picker.Select = UI.Select(Language)
+        :options(self:options())
+        :value(self:current())
+        :width(220)
+        :alignSelf("start")
+        :onChange(function (_, locale)
+            Options.onLocale(locale);
+        end);
+
+    if (Options.perCharacter) then
+        Picker.PerCharacter = UI.Checkbox(Language)
+            :text(L["Only for this character"])
+            :tooltip(L["Other characters keep using the account-wide language"])
+            :alignSelf("start");
+    end
+
+    Picker.Notice = UI.Text(Language)
+        :text(Options.notice)
+        :size("sm")
+        :color("accent")
+        :fitHeight()
+        :shown(false);
+
+    local Theme = section(Sections, L["Window theme"], L["Changes how Gargul's windows look"]);
+    local Tiles = UI.Row(Theme):gap("md"):align("stretch");
+
+    for _, name in ipairs(UI:themes()) do
+        Picker.ThemeTiles[name] = themeTile(Tiles, name, Options.onTheme);
+    end
+
+    self:changeLaterNote(Sections);
+
+    return Picker;
+end
+
+--- Show the picked language and mark the active theme
+---
+---@param Picker table
+---@param locale string
+---@return nil
+function Locale:refreshPicker(Picker, locale)
+    Picker.Select:value(locale);
+    Picker.Notice:shown(locale ~= self:current());
+
+    local active = UI.themeName or UI:theme().name;
+    for name, Tile in pairs(Picker.ThemeTiles) do
+        Tile.isSelected = name == active;
+        Tile.Pick
+            :text((L["Use theme: %s"]):format(Tile.name))
+            :variant(Tile.isSelected and "primary" or "default");
+        Tile:restyle();
+    end
+end
+
+--[[ WINDOW ]]
 
 ---@param forwardToSettings? any Open the settings after saving
 ---@return table
 function Locale:open(forwardToSettings)
     self.forwardToSettings = forwardToSettings ~= nil;
     self.saved = false;
-    self.selectedLocale = currentLocale();
+    self.selectedLocale = self:current();
     self.originalTheme = UI:theme().name;
-    self.selectedTheme = self.originalTheme;
 
     local Window = self:build();
 
-    self.PerCharacter:checked(Settings:isPerCharacter("chatLocale"));
-    self:refresh();
+    self.Picker.PerCharacter:checked(Settings:isPerCharacter("chatLocale"));
+    self:refreshPicker(self.Picker, self.selectedLocale);
     Window:Show();
     UI:flush();
 
@@ -98,10 +235,10 @@ end
 
 ---@return nil
 function Locale:save()
-    local perCharacter = self.PerCharacter:isChecked();
+    local perCharacter = self.Picker.PerCharacter:isChecked();
 
     self.saved = true;
-    UI:activateTheme(self.selectedTheme, true);
+    UI:activateTheme(UI.themeName or UI:theme().name, true);
 
     -- A per-character override starts from the current value, so there has to be one
     if (perCharacter and not Settings:get("chatLocale")) then
@@ -118,53 +255,6 @@ function Locale:save()
         self.forwardToSettings = false;
         Settings:draw();
     end
-end
-
---- Mark the picked language and theme, and warn when saving will reload
----
----@return nil
-function Locale:refresh()
-    for key, Button in pairs(self.LocaleButtons) do
-        Button:variant(key == self.selectedLocale and "primary" or "default");
-    end
-
-    for key, Button in pairs(self.ThemeButtons) do
-        Button:variant(key == self.selectedTheme and "primary" or "default");
-    end
-
-    if (self.selectedLocale ~= currentLocale()) then
-        self.Notice:text(L["Saving reloads your UI to switch the chat language"]):color("accent");
-    else
-        self.Notice:text((L["Change this at any time with %s"]):format("/gl locale")):color("muted");
-    end
-end
-
---- Equally wide buttons, COLUMNS per row
----
----@param Parent table
----@param Entries table[] { key, label }
----@param onClick function Called with the clicked entry's key
----@return table<string, table> Buttons by key
-local function buttonGrid(Parent, Entries, onClick)
-    local Grid = UI.Stack(Parent):gap("xs");
-    local Buttons, Row = {}, nil;
-
-    for index, Entry in ipairs(Entries) do
-        if (index % COLUMNS == 1) then
-            Row = UI.Row(Grid):gap("xs");
-        end
-
-        Buttons[Entry.key] = UI.Button(Row):text(Entry.label):grow(true, 0):onClick(function ()
-            onClick(Entry.key);
-        end);
-    end
-
-    -- Fill up the last row so its buttons are as wide as the others
-    for _ = 1, (COLUMNS - #Entries % COLUMNS) % COLUMNS do
-        UI.Spacer(Row):grow(true, 0);
-    end
-
-    return Buttons;
 end
 
 --- The window is built once and reused
@@ -186,32 +276,20 @@ function Locale:build()
         end
     end);
 
-    local Body = Window.Body;
+    self.Picker = self:buildPicker(Window.Body, {
+        notice = L["Saving reloads your UI to switch the chat language"],
+        perCharacter = true,
+        onLocale = function (locale)
+            self.selectedLocale = locale;
+            self:refreshPicker(self.Picker, locale);
+        end,
+        onTheme = function (name)
+            UI:activateTheme(name);
+            self:refreshPicker(self.Picker, self.selectedLocale);
+        end,
+    });
 
-    local Language = UI.Stack(Body):gap("sm");
-    UI.Text(Language):text(L["Chat language"]):font("bold");
-    UI.Text(Language):text(L["Gargul posts its chat messages in this language"]):size("sm"):color("muted");
-    self.LocaleButtons = buttonGrid(Language, locales(), function (key)
-        self.selectedLocale = key;
-        self:refresh();
-    end);
-    self.PerCharacter = UI.Checkbox(Language)
-        :text(L["Only for this character"])
-        :tooltip(L["Other characters keep using the account-wide language"])
-        :alignSelf("start");
-
-    local Theme = UI.Stack(Body):gap("sm");
-    UI.Text(Theme):text(L["Window theme"]):font("bold");
-    UI.Text(Theme):text(L["Changes how Gargul's windows look"]):size("sm"):color("muted");
-    self.ThemeButtons = buttonGrid(Theme, themes(), function (key)
-        self.selectedTheme = key;
-        UI:activateTheme(key);
-        self:refresh();
-    end);
-
-    self.Notice = UI.Text(Body):size("sm");
-
-    local Footer = UI.Row(Body):gap("sm");
+    local Footer = UI.Row(Window.Body):gap("sm");
     UI.Spacer(Footer);
     UI.Button(Footer):text(L["Cancel"]):onClick(function ()
         self:close();

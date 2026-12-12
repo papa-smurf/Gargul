@@ -1,4 +1,4 @@
-﻿local L = Gargul_L;
+local L = Gargul_L;
 
 ---@type GL
 local _, GL = ...;
@@ -22,42 +22,14 @@ local SLIDE_HEIGHT = 420;
 local ICON_PATH = "Interface/AddOns/Gargul/Assets/Icons/";
 local BUTTON_ICON_PATH = "Interface/AddOns/Gargul/Assets/Buttons/";
 
---- Color a text with a theme color group (quality, class, roll) so it follows theme switches
----
----@param Text table
----@param group string
----@param key string
----@return table
-local function tint(Text, group, key)
-    local applyStyle = Text.applyStyle;
-
-    function Text:applyStyle(Theme)
-        applyStyle(self, Theme);
-        self:SetTextColor(unpack(Theme[group][key]));
-    end
-
-    Text:restyle();
-
-    return Text;
-end
-
----@param key string
----@return string
-local function command(key)
-    return ("|c00%s%s|r"):format(GL.Data.Constants.commandHexColor, key);
-end
-
----@return string
-local function currentLocale()
-    return Settings:get("chatLocale") or "enUS";
-end
+local Locale = GL.Interface.Locale; ---@type LocaleInterface
 
 --- Remember the picked chat language, Next applies it
 ---
 ---@param locale string
 ---@return nil
 function Onboarding:changeLocale(locale)
-    self.pendingLocale = locale ~= currentLocale() and locale or nil;
+    self.pendingLocale = locale ~= Locale:current() and locale or nil;
     self:refreshControls();
 end
 
@@ -80,21 +52,11 @@ end
 ---
 ---@return nil
 function Onboarding:refreshControls()
-    if (not self.LocaleSelect) then
+    if (not self.Picker) then
         return;
     end
 
-    self.LocaleSelect:value(self.pendingLocale or currentLocale());
-    self.LocaleNotice:shown(self.pendingLocale ~= nil);
-
-    local active = UI.themeName or UI:theme().name;
-    for name, Tile in pairs(self.ThemeTiles) do
-        Tile.isSelected = name == active;
-        Tile.Pick
-            :text((L["Use theme: %s"]):format(Tile.name))
-            :variant(Tile.isSelected and "primary" or "default");
-        Tile:restyle();
-    end
+    Locale:refreshPicker(self.Picker, self.pendingLocale or Locale:current());
 end
 
 --[[ PREVIEWS ]]
@@ -111,7 +73,7 @@ local function itemRow(Parent, icon, quality, name, value)
     local Row = UI.Row(Parent):gap("sm");
 
     UI.ItemIcon(Row):size(22, 22):texture(icon);
-    tint(UI.Text(Row):text(name):grow(), "quality", quality);
+    UI.Text(Row):text(name):grow():themeColor("quality", quality);
 
     if (value) then
         UI.Text(Row):text(value):color("accent");
@@ -155,15 +117,15 @@ end
 local function softResPreview(Card)
     local Header = UI.Row(Card):gap("sm");
 
-    tint(UI.Text(Header):text("[Betrayer of Humanity]"):font("bold"), "quality", "epic");
+    UI.Text(Header):text("[Betrayer of Humanity]"):font("bold"):themeColor("quality", "epic");
     UI.Chip(Header):text("SR"):variant("sr");
 
     UI.Text(Card):text(L["Soft reserved by:"]):color("muted");
 
     local Players = UI.Row(Card):gap("md");
-    tint(UI.Text(Players):text("WarriorGuy"), "class", "warrior");
-    tint(UI.Text(Players):text("HunterBob"), "class", "hunter");
-    tint(UI.Text(Players):text("PaladinJane"), "class", "paladin");
+    UI.Text(Players):text("WarriorGuy"):themeColor("class", "warrior");
+    UI.Text(Players):text("HunterBob"):themeColor("class", "hunter");
+    UI.Text(Players):text("PaladinJane"):themeColor("class", "paladin");
 end
 
 ---@param Card table
@@ -178,7 +140,7 @@ local function lootCouncilPreview(Card)
     for _, Entry in ipairs(Rolls) do
         local Row = UI.Row(Card):gap("md");
 
-        tint(UI.Text(Row):text(Entry.name):grow(), "class", Entry.class);
+        UI.Text(Row):text(Entry.name):grow():themeColor("class", Entry.class);
         UI.Text(Row):text(Entry.roll):font("bold");
         UI.Text(Row):text(L["MS"]):color("muted");
         UI.Text(Row):text((L["%s votes"]):format(Entry.votes)):color("accent");
@@ -199,7 +161,7 @@ local function packMulePreview(Card)
     for _, Entry in ipairs(Rules) do
         local Row = UI.Row(Card):gap("md");
 
-        tint(UI.Text(Row):text(Entry.label):font("bold"):width(90), "quality", Entry.quality);
+        UI.Text(Row):text(Entry.label):font("bold"):width(90):themeColor("quality", Entry.quality);
         UI.Text(Row):text("-->"):color("muted");
         UI.Text(Row):text(Entry.target);
     end
@@ -260,119 +222,21 @@ end
 
 --[[ SLIDES ]]
 
---- Where to change the language and theme later
----
----@param Parent table
----@return table
-local function changeLaterNote(Parent)
-    local Card = UI.Card(Parent, "vertical"):padding("md");
-
-    UI.Text(Card):text((L["Change the language and theme at any time with %s"]):format(command("/gl locale"))):fitHeight();
-
-    return Card;
-end
-
---- Looks like a small window of its theme, the picked one gets an accent ring
----
----@param Tile table
----@param Theme table
----@return nil
-local function styleThemeTile(Tile, Theme)
-    local Style = Theme.Window;
-
-    Tile.Surface:shape(Style.radius, Style.texture);
-    Tile.Surface:colors(Style.fill, Tile.isSelected and Theme.color.accent or Style.ring);
-    Tile:padding(Style.inset + UI:space("md"));
-end
-
---- A mini roll window drawn in the given theme, with a button in the active theme below it to pick it
----
----@param Parent table
----@param name string
----@return table
-local function themeTile(Parent, name)
-    local Column = UI.Stack(Parent):gap("sm"):grow(true, 0);
-    local Tile = UI.Card(Column, "vertical"):gap("sm"):grow();
-
-    Tile.applyStyle = styleThemeTile;
-    Tile:pinTheme(name);
-
-    local function pick()
-        Onboarding:changeTheme(name);
-        Onboarding:refreshControls();
-    end
-
-    Tile:EnableMouse(true);
-    Tile:SetScript("OnMouseUp", pick);
-
-    local Item = UI.Row(Tile):gap("sm");
-    UI.ItemIcon(Item):size(28, 28):texture("Interface/Icons/INV_Sword_39");
-    tint(UI.Text(Item):text("Betrayer of Humanity"):font("bold"):grow(), "quality", "epic");
-
-    UI.ProgressBar(Tile):value(.65);
-
-    local Rolls = UI.Row(Tile):gap("xs");
-    UI.Button(Rolls):text(L["MS"]):variant("primary"):grow(true, 0):onClick(pick);
-    UI.Button(Rolls):text(L["OS"]):grow(true, 0):onClick(pick);
-    UI.Button(Rolls):text(L["Pass"]):onClick(pick);
-
-    Tile.name = name;
-    Tile.Pick = UI.Button(Column):onClick(pick);
-
-    return Tile;
-end
-
---- A bold title with a muted explanation below it
----
----@param Parent table
----@param title string
----@param description string
----@return table
-local function section(Parent, title, description)
-    local Section = UI.Stack(Parent):gap("xs");
-
-    UI.Text(Section):text(title):font("bold");
-    UI.Text(Section):text(description):size("sm"):color("muted"):fitHeight();
-
-    return Section;
-end
-
---- Chat language, and a preview tile per theme to pick from
+--- The /gl locale content: chat language and a preview tile per theme
 ---
 ---@param Slide table
 ---@return nil
 local function themeSlide(Slide)
-    local Sections = UI.Stack(Slide):gap("xl");
-
-    local Language = section(
-        Sections,
-        L["Chat language"],
-        L["Only for the messages Gargul posts in chat. Gargul's windows use your game language, set in the Battle.net app"]
-    );
-    Onboarding.LocaleSelect = UI.Select(Language)
-        :options(GL.Interface.Locale:options())
-        :value(currentLocale())
-        :width(220)
-        :alignSelf("start")
-        :onChange(function (_, locale)
+    Onboarding.Picker = Locale:buildPicker(Slide, {
+        notice = L["Clicking Next reloads your UI to switch the chat language"],
+        onLocale = function (locale)
             Onboarding:changeLocale(locale);
-        end);
-    Onboarding.LocaleNotice = UI.Text(Language)
-        :text(L["Clicking Next reloads your UI to switch the chat language"])
-        :size("sm")
-        :color("accent")
-        :fitHeight()
-        :shown(false);
-
-    local Theme = section(Sections, L["Window theme"], L["Changes how Gargul's windows look"]);
-    local Tiles = UI.Row(Theme):gap("md"):align("stretch");
-    Onboarding.ThemeTiles = {};
-
-    for _, name in ipairs(UI:themes()) do
-        Onboarding.ThemeTiles[name] = themeTile(Tiles, name);
-    end
-
-    changeLaterNote(Sections);
+        end,
+        onTheme = function (name)
+            Onboarding:changeTheme(name);
+            Onboarding:refreshControls();
+        end,
+    });
 end
 
 ---@return table[]
@@ -483,7 +347,9 @@ local function slideConfigs()
             icon = "Interface/Icons/INV_Misc_Gift_01",
             preview = sponsorPreview,
             steps = {},
-            build = changeLaterNote,
+            build = function (Slide)
+                Locale:changeLaterNote(Slide);
+            end,
         },
     };
 end

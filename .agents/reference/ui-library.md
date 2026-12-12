@@ -42,7 +42,7 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 
 | Constructor | Main methods |
 | --- | --- |
-| `UI.Text(Parent)` | `text`, `getText`, `size`, `font`, `color`, `justify`, `wrap`, `fitHeight` (wraps and grows its height with the lines, needs a fixed width or a parent Stack). Font string, no word wrap by default |
+| `UI.Text(Parent)` | `text`, `getText`, `size`, `font`, `color`, `themeColor(group, key)` (a `quality`/`class`/`roll` color that follows theme switches), `justify`, `wrap`, `fitHeight` (wraps and grows its height with the lines, needs a fixed width or a parent Stack). Font string, no word wrap by default |
 | `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"menu"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus, minimize and menu are drawn bars sized by `glyphLength`/`glyphThickness`/`glyphGap`). Labels truncate with an ellipsis |
 | `UI.Checkbox(Parent, globalName?)` | `checked`, `isChecked`, `text` (optional label), `enabled`, `onChange(fn(Checkbox, checked))` |
 | `UI.Input(Parent, globalName?)` | Single line text box: `text`, `getText`, `placeholder`, `onSubmit(fn(Input, text))` (enter), `focus`, `clearFocus`. `globalName` names the inner `EditBox`. Use `onSubmit`, `onEnter` is the hover handler |
@@ -209,7 +209,7 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 
 `Interface/Onboarding.lua` (`GL.Interface.Onboarding`, `/gl start`), global `GargulUI_Onboarding_Window`:
 - Public methods: `open(slide?)` (slide 1 by default), `close`, `showSlide(index)`, `changeLocale(locale)` (only remembers it as `pendingLocale`, Next on slide 1 applies it: the reload needs a button click), `applyLocale(locale)` (saves a reopen flag, then reloads), `changeTheme(name)`, `refreshControls`. `_init` reopens the guide on slide 2 after a language reload (`DB Utility.reopenQuickStart` holds the slide).
-- Slide 1 holds the language `UI.Select` and a tile per theme (`ThemeTiles`): a mini roll window pinned to that theme with `pinTheme`, styled like its `Window`, with a button in the active theme below it to pick the theme (`Tile.Pick`, "Use theme: %s", primary when picked; the picked tile also gets an accent ring). Color text by theme group (quality, class) with the local `tint` helper so it follows theme switches.
+- Slide 1 is the `/gl locale` content, built by `Locale:buildPicker(Parent, { onLocale, onTheme, notice, perCharacter?, })` in `Interface/Locale.lua` (`Onboarding.Picker`, refreshed with `Locale:refreshPicker(Picker, locale)`): the language `UI.Select` and a tile per theme (`Picker.ThemeTiles`): a mini roll window pinned to that theme with `pinTheme`, styled like its `Window`, with a button in the active theme below it to pick the theme (`Tile.Pick`, "Use theme: %s", primary when picked; the picked tile also gets an accent ring). The `/gl locale` window (`GargulUI_Locale_Window`) adds the per-character checkbox and Cancel/Save; it previews themes and undoes them when closed without saving, the guide saves a picked theme right away.
 - Test harness: `Test:themeOnboarding()` / `Test:themeOnboardingClose()` in `Test.lua` stubs `applyLocale` (no reload) and `changeTheme` (not saved).
 
 ## Dialog contracts

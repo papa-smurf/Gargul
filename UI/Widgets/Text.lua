@@ -45,7 +45,20 @@ end
 ---@return table
 function Text:color(value)
     self.colorValue = value;
+    self.colorGroup, self.colorKey = nil, nil;
     self:SetTextColor(unpack(UI:color(value)));
+
+    return self;
+end
+
+--- A color from a theme color group, follows theme switches: :themeColor("quality", "epic")
+---
+---@param group string quality|class|roll
+---@param key string
+---@return table
+function Text:themeColor(group, key)
+    self.colorGroup, self.colorKey = group, key;
+    self:restyle();
 
     return self;
 end
@@ -72,7 +85,9 @@ function Text:applyStyle(Theme)
     local size = UI:applyFont(self, self.fontKey or "regular", self.sizeKey or Theme.Text.size);
 
     self.lineHeight = math.ceil(size * 1.3);
-    self:SetTextColor(unpack(UI:color(self.colorValue or Theme.Text.color)));
+
+    local Group = self.colorGroup and Theme[self.colorGroup];
+    self:SetTextColor(unpack(Group and Group[self.colorKey] or UI:color(self.colorValue or Theme.Text.color)));
 end
 
 --- Wrap the text and grow its height with the lines, needs a width (fixed or from a parent stack)

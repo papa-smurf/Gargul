@@ -408,7 +408,6 @@ L["Cancel"] = "취소";
 L["Cancelled"] = "취소됨";
 L["Change chat message language"] = "채팅 메시지 언어 변경";
 L["Change settings in /gl minimap"] = "/gl 미니맵에서 설정 변경";
-L["Change this at any time with %s"] = "%s 명령어로 언제든지 바꿀 수 있습니다";
 L["Changelog"] = "변경 내역";
 L["Changes how Gargul's windows look"] = "Gargul 창의 모양을 바꿉니다";
 L["Channel"] = "채널";
@@ -631,7 +630,6 @@ L["Gargul has a few tricks up its sleeve that you might not be aware of. Have a 
 L["Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer."] = "Gargul은 멋진 커뮤니티 덕분에 무료입니다.\n마음에 드신다면 참여해 보세요.";
 L["Gargul is recruiting, click for more info!"] = "Gargul이 사람을 모집 중입니다. 클릭하여 자세히 보기!";
 L["Gargul makes handing out loot super easy, click the button below to get started!"] = "Gargul로 전리품 분배가 아주 쉬워집니다. 아래 버튼을 눌러 시작하세요!";
-L["Gargul posts its chat messages in this language"] = "Gargul이 이 언어로 채팅 메시지를 보냅니다";
 L["Gargul status"] = "Gargul 상태";
 L["Gargul uses item priorities (if available) when rolling off items. Enabling this means you can use your custom default note instead"] = "Gargul은 아이템 주사위 시 (있다면) 아이템 우선순위를 사용합니다. 이 옵션을 켜면 대신 직접 설정한 기본 메모를 사용할 수 있습니다";
 L["Gargul v%s"] = "Gargul v%s";

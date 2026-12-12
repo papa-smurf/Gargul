@@ -411,7 +411,6 @@ L["Cancel"] = "取消";
 L["Cancelled"] = "已取消";
 L["Change chat message language"] = "更改聊天訊息語言";
 L["Change settings in /gl minimap"] = "在 /gl minimap 更改設定";
-L["Change this at any time with %s"] = "可隨時使用 %s 變更";
 L["Changelog"] = "更新日誌";
 L["Changes how Gargul's windows look"] = "變更 Gargul 視窗的外觀";
 L["Channel"] = "頻道";
@@ -634,7 +633,6 @@ L["Gargul has a few tricks up its sleeve that you might not be aware of. Have a 
 L["Gargul is free thanks to our amazing community.\nConsider joining them if you like what it has to offer."] = "Gargul 能免費使用，要感謝我們出色的社群。\n如果你喜歡它，歡迎加入他們。";
 L["Gargul is recruiting, click for more info!"] = "Gargul 正在招募，點擊了解更多！";
 L["Gargul makes handing out loot super easy, click the button below to get started!"] = "Gargul 讓分配戰利品變得超簡單，點擊下方按鈕開始吧！";
-L["Gargul posts its chat messages in this language"] = "Gargul 會使用此語言發送聊天訊息";
 L["Gargul status"] = "Gargul 狀態";
 L["Gargul uses item priorities (if available) when rolling off items. Enabling this means you can use your custom default note instead"] = "Gargul 在擲骰物品時會使用物品優先（若有）。啟用此選項後，你可以改用自訂的預設備註";
 L["Gargul v%s"] = "Gargul v%s";
