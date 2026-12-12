@@ -5,6 +5,8 @@ alwaysApply: true
 
 # Git Commits
 
+**MANDATORY, every single time:** before you run any `git commit` or `git push`, re-read this file. After a commit (and push) succeeds, the LAST line of your reply MUST be the chat title from "After commit and push" below. Not remembering this is the most common mistake, check for it before sending the reply.
+
 - **Split commits** where it makes sense: one commit per logical change (e.g. a rule update and a bug fix are separate commits).
 - **Keep messages short.** One line, no body unless truly needed.
 - **Never use em dashes** (—) in commit messages.
@@ -13,7 +15,7 @@ alwaysApply: true
 
 ## After commit and push
 
-When the user asked to commit and push and both succeeded, end the reply with a chat title they can copy, as its own last line in a code span: `Done: <4 words about the change>`. Agents can't rename chats, the user does that by hand.
+When you committed (with or without a push) and it succeeded, end the reply with a chat title they can copy, as its own last line in a code span: `Done: <4 words about the change>`. Agents can't rename chats, the user does that by hand.
 
 - ✅ `Done: Shared clickable player grid`
 

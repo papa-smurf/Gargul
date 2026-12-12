@@ -676,17 +676,6 @@ function Overview:menu()
         GL.Interface.TradeTime.Broadcast:open();
     end);
     Menu:divider();
-    Menu:check(L["Hide all awarded items"], toggle("LootTradeTimers.hideAwarded"));
-    Menu:check(L["Hide items awarded to self"], toggle("LootTradeTimers.hideAwardedToSelf"));
-    Menu:check(L["Hide disenchanted items"], toggle("LootTradeTimers.hideDisenchanted"));
-    Menu:divider();
-
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("LootTradeTimers.scale");
-    end, function (scale)
-        Settings:set("LootTradeTimers.scale", scale);
-        self.Frame:rescale(scale);
-    end);
 
     local BarsRow = Menu:row();
     UI.Text(BarsRow):text(L["Max bars"]);
@@ -700,6 +689,19 @@ function Overview:menu()
     end);
     Menu:onOpen(function ()
         BarsSlider:value(math.max(1, math.min(50, tonumber(Settings:get("LootTradeTimers.maximumNumberOfBars")) or 5)));
+    end);
+
+    Menu:divider();
+    Menu:check(L["Hide all awarded items"], toggle("LootTradeTimers.hideAwarded"));
+    Menu:check(L["Hide items awarded to self"], toggle("LootTradeTimers.hideAwardedToSelf"));
+    Menu:check(L["Hide disenchanted items"], toggle("LootTradeTimers.hideDisenchanted"));
+    Menu:divider();
+
+    Menu:scale(L["Window Scale"], function ()
+        return Settings:get("LootTradeTimers.scale");
+    end, function (scale)
+        Settings:set("LootTradeTimers.scale", scale);
+        self.Frame:rescale(scale);
     end);
 
     Menu:divider();
