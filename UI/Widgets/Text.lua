@@ -75,8 +75,28 @@ function Text:applyStyle(Theme)
     self:SetTextColor(unpack(UI:color(self.colorValue or Theme.Text.color)));
 end
 
+--- Wrap the text and grow its height with the lines, needs a width (fixed or from a parent stack)
+---
+---@param enable? boolean
+---@return table
+function Text:fitHeight(enable)
+    self.fitsHeight = enable ~= false;
+    self:SetWordWrap(self.fitsHeight);
+
+    return self:invalidate();
+end
+
+---@param maxWidth? number The width a parent stack will stretch us to
 ---@return number, number
-function Text:naturalSize()
+function Text:naturalSize(maxWidth)
+    local limit = self.fixedWidth or maxWidth;
+
+    if (self.fitsHeight and limit) then
+        self:SetWidth(limit);
+
+        return limit, self.fixedHeight or math.max(self.lineHeight or 0, math.ceil(self:GetStringHeight()));
+    end
+
     local width = self.fixedWidth or math.ceil((self.GetUnboundedStringWidth or self.GetStringWidth)(self));
 
     return width, self.fixedHeight or self.lineHeight;

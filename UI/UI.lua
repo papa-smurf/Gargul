@@ -299,12 +299,59 @@ function Widget:onLeave(handler)
     return self;
 end
 
---- Re-apply the active theme to this widget
+--- The theme this widget or one of its parents is pinned to, nil follows the active theme
+---
+---@return string|nil
+function Widget:pinnedTheme()
+    if (not UI.hasPinnedThemes) then
+        return nil;
+    end
+
+    local Node = self;
+
+    while (Node) do
+        if (Node.pinnedThemeName) then
+            return Node.pinnedThemeName;
+        end
+
+        Node = Node.LayoutParent or (Node.GetParent and Node:GetParent());
+    end
+
+    return nil;
+end
+
+--- Always show this widget and everything in it in one theme, e.g. a theme preview. Pin before adding children.
+---
+---@param name string
+---@return table
+function Widget:pinTheme(name)
+    UI.hasPinnedThemes = true;
+    self.pinnedThemeName = name;
+    self:restyle();
+
+    return self:invalidate();
+end
+
+---@param Self table
+---@return nil
+local function applyActiveStyle(Self)
+    Self:applyStyle(UI:theme());
+end
+
+--- Re-apply the theme (the active one, or the pinned one) to this widget
 ---
 ---@return table
 function Widget:restyle()
-    if (self.applyStyle) then
-        self:applyStyle(UI:theme());
+    if (not self.applyStyle) then
+        return self;
+    end
+
+    local pinned = self:pinnedTheme();
+
+    if (pinned) then
+        UI:withTheme(pinned, applyActiveStyle, self);
+    else
+        applyActiveStyle(self);
     end
 
     return self;

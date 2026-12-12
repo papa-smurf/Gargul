@@ -3169,3 +3169,95 @@ do
         Test:themeRestore();
     end
 end
+
+--[[ QUICK START TEST HARNESS
+
+Opens the real quick start guide (Interface/Onboarding.lua). Switching the language only reports what would
+happen (no reload) and picking a theme in the guide isn't saved. Closing restores the theme.
+
+/run Gargul.Test:themeOnboarding()
+/run Gargul.Test:themeOnboardingClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+    local Onboarding = GL.Interface.Onboarding; ---@type OnboardingInterface
+
+    ---@type table|nil
+    local State;
+    local Harness;
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("OnboardingTestHarness"):title("Quick start test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeOnboardingClose();
+        end);
+
+        UI.Button(Window.Body):text("Previous slide"):onClick(function ()
+            Onboarding:showSlide(Onboarding.currentSlide - 1);
+        end);
+        UI.Button(Window.Body):text("Next slide"):onClick(function ()
+            Onboarding:showSlide(Onboarding.currentSlide + 1);
+        end);
+        UI.Button(Window.Body):text("Restart"):onClick(function ()
+            Onboarding:open();
+        end);
+
+        return Window;
+    end
+
+    --- Open the guide with the language and theme pickers in preview mode
+    ---
+    ---@test /run Gargul.Test:themeOnboarding()
+    ---@return nil
+    function Test:themeOnboarding()
+        self:themeOnboardingClose();
+
+        State = {
+            theme = UI:theme().name,
+            applyLocale = Onboarding.applyLocale,
+            changeTheme = Onboarding.changeTheme,
+        };
+
+        Onboarding.applyLocale = function (Self, locale)
+            GL:success(("Quick start preview: the chat language would change to %s and reload"):format(locale));
+            Self.pendingLocale = nil;
+            Self:refreshControls();
+            Self:showSlide(2);
+        end;
+        Onboarding.changeTheme = function (_, name)
+            UI:activateTheme(name);
+        end;
+
+        Harness = Harness or buildHarness();
+        Onboarding:open();
+
+        Harness:ClearAllPoints();
+        Harness:SetPoint("TOPRIGHT", Onboarding.Window, "TOPLEFT", -12, 0);
+        Harness:Show();
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeOnboardingClose()
+    ---@return nil
+    function Test:themeOnboardingClose()
+        if (not State) then
+            return;
+        end
+
+        local Saved = State;
+        State = nil;
+
+        Onboarding.applyLocale = Saved.applyLocale;
+        Onboarding.changeTheme = Saved.changeTheme;
+        Onboarding:close();
+        UI:activateTheme(Saved.theme);
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end

@@ -41,6 +41,19 @@ local function locales()
     };
 end
 
+--- The chat languages as { value, text } options for a UI.Select
+---
+---@return table[]
+function Locale:options()
+    local Options = {};
+
+    for _, Entry in ipairs(locales()) do
+        table.insert(Options, { value = Entry.key, text = Entry.label, });
+    end
+
+    return Options;
+end
+
 ---@return table[]
 local function themes()
     local Themes = {};

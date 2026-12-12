@@ -137,6 +137,51 @@ local function resolve(name)
     return Resolved;
 end
 
+---@type table<string, table>
+local ResolvedThemes = {};
+
+--- The stylesheet of any registered theme (unknown names fall back to the default), active or not
+---
+---@param name? string
+---@return table
+function UI:resolvedTheme(name)
+    if (not name or not Themes[name]) then
+        name = DEFAULT_THEME;
+    end
+
+    if (not ResolvedThemes[name]) then
+        ResolvedThemes[name] = resolve(name);
+        ResolvedThemes[name].name = name;
+    end
+
+    return ResolvedThemes[name];
+end
+
+--- Run fn while UI:theme() returns another theme, used by widgets pinned to a theme (Widget:pinTheme)
+---
+---@param name string
+---@param fn function
+---@return any, any
+function UI:withTheme(name, fn, ...)
+    local Pinned = self:resolvedTheme(name);
+
+    if (self.Theme == Pinned) then
+        return fn(...);
+    end
+
+    local Previous = self:theme();
+    self.Theme = Pinned;
+
+    local ok, first, second = pcall(fn, ...);
+    self.Theme = Previous;
+
+    if (not ok) then
+        error(first, 0);
+    end
+
+    return first, second;
+end
+
 --- Switch to a theme (unknown names fall back to the default) and restyle every live widget
 ---
 ---@param name? string
@@ -147,8 +192,7 @@ function UI:activateTheme(name, persist)
         name = DEFAULT_THEME;
     end
 
-    self.Theme = resolve(name);
-    self.Theme.name = name;
+    self.Theme = self:resolvedTheme(name);
     self.themeName = name;
 
     if (persist) then

@@ -1,4 +1,4 @@
-# GL.UI reference
+﻿# GL.UI reference
 
 A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
@@ -32,6 +32,7 @@ Shared chainable methods (`UI.Widget`):
 | `tooltip(content)` | String, list of lines (first is the title) or `function (Owner, Tooltip)`. Enables mouse scripts |
 | `onClick` / `onEnter` / `onLeave` | Handlers get the widget first |
 | `restyle()` / `invalidate()` / `naturalSize()` | Reapply theme / relayout / size the layout uses |
+| `pinTheme(name)` | Draw this widget and everything in it in one theme, whatever theme is active (theme previews). Pin before adding children |
 
 Value helpers: `UI:space(key)`, `UI:color(keyOrRGBA)`, `UI:classColor(class)`, `UI:qualityColor(quality)`, `UI:rgba("RRGGBB", a)`, `UI:fade(Color, a)`, `UI:hex(Color)` (for `|c` codes), `UI:itemIcon(link)`, `UI:itemSummary(Details)` ("Head  ·  Plate  ·  Item level 76" from `GL:onItemLoadDo` details).
 
@@ -41,7 +42,7 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 
 | Constructor | Main methods |
 | --- | --- |
-| `UI.Text(Parent)` | `text`, `getText`, `size`, `font`, `color`, `justify`, `wrap`. Font string, no word wrap by default |
+| `UI.Text(Parent)` | `text`, `getText`, `size`, `font`, `color`, `justify`, `wrap`, `fitHeight` (wraps and grows its height with the lines, needs a fixed width or a parent Stack). Font string, no word wrap by default |
 | `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"menu"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus, minimize and menu are drawn bars sized by `glyphLength`/`glyphThickness`/`glyphGap`). Labels truncate with an ellipsis |
 | `UI.Checkbox(Parent, globalName?)` | `checked`, `isChecked`, `text` (optional label), `enabled`, `onChange(fn(Checkbox, checked))` |
 | `UI.Input(Parent, globalName?)` | Single line text box: `text`, `getText`, `placeholder`, `onSubmit(fn(Input, text))` (enter), `focus`, `clearFocus`. `globalName` names the inner `EditBox`. Use `onSubmit`, `onEnter` is the hover handler |
@@ -70,7 +71,7 @@ A window remembers its position under `UI.<identifier>.Position` and sizes its h
 
 ## Themes
 
-`UI:registerTheme(name, Definition)`; `UI:activateTheme(name, persist)` switches and restyles everything (saved as `UI.theme`); `UI:theme()` returns the resolved stylesheet.
+`UI:registerTheme(name, Definition)`; `UI:activateTheme(name, persist)` switches and restyles everything (saved as `UI.theme`); `UI:theme()` returns the resolved stylesheet. `UI:resolvedTheme(name)` returns any theme's stylesheet (cached) and `UI:withTheme(name, fn, ...)` runs `fn` while `UI:theme()` returns that theme; pinned widgets restyle and lay out through it.
 
 Definition:
 - `extends = "Name"`: only define what differs, tables merge deeply, lists (colors) are replaced. Without `extends` a theme still falls back to Obsidian, so Obsidian must define every token and component style.
@@ -203,6 +204,13 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 - `NameFix` (`GL.Interface.SoftRes.NameFix`, global `GargulUI_SoftResNameFix_Window`): `open({ Proposals, ClassBySoftResName, callback(Accepted), })`, answers `{}` when dismissed.
 - Data: `SoftRes:decodeGargulData(string)` decodes an export without importing it. `DB.SoftRes.MetaData` also holds `instances`, `lockedAt` and `note`, reservations hold `ItemNotes` (item ID string > note), and `DetailsByPlayerName[name]` has `ItemOrder` (item ID strings in reserve order) and `ItemNotes`.
 - Test harness: `Test:themeSoftRes()` / `Test:themeSoftResClose()` in `Test.lua` fakes soft-reserves for a simulated group (full raid, nothing reserved, no hard-reserves), opens the importer with a fake or broken export and the name fix dialog. Nothing is saved, announced or broadcast.
+
+## Quick start contracts
+
+`Interface/Onboarding.lua` (`GL.Interface.Onboarding`, `/gl start`), global `GargulUI_Onboarding_Window`:
+- Public methods: `open(slide?)` (slide 1 by default), `close`, `showSlide(index)`, `changeLocale(locale)` (only remembers it as `pendingLocale`, Next on slide 1 applies it: the reload needs a button click), `applyLocale(locale)` (saves a reopen flag, then reloads), `changeTheme(name)`, `refreshControls`. `_init` reopens the guide on slide 2 after a language reload (`DB Utility.reopenQuickStart` holds the slide).
+- Slide 1 holds the language `UI.Select` and a tile per theme (`ThemeTiles`): a mini roll window pinned to that theme with `pinTheme`, styled like its `Window`, with a button in the active theme below it to pick the theme (`Tile.Pick`, "Use theme: %s", primary when picked; the picked tile also gets an accent ring). Color text by theme group (quality, class) with the local `tint` helper so it follows theme switches.
+- Test harness: `Test:themeOnboarding()` / `Test:themeOnboardingClose()` in `Test.lua` stubs `applyLocale` (no reload) and `changeTheme` (not saved).
 
 ## Dialog contracts
 

@@ -164,7 +164,7 @@ local function measureChild(Child, maxWidth)
     if (Child.isContainer) then
         width, height = Child:measure(maxWidth);
     else
-        width, height = Child:naturalSize();
+        width, height = Child:naturalSize(maxWidth);
     end
 
     Child.layoutWidth, Child.layoutHeight = width or 0, height or 0;
@@ -224,6 +224,10 @@ end
 ---@param maxWidth? number The width a parent stack will stretch us to
 ---@return number, number
 function Container:measure(maxWidth)
+    if (self.pinnedThemeName and UI.Theme ~= UI:resolvedTheme(self.pinnedThemeName)) then
+        return UI:withTheme(self.pinnedThemeName, self.measure, self, maxWidth);
+    end
+
     local top, right, bottom, left = self:paddings();
     local vertical = self.direction == "vertical";
     local limit = self.fixedWidth or maxWidth;
@@ -268,6 +272,10 @@ end
 ---@param height number
 ---@return nil
 function Container:arrange(width, height)
+    if (self.pinnedThemeName and UI.Theme ~= UI:resolvedTheme(self.pinnedThemeName)) then
+        return UI:withTheme(self.pinnedThemeName, self.arrange, self, width, height);
+    end
+
     local top, right, bottom, left = self:paddings();
     local gap = UI:space(self.gapValue);
     local vertical = self.direction == "vertical";
