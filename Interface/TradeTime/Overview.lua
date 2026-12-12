@@ -48,7 +48,6 @@ local WIDTH = 300;
 local COMPACT_WIDTH = 270;
 local TRADE_DURATION = 7200;
 local HINT_INTERVAL = 10;
-local SCALE_STEP, MINIMUM_SCALE, MAXIMUM_SCALE = .05, .5, 2;
 local TROPHY_ICON = "Interface/AddOns/Gargul/Assets/Icons/trophy";
 local DISENCHANT_ICON = "Interface/AddOns/Gargul/Assets/Icons/disenchant";
 local LONGEST_TIME = "0:00:00";
@@ -653,21 +652,6 @@ end
 
 --[[ OPTIONS ]]
 
----@param delta number
----@return nil
-function Overview:changeScale(delta)
-    local scale = (tonumber(Settings:get("LootTradeTimers.scale")) or 1) + delta;
-
-    scale = math.floor(math.min(MAXIMUM_SCALE, math.max(MINIMUM_SCALE, scale)) * 100 + .5) / 100;
-    Settings:set("LootTradeTimers.scale", scale);
-    self.Frame:rescale(scale);
-
-    -- Reopen so the menu follows the new scale
-    if (self.Menu:IsShown()) then
-        self.Menu:open(self.Menu.Anchor);
-    end
-end
-
 ---@param setting string
 ---@return function, function
 local function toggle(setting)
@@ -697,17 +681,25 @@ function Overview:menu()
     Menu:check(L["Hide disenchanted items"], toggle("LootTradeTimers.hideDisenchanted"));
     Menu:divider();
 
-    local ScaleRow = Menu:row();
-    UI.Text(ScaleRow):text(L["Window Scale"]):grow();
-    UI.Button(ScaleRow):variant("outline"):glyph("minus"):size(18, 18):onClick(function ()
-        self:changeScale(-SCALE_STEP);
+    Menu:scale(L["Window Scale"], function ()
+        return Settings:get("LootTradeTimers.scale");
+    end, function (scale)
+        Settings:set("LootTradeTimers.scale", scale);
+        self.Frame:rescale(scale);
     end);
-    local ScaleValue = UI.Text(ScaleRow):justify("CENTER"):width(36);
-    UI.Button(ScaleRow):variant("outline"):glyph("plus"):size(18, 18):onClick(function ()
-        self:changeScale(SCALE_STEP);
+
+    local BarsRow = Menu:row();
+    UI.Text(BarsRow):text(L["Max bars"]);
+    local BarsSlider = UI.Slider(BarsRow):range(1, 50, 1):grow();
+    BarsSlider:onChange(function (_, value)
+        value = math.floor(tonumber(value) or 5);
+        if (value ~= Settings:get("LootTradeTimers.maximumNumberOfBars")) then
+            Settings:set("LootTradeTimers.maximumNumberOfBars", value);
+            self:refresh();
+        end
     end);
     Menu:onOpen(function ()
-        ScaleValue:text(("%d%%"):format(math.floor((tonumber(Settings:get("LootTradeTimers.scale")) or 1) * 100 + .5)));
+        BarsSlider:value(math.max(1, math.min(50, tonumber(Settings:get("LootTradeTimers.maximumNumberOfBars")) or 5)));
     end);
 
     Menu:divider();

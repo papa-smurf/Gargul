@@ -75,6 +75,7 @@ L.CHAT = {
         ["%s (This item is hard-reserved!)"] = "%s (Dieser Gegenstand ist hart reserviert!)",
         ["Reserved by: %s"] = "Reserviert von: %s",
         ["Missing soft-reserves from: %s"] = "Fehlende Soft-Reserves von: %s",
+        ["You only reserved %s of %s items, add the rest on softres.it"] = "Du hast nur %s von %s Gegenständen reserviert, füge den Rest auf softres.it hinzu",
         ["I just imported soft-reserves into Gargul. Whisper !sr to double-check your reserves!"] = "Ich habe gerade die Soft-Reserves in Gargul importiert. Flüstere mir !sr, um deine Reservierungen zu prüfen!",
 
         --[[ THATSMYBIS ]]
@@ -202,6 +203,7 @@ L.CHAT = {
         ["%s (This item is hard-reserved!)"] = "%s（该物品已被硬预定！）",
         ["Reserved by: %s"] = "预定者：%s",
         ["Missing soft-reserves from: %s"] = "缺少软预定的玩家：%s",
+        ["You only reserved %s of %s items, add the rest on softres.it"] = "你只预定了 %s / %s 件物品，请到 softres.it 补全剩余的预定",
         ["I just imported soft-reserves into Gargul. Whisper !sr to double-check your reserves!"] = "我刚把软预定导入了 Gargul。密语 !sr 可核对你的预定！",
 
         --[[ THATSMYBIS ]]
@@ -325,6 +327,7 @@ L.CHAT = {
         ["%s (This item is hard-reserved!)"] = "%s (¡Este objeto está reservado de forma estricta!)",
         ["Reserved by: %s"] = "Reservado por: %s",
         ["Missing soft-reserves from: %s"] = "Faltan reservas de: %s",
+        ["You only reserved %s of %s items, add the rest on softres.it"] = "Solo reservaste %s de %s objetos, añade el resto en softres.it",
         ["I just imported soft-reserves into Gargul. Whisper !sr to double-check your reserves!"] = "Acabo de importar las reservas en Gargul. ¡Susurra !sr para revisar las tuyas!",
 
         --[[ THATSMYBIS ]]
@@ -451,6 +454,7 @@ L.CHAT = {
         ["%s (This item is hard-reserved!)"] = "%s (Cet objet est hard-reserve !)",
         ["Reserved by: %s"] = "Réservé par : %s",
         ["Missing soft-reserves from: %s"] = "Soft-reserves manquantes pour : %s",
+        ["You only reserved %s of %s items, add the rest on softres.it"] = "Tu n'as réservé que %s objets sur %s, ajoute le reste sur softres.it",
         ["I just imported soft-reserves into Gargul. Whisper !sr to double-check your reserves!"] = "Je viens d'importer les soft-reserves dans Gargul. Chuchotez !sr pour vérifier vos réservations !",
 
         --[[ THATSMYBIS ]]
@@ -574,6 +578,7 @@ L.CHAT = {
         ["%s (This item is hard-reserved!)"] = "%s (Questo oggetto è riservato in modo esclusivo!)",
         ["Reserved by: %s"] = "Riservato da: %s",
         ["Missing soft-reserves from: %s"] = "Soft reserve mancanti da: %s",
+        ["You only reserved %s of %s items, add the rest on softres.it"] = "Hai riservato solo %s oggetti su %s, aggiungi il resto su softres.it",
         ["I just imported soft-reserves into Gargul. Whisper !sr to double-check your reserves!"] = "Ho appena importato le soft reserve in Gargul. Sussurrami !sr per ricontrollare le tue riserve!",
 
         --[[ THATSMYBIS ]]
@@ -697,6 +702,7 @@ L.CHAT = {
         ["%s (This item is hard-reserved!)"] = "%s (이 아이템은 하드 리저브되었습니다!)",
         ["Reserved by: %s"] = "리저브한 사람: %s",
         ["Missing soft-reserves from: %s"] = "소프트 리저브가 없는 사람: %s",
+        ["You only reserved %s of %s items, add the rest on softres.it"] = "%s/%s개만 리저브했습니다. 나머지는 softres.it에서 추가하세요",
         ["I just imported soft-reserves into Gargul. Whisper !sr to double-check your reserves!"] = "방금 Gargul에 소프트 리저브를 가져왔습니다. !sr 귓속말로 내 리저브를 확인하세요!",
 
         --[[ THATSMYBIS ]]
@@ -820,6 +826,7 @@ L.CHAT = {
         ["%s (This item is hard-reserved!)"] = "%s (Este item tem reserva rígida!)",
         ["Reserved by: %s"] = "Reservado por: %s",
         ["Missing soft-reserves from: %s"] = "Soft reserves faltando de: %s",
+        ["You only reserved %s of %s items, add the rest on softres.it"] = "Você reservou apenas %s de %s itens, adicione o resto no softres.it",
         ["I just imported soft-reserves into Gargul. Whisper !sr to double-check your reserves!"] = "Acabei de importar as soft reserves no Gargul. Sussurre !sr para conferir suas reservas!",
 
         --[[ THATSMYBIS ]]
@@ -946,6 +953,7 @@ L.CHAT = {
         ["%s (This item is hard-reserved!)"] = "%s (предмет в хард-резерве!)",
         ["Reserved by: %s"] = "Резерв: %s",
         ["Missing soft-reserves from: %s"] = "Нет софт-резерва у: %s",
+        ["You only reserved %s of %s items, add the rest on softres.it"] = "Ты зарезервировал только %s из %s предметов, добавь остальное на softres.it",
         ["I just imported soft-reserves into Gargul. Whisper !sr to double-check your reserves!"] = "Я только что импортировал софт-резервы в Gargul. Шепните мне !sr, чтобы проверить свои резервы!",
 
         --[[ THATSMYBIS ]]
@@ -1069,6 +1077,7 @@ L.CHAT = {
         ["%s (This item is hard-reserved!)"] = "%s（此物品為硬性預留！）",
         ["Reserved by: %s"] = "預留者：%s",
         ["Missing soft-reserves from: %s"] = "尚未軟預留：%s",
+        ["You only reserved %s of %s items, add the rest on softres.it"] = "你只預留了 %s / %s 件物品，請到 softres.it 補齊剩餘的預留",
         ["I just imported soft-reserves into Gargul. Whisper !sr to double-check your reserves!"] = "我剛把軟預留匯入 Gargul。密語 !sr 可確認你的預留！",
 
         --[[ THATSMYBIS ]]

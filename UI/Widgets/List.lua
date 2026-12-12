@@ -153,6 +153,17 @@ function List:maxRows(count)
     return self:refresh();
 end
 
+--- Keep the bordered box at least this tall, even without rows (so an empty message can sit inside it)
+---
+---@param height number
+---@return table
+function List:minHeight(height)
+    self.minHeightValue = height;
+    self.contentHeight = nil;
+
+    return self:refresh();
+end
+
 --- Collapsed lists only show their pinned rows
 ---
 ---@param collapsed boolean
@@ -306,6 +317,7 @@ function List:refresh()
     end
 
     local height = visible > 0 and Style.padding * 2 + visible * rowHeight or 0;
+    height = math.max(height, self.minHeightValue or 0);
     if (height ~= self.contentHeight) then
         self.contentHeight = height;
         self:SetHeight(math.max(height, 1));

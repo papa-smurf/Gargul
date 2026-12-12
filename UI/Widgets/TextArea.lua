@@ -13,6 +13,7 @@ local TextArea = {};
 function TextArea:text(value)
     self.value = value or "";
     self.EditBox:SetText(self.value);
+    self:refreshPlaceholder();
 
     return self;
 end
@@ -30,6 +31,49 @@ function TextArea:readOnly(readOnly)
     self.isReadOnly = readOnly ~= false;
 
     return self;
+end
+
+--- Shown in the empty box while it doesn't have focus
+---
+---@param value? string
+---@return table
+function TextArea:placeholder(value)
+    self.Placeholder:SetText(value or "");
+    self:refreshPlaceholder();
+
+    return self;
+end
+
+--- Called with (TextArea, text) when the player types or pastes (editable text areas only)
+---
+---@param handler function|nil
+---@return table
+function TextArea:onChange(handler)
+    self.onChangeHandler = handler;
+
+    return self;
+end
+
+---@return table
+function TextArea:focus()
+    self.EditBox:SetFocus();
+
+    return self;
+end
+
+--- Whether the view jumps to the end when text is added (default), turn off for text people type or paste
+---
+---@param stick boolean
+---@return table
+function TextArea:stickToEnd(stick)
+    self.followEnd = stick and true or false;
+
+    return self;
+end
+
+---@return nil
+function TextArea:refreshPlaceholder()
+    self.Placeholder:SetShown(not self.hasFocus and self.value == "");
 end
 
 --- Jump to the end and stay there while text is added, until the player scrolls up
@@ -85,6 +129,11 @@ function TextArea:applyStyle(Theme)
     self.Surface:colors(Style.fill, Style.ring);
     self.lineHeight = math.ceil(UI:applyFont(self.EditBox, "regular", Style.size) * 1.3);
     self.EditBox:SetTextColor(unpack(Style.color));
+    UI:applyFont(self.Placeholder, "regular", Style.size);
+    self.Placeholder:SetTextColor(unpack(Style.placeholder or Style.color));
+    self.Placeholder:ClearAllPoints();
+    self.Placeholder:SetPoint("TOPLEFT", self, "TOPLEFT", padding, -padding);
+    self.Placeholder:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(padding + Style.scrollWidth), -padding);
     self.Scroll:ClearAllPoints();
     self.Scroll:SetPoint("TOPLEFT", self, "TOPLEFT", padding, -padding);
     self.Scroll:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -(padding + Style.scrollWidth), padding);
@@ -112,6 +161,9 @@ function UI.TextArea(Parent)
     Frame.followEnd = true;
     Frame.lineHeight = 14;
     Frame.Surface = UI:surface(Frame, "card");
+    Frame.Placeholder = Frame:CreateFontString(nil, "OVERLAY");
+    Frame.Placeholder:SetJustifyH("LEFT");
+    Frame.Placeholder:SetJustifyV("TOP");
 
     local Scroll = CreateFrame("ScrollFrame", nil, Frame);
     local EditBox = CreateFrame("EditBox", nil, Scroll);
@@ -129,9 +181,24 @@ function UI.TextArea(Parent)
     Frame.ScrollThumb = Frame:CreateTexture(nil, "OVERLAY");
 
     EditBox:SetScript("OnEscapePressed", EditBox.ClearFocus);
+    EditBox:SetScript("OnEditFocusGained", function ()
+        Frame.hasFocus = true;
+        Frame:refreshPlaceholder();
+    end);
+    EditBox:SetScript("OnEditFocusLost", function ()
+        Frame.hasFocus = false;
+        Frame:refreshPlaceholder();
+    end);
     EditBox:SetScript("OnTextChanged", function (_, userInput)
         if (userInput and Frame.isReadOnly) then
             EditBox:SetText(Frame.value);
+        elseif (userInput) then
+            Frame.value = EditBox:GetText() or "";
+            Frame:refreshPlaceholder();
+
+            if (Frame.onChangeHandler) then
+                Frame.onChangeHandler(Frame, Frame.value);
+            end
         end
 
         Scroll:UpdateScrollChildRect();

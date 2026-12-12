@@ -194,6 +194,7 @@ GL.Data.DefaultSettings = {
         enableWhisperCommand = true,
         fixPlayerNames = true,
         hideInfoOfPeopleNotInGroup = true,
+        scale = 1,
     },
     BoostedRolls = {
         automaticallyAcceptDataFrom = "",

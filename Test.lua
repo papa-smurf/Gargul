@@ -2385,6 +2385,8 @@ do
             itemFlags = rawget(Overview, "itemFlags"),
         };
 
+        ITEM_IDS = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+
         GL:onItemLoadDo(ITEM_IDS, function (Loaded)
             if (not State or not Loaded or not Loaded[1]) then
                 return;
@@ -2574,6 +2576,8 @@ do
 
         State = { Stubs = {}, itemIndex = 1, sizeIndex = 3, startedSimulation = not groupMembersOverridden, };
 
+        ITEM_IDS = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+
         GL:onItemLoadDo(ITEM_IDS, function (Loaded)
             if (not State or not Loaded or not Loaded[1]) then
                 return;
@@ -2724,6 +2728,439 @@ do
         end
 
         GL.Interface.MasterLooterDialog:close();
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
+--- Item IDs that exist in this client: whatever is in your bags first, then Gargul_ItemData, then
+--- Gargul's own item lists. Hardcoded IDs are only a last resort since they differ per game version.
+---
+---@param count number
+---@param Fallback? table
+---@return table
+function Test:realItemIDs(count, Fallback)
+    local Result, Seen = {}, {};
+
+    local function add(itemID, equipmentOnly)
+        itemID = tonumber(itemID);
+        if (not itemID or Seen[itemID] or #Result >= count) then
+            return;
+        end
+
+        local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(itemID);
+        if (not classID or (equipmentOnly and classID ~= 2 and classID ~= 4)) then
+            return;
+        end
+
+        Seen[itemID] = true;
+        tinsert(Result, itemID);
+    end
+
+    GL:forEachItemInBags(function (Location)
+        add(C_Item.GetItemID(Location), true);
+
+        return #Result < count;
+    end);
+
+    if (#Result < count and GL.ItemDataManager:isLoaded()) then
+        local ItemData = _G.Gargul_ItemData;
+        if (not ItemData.DB) then
+            ItemData:_init();
+        end
+
+        for itemID in pairs(ItemData._items or {}) do
+            add(itemID, true);
+
+            if (#Result >= count) then
+                break;
+            end
+        end
+    end
+
+    for _, Source in ipairs({ GL.Data.Constants.TradableItems, GL.Data.Constants.UntradableItems, Fallback or {}, }) do
+        for _, itemID in pairs(Source) do
+            add(itemID);
+        end
+    end
+
+    -- Never return fewer than asked for, even if that means unknown IDs
+    for _, itemID in ipairs(Fallback or {}) do
+        if (#Result >= count) then
+            break;
+        end
+
+        if (not Seen[itemID]) then
+            Seen[itemID] = true;
+            tinsert(Result, itemID);
+        end
+    end
+
+    return Result;
+end
+
+--[[ SOFT-RESERVE TEST HARNESS
+
+Opens the real soft-reserve overview (Interface/SoftRes/Overview.lua) with fake soft-reserves for a simulated group,
+next to a panel that opens the importer (with a fake softres.it export to paste), the name fix dialog and switches
+between a full raid, nothing reserved and no hard-reserves. Nothing is saved, announced or broadcast, closing
+restores your real soft-reserves.
+
+/run Gargul.Test:themeSoftRes()
+/run Gargul.Test:themeSoftResClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+    local SoftRes = GL.SoftRes; ---@type SoftRes
+
+    local ITEM_IDS = { 19019, 19364, 17076, 18814, 19137, 16922, 19347, 21126, 18832, 19348, };
+    local GROUP_SIZES = { 10, 25, 40, };
+    local SCENARIOS = { "Full raid", "Nothing reserved", "No hard-reserves", };
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    --- Replace a method until the harness closes
+    ---
+    ---@param Owner table
+    ---@param key string
+    ---@param replacement function
+    ---@return nil
+    local function stub(Owner, key, replacement)
+        table.insert(State.Stubs, { Owner = Owner, key = key, original = rawget(Owner, key), });
+        Owner[key] = replacement;
+    end
+
+    --- Soft-reserves for most of the group, a few of them forgot and some reserved the same item twice
+    ---
+    ---@return table
+    local function buildEntries()
+        local Entries = {};
+
+        if (SCENARIOS[State.scenarioIndex] == "Nothing reserved") then
+            return Entries;
+        end
+
+        for index, Member in ipairs(GL.User:groupMembers()) do
+            if (index % 4 ~= 0) then
+                local Items = {};
+
+                for slot = 1, (index % 3) + 1 do
+                    table.insert(Items, {
+                        id = ITEM_IDS[((index + slot * 3) % #ITEM_IDS) + 1],
+                        note = (slot == 2 and index % 2 == 0) and "Only if it's an upgrade" or "",
+                        order = slot - 1,
+                    });
+                end
+
+                if (index % 7 == 0) then
+                    table.insert(Items, { id = Items[1].id, note = "", order = #Items, });
+                end
+
+                table.insert(Entries, {
+                    name = Member.name,
+                    class = Member.class,
+                    note = index % 5 == 0 and "Raiding late, please roll for me and keep my reserves safe!" or nil,
+                    items = Items,
+                    plusOnes = index % 6 == 0 and 2 or (index % 9 == 0 and 1 or 0),
+                });
+            end
+        end
+
+        return Entries;
+    end
+
+    ---@return table
+    local function buildHardReserves()
+        if (SCENARIOS[State.scenarioIndex] ~= "Full raid") then
+            return {};
+        end
+
+        return {
+            { id = ITEM_IDS[9], ["for"] = "Zhorax", note = "Promised for tanking", },
+            { id = ITEM_IDS[10], ["for"] = "", note = "", },
+        };
+    end
+
+    --- The data softres.it exports, so the importer has something to paste
+    ---
+    ---@return string
+    local function buildExportString()
+        local Entries = buildEntries();
+        local Names = {};
+        local now = GetServerTime();
+
+        for _, Entry in ipairs(Entries) do
+            table.insert(Names, Entry.name);
+        end
+
+        local json = GL.JSON:encode({
+            metadata = {
+                id = "TESTRAID",
+                url = "https://softres.it/raid/TESTRAID",
+                instances = { "molten_core", "onyxias_lair", },
+                hidden = false,
+                created_at = now - 86400,
+                updated_at = now - 3600,
+                lockedAt = now - 1800,
+                discordUrl = "",
+                note = "Bring flasks and keep your reserves up to date",
+                bonusrolls_consumed_on_use = false,
+            },
+            softreserves = Entries,
+            hardreserves = buildHardReserves(),
+            bonusrolls = {},
+        });
+
+        local compressed = LibStub:GetLibrary("LibDeflate"):CompressZlib(json);
+
+        return GL.Base64.encode(compressed);
+    end
+
+    --- Put fake soft-reserves in place and show the overview
+    ---
+    ---@return nil
+    local function applyData()
+        local Entries = buildEntries();
+        local SoftReserves = {};
+        local now = GetServerTime();
+
+        for _, Entry in ipairs(Entries) do
+            local Reservation = { name = Entry.name, class = Entry.class, note = Entry.note or "", plusOnes = Entry.plusOnes, Items = {}, ItemNotes = {}, };
+
+            for _, Item in ipairs(Entry.items) do
+                table.insert(Reservation.Items, Item.id);
+
+                if (Item.note ~= "") then
+                    Reservation.ItemNotes[tostring(Item.id)] = Item.note;
+                end
+            end
+
+            table.insert(SoftReserves, Reservation);
+            State.PlusOnes[GL:playerNameKey(Entry.name)] = Entry.plusOnes;
+        end
+
+        GL.DB:set("SoftRes", {
+            SoftReserves = SoftReserves,
+            HardReserves = buildHardReserves(),
+            MetaData = {
+                id = "TESTRAID",
+                url = "https://softres.it/raid/TESTRAID",
+                importedAt = now,
+                updatedAt = now - 3600,
+                lockedAt = now - 1800,
+                hidden = true,
+                instances = { "molten_core", "onyxias_lair", },
+                note = "Bring flasks and keep your reserves up to date",
+                reservesPerPlayer = 3, -- Not part of the export, only set here to preview the incomplete reserves UI
+                importString = "",
+            },
+        });
+
+        SoftRes.MaterializedData = {
+            ClassByPlayerName = {},
+            DetailsByPlayerName = {},
+            HardReserveDetailsByID = {},
+            PlayerNamesByItemID = {},
+            ReservedItemIDs = {},
+            SoftReservedItemIDs = {},
+        };
+        SoftRes:materializeData();
+    end
+
+    ---@return nil
+    local function showOverview()
+        GL:onItemLoadDo(ITEM_IDS, function ()
+            if (not State) then
+                return;
+            end
+
+            applyData();
+            GL.Interface.SoftRes.Overview:draw();
+            UI:flush();
+        end);
+    end
+
+    ---@return nil
+    local function simulate()
+        Test:simulateGroup(GROUP_SIZES[State.sizeIndex]);
+        showOverview();
+    end
+
+    ---@return nil
+    local function installStubs()
+        stub(GL.PlusOnes, "getPlusOnes", function (_, name)
+            return State.PlusOnes[GL:playerNameKey(name)] or 0;
+        end);
+        stub(GL.PlusOnes, "setPlusOnes", function () end);
+        stub(GL.PlusOnes, "clearPlusOnes", function () end);
+        stub(GL.BoostedRolls, "importFromSoftres", function () end);
+        stub(SoftRes, "broadcast", function ()
+            GL:success("Soft-reserve preview: the data would be broadcast");
+        end);
+        stub(SoftRes, "postLink", function ()
+            GL:success("Soft-reserve preview: the link would be posted");
+        end);
+        stub(SoftRes, "postMissingSoftReserves", function ()
+            GL:success("Soft-reserve preview: the missing soft-reserves would be posted");
+        end);
+
+        local sendChatMessage = GL.sendChatMessage;
+        stub(GL, "sendChatMessage", function (Self, message, chatType, language, channel, stw, pretend)
+            if (pretend) then
+                return sendChatMessage(Self, message, chatType, language, channel, stw, pretend);
+            end
+        end);
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("SoftResTestHarness"):title("Soft-reserve test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeSoftResClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("Open overview", showOverview);
+
+        local Scenario = button("", function ()
+            State.scenarioIndex = State.scenarioIndex % #SCENARIOS + 1;
+            showOverview();
+            Window:refreshLabels();
+        end);
+        local Size = button("", function ()
+            State.sizeIndex = State.sizeIndex % #GROUP_SIZES + 1;
+            simulate();
+            Window:refreshLabels();
+        end);
+
+        button("Open importer", function ()
+            GL.Interface.SoftRes.Importer:close();
+            GL.Interface.SoftRes.Importer:draw();
+        end);
+        button("Importer with fake export", function ()
+            local Importer = GL.Interface.SoftRes.Importer;
+            local export = buildExportString();
+
+            Importer:close();
+            Importer:draw();
+            Importer.Input:text(export);
+            Importer:update(export);
+        end);
+        button("Importer with broken export", function ()
+            local Importer = GL.Interface.SoftRes.Importer;
+
+            Importer:close();
+            Importer:draw();
+            Importer.Input:text("not-a-softres-export");
+            Importer:update("not-a-softres-export");
+        end);
+        button("Name fix dialog", function ()
+            local Members = GL.User:groupMembers();
+            local Proposals, Classes = {}, {};
+
+            for index = 1, math.min(4, #Members) do
+                local misspelled = Members[index].name .. "x";
+
+                Proposals[misspelled] = Members[index].name;
+                Classes[misspelled] = Members[index].class;
+            end
+
+            GL.Interface.SoftRes.NameFix:open({
+                Proposals = Proposals,
+                ClassBySoftResName = Classes,
+                callback = function (Accepted)
+                    GL:success(("Name fix preview: %d names would be linked"):format(GL:count(Accepted)));
+                end,
+            });
+        end);
+
+        function Window:refreshLabels()
+            Scenario:text(SCENARIOS[State.scenarioIndex]);
+            Size:text(("Group size: %d"):format(GROUP_SIZES[State.sizeIndex]));
+        end
+
+        return Window;
+    end
+
+    --- Open the real overview with a simulated group (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeSoftRes()
+    ---@return nil
+    function Test:themeSoftRes()
+        self:themeSoftResClose();
+
+        State = {
+            Stubs = {},
+            PlusOnes = {},
+            scenarioIndex = 1,
+            sizeIndex = 2,
+            startedSimulation = not groupMembersOverridden,
+            OriginalSoftRes = GL.DB:get("SoftRes"),
+            OriginalMaterializedData = SoftRes.MaterializedData,
+            OriginalIsInGroup = GL.User.isInGroup,
+        };
+
+        -- The overview only lists group members (including those without reserves) when you're in a group
+        GL.User.isInGroup = true;
+
+        ITEM_IDS = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+        installStubs();
+
+        if (State.startedSimulation) then
+            self:simulateGroup(GROUP_SIZES[State.sizeIndex]);
+        end
+
+        Harness = Harness or buildHarness();
+        Harness:refreshLabels();
+        showOverview();
+
+        Harness:ClearAllPoints();
+        Harness:SetPoint("TOPRIGHT", GL.Interface.SoftRes.Overview.Window or UIParent, "TOPLEFT", -12, 0);
+        Harness:Show();
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeSoftResClose()
+    ---@return nil
+    function Test:themeSoftResClose()
+        if (not State) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = State;
+        State = nil;
+
+        for _, Stub in ipairs(Saved.Stubs) do
+            Stub.Owner[Stub.key] = Stub.original;
+        end
+
+        GL.Interface.SoftRes.Overview:close();
+        GL.Interface.SoftRes.Importer:close();
+
+        if (GL.Interface.SoftRes.NameFix.Window) then
+            GL.Interface.SoftRes.NameFix.Window:Hide();
+        end
+
+        GL.DB:set("SoftRes", Saved.OriginalSoftRes);
+        SoftRes.MaterializedData = Saved.OriginalMaterializedData;
+        GL.User.isInGroup = Saved.OriginalIsInGroup;
+
+        if (Saved.startedSimulation) then
+            self:stopGroupSimulation();
+        end
 
         if (Harness) then
             Harness:Hide();

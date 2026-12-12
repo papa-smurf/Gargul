@@ -299,6 +299,7 @@ UI:registerTheme("Obsidian", {
                 height = 140,
                 size = "sm",
                 color = C.text,
+                placeholder = C.dim,
                 scrollTrack = UI:fade(white, .10),
                 scrollThumb = UI:fade(white, .30),
                 scrollWidth = 3,
@@ -359,6 +360,23 @@ UI:registerTheme("Obsidian", {
                 fullBags = C.danger,
                 fullBagsTexture = "Interface\\Icons\\INV_Misc_Bag_08",
                 fullBagsSize = 14,
+            },
+
+            -- The soft-reserve overview: a player list next to the reservations of the selected player
+            SoftRes = {
+                listWidth = 200,
+                listRows = 14,
+                rowHeight = 24,
+                nameSize = "md",
+                countSize = "sm",
+                itemRowHeight = 38,
+                itemIconSize = 30,
+                itemNoteSize = "sm",
+                countColumnWidth = 30,
+                partial = C.barWarn,
+                missing = C.danger,
+                reserved = C.success,
+                emptyAlpha = .55,
             },
 
             TradeTimers = {

@@ -132,6 +132,42 @@ function Menu:row()
     return Row;
 end
 
+--- A window scale slider (5% to 150%, steps of 5%). The window rescales while dragging, the menu is pinned
+--- to the screen meanwhile so it doesn't move along with the window it hangs off.
+---
+---@param text string
+---@param getScale function Returns the current scale as a fraction (1 = 100%)
+---@param setScale function (scale) Saves and applies a scale as a fraction
+---@return table
+function Menu:scale(text, getScale, setScale)
+    local Row = self:row();
+    local isPinned = false;
+
+    UI.Text(Row):text(text);
+    local Slider = UI.Slider(Row):range(5, 150, 5):grow();
+
+    Slider:onChange(function (_, percentage)
+        if (not isPinned) then
+            isPinned = true;
+
+            local left, bottom = self:GetLeft(), self:GetBottom();
+            if (left and bottom) then
+                self:ClearAllPoints();
+                self:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, bottom);
+            end
+        end
+
+        setScale(percentage / 100);
+    end);
+
+    self:onOpen(function ()
+        isPinned = false;
+        Slider:value(math.floor((tonumber(getScale()) or 1) * 100 + .5));
+    end);
+
+    return Row;
+end
+
 ---@param text string
 ---@return table
 function Menu:label(text)

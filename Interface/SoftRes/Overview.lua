@@ -3,682 +3,884 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-GL.ScrollingTable = GL.ScrollingTable or LibStub("ScrollingTable");
+GL.Interface.SoftRes = GL.Interface.SoftRes or {};
 
-local AceGUI = GL.AceGUI;
-local Constants = GL.Data.Constants; ---@type Data
+local UI = GL.UI; ---@type UI
 local DB = GL.DB; ---@type DB
-local ScrollingTable = GL.ScrollingTable;
 local SoftRes = GL.SoftRes; ---@type SoftRes
 
-GL:tableSet(GL, "Interface.SoftRes.Overview", {
-    isVisible = false,
-    selectedCharacter = nil,
-});
-
+--[[ CONSTANTS ]]
+local WIDTH = 590;
+local GLOBAL_NAME = "GargulUI_SoftRes_Window";
+local MODE_PLAYER, MODE_HARD, MODE_ITEMS = "player", "hard", "items";
+local FILTER_ALL, FILTER_MISSING, FILTER_PLUSONE = "all", "missing", "plusone";
 ---@class SoftResOverview
-local Overview = GL.Interface.SoftRes.Overview;
+---@field Window table|nil
+---@field PlayerList table|nil
+---@field DetailList table|nil
+---@field Search table|nil
+---@field Entries table[] Everyone in the raid and everyone with soft-reserves, sorted by name
+---@field EntryByKey table<string, table>
+---@field selectedKey string|nil
+---@field mode string
+---@field filter string
+---@field phrase string
+local Overview = {
+    isVisible = false,
+    Window = nil,
+    PlayerList = nil,
+    DetailList = nil,
+    Search = nil,
+    Entries = {},
+    EntryByKey = {},
+    selectedKey = nil,
+    mode = MODE_PLAYER,
+    filter = FILTER_ALL,
+    phrase = "",
+};
 
---- Draw the UI elements required to show an overview of all soft-reserve data
---- This is what this frame looks like:
----     +-------+---------+
----     | Col1  |  Col2   |
----     +-----------------+
----     | Button Frame    |
----     +-----------------+
+GL.Interface.SoftRes.Overview = Overview; ---@type SoftResOverview
+
+--[[ HELPERS ]]
+
+--- Give a wrapped text a width and the height its text needs, a layout can't measure wrapped text
+---
+---@param Text table
+---@param width number
+---@param value string
+---@return nil
+local function fitText(Text, width, value)
+    Text:width(width);
+    Text:SetHeight(0); -- A previous height would cut the text off and make it measure as that height
+    Text:text(value);
+    Text:height(math.max(Text.lineHeight or 0, math.ceil(Text:GetStringHeight())));
+end
+
+---@return number
+local function innerWidth()
+    return WIDTH - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
+end
+
+---@param idString string
+---@return string
+local function itemLink(idString)
+    local Item = GL:getCachedItem(idString);
+
+    if (Item and Item.link) then
+        return Item.link;
+    end
+
+    return select(2, GL.GetItemInfo(tonumber(idString))) or ("item:%s"):format(idString);
+end
+
+---@param idString string
+---@return string
+local function itemName(idString)
+    local Item = GL:getCachedItem(idString);
+
+    return strlower(Item and Item.name or idString);
+end
+
+--[[ DATA ]]
+
+--- Everyone in the group and everyone who reserved something, with their reservations
 ---
 ---@return nil
-function Overview:draw()
-    -- The overview is already visible
-    if (self.isVisible) then
-        return;
-    end
+function Overview:buildEntries()
+    local ByKey = {};
 
-    GL.Events:register("SoftResShareButtonRosterUpdatedListener", "GROUP_ROSTER_UPDATE", function () self:updateShareButton(); end);
-
-    self.isVisible = true;
-
-    -- Create a container/parent frame
-    local Window = AceGUI:Create("Frame");
-    GL.Interface:AceGUIDefaults(self, Window, "SoftReserveOverview", 600, 470);
-    Window:EnableResize(false);
-
-    Window:SetStatusText((L["Imported on |c00A79EFF%s at |c00A79EFF%s"]):format(
-        date(L["%Y-%m-%d"], DB:get("SoftRes.MetaData.importedAt", GetServerTime())),
-        date(L["%H:%M"], DB:get("SoftRes.MetaData.importedAt", GetServerTime()))
-    ));
-
-    -- Make sure the window can be closed by pressing the escape button
-    _G.GARGUL_SOFTRES_OVERVIEW_WINDOW = Window.frame;
-    tinsert(UISpecialFrames, "GARGUL_SOFTRES_OVERVIEW_WINDOW");
-
-    --[[
-        SHARE BUTTON
-    ]]
-    local ShareButton = GL.Interface:createShareButton(Window, {
-        onClick = function () GL.Interface.Dialogs.PopupDialog:open({
-            question = L["Are you sure you want to broadcast your softres data to everyone in your party/raid?"],
-            OnYes = function ()
-                GL.SoftRes:broadcast();
-            end,
-        }); end,
-        tooltip = L["Broadcast"],
-        disabledTooltip = L["You need to be the master looter or have an assist / lead role!"],
-        position = "TOPRIGHT",
-    });
-    GL.Interface:set(self, "ShareButton", ShareButton);
-
-    -- The user doesn't have sufficient permissions to broadcast the data
-    if (not GL.SoftRes:userIsAllowedToBroadcast()) then
-        ShareButton:Disable();
-    else
-        ShareButton:Enable();
-    end
-
-    --[[
-        FIRST COLUMN (character table / hard reserve counter)
-    ]]
-    local FirstColumn = AceGUI:Create("SimpleGroup");
-    FirstColumn:SetLayout("FLOW")
-    FirstColumn:SetWidth(240);
-    FirstColumn:SetHeight(350);
-    Window:AddChild(FirstColumn);
-
-    local FirstColumnVerticalSpacer = AceGUI:Create("SimpleGroup");
-    FirstColumnVerticalSpacer:SetLayout("FILL")
-    FirstColumnVerticalSpacer:SetWidth(200);
-    FirstColumnVerticalSpacer:SetHeight(294);
-    FirstColumn:AddChild(FirstColumnVerticalSpacer);
-
-    --[[
-        HR FRAME
-    ]]
-    local HardReserveFrame = AceGUI:Create("InlineGroup");
-    HardReserveFrame:SetLayout("FILL")
-    HardReserveFrame:SetHeight(50);
-    HardReserveFrame:SetWidth(250);
-    FirstColumn:AddChild(HardReserveFrame);
-
-    --[[
-        HR LABEL
-    ]]
-    local HardReservesLabel = AceGUI:Create("InteractiveLabel");
-    HardReservesLabel:SetText("         " .. L["No hard-reserve info available"]);
-    HardReservesLabel:SetFontObject(_G.GameFontNormalSmall);
-    GL.Interface:set(self, "HardReserves", HardReservesLabel);
-    HardReserveFrame:AddChild(HardReservesLabel);
-
-    --[[
-        COLUMN SPACER
-    ]]
-    local ColumnSpacer = AceGUI:Create("SimpleGroup");
-    ColumnSpacer:SetLayout("FILL")
-    ColumnSpacer:SetWidth(25);
-    ColumnSpacer:SetHeight(350);
-    Window:AddChild(ColumnSpacer);
-
-    --[[
-        SECOND COLUMN (Character / Hard-reserve details)
-    ]]
-    local SecondColumn = AceGUI:Create("InlineGroup");
-    SecondColumn:SetLayout("FILL")
-    SecondColumn:SetWidth(300);
-    SecondColumn:SetHeight(350);
-    GL.Interface:set(self, "SecondColumn", SecondColumn);
-    Window:AddChild(SecondColumn);
-
-    -- This "Details" frame is necessary to
-    -- make the SecondColumn frame fixed width/height
-    local Details = AceGUI:Create("SimpleGroup");
-    Details:SetLayout("FLOW")
-    Details:SetFullWidth(true);
-    Details:SetFullHeight(true);
-    SecondColumn:AddChild(Details);
-
-    local Title = AceGUI:Create("Label");
-    Title:SetFontObject(_G.GameFontNormalLarge);
-    Title:SetFullWidth(true);
-    Title:SetText(" ");
-    Details:AddChild(Title);
-
-    local Note = AceGUI:Create("Label");
-    Note:SetFontObject(_G.GameFontNormalSmall);
-    Note:SetFullWidth(true);
-    Note:SetText(" \n \n ");
-    -- The tripple newline is actually used for spacing, so keep it!
-    Details:AddChild(Note);
-
-    -- Add placeholders for all the item icons and labels
-    for index = 1, SoftRes.maxNumberOfSoftReservedItems do
-
-        --[[
-            ITEM ICON
-        ]]
-        local ItemIcon = AceGUI:Create("Icon");
-        ItemIcon:SetWidth(30);
-        ItemIcon:SetHeight(30);
-        ItemIcon:SetImageSize(30, 30);
-        Details:AddChild(ItemIcon);
-        ItemIcon:SetCallback("OnLeave", function ()
-            GameTooltip:Hide();
-        end);
-
-         --[[
-            ITEM ICON/LABEL SPACER
-        ]]
-        local ItemSpacer = AceGUI:Create("SimpleGroup");
-        ItemSpacer:SetLayout("FILL")
-        ItemSpacer:SetWidth(10);
-        ItemSpacer:SetHeight(30);
-        Details:AddChild(ItemSpacer);
-
-        --[[
-            ITEM LABEL
-        ]]
-        local ItemLabel = AceGUI:Create("Label");
-        ItemLabel:SetFontObject(_G.GameFontNormalSmall);
-        ItemLabel:SetWidth(220);
-        Details:AddChild(ItemLabel);
-        ItemLabel:SetText(" \n ");
-
-        -- Add interface items to the Overview class so we can manipulate them later
-        GL.Interface:set(self, "Item" .. index, ItemIcon);
-        GL.Interface:set(self, "Item" .. index, ItemLabel);
-    end
-
-    --[[
-        BUTTONS FRAME
-    ]]
-    local ButtonFrame = AceGUI:Create("SimpleGroup");
-    ButtonFrame:SetLayout("FLOW")
-    ButtonFrame:SetFullWidth(true);
-    Window:AddChild(ButtonFrame);
-
-    local PostSoftReserveLinkButton = AceGUI:Create("Button");
-    PostSoftReserveLinkButton:SetText(L["Post SR URL"]);
-    PostSoftReserveLinkButton:SetWidth(104); -- Minimum is 104
-    PostSoftReserveLinkButton:SetCallback("OnClick", function ()
-        SoftRes:postLink();
-    end);
-    ButtonFrame:AddChild(PostSoftReserveLinkButton);
-    PostSoftReserveLinkButton:ClearAllPoints();
-
-    local PostMissingSoftReserveInfoButton = AceGUI:Create("Button");
-    PostMissingSoftReserveInfoButton:SetText(L["Post missing SRs"]);
-    PostMissingSoftReserveInfoButton:SetWidth(130); -- Minimum is 130
-    PostMissingSoftReserveInfoButton:SetCallback("OnClick", function ()
-        SoftRes:postMissingSoftReserves();
-    end);
-    ButtonFrame:AddChild(PostMissingSoftReserveInfoButton);
-
-    local ExportSessionButton = AceGUI:Create("Button");
-    ExportSessionButton:SetText(L["Export session"]);
-    ExportSessionButton:SetAutoWidth(true);
-    ExportSessionButton:SetCallback("OnClick", function ()
-        SoftRes:exportSession();
-    end);
-    ButtonFrame:AddChild(ExportSessionButton);
-
-    local ClearDataButton = AceGUI:Create("Button");
-    ClearDataButton:SetText(L["Clear"]);
-    ClearDataButton:SetWidth(100); -- Minimum is 102
-    ClearDataButton:SetCallback("OnClick", function ()
-        GL.Interface.Dialogs.PopupDialog:open({
-            question = L["Are you sure you want to clear all existing soft-reserve data?"],
-            OnYes = function ()
-                GL.Interface.SoftRes.Overview:close();
-                GL.SoftRes:clear();
-                GL.SoftRes:draw();
-            end,
-        });
-    end);
-    ButtonFrame:AddChild(ClearDataButton);
-
-    local SettingsButton = AceGUI:Create("Button");
-    SettingsButton:SetText(L["Settings"]);
-    SettingsButton:SetWidth(84); -- Minimum is 102
-    SettingsButton:SetCallback("OnClick", function ()
-        GL.Settings:draw("SoftRes");
-    end);
-    ButtonFrame:AddChild(SettingsButton);
-
-    self:drawCharacterTable(FirstColumn.frame);
-
-    -- Add interface items to the Overview class so we can manipulate them later
-    GL.Interface:set(self, "Title", Title);
-    GL.Interface:set(self, "Note", Note);
-
-    if (DB.SoftRes.MetaData.source == Constants.SoftReserveSources.weakaura) then
-        -- Show a game tooltip that explains the question mark
-        HardReservesLabel:SetCallback("OnEnter", function ()
-            GameTooltip:SetOwner(HardReservesLabel.frame, "ANCHOR_CURSOR");
-            GameTooltip:AddLine(L["\nHard-reserve information is not available because the soft-reserves\nprovided were not generated using the 'Gargul Export' button on softres.it"]);
-            GameTooltip:Show();
-        end)
-
-        HardReservesLabel:SetCallback("OnLeave", function ()
-            GameTooltip:Hide();
-        end)
-    else
-        local somethingWasHardReserved = false;
-
-        HardReservesLabel:SetCallback("OnEnter", function () return end);
-
-        -- Add interface items to the Overview class so we can manipulate them later
-        for _ in pairs(SoftRes.MaterializedData.HardReserveDetailsByID or {}) do
-            somethingWasHardReserved = true;
-            HardReservesLabel:SetText("     " .. L["Click here to see hard-reserve info"]);
-            HardReservesLabel:SetCallback("OnClick", function ()
-                self:showHardReserves();
-            end);
-            break;
-        end
-
-        if (not somethingWasHardReserved) then
-            HardReservesLabel:SetText("         " .. L["No items are hard-reserved"]);
-        end
-    end
-end
-
---- Update the share button when the group setup changes
----
----@return nil
-function Overview:updateShareButton()
-    local ShareButton = GL.Interface:get(self, "Frame.ShareButton")
-
-    GL:after(1.5, nil, function ()
-        -- The user doesn't have sufficient permissions to broadcast the data
-        if (not GL.SoftRes:userIsAllowedToBroadcast()) then
-            ShareButton:Disable();
-            return;
-        end
-
-        ShareButton:Enable();
-    end);
-end
-
---- Update the SoftRes details frame to show the information of the selected player
----
----@return nil
-function Overview:refreshDetailsFrame()
-    -- Clear the details frame first
-    self:clearDetailsFrame();
-
-    if (not self.selectedCharacter) then
-        return;
-    end
-
-    local Title = GL.Interface:get(self, "Label.Title");
-    local Note = GL.Interface:get(self, "Label.Note");
-    local titleText = GL:capitalize(self.selectedCharacter);
-
-    local SoftResDetails = SoftRes:getDetailsForPlayer(GL:stripRealm(self.selectedCharacter));
-    local plusOnes = GL.PlusOnes:getPlusOnes(self.selectedCharacter);
-    local class = GL:tableGet(SoftResDetails, "class", SoftRes:getPlayerClass(self.selectedCharacter));
-
-    if (GL:higherThanZero(plusOnes)) then
-        titleText = ("%s (%s%s)"):format(titleText, L["+"], plusOnes);
-    end
-
-    Title:SetText(titleText);
-    Title:SetColor(unpack(GL:classRGBColor(class)));
-
-    if (GL:empty(SoftResDetails)) then
-        Note:SetText(L["This player did not reserve anything!"]);
-        Note:SetColor(1, 0, 0);
-
-        return;
-    end
-
-    local note = GL:tableGet(SoftResDetails, "note", "-");
-    local Items = GL:tableGet(SoftResDetails, "Items", {});
-    Note:SetText(note);
-
-    -- Display the items reserved by the player
-    local processedItems = 0;
-    for itemID, numberOfReservations in pairs(Items) do
-        local index = processedItems + 1;
-
-        if (processedItems >= SoftRes.maxNumberOfSoftReservedItems) then
-            break;
-        end
-
-        -- This item has to exist in our cache because we ALWAYS populate it before opening the overview
-        local Item = GL:getCachedItem(itemID);
-
-        -- This should never be possible, but you never know what those weirdos are up to nowadays
-        if (not Item) then
-            GL:error(L["Something went wrong!"]);
-            return false;
-        end
-
-        local ItemIcon = GL.Interface:get(self, "Icon.Item" .. index);
-        local ItemLabel = GL.Interface:get(self, "Label.Item" .. index);
-
-        if (ItemIcon) then
-            ItemIcon:SetImage(Item.icon);
-            ItemIcon:SetCallback("OnEnter", function ()
-                GameTooltip:SetOwner(ItemIcon.frame, "ANCHOR_CURSOR");
-                GameTooltip:SetHyperlink(Item.link);
-                GameTooltip:Show();
-            end)
-            ItemIcon:SetCallback("OnClick", function ()
-                HandleModifiedItemClick(Item.link);
-            end);
-            ItemIcon.frame:Show();
-        end
-
-        if (ItemLabel) then
-            local labelString = Item.link;
-
-            -- The user reserved this item multiple times
-            if (numberOfReservations > 1) then
-                labelString = (L["%s (%sx)"]):format(Item.link, numberOfReservations);
-            end
-
-            ItemLabel:SetText(labelString);
-            ItemLabel.frame:Show();
-        end
-
-        processedItems = processedItems + 1;
-    end
-end
-
--- Clear the details frame
-function Overview:clearDetailsFrame()
-    local Title = GL.Interface:get(self, "Label.Title");
-    local Note = GL.Interface:get(self, "Label.Note");
-
-    if (Title) then
-        Title:SetColor(1, 1, 1);
-        Title:SetText("");
-    end
-
-    if (Note) then
-        Note:SetText("");
-        Note:SetColor(1, 1, 1);
-    end
-
-    for index = 1, SoftRes.maxNumberOfSoftReservedItems do
-        local ItemIcon = GL.Interface:get(self, "Icon.Item" .. index);
-        local ItemLabel = GL.Interface:get(self, "Label.Item" .. index);
-
-        if (ItemIcon) then
-            ItemIcon:SetImage("");
-            ItemIcon.frame:Hide();
-        end
-
-        if (ItemLabel) then
-            ItemLabel:SetText("");
-            ItemLabel.frame:Hide();
-        end
-    end
-
-    -- This table only exists if the player clicked on the hard-reserve info label
-    local HardReservesTable = GL.Interface:get(self, "Table.HardReserves");
-    if (HardReservesTable) then
-        HardReservesTable:SetData({}, true);
-        HardReservesTable:Hide();
-    end
-end
-
-function Overview:showHardReserves()
-    self:clearDetailsFrame();
-    self:drawHardReservesTable(GL.Interface:get(self, "Frame.SecondColumn").frame);
-end
-
-function Overview:drawCharacterTable(Parent)
-    local columns = {
-        {
-            name = L["Player"],
-            width = 131,
-            align = "LEFT",
-            color = {
-                r = 0.5,
-                g = 0.5,
-                b = 1.0,
-                a = 1
-            },
-            colorargs = nil,
-            defaultsort = Constants.ScrollingTable.ascending,
-        },
-        {
-            name = L["+1"],
-            width = 37,
-            align = "LEFT",
-            color = {
-                r = 0.5,
-                g = 0.5,
-                b = 1.0,
-                a = 1
-            },
-            colorargs = nil,
-        },
-        {
-            name = L["SR"],
-            width = 37,
-            align = "LEFT",
-            color = {
-                r = 0.5,
-                g = 0.5,
-                b = 1.0,
-                a = 1
-            },
-            colorargs = nil,
-            sort = Constants.ScrollingTable.ascending,
-            sortnext = 1,
-        },
-    };
-
-    local Table = ScrollingTable:CreateST(columns, 14, 20, nil, Parent);
-    Table:EnableSelection(true);
-    Table:SetWidth(205);
-    Table.frame:SetPoint("TOPLEFT", Parent, "TOPLEFT", 0, -18);
-
-    Table:RegisterEvents({
-        OnClick = function (_, _, data, _, _, realrow)
-            -- Make sure something is actually selected, better safe than lua error
-            if (not GL:higherThanZero(realrow)
-                or type(data) ~= "table"
-                or not data[realrow]
-                or not data[realrow].cols
-                or not data[realrow].cols[1]
-            ) then
-                return;
-            end
-
-            -- We always select the first column of the selected row because that contains the player name
-            local selected = data[realrow].cols[1].value;
-
-            if (selected and type(selected) == "string") then
-                self.selectedCharacter = strlower(selected);
-            end
-
-            self:refreshDetailsFrame();
-        end
-    });
-
-    local PlayerData = {};
-
-    -- Go through everyone in the raid so that you can immediately tell who forgot to soft-reserve!
     if (GL.User.isInGroup) then
         for _, Player in pairs(GL.User:groupMembers()) do
-            -- Soft-Res doesn't support cross-realm at this point in time
-            local playerName = strlower(GL:stripRealm(Player.name));
+            local key = GL:playerNameKey(Player.name);
 
-            PlayerData[playerName] = {
+            ByKey[key] = {
+                key = key,
                 class = Player.class,
-                note = "",
-                plusOnes = 0,
-                Items = {},
+                inGroup = true,
             };
         end
     end
 
-    -- We can't do a direct assignment because we want to edit this table in a bit
-    for playerName, Entry in pairs(SoftRes.MaterializedData.DetailsByPlayerName) do
-        PlayerData[playerName] = Entry;
+    for key, Details in pairs(SoftRes.MaterializedData.DetailsByPlayerName or {}) do
+        local Entry = ByKey[key] or { key = key, inGroup = false, };
+
+        if (not GL:empty(Details.class)) then
+            Entry.class = Details.class;
+        end
+
+        Entry.note = Details.note;
+        Entry.Items = Details.Items;
+        Entry.ItemOrder = Details.ItemOrder;
+        Entry.ItemNotes = Details.ItemNotes;
+        ByKey[key] = Entry;
     end
 
-    local TableData = {};
+    local Entries = {};
+    for key, Entry in pairs(ByKey) do
+        Entry.name = GL:capitalize(key);
+        Entry.class = Entry.class or SoftRes:getPlayerClass(key);
+        Entry.note = Entry.note or "";
+        Entry.Items = Entry.Items or {};
+        Entry.ItemOrder = Entry.ItemOrder or {};
+        Entry.ItemNotes = Entry.ItemNotes or {};
+        Entry.plusOnes = tonumber(GL.PlusOnes:getPlusOnes(key)) or 0;
+        Entry.srCount = SoftRes:reserveCount(Entry);
+        Entry.limit = SoftRes:reserveLimitFor(key);
 
-    for playerName, Entry in pairs(PlayerData) do
-        local plusOnes = GL.PlusOnes:getPlusOnes(playerName);
-        local numberOfSoftReservedItems = 0;
+        table.insert(Entries, Entry);
+    end
 
-        for _, numberOfReserves in pairs(Entry.Items) do
-            numberOfSoftReservedItems = numberOfSoftReservedItems + numberOfReserves;
+    table.sort(Entries, function (a, b)
+        return a.key < b.key;
+    end);
+
+    self.Entries = Entries;
+    self.EntryByKey = ByKey;
+end
+
+---@return number, number, number reservedPlayers, totalPlayers, totalReserves
+function Overview:totals()
+    local reservedPlayers, totalReserves = 0, 0;
+
+    for _, Entry in ipairs(self.Entries) do
+        totalReserves = totalReserves + Entry.srCount;
+
+        if (Entry.srCount > 0) then
+            reservedPlayers = reservedPlayers + 1;
         end
+    end
 
-        local SoftReserveColor = { r = 0, g = 1, b = 0, a = 1, };
+    return reservedPlayers, #self.Entries, totalReserves;
+end
 
-        if (numberOfSoftReservedItems < 1) then
-            SoftReserveColor = { r = 1, g = 0, b = 0, a = 1, };
+---@param Entry table
+---@return boolean
+function Overview:matches(Entry)
+    -- Anyone who didn't use all their reserves is missing some
+    if (self.filter == FILTER_MISSING and Entry.srCount >= math.max(1, Entry.limit)) then
+        return false;
+    end
+
+    if (self.filter == FILTER_PLUSONE and Entry.plusOnes < 1) then
+        return false;
+    end
+
+    -- Searching in the items tab is about items, not players
+    if (self.mode == MODE_ITEMS) then
+        return true;
+    end
+
+    return self.phrase == "" or strfind(Entry.key, self.phrase, 1, true) ~= nil;
+end
+
+--- Switch tab. Items have nothing to do with the player filters, so those start over and the search box becomes an item search
+---
+---@param mode string
+---@return nil
+function Overview:setMode(mode)
+    local wasItems = self.mode == MODE_ITEMS;
+    self.mode = mode;
+
+    if (wasItems ~= (mode == MODE_ITEMS)) then
+        self.filter = FILTER_ALL;
+        self.phrase = "";
+        self.Search:text("");
+        self.Search:placeholder(mode == MODE_ITEMS and L["Type item name here"] or L["Type player name here"]);
+
+        for _, Button in pairs(self.FilterButtons) do
+            Button:enabled(mode ~= MODE_ITEMS);
         end
+    end
 
-        if (GL:higherThanZero(plusOnes)) then
-            plusOnes = L["+"] .. plusOnes;
-        end
+    self:refreshPlayers();
+    self:refreshDetails();
+end
 
-        tinsert(TableData, {
-            cols = {
-                {
-                    value = GL:capitalize(playerName),
-                    color = GL:classRGBAColor(Entry.class),
-                },
-                {
-                    value = plusOnes,
-                    color = GL:classRGBAColor(Entry.class),
-                },
-                {
-                    value = numberOfSoftReservedItems,
-                    color = SoftReserveColor,
-                },
-            },
+---@return number
+function Overview:hardReserveCount()
+    local count = 0;
+
+    for _ in pairs(SoftRes.MaterializedData.HardReserveDetailsByID or {}) do
+        count = count + 1;
+    end
+
+    return count;
+end
+
+--- Rows for the items a player reserved, in the order they reserved them
+---
+---@param Entry table
+---@return table[]
+function Overview:playerRows(Entry)
+    local Rows = {};
+
+    for _, idString in ipairs(Entry.ItemOrder) do
+        local amount = Entry.Items[idString] or 1;
+
+        table.insert(Rows, {
+            itemID = tonumber(idString),
+            link = itemLink(idString),
+            sub = Entry.ItemNotes[idString],
+            badge = amount > 1 and ("%dx"):format(amount) or nil,
+            badgeVariant = "sr",
         });
     end
 
-    Table:SetData(TableData);
-    GL.Interface:set(self, "Characters", Table);
+    return Rows;
 end
 
----@param Parent table
----@return nil
-function Overview:drawHardReservesTable(Parent)
-    local columns = {
-        {
-            name = " ",
-            width = 266,
-            align = "LEFT",
-            color = {
-                r = 0.5,
-                g = 0.5,
-                b = 1.0,
-                a = 1
-            },
-            colorargs = nil,
-        },
-    };
+---@return table[]
+function Overview:hardReserveRows()
+    local Rows = {};
 
-    local Table = ScrollingTable:CreateST(columns, 16, 20, nil, Parent);
-    Table:SetWidth(266);
-    Table.frame:SetPoint("TOPLEFT", Parent, "TOPLEFT", 0, -18);
+    for idString, Details in pairs(SoftRes.MaterializedData.HardReserveDetailsByID or {}) do
+        local Parts = {};
 
-    Table:RegisterEvents({
-        OnEnter = function (rowFrame, _, data, _, _, realrow)
-            local HardReservesLabel = GL.Interface:get(self, "Label.HardReserves");
+        if (not GL:empty(Details.reservedFor)) then
+            table.insert(Parts, (L["Hard-reserved for %s"]):format(Details.reservedFor));
+        end
 
-            -- Make sure that all data is available, better safe than lua error
-            if (not HardReservesLabel
-                or not GL:higherThanZero(realrow)
-                or type(data) ~= "table"
-                or not data[realrow]
-                or not data[realrow].cols
-                or not data[realrow].cols[1]
-            ) then
-                return;
+        if (not GL:empty(Details.note)) then
+            table.insert(Parts, Details.note);
+        end
+
+        table.insert(Rows, {
+            itemID = tonumber(idString),
+            link = itemLink(idString),
+            sub = table.concat(Parts, "  ·  "),
+            sortKey = itemName(idString),
+        });
+    end
+
+    table.sort(Rows, function (a, b)
+        return a.sortKey < b.sortKey;
+    end);
+
+    return Rows;
+end
+
+--- Rows for every reserved item and who reserved it, the most wanted first
+---
+---@return table[]
+function Overview:itemRows()
+    local Rows = {};
+
+    for idString, Names in pairs(SoftRes.MaterializedData.PlayerNamesByItemID or {}) do
+        local Amounts, Order = {}, {};
+
+        for _, key in ipairs(Names) do
+            if (not Amounts[key]) then
+                Amounts[key] = 0;
+                table.insert(Order, key);
             end
 
-            -- We always select the first column of the selected row because that contains the player name
-            local selected = data[realrow].cols[1].value;
-            local itemID = GL:getItemIDFromLink(selected);
-            local IDString = tostring(itemID);
+            Amounts[key] = Amounts[key] + 1;
+        end
 
-            if (not SoftRes.MaterializedData.HardReserveDetailsByID[IDString]) then
-                return;
-            end
+        table.sort(Order);
 
-            GameTooltip:SetOwner(rowFrame, "ANCHOR_CURSOR");
-            GameTooltip:SetHyperlink(selected);
-            GameTooltip:Show();
-        end,
+        local Reservers = {};
+        for _, key in ipairs(Order) do
+            local Entry = self.EntryByKey[key];
+            local name = ("|c00%s%s|r"):format(GL:classHexColor(Entry and Entry.class), GL:capitalize(key));
 
-        OnLeave = function ()
-            GameTooltip:Hide();
-        end,
+            table.insert(Reservers, Amounts[key] > 1 and ("%s %dx"):format(name, Amounts[key]) or name);
+        end
 
-        OnClick = function (rowFrame, _, data, _, _, realrow)
-            -- Make sure that all data is available, better safe than lua error
-            if (not GL:higherThanZero(realrow)
-                or type(data) ~= "table"
-                or not data[realrow]
-                or not data[realrow].cols
-                or not data[realrow].cols[1]
-            ) then
-                return;
-            end
+        -- Items are found by their name, or by who reserved them
+        local sortKey = itemName(idString);
+        local searchText = ("%s %s"):format(sortKey, table.concat(Order, " "));
 
-            -- We always select the first column of the selected row because that contains the player name
-            local selected = data[realrow].cols[1].value;
-            HandleModifiedItemClick(selected);
-        end,
-    });
-
-    local TableData = {};
-    for _, Entry in pairs(DB:get("SoftRes.HardReserves")) do
-        local Item = GL:getCachedItem(Entry.id);
-
-        if (Item) then
-            tinsert(TableData, {
-                cols = {
-                    {
-                        value = Item.link,
-                    },
-                },
+        if (self.phrase == "" or strfind(searchText, self.phrase, 1, true)) then
+            table.insert(Rows, {
+                itemID = tonumber(idString),
+                link = itemLink(idString),
+                sub = table.concat(Reservers, ", "),
+                badge = tostring(#Names),
+                badgeVariant = "sr",
+                amount = #Names,
+                sortKey = sortKey,
             });
         end
     end
 
-    Table:SetData(TableData);
-    GL.Interface:set(self, "HardReserves", Table);
+    table.sort(Rows, function (a, b)
+        if (a.amount ~= b.amount) then
+            return a.amount > b.amount;
+        end
+
+        return a.sortKey < b.sortKey;
+    end);
+
+    return Rows;
+end
+
+--[[ WINDOW ]]
+
+--- Build the window once, it's hidden and shown from then on
+---
+---@return table
+function Overview:window()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Style = UI:theme().SoftRes;
+    local Window = UI.Window("SoftReserveOverview", GLOBAL_NAME):title(L["Soft-Reserves"]):width(WIDTH);
+    Window.ownedByGargul = true;
+    Window:SetScale(tonumber(GL.Settings:get("SoftRes.scale")) or 1);
+    self.Window = Window;
+
+    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:HookScript("OnHide", function ()
+        self:handleHide();
+    end);
+
+    self:buildMenu(Window);
+
+    local Body = Window.Body;
+
+    --[[
+        HEADER
+    ]]
+    local Header = UI.Card(Body, "vertical"):padding("md", "lg"):gap("sm");
+    self.Header = Header;
+
+    local TitleRow = UI.Row(Header):gap("sm");
+    self.Title = UI.Text(TitleRow):font("bold"):size("xl"):grow();
+    self.Chips = UI.Row(TitleRow):gap("xs");
+    self.LockedChip = UI.Chip(self.Chips):variant("prio"):text(L["Locked"]);
+    self.HiddenChip = UI.Chip(self.Chips):text(L["Hidden"]);
+    self.IncompleteChip = UI.Chip(self.Chips):variant("prio");
+    self.ReservesChip = UI.Chip(self.Chips):variant("sr");
+    self.HardChip = UI.Chip(self.Chips):variant("hr");
+
+    self.Imported = UI.Text(Header):size("sm"):color("muted");
+    self.SheetNote = UI.Text(Header):wrap(true):color("muted");
+    self.Progress = UI.ProgressBar(Header);
+    self.ProgressText = UI.Text(Header):size("sm"):color("muted");
+
+    --[[
+        MAIN: PLAYERS LEFT, DETAILS RIGHT
+    ]]
+    local Main = UI.Row(Body):gap("md"):align("start");
+
+    local listPadding = UI:theme().List.padding;
+    local holderHeight = Style.listRows * Style.rowHeight + listPadding * 2;
+    self.holderHeight = holderHeight;
+
+    local Left = UI.Stack(Main):gap("sm"):width(Style.listWidth);
+    self.Search = UI.Input(Left, "GargulUI_SoftRes_Search"):placeholder(L["Type player name here"]);
+    self.Search.EditBox:HookScript("OnTextChanged", function ()
+        self.phrase = strlower(strtrim(self.Search:getText()));
+
+        if (self.mode == MODE_ITEMS) then
+            self:refreshDetails();
+        else
+            self:refreshPlayers();
+        end
+    end);
+    self.Search:onSubmit(function ()
+        local Match = self.mode ~= MODE_ITEMS and self:firstMatch();
+
+        if (Match) then
+            self.Search:clearFocus();
+            self:select(Match.key);
+        end
+    end);
+
+    local Filters = UI.Row(Left):gap("xs");
+    self.FilterButtons = {};
+    for _, Definition in ipairs({
+        { FILTER_ALL, L["All"], },
+        { FILTER_MISSING, L["Missing"], },
+        { FILTER_PLUSONE, L["+1"], },
+    }) do
+        self.FilterButtons[Definition[1]] = UI.Button(Filters):text(Definition[2]):grow(true, 0):onClick(function ()
+            self.filter = Definition[1];
+            self:refreshPlayers();
+        end);
+    end
+
+    local PlayerHolder = CreateFrame("Frame", nil, Left);
+    UI:adopt(PlayerHolder, Left):height(holderHeight);
+    self.PlayerList = UI.List(PlayerHolder)
+        :rowHeight(Style.rowHeight)
+        :maxRows(Style.listRows)
+        :rowBuilder(function (Row)
+            self:buildPlayerRow(Row);
+        end)
+        :rowFiller(function (Row, Entry)
+            self:fillPlayerRow(Row, Entry);
+        end)
+        :onRowClick(function (_, Entry)
+            self:select(Entry.key);
+        end);
+    self.PlayerList:SetPoint("TOPLEFT", PlayerHolder, "TOPLEFT");
+    self.PlayerList:SetPoint("TOPRIGHT", PlayerHolder, "TOPRIGHT");
+
+    self.PlayersEmpty = UI.Text(PlayerHolder):color("muted"):justify("CENTER"):wrap(true);
+    self.PlayersEmpty:SetPoint("TOPLEFT", PlayerHolder, "TOPLEFT", 12, -24);
+    self.PlayersEmpty:SetPoint("TOPRIGHT", PlayerHolder, "TOPRIGHT", -12, -24);
+
+    local Right = UI.Stack(Main):gap("sm"):grow(true, 0);
+
+    local Tabs = UI.Row(Right):gap("xs");
+    self.TabButtons = {};
+    for _, Definition in ipairs({
+        { MODE_PLAYER, L["Player"], },
+        { MODE_HARD, L["Hard-reserves"], },
+        { MODE_ITEMS, L["Items"], },
+    }) do
+        self.TabButtons[Definition[1]] = UI.Button(Tabs):text(Definition[2]):grow(true, 0):onClick(function ()
+            self:setMode(Definition[1]);
+        end);
+    end
+
+    local DetailsHeader = UI.Row(Right):gap("sm");
+    self.DetailTitle = UI.Text(DetailsHeader):font("bold"):size("lg"):grow();
+    self.DetailChips = UI.Row(DetailsHeader):gap("xs");
+    self.LimitChip = UI.Chip(self.DetailChips):variant("prio");
+    self.PlusOneChip = UI.Chip(self.DetailChips):variant("prio");
+    self.BoostedChip = UI.Chip(self.DetailChips):variant("tmb");
+
+    self.DetailNote = UI.Text(Right):wrap(true):color("muted");
+
+    local DetailHolder = CreateFrame("Frame", nil, Right);
+    UI:adopt(DetailHolder, Right):height(holderHeight);
+    self.DetailHolder = DetailHolder;
+    self.DetailList = UI.List(DetailHolder)
+        :rowHeight(Style.itemRowHeight)
+        :maxRows(math.floor((holderHeight - listPadding * 2) / Style.itemRowHeight))
+        :rowBuilder(function (Row)
+            self:buildDetailRow(Row);
+        end)
+        :rowFiller(function (Row, Item)
+            self:fillDetailRow(Row, Item);
+        end)
+        :onRowClick(function (_, Item)
+            HandleModifiedItemClick(Item.link);
+        end);
+    self.DetailList:SetPoint("TOPLEFT", DetailHolder, "TOPLEFT");
+    self.DetailList:SetPoint("TOPRIGHT", DetailHolder, "TOPRIGHT");
+
+    self.DetailEmpty = UI.Text(DetailHolder):color("muted"):justify("CENTER"):wrap(true);
+    self.DetailEmpty:SetPoint("TOPLEFT", DetailHolder, "TOPLEFT", 12, -24);
+    self.DetailEmpty:SetPoint("TOPRIGHT", DetailHolder, "TOPRIGHT", -12, -24);
+
+    --[[
+        FOOTER
+    ]]
+    local Footer = UI.Row(Body):gap("sm");
+
+    UI.Button(Footer):text(L["Post SR URL"]):grow(true, 0):onClick(function ()
+        SoftRes:postLink();
+    end);
+    UI.Button(Footer):text(L["Post missing SRs"]):grow(true, 0):onClick(function ()
+        SoftRes:postMissingSoftReserves();
+    end);
+
+    UI.Button(Footer):text(L["Export"]):grow(true, 0):onClick(function ()
+        SoftRes:exportSession();
+    end);
+
+    local SecondFooter = UI.Row(Body):gap("sm");
+    UI.Button(SecondFooter):text(L["Clear"]):grow(true, 0):onClick(function ()
+        GL.Interface.Dialogs.PopupDialog:open({
+            question = L["Are you sure you want to clear all existing soft-reserve data?"],
+            OnYes = function ()
+                self:close();
+                SoftRes:clear();
+                SoftRes:draw();
+            end,
+        });
+    end);
+
+    self.BroadcastButton = UI.Button(SecondFooter):text(L["Broadcast"]):variant("primary"):grow(true, 0):onClick(function ()
+        GL.Interface.Dialogs.PopupDialog:open({
+            question = L["Are you sure you want to broadcast your softres data to everyone in your party/raid?"],
+            OnYes = function ()
+                SoftRes:broadcast();
+            end,
+        });
+    end):tooltip(function (Owner)
+        if (not SoftRes:userIsAllowedToBroadcast()) then
+            UI:showTooltip(Owner, L["You need to be the master looter or have an assist / lead role!"]);
+        end
+    end);
+
+    return Window;
+end
+
+--- The "..." menu in the title bar
+---
+---@param Window table
+---@return nil
+function Overview:buildMenu(Window)
+    local Menu = UI.Menu();
+    self.Menu = Menu;
+
+    local rogueColor = GL:classHexColor("rogue");
+
+    -- Every soft-reserve setting lives here, there's no need to go through /gl
+    for _, Definition in ipairs({
+        { L["Show Softres data on tooltips"], "SoftRes.enableTooltips", L["Show Softres data on tooltips"], },
+        { L["Show players in group only"], "SoftRes.hideInfoOfPeopleNotInGroup", L["When in a group you only see players who are there with you on item tooltips and dropped loot announcements"], },
+        { L["Announce details of dropped loot"], "SoftRes.announceInfoInChat", L["Softres details of dropped loot are also announced in chat"], },
+        { L["Announce details when rolling out loot"], "SoftRes.announceInfoWhenRolling", L["Softres details will also be included whenever you roll out an item"], },
+        {
+            L["Whisper command"],
+            "SoftRes.enableWhisperCommand",
+            ("Players can whisper '|cff%s!sr|r' or '|cff%s!softres|r' to you to double-check their soft-reserves"):format(rogueColor, rogueColor),
+        },
+        { L["Fix character names"], "SoftRes.fixPlayerNames", L["Players tend to misspell their character names on soft-res. Gargul will attempt to fix those when importing soft-reserves"], },
+    }) do
+        local label, setting, description = unpack(Definition);
+
+        Menu:check(label, function ()
+            return GL.Settings:get(setting) and true or false;
+        end, function (checked)
+            GL.Settings:set(setting, checked);
+        end):tooltip(function (Owner)
+            -- The menu shares the tooltip strata, so show it beside the menu (wrapped) instead of on top of it
+            GameTooltip:SetOwner(Owner, "ANCHOR_LEFT", -8, 0);
+            GameTooltip:SetText(description, 1, 1, 1, 1, true);
+            GameTooltip:Show();
+        end);
+    end
+
+    Menu:divider();
+
+    Menu:scale(L["Window Scale"], function ()
+        return GL.Settings:get("SoftRes.scale");
+    end, function (scale)
+        GL.Settings:set("SoftRes.scale", scale);
+        self.Window:rescale(scale);
+    end);
+
+    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
+    MenuButton:onClick(function ()
+        Menu:toggle(MenuButton);
+    end);
+    Window.Actions:add(MenuButton, 1);
+end
+
+--[[ PLAYER LIST ]]
+
+---@param Row table
+---@return nil
+function Overview:buildPlayerRow(Row)
+    local Style = UI:theme().SoftRes;
+
+    Row.Count = UI.Text(Row):size(Style.countSize):justify("RIGHT"):width(Style.countColumnWidth);
+    Row.Count:SetPoint("RIGHT", Row, "RIGHT", -10, 0);
+    Row.Plus = UI.Text(Row):size(Style.countSize):justify("RIGHT"):color("muted"):width(Style.countColumnWidth + 6);
+    Row.Plus:SetPoint("RIGHT", Row.Count, "LEFT", -2, 0);
+    Row.Name = UI.Text(Row):size(Style.nameSize);
+    Row.Name:SetPoint("LEFT", Row, "LEFT", 10, 0);
+    Row.Name:SetPoint("RIGHT", Row.Plus, "LEFT", -4, 0);
+end
+
+---@param Row table
+---@param Entry table
+---@return nil
+function Overview:fillPlayerRow(Row, Entry)
+    local Style = UI:theme().SoftRes;
+    local reserved = Entry.srCount > 0;
+    local partial = reserved and Entry.srCount < Entry.limit;
+
+    Row.Name:text(Entry.name):color(UI:classColor(Entry.class));
+    Row.Name:SetAlpha(reserved and 1 or Style.emptyAlpha);
+    Row.Count:text(Entry.limit > 1 and ("%d/%d"):format(Entry.srCount, Entry.limit) or Entry.srCount);
+    Row.Count:color((partial and Style.partial) or (reserved and Style.reserved) or Style.missing);
+    Row.Plus:text(Entry.plusOnes > 0 and (L["+"] .. Entry.plusOnes) or "");
+    Row.selected = Entry.key == self.selectedKey;
+end
+
+---@return table|nil
+function Overview:firstMatch()
+    for _, Entry in ipairs(self.Entries) do
+        if (self:matches(Entry)) then
+            return Entry;
+        end
+    end
+end
+
+---@return nil
+function Overview:refreshPlayers()
+    local Filtered = {};
+
+    for _, Entry in ipairs(self.Entries) do
+        if (self:matches(Entry)) then
+            table.insert(Filtered, Entry);
+        end
+    end
+
+    for filter, Button in pairs(self.FilterButtons) do
+        Button:variant(filter == self.filter and "primary" or "default");
+    end
+
+    self.PlayerList:minHeight(#Filtered == 0 and self.holderHeight or 0);
+    self.PlayerList:items(Filtered);
+    self.PlayersEmpty:text(#Filtered == 0 and (#self.Entries == 0 and L["Nothing has been reserved yet"] or L["No players match your filter"]) or "");
+end
+
+---@param key string
+---@return nil
+function Overview:select(key)
+    self.selectedKey = key;
+    self:setMode(MODE_PLAYER);
+    self.PlayerList:refresh();
+end
+
+--[[ DETAILS ]]
+
+---@param Row table
+---@return nil
+function Overview:buildDetailRow(Row)
+    local Style = UI:theme().SoftRes;
+
+    Row.Icon = UI.ItemIcon(Row):size(Style.itemIconSize, Style.itemIconSize);
+    Row.Icon:SetPoint("LEFT", Row, "LEFT", 8, 0);
+    Row.Chips = UI.Row(Row):gap("xxs");
+    Row.Chips:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
+    Row.Badge = UI.Chip(Row.Chips);
+    Row.Name = UI.Text(Row):size(Style.nameSize);
+    Row.Sub = UI.Text(Row):size(Style.itemNoteSize):color("muted");
+
+    Row:HookScript("OnEnter", function ()
+        if (Row.Item) then
+            UI:itemTooltip(Row, Row.Item.link);
+        end
+    end);
+    Row:HookScript("OnLeave", function ()
+        UI:hideTooltip(Row);
+    end);
+end
+
+---@param Row table
+---@param Item table
+---@return nil
+function Overview:fillDetailRow(Row, Item)
+    local hasSub = not GL:empty(Item.sub);
+
+    Row.Icon:item(Item.itemID);
+    Row.Name:text(Item.link);
+    Row.Sub:text(Item.sub or "");
+    Row.Badge:text(Item.badge or ""):variant(Item.badgeVariant or "sr"):shown(Item.badge ~= nil);
+
+    Row.Name:ClearAllPoints();
+    Row.Sub:ClearAllPoints();
+
+    -- Both lines are centered on the row, shifted apart when there's a second line
+    local shift = hasSub and 7 or 0;
+    Row.Name:SetPoint("LEFT", Row.Icon, "RIGHT", 8, shift);
+    Row.Name:SetPoint("RIGHT", Row.Chips, "LEFT", -6, shift);
+    Row.Sub:SetPoint("LEFT", Row.Icon, "RIGHT", 8, -shift);
+    Row.Sub:SetPoint("RIGHT", Row.Chips, "LEFT", -6, -shift);
+    Row.Sub:SetShown(hasSub);
+end
+
+---@return nil
+function Overview:refreshDetails()
+    local Entry = self.EntryByKey[self.selectedKey];
+    local Rows, emptyText;
+    local hasHardReserves = self:hardReserveCount() > 0;
+
+    if (self.mode == MODE_HARD and not hasHardReserves) then
+        self.mode = MODE_PLAYER;
+    end
+
+    for mode, Button in pairs(self.TabButtons) do
+        Button:variant(mode == self.mode and "primary" or "default");
+    end
+
+    self.TabButtons[MODE_HARD]:shown(hasHardReserves);
+
+    local width = innerWidth() - UI:theme().SoftRes.listWidth - UI:space("md");
+    local Header = self.DetailTitle;
+    local note = "";
+
+    self.PlusOneChip:shown(false);
+    self.BoostedChip:shown(false);
+    self.LimitChip:shown(false);
+
+    if (self.mode == MODE_HARD) then
+        Header:text(L["Hard-reserves"]):color("text");
+        Rows = self:hardReserveRows();
+    elseif (self.mode == MODE_ITEMS) then
+        Header:text(L["Items"]):color("text");
+        Rows = self:itemRows();
+        emptyText = self.phrase ~= "" and L["No items match your search"] or L["Nothing has been reserved yet"];
+    elseif (Entry) then
+        Header:text(Entry.name):color(UI:classColor(Entry.class));
+        Rows = self:playerRows(Entry);
+        emptyText = L["This player did not reserve anything!"];
+        note = Entry.note;
+
+        self.PlusOneChip:text(L["+"] .. Entry.plusOnes):shown(Entry.plusOnes > 0);
+        self.LimitChip:text(("%d/%d"):format(Entry.srCount, Entry.limit)):shown(Entry.srCount > 0 and Entry.srCount < Entry.limit);
+
+        if (GL.BoostedRolls:enabled() and GL.BoostedRolls:available() and GL.BoostedRolls:hasPoints(Entry.key)) then
+            self.BoostedChip:text(("%s: %s"):format(L["Boosted Rolls"], GL.BoostedRolls:getPoints(Entry.key))):shown(true);
+        end
+    else
+        Header:text(""):color("text");
+        Rows = {};
+        emptyText = L["Nothing has been reserved yet"];
+    end
+
+    fitText(self.DetailNote, width, note);
+    local noteHeight = math.min(self.DetailNote.fixedHeight, (self.DetailNote.lineHeight or 14) * 3);
+    self.DetailNote:height(noteHeight);
+    self.DetailNote:shown(not GL:empty(note));
+
+    -- The note takes space from the list so the window never grows taller than the player column
+    local holderHeight = self.holderHeight;
+    if (not GL:empty(note)) then
+        holderHeight = holderHeight - noteHeight - UI:space("sm");
+    end
+
+    local listPadding = UI:theme().List.padding;
+    self.DetailHolder:height(holderHeight);
+    self.DetailList:maxRows(math.floor((holderHeight - listPadding * 2) / UI:theme().SoftRes.itemRowHeight));
+    self.DetailList:minHeight(#Rows == 0 and holderHeight or 0);
+    self.DetailList:items(Rows);
+    self.DetailList:shown(true);
+    self.DetailEmpty:text(#Rows == 0 and (emptyText or L["No items are hard-reserved"]) or "");
+end
+
+--[[ HEADER ]]
+
+---@return nil
+function Overview:refreshHeader()
+    local MetaData = DB:get("SoftRes.MetaData", {});
+    local instances = SoftRes:instanceNames(MetaData.instances);
+    local reservedPlayers, totalPlayers, totalReserves = self:totals();
+    local hardReserves = self:hardReserveCount();
+    local importedAt = MetaData.importedAt or GetServerTime();
+    local updatedAt = tonumber(MetaData.updatedAt) or 0;
+
+    self.Title:text(GL:empty(instances) and L["Soft-Reserves"] or instances);
+    self.LockedChip:shown(GL:higherThanZero(MetaData.lockedAt));
+    self.HiddenChip:shown(MetaData.hidden == true);
+    local incomplete = 0;
+    for _, Entry in ipairs(self.Entries) do
+        if (Entry.srCount > 0 and Entry.srCount < Entry.limit) then
+            incomplete = incomplete + 1;
+        end
+    end
+
+    self.IncompleteChip:text((L["Incomplete: %s"]):format(incomplete)):shown(incomplete > 0);
+    self.ReservesChip:text((L["Reserves: %s"]):format(totalReserves));
+    self.HardChip:text((L["Hard-reserves: %s"]):format(hardReserves)):shown(hardReserves > 0);
+
+    local imported = (L["Imported on |c00A79EFF%s at |c00A79EFF%s"]):format(
+        date(L["%Y-%m-%d"], importedAt),
+        date(L["%H:%M"], importedAt)
+    );
+
+    if (updatedAt > 0) then
+        imported = (L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"]):format(
+            date(L["%Y-%m-%d"], importedAt),
+            date(L["%H:%M"], importedAt),
+            date(L["%Y-%m-%d"], updatedAt),
+            date(L["%H:%M"], updatedAt)
+        );
+    end
+
+    self.Imported:text(imported);
+
+    local note = MetaData.note or "";
+    fitText(self.SheetNote, innerWidth() - UI:space("lg") * 2, note);
+    self.SheetNote:shown(not GL:empty(note));
+
+    self.Progress:value(totalPlayers > 0 and reservedPlayers / totalPlayers or 0):tone("fill");
+    self.ProgressText:text((L["%s of %s players reserved"]):format(reservedPlayers, totalPlayers));
+end
+
+--[[ PUBLIC ]]
+
+--- Show the overview, or refresh it when it's already open
+---
+---@return nil
+function Overview:draw()
+    local Window = self:window();
+
+    self.isVisible = true;
+
+    GL.Events:register("SoftResOverviewRosterUpdatedListener", "GROUP_ROSTER_UPDATE", function ()
+        GL:after(1.5, "SoftResOverviewRosterRefresh", function ()
+            if (self.isVisible) then
+                self:refresh();
+            end
+        end);
+    end);
+
+    -- Imports (e.g. a broadcast) can replace the data while we're open
+    GL.Events:register("SoftResOverviewImportedListener", "GL.SOFTRES_IMPORTED", function ()
+        GL:onItemLoadDo(SoftRes.MaterializedData.ReservedItemIDs or {}, function ()
+            if (self.isVisible) then
+                self:refresh();
+            end
+        end);
+    end);
+
+    if (not Window:IsShown()) then
+        self.phrase = "";
+        self.filter = FILTER_ALL;
+        self.mode = MODE_ITEMS;
+        self:setMode(MODE_PLAYER);
+        self.Search:text("");
+        Window:Show();
+    end
+
+    self:refresh();
+    UI:flush();
+end
+
+--- Rebuild everything from the current soft-reserve data
+---
+---@return nil
+function Overview:refresh()
+    if (not self.Window) then
+        return;
+    end
+
+    self:buildEntries();
+
+    if (not self.EntryByKey[self.selectedKey]) then
+        self.selectedKey = nil;
+
+        for _, Entry in ipairs(self.Entries) do
+            if (Entry.srCount > 0) then
+                self.selectedKey = Entry.key;
+                break;
+            end
+        end
+
+        self.selectedKey = self.selectedKey or (self.Entries[1] and self.Entries[1].key);
+    end
+
+    self:refreshHeader();
+    self:refreshPlayers();
+    self:refreshDetails();
+    self.BroadcastButton:enabled(SoftRes:userIsAllowedToBroadcast());
+    UI:flush();
+end
+
+---@return nil
+function Overview:handleHide()
+    self.isVisible = false;
+    GL.Events:unregister("SoftResOverviewRosterUpdatedListener");
+    GL.Events:unregister("SoftResOverviewImportedListener");
+    self.Menu:Hide();
+    UI:hideTooltip();
 end
 
 ---@return nil
 function Overview:close()
-    local Window = GL.Interface:get(self, "SoftReserveOverview");
-
-    if (not self.isVisible
-        or not Window
-    ) then
-        return;
-    end
-
-    GL.Events:unregister("SoftResShareButtonRosterUpdatedListener");
-
-    -- Clear the frame and its widgets
-    GL.Interface:release(Window);
-    self.isVisible = false;
-
-    local ShareButton = GL.Interface:get(self, "Frame.ShareButton");
-    if (ShareButton) then
-        ShareButton:Hide();
-    end
-
-    -- Clean up the Character table separately
-    local CharacterTable = GL.Interface:get(self, "Table.Characters");
-    if (CharacterTable) then
-        CharacterTable:SetData({}, true);
-        CharacterTable:Hide();
+    if (self.Window) then
+        self.Window:Hide();
     end
 end

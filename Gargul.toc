@@ -217,6 +217,7 @@ Interface/Settings/ExportingLoot.lua
 Interface/Settings/MasterLooting.lua
 Interface/Settings/SlashCommands.lua
 Interface/SoftRes/Importer.lua
+Interface/SoftRes/NameFix.lua
 Interface/SoftRes/Overview.lua
 Interface/GDKP/Auctioneer.lua
 Interface/GDKP/Bidder.lua

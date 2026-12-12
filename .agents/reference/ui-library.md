@@ -50,9 +50,9 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 | `UI.ItemIcon(Parent)` | `item(linkOrID)`, `texture`, `dimmed`, `interactive` (tooltip + modified clicks) |
 | `UI.ProgressBar(Parent)` | `start(duration, remaining)`, `pause`, `remaining`, `value`, `tone`, `fillShown`, `onTick`, `onFinish` |
 | `UI.List(Parent)` | Pooled rows: `rowBuilder(fn(Row, List))`, `rowFiller(fn(Row, Item, index, List))`, `items`, `onRowClick`, `rowHeight`, `pinned`, `maxRows`, `collapsed`, `scrollBy`, `reveal(index, atTop)`, `refresh`. `List.Controls` sits on the last visible row (`onControlsPlaced`) |
-| `UI.TextArea(Parent)` | Scrollable multi-line text, read only (still copyable) by default: `text`, `getText`, `readOnly`, `scrollToBottom` (sticks to the end until the player scrolls up), `scrollBy` |
+| `UI.TextArea(Parent)` | Scrollable multi-line text, read only (still copyable) by default: `text`, `getText`, `readOnly`, `scrollToBottom` (sticks to the end until the player scrolls up), `scrollBy`. Editable (`readOnly(false)`): `onChange(fn(TextArea, text))` (typing and pasting, not `text()`), `placeholder`, `focus`, `stickToEnd(false)` for pasted text |
 | `UI.Toast()` | `show(text, Anchor, color?)` (color key, e.g. `"danger"`), `dismiss`, `onHide` |
-| `UI.Menu()` | Popup options menu: `item(text, fn)` (closes the menu), `check(text, isChecked, onChange)` (`isChecked` is read on every open), `label`, `divider`, `row()` (custom content), `onOpen(fn)`, `toggle(Anchor)` / `open(Anchor)`. Opens below `Anchor`, a click outside closes it |
+| `UI.Menu()` | Popup options menu: `item(text, fn)` (closes the menu), `check(text, isChecked, onChange)` (`isChecked` is read on every open), `scale(text, getScale, setScale)` (live window scale slider, 5-150% in steps of 5, use this for every window scale option instead of a custom row), `label`, `divider`, `row()` (custom content), `onOpen(fn)`, `toggle(Anchor)` / `open(Anchor)`. Opens below `Anchor`, a click outside closes it |
 | `UI.Window(identifier, globalName?)` | `title`, `width(w, compactWidth)`, `minimizable`, `compact`, `onCompact`, `onClose`, `close`, `closeOnRightClick`, `dragHandle(Frame)`, `rescale(scale)` (keeps the top right corner in place). Children go in `Window.Body` (a Stack); title bar buttons in `Window.Actions` |
 | `UI.Dialog(identifier, globalName?, width?)` | A `UI.Window` with a wrapped `Question`, a `Content` Stack (hidden until a dialog uses it) and `Yes`/`No`/`Cancel` buttons (`Cancel` hidden). `question(text)`, `handlers({ OnYes, OnNo, OnCancel, OnClose, closeOnEscape, }, withCancel)` (`OnClose` also fires after an answer), `answer(name, ...)` (runs the handler, then hides), `escape(bool)`, `open()` (restores the position, shows, raises). Dialogs share the `PopupDialog` position. Several can be open at once: `UI:freeDialog(Pool, create)` returns a hidden window of the pool or builds a new one |
 | `UI.GearPanel()` | `toggle(playerFQN, Anchor)`, `showPlayer` |
@@ -194,6 +194,15 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 - Settings: `LootTradeTimers.scale` (menu), `LootTradeTimers.minimize` (compact view), `LootTradeTimers.showHotkeyReminder` (hint line).
 - Theme test harnesses: every controls window starts with `Test:themeSelector(Window.Body)` (theme dropdown, not saved) and its close method calls `Test:themeRestore()`.
 - Test harness: `Test:themeTradeTimers()` / `Test:themeTradeTimersClose()` in `Test.lua` swaps in fake items in every state (reserves, raid BoE, awarded, disenchanted, almost expired).
+
+## Soft-reserve window contracts
+
+`Interface/SoftRes/` (opened by `/gl sr` through `SoftRes:draw()`):
+- `Overview` (`GL.Interface.SoftRes.Overview`, global `GargulUI_SoftRes_Window`, position identifier `SoftReserveOverview`): `draw` (opens or refreshes), `refresh`, `close`, `isVisible`. A player `UI.List` on the left, the details of the selected player (or all hard-reserves, or every reserved item) on the right. Style: `Theme.SoftRes`.
+- `Importer` (`GL.Interface.SoftRes.Importer`, global `GargulUI_SoftResImporter_Window`, identifier `SoftReserveImport`): `draw`, `close`, `update(text)` (decodes the paste and previews it), `setStatus(message, color?)` (safe while the window doesn't exist, `SoftRes:import` reports errors through it), `Input` (an editable `UI.TextArea`).
+- `NameFix` (`GL.Interface.SoftRes.NameFix`, global `GargulUI_SoftResNameFix_Window`): `open({ Proposals, ClassBySoftResName, callback(Accepted), })`, answers `{}` when dismissed.
+- Data: `SoftRes:decodeGargulData(string)` decodes an export without importing it. `DB.SoftRes.MetaData` also holds `instances`, `lockedAt` and `note`, reservations hold `ItemNotes` (item ID string > note), and `DetailsByPlayerName[name]` has `ItemOrder` (item ID strings in reserve order) and `ItemNotes`.
+- Test harness: `Test:themeSoftRes()` / `Test:themeSoftResClose()` in `Test.lua` fakes soft-reserves for a simulated group (full raid, nothing reserved, no hard-reserves), opens the importer with a fake or broken export and the name fix dialog. Nothing is saved, announced or broadcast.
 
 ## Dialog contracts
 

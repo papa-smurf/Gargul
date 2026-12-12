@@ -178,6 +178,16 @@ function SoftRes:handleWhisperCommand(_, message, sender)
                 "WHISPER", nil, sender
             );
 
+            -- Nudge players who didn't use all their reserves
+            local reserved = self:reserveCount(self:getDetailsForPlayer(name));
+            local limit = self:reserveLimitFor(name);
+            if (reserved > 0 and reserved < limit) then
+                GL:sendChatMessage(
+                    (L.CHAT["You only reserved %s of %s items, add the rest on softres.it"]):format(reserved, limit),
+                    "WHISPER", nil, sender
+                );
+            end
+
             return;
         end
     end);
@@ -376,6 +386,13 @@ function SoftRes:materializeData()
                 self.MaterializedData.ClassByPlayerName[name] = class;
             end
 
+            DetailsByPlayerName[name].ItemOrder = DetailsByPlayerName[name].ItemOrder or {};
+            DetailsByPlayerName[name].ItemNotes = DetailsByPlayerName[name].ItemNotes or {};
+
+            for idString, itemNote in pairs(SoftResEntry.ItemNotes or {}) do
+                DetailsByPlayerName[name].ItemNotes[idString] = itemNote;
+            end
+
             for _, itemID in pairs(SoftResEntry.Items or {}) do
                 if (GL:higherThanZero(itemID)) then
                     local _, itemType = GL.GetItemInfoInstant(itemID);
@@ -387,6 +404,10 @@ function SoftRes:materializeData()
                     -- This seems very counterintuitive, but using numeric keys
                     -- in a lua tables has some insanely annoying drawbacks
                     local idString = tostring(itemID);
+
+                    if (not DetailsByPlayerName[name].Items[idString]) then
+                        tinsert(DetailsByPlayerName[name].ItemOrder, idString);
+                    end
 
                     if (not PlayerNamesByItemID[idString]) then
                         PlayerNamesByItemID[idString] = {};
@@ -903,7 +924,7 @@ function SoftRes:import(data, openOverview)
 
     -- Make sure all the required properties are available and of the correct type
     if (GL:empty(data)) then
-        GL.Interface:get("SoftRes.Importer", "Label.StatusMessage"):SetText(L["Invalid soft-reserve data provided"]);
+        GL.Interface.SoftRes.Importer:setStatus(L["Invalid soft-reserve data provided"]);
         return false;
     end
 
@@ -969,6 +990,22 @@ function SoftRes:import(data, openOverview)
 
                 GL:warning(L["The following players did not reserve anything:"]);
                 GL:message(table.concat(MissingReservers, " "));
+            end
+
+            -- Display players who didn't use all their reserves
+            local Incomplete = self:playersWithIncompleteSoftReserves();
+            if (not GL:empty(Incomplete)) then
+                local IncompleteReservers = {};
+                for _, Player in ipairs(Incomplete) do
+                    tinsert(IncompleteReservers, ("%s (%s/%s)"):format(
+                        GL:formatPlayerName(Player.name, { colorize = true, }),
+                        Player.reserved,
+                        Player.limit
+                    ));
+                end
+
+                GL:warning(L["The following players did not use all their reserves:"]);
+                GL:message(table.concat(IncompleteReservers, " "));
             end
         end
 
@@ -1049,59 +1086,10 @@ function SoftRes:confirmNameFixes(Proposals, callback)
         ClassBySoftResName[Reservation.name] = Reservation.class;
     end
 
-    -- classHexColor is used over formatPlayerName's colorize, which runs the class
-    -- through GetClassColor and would choke on softres.it's "death knight"
-    local colorized = function (name, class)
-        return ("|c00%s%s|r"):format(GL:classHexColor(class), GL:formatPlayerName(name));
-    end
-
-    local Pairings = {};
-    for softResName, playerName in pairs(Proposals) do
-        tinsert(Pairings, {
-            sortKey = strlower(softResName),
-            line = ("%s  >  %s"):format(
-                colorized(softResName, ClassBySoftResName[softResName]),
-                colorized(playerName, GL.Player:classByName(playerName, false))
-            ),
-        });
-    end
-
-    -- Sort on the bare names, colour codes would throw the order off
-    table.sort(Pairings, function (a, b)
-        return a.sortKey < b.sortKey;
-    end);
-
-    local Lines = {};
-    for _, Pairing in ipairs(Pairings) do
-        tinsert(Lines, Pairing.line);
-    end
-
-    -- Dismissing the dialog counts as a no, and OnClose fires after yes/no too
-    local answered = false;
-    local answer = function (Accepted)
-        if (not answered) then
-            answered = true;
-            callback(Accepted);
-        end
-    end
-
-    GL.Interface.Dialogs.PopupDialog:open({
-        -- The import is on hold until this is answered, so make it a deliberate choice
-        closeOnEscape = false,
-        question = ("%s\n\n%s\n\n%s"):format(
-            L["These Softreserves look like misspelled names. Link them to these players in your raid?"],
-            table.concat(Lines, "\n"),
-            L["Choosing no imports the Softreserves unchanged"]
-        ),
-        OnYes = function ()
-            answer(Proposals);
-        end,
-        OnNo = function ()
-            answer({});
-        end,
-        OnClose = function ()
-            answer({});
-        end,
+    GL.Interface.SoftRes.NameFix:open({
+        Proposals = Proposals,
+        ClassBySoftResName = ClassBySoftResName,
+        callback = callback,
     });
 end
 
@@ -1159,21 +1147,17 @@ function SoftRes:importLootReserveData(Reserves)
     GL.Events:fire("GL.SOFTRES_IMPORTED");
 end
 
---- Import a Gargul data string
+--- Decode a Gargul export (base64 > zlib > json) without importing it
 ---
 ---@param data string
----@return boolean
-function SoftRes:importGargulData(data)
-    local importString = data;
+---@return table|nil, string|nil The decoded data, or nil and the reason it failed
+function SoftRes:decodeGargulData(data)
     local base64DecodeSucceeded;
     base64DecodeSucceeded, data = pcall(function () return GL.Base64.decode(data); end);
 
     -- Something went wrong while base64 decoding the payload
     if (not base64DecodeSucceeded) then
-        local errorMessage = L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
-        GL.Interface:get("SoftRes.Importer", "Label.StatusMessage"):SetText(errorMessage);
-
-        return false;
+        return nil, L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
     end
 
     local LibDeflate = LibStub:GetLibrary("LibDeflate");
@@ -1181,28 +1165,15 @@ function SoftRes:importGargulData(data)
     zlibDecodeSucceeded, data = pcall(function () return LibDeflate:DecompressZlib(data); end);
 
     -- Something went wrong while zlib decoding the payload
-    if (not zlibDecodeSucceeded) then
-        local errorMessage = L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
-        GL.Interface:get("SoftRes.Importer", "Label.StatusMessage"):SetText(errorMessage);
-
-        return false;
+    if (not zlibDecodeSucceeded or not data) then
+        return nil, L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
     end
 
     -- Something went wrong while json decoding the payload
     local jsonDecodeSucceeded;
     jsonDecodeSucceeded, data = pcall(function () return GL.JSON:decode(data); end);
     if (not jsonDecodeSucceeded) then
-        local errorMessage = L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
-        GL.Interface:get("SoftRes.Importer", "Label.StatusMessage"):SetText(errorMessage);
-
-        return false;
-    end
-
-    local function throwGenericInvalidDataError()
-        local errorMessage = L["Invalid data provided. Make sure to click the 'Gargul Export' button on softres.it and paste the full contents here"];
-        GL.Interface:get("SoftRes.Importer", "Label.StatusMessage"):SetText(errorMessage);
-
-        return false;
+        return nil, L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
     end
 
     -- Make sure all the required properties are available and of the correct type
@@ -1210,18 +1181,48 @@ function SoftRes:importGargulData(data)
         or not data.softreserves or type(data.softreserves) ~= "table"
         or not GL:tableGet(data, "metadata.id", false)
     ) then
-        return throwGenericInvalidDataError();
+        return nil, L["Invalid data provided. Make sure to click the 'Gargul Export' button on softres.it and paste the full contents here"];
+    end
+
+    return data;
+end
+
+--- Import a Gargul data string
+---
+---@param data string
+---@return boolean
+function SoftRes:importGargulData(data)
+    local importString = data;
+    local errorMessage;
+    data, errorMessage = self:decodeGargulData(data);
+
+    if (not data) then
+        GL.Interface.SoftRes.Importer:setStatus(errorMessage);
+
+        return false;
     end
 
     -- Store softres meta data (id, url etc)
-    local createdAt = tonumber(data.metadata.createdAt) or 0;
-    local updatedAt = tonumber(data.metadata.updatedAt) or 0;
-    local discordUrl = tostring(data.metadata.discordUrl) or "";
-    local hidden = GL:toboolean(data.metadata.hidden or false);
-    local id = tostring(data.metadata.id) or "";
-    local url = data.metadata.url;
-    local raidStartsAt = data.metadata.raidStartsAt or 0;
-    local bonusRollsConsumedOnUse = GL:toboolean(data.metadata.bonusrolls_consumed_on_use or false);
+    local Metadata = data.metadata;
+    local createdAt = tonumber(Metadata.created_at or Metadata.createdAt) or 0;
+    local updatedAt = tonumber(Metadata.updated_at or Metadata.updatedAt) or 0;
+    local lockedAt = tonumber(Metadata.lockedAt or Metadata.locked_at) or 0;
+    local discordUrl = tostring(Metadata.discordUrl or "");
+    local hidden = GL:toboolean(Metadata.hidden or false);
+    local id = tostring(Metadata.id) or "";
+    local url = Metadata.url;
+    local raidStartsAt = tonumber(Metadata.raidStartsAt) or 0;
+    local bonusRollsConsumedOnUse = GL:toboolean(Metadata.bonusrolls_consumed_on_use or false);
+    local note = type(Metadata.note) == "string" and Metadata.note or "";
+
+    local Instances = {};
+    if (type(Metadata.instances) == "table") then
+        for _, instance in pairs(Metadata.instances) do
+            if (type(instance) == "string" and instance ~= "") then
+                tinsert(Instances, instance);
+            end
+        end
+    end
 
     DB.SoftRes.MetaData = {
         bonusRollsConsumedOnUse = bonusRollsConsumedOnUse,
@@ -1231,6 +1232,9 @@ function SoftRes:importGargulData(data)
         id = id,
         importedAt = GetServerTime(),
         importString = importString,
+        instances = Instances,
+        lockedAt = lockedAt,
+        note = note,
         raidStartsAt = raidStartsAt,
         updatedAt = updatedAt,
         url = url or ( "https://softres.it/raid/" .. id ),
@@ -1278,14 +1282,40 @@ function SoftRes:importGargulData(data)
                 Items = {},
             };
 
-            for _, Item in pairs(Items) do
-                local itemID = tonumber(Item.id) or 0;
+            -- Softres.it tells us in which order the player reserved their items
+            local SortedItems = {};
+            for position, Item in pairs(Items) do
+                if (type(Item) == "table") then
+                    tinsert(SortedItems, { Item = Item, position = position, order = tonumber(Item.order) or position, });
+                end
+            end
+
+            table.sort(SortedItems, function (a, b)
+                if (a.order ~= b.order) then
+                    return a.order < b.order;
+                end
+
+                return a.position < b.position;
+            end);
+
+            local ItemNotes = {};
+            for _, Sorted in ipairs(SortedItems) do
+                local itemID = tonumber(Sorted.Item.id) or 0;
 
                 if (GL:higherThanZero(itemID)) then
                     hasItems = true;
 
                     tinsert(PlayerEntry.Items, itemID);
+
+                    local itemNote = Sorted.Item.note;
+                    if (type(itemNote) == "string" and itemNote ~= "") then
+                        ItemNotes[tostring(itemID)] = itemNote;
+                    end
                 end
+            end
+
+            if (next(ItemNotes)) then
+                PlayerEntry.ItemNotes = ItemNotes;
             end
 
             local currentPlusOneValue = GL.PlusOnes:getPlusOnes(name);
@@ -1311,11 +1341,11 @@ function SoftRes:importGargulData(data)
     DB.SoftRes.SoftReserves = SoftReserveEntries;
 
     local HardReserveEntries = {};
-    for _, Entry in pairs(data.hardreserves) do
+    for _, Entry in pairs(data.hardreserves or {}) do
         local HardReserveEntry = {
             id = tonumber(Entry.id) or 0,
-            ["for"] = tostring(Entry["for"]) or "",
-            note = tostring(Entry.note) or "",
+            ["for"] = type(Entry["for"]) == "string" and Entry["for"] or "",
+            note = type(Entry.note) == "string" and Entry.note or "",
         };
 
         if (GL:higherThanZero(HardReserveEntry.id)) then
@@ -1413,7 +1443,7 @@ function SoftRes:importCSVData(data, reportStatus)
 
     -- The user attempted to import invalid data
     if (GL:empty(SoftReserveData)) then
-        GL.Interface:get("SoftRes.Importer", "Label.StatusMessage"):SetText(L["Invalid data provided. Make sure to click the 'Gargul Export' button on softres.it and paste the full contents here"]);
+        GL.Interface.SoftRes.Importer:setStatus(L["Invalid data provided. Make sure to click the 'Gargul Export' button on softres.it and paste the full contents here"]);
 
         return false;
     end
@@ -1767,6 +1797,87 @@ function SoftRes:postLink()
     return true;
 end
 
+--- How many reserves a player placed in total
+---
+---@param Details table An entry of MaterializedData.DetailsByPlayerName
+---@return number
+function SoftRes:reserveCount(Details)
+    local count = 0;
+
+    for _, amount in pairs(Details.Items or {}) do
+        count = count + amount;
+    end
+
+    return count;
+end
+
+--- How many reserves a player is allowed, 0 when unknown. softres.it doesn't export this, so this
+--- is the single place to hook a source into later (a per-player value on the details, or a raid wide default).
+---
+---@param playerName string
+---@return number
+function SoftRes:reserveLimitFor(playerName)
+    local Details = self.MaterializedData.DetailsByPlayerName[GL:playerNameKey(playerName)];
+
+    if (Details and tonumber(Details.reserveLimit)) then
+        return tonumber(Details.reserveLimit);
+    end
+
+    local MetaData = GL.DB:get("SoftRes.MetaData") or {};
+
+    return tonumber(MetaData.reservesPerPlayer) or 0;
+end
+
+--- Players in our group that placed some, but not all of their reserves
+---
+---@return table[] { name, reserved, limit, }
+function SoftRes:playersWithIncompleteSoftReserves()
+    local Incomplete = {};
+
+    local InGroup = {};
+    for _, playerName in pairs(GL.User:groupMemberNames()) do
+        InGroup[GL:playerNameKey(playerName)] = true;
+    end
+
+    for key, Details in pairs(self.MaterializedData.DetailsByPlayerName or {}) do
+        local reserved = self:reserveCount(Details);
+        local limit = self:reserveLimitFor(key);
+
+        if (reserved > 0
+            and reserved < limit
+            and (not GL.User.isInGroup or InGroup[key])
+        ) then
+            tinsert(Incomplete, { name = GL:capitalize(key), reserved = reserved, limit = limit, });
+        end
+    end
+
+    table.sort(Incomplete, function (a, b)
+        return a.name < b.name;
+    end);
+
+    return Incomplete;
+end
+
+--- Turn softres.it instance identifiers into something readable ("molten_core" > "Molten Core")
+---
+---@param Instances? table
+---@return string
+function SoftRes:instanceNames(Instances)
+    local Names = {};
+
+    for _, instance in pairs(Instances or {}) do
+        if (type(instance) == "string" and instance ~= "") then
+            local name = instance:gsub("[_%-]+", " "):gsub("(%a)([%w']*)", function (first, rest)
+                return strupper(first) .. rest;
+            end);
+
+            tinsert(Names, name);
+        end
+    end
+
+    return table.concat(Names, ", ");
+end
+
 --- Return the names of all players that didn't soft-reserve yet
 ---
 ---@return table
@@ -1813,6 +1924,11 @@ function SoftRes:postMissingSoftReserves()
     end
 
     local PlayerNames = self:playersWithoutSoftReserves();
+
+    -- Players who only used some of their reserves are listed with how many they placed
+    for _, Player in ipairs(self:playersWithIncompleteSoftReserves()) do
+        tinsert(PlayerNames, ("%s (%s/%s)"):format(Player.name, Player.reserved, Player.limit));
+    end
 
     if (#PlayerNames < 1) then
         GL:success(L["Everyone filled out their soft-reserves"]);
