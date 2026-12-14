@@ -473,7 +473,7 @@ function Overview:window()
     ]]
     local Footer = UI.Row(Body):gap("sm");
 
-    UI.Button(Footer):text(L["Post SR URL"]):grow(true, 0):onClick(function ()
+    self.PostLinkButton = UI.Button(Footer):text(L["Share Softres URL"]):grow(true, 0):onClick(function ()
         SoftRes:postLink();
     end);
     UI.Button(Footer):text(L["Post missing SRs"]):grow(true, 0):onClick(function ()
@@ -865,6 +865,7 @@ function Overview:refresh()
     self:refreshHeader();
     self:refreshPlayers();
     self:refreshDetails();
+    self.PostLinkButton:shown(SoftRes:userIsAllowedToPostLink());
     self.BroadcastButton:enabled(SoftRes:userIsAllowedToBroadcast());
     UI:flush();
 end

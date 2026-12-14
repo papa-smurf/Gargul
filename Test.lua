@@ -2960,6 +2960,7 @@ do
                 instances = { "molten_core", "onyxias_lair", },
                 note = "Bring flasks and keep your reserves up to date",
                 reservesPerPlayer = 3, -- Not part of the export, only set here to preview the incomplete reserves UI
+                importedBySelf = true, -- The harness stands in for the player who imported
                 importString = "",
             },
         });

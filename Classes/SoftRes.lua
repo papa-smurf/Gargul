@@ -918,6 +918,9 @@ function SoftRes:import(data, openOverview)
     local broadcast = openOverview; -- Automatically broadcast after importing?
     local reportStatus = openOverview; -- Notify of fixed names and other messages?
     local success = false;
+    -- Captured first: importing replaces MetaData, and a later broadcast of the same raid must not forget who imported it
+    local previousID = DB:get("SoftRes.MetaData.id");
+    local wasImporter = GL:toboolean(DB:get("SoftRes.MetaData.importedBySelf"));
 
     -- Cleared here so a CSV/Weakaura import (which never sets it) can't reuse stale bonus rolls
     self.PendingBonusRolls = nil;
@@ -976,6 +979,9 @@ function SoftRes:import(data, openOverview)
         if (not self:materializeData()) then
             return false;
         end
+
+        -- Only the player who pasted the export is the importer. Receiving the same raid again keeps that
+        DB:set("SoftRes.MetaData.importedBySelf", openOverview or (wasImporter and previousID == DB:get("SoftRes.MetaData.id")));
 
         GL.Events:fire("GL.SOFTRES_IMPORTED");
 
@@ -1781,6 +1787,10 @@ end
 ---
 ---@return boolean
 function SoftRes:postLink()
+    if (not self:userIsAllowedToPostLink()) then
+        return false;
+    end
+
     local softResLink = DB:get("SoftRes.MetaData.url", false);
 
     if (not softResLink) then
@@ -2083,6 +2093,17 @@ end
 ---@return boolean
 function SoftRes:userIsAllowedToBroadcast()
     return not GL.User.isInGroup or (GL.User.isMasterLooter or GL.User.hasAssist);
+end
+
+--- The player who imported the soft-reserves, and raid members with assist (includes the raid leader)
+---
+---@return boolean
+function SoftRes:userIsAllowedToPostLink()
+    if (GL:toboolean(DB:get("SoftRes.MetaData.importedBySelf"))) then
+        return true;
+    end
+
+    return GL.User.isInRaid and GL.User.hasAssist;
 end
 
 GL:registerForInit(SoftRes);
