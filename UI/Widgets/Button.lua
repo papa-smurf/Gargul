@@ -45,6 +45,35 @@ function Button:variant(name)
     return self:invalidate();
 end
 
+--- After a cold start a label can stay blank in its new font until the font is switched away and back
+---
+---@return nil
+function Button:refreshFont()
+    local face, size, flags = self.Label:GetFont();
+
+    if (not face) then
+        return;
+    end
+
+    self.Label:SetFont(STANDARD_TEXT_FONT, size, "");
+    self.Label:SetFont(face, size, flags or "");
+    self:SetText(self:GetText() or "");
+end
+
+--- Refresh the font once more on the first show, the immediate refresh isn't always enough after a cold start
+---
+---@return nil
+function Button:handleShow()
+    if (self.fontRefreshedOnShow) then
+        return;
+    end
+
+    self.fontRefreshedOnShow = true;
+    C_Timer.After(0, function ()
+        self:refreshFont();
+    end);
+end
+
 ---@param enabled boolean
 ---@return table
 function Button:enabled(enabled)
@@ -202,6 +231,7 @@ function Button:applyStyle(Theme)
         self.Sheen:SetPoint("TOPRIGHT", self, "TOPRIGHT", -radius, -1);
 
         UI:applyFont(self.Label, fontKey, sizeKey);
+        self:refreshFont();
 
         if (self.GlyphBox) then
             local inset = Style.restoreInset;
@@ -313,6 +343,7 @@ function UI.Button(Parent, globalName)
     Frame:SetScript("OnMouseDown", Button.handleMouseDown);
     Frame:SetScript("OnMouseUp", Button.handleMouseUp);
     Frame:SetScript("OnHide", Button.handleHide);
+    Frame:SetScript("OnShow", Button.handleShow);
     Frame:restyle();
     Frame:fit();
 
