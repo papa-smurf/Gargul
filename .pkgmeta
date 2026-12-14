@@ -5,7 +5,9 @@ ignore:
   - .agents
   - Data/APIAvailability
   - Scripts
-  - Tests/Offline
+  - Interface/Tests
+  - Test.lua
+  - Tests
 
 changelog-title: Gargul
 

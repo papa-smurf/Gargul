@@ -269,3 +269,10 @@ end
 function Launcher:open()
     window():show();
 end
+
+-- Registered here instead of in Classes/Commands.lua, release zips don't contain the tests
+GL.Commands.CommandDescriptions.tests = "Open the test window: E2E scenarios, UI test harnesses and dev tools";
+GL.Commands.ShorthandDictionary.t = "tests";
+GL.Commands.Dictionary.tests = function ()
+    Launcher:open();
+end;

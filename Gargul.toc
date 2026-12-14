@@ -277,7 +277,8 @@ Interface/ShortcutKeysLegend.lua
 Interface/Alerts.lua
 Interface/Alerts.xml
 
-# Test classes
+# Test classes, left out of release zips by the packager (see .pkgmeta)
+#@do-not-package@
 Interface/Tests/Window.lua
 Interface/Tests/Runner.lua
 Interface/Tests/Launcher.lua
@@ -303,3 +304,4 @@ Tests/E2E/RollOffReopen.lua
 Tests/E2E/RollOffDisenchant.lua
 Tests/E2E/GDKPMultiAuction.lua
 Tests/E2E/GDKPAuction.lua
+#@end-do-not-package@
