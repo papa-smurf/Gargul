@@ -22,6 +22,8 @@ Tests.Window = TestsWindow; ---@type TestsWindow
 
 local WIDTH = 420;
 local RUN_ROWS = 10;
+local SCENARIO_ROWS = 6;
+local ENTRY_ROWS = 6;
 local LOG_HEIGHT = 130;
 
 -- Row columns: checkbox or expand toggle, step status icon, labels and the info on the right
@@ -101,8 +103,9 @@ function TestsWindow:refresh()
     self.SelectToggle:text(Launcher:allSelected() and "Select none" or "Select all"):shown(not running);
     -- Items first: maxRows redraws, and the old rows may point at scenarios that were reset
     self.List:items(running and Runner:items() or self:scenarioItems());
-    self.List:maxRows(running and RUN_ROWS or #Launcher:availableScenarios());
+    self.List:maxRows(running and RUN_ROWS or SCENARIO_ROWS);
     self.LogPanel:shown(running);
+    self.Entries:shown(not running);
     self.Back:shown(running):enabled(not busy);
     self.ShowLogs:shown(running and not busy);
     self.Stop:shown(running):enabled(busy);
@@ -287,6 +290,56 @@ function TestsWindow:clickRow(Item)
     end
 end
 
+--[[ UI HARNESSES AND TOOLS ]]
+
+---@return table
+function TestsWindow:entryItems()
+    local Items = {};
+
+    for _, Section in ipairs({ { "UI harnesses", GL.Test.Harnesses, }, { "Dev tools", GL.Test.Tools, }, }) do
+        tinsert(Items, { label = Section[1], });
+
+        for _, Entry in ipairs(Section[2]) do
+            tinsert(Items, { label = Entry.label, Entry = Entry, isTool = Section[2] == GL.Test.Tools, });
+        end
+    end
+
+    return Items;
+end
+
+---@param Row table
+---@return nil
+function TestsWindow:buildEntryRow(Row)
+    Row.Open = UI.Button(Row):variant("link")
+        :point("RIGHT", Row, "RIGHT", -COLUMNS.info, 0)
+        :onClick(function ()
+            GL.Test:openEntry(Row.Item.Entry);
+        end);
+    Row.Close = UI.Button(Row):variant("link"):text("Close")
+        :point("RIGHT", Row.Open, "LEFT", -8, 0)
+        :onClick(function ()
+            GL.Test:closeEntry(Row.Item.Entry);
+        end);
+    Row.Label = UI.Text(Row)
+        :point("LEFT", Row, "LEFT", COLUMNS.lead, 0)
+        :point("RIGHT", Row.Close, "LEFT", -6, 0);
+end
+
+---@param Row table
+---@param Item table
+---@return nil
+function TestsWindow:fillEntryRow(Row, Item)
+    local Entry = Item.Entry;
+
+    Row.Label:text(Item.label):font(Entry and "regular" or "bold"):color(Entry and "text" or "muted");
+    Row.Open:shown(Entry ~= nil);
+    Row.Close:shown(Entry ~= nil and Entry.close ~= nil);
+
+    if (Entry) then
+        Row.Open:text(Item.isTool and "Run" or "Open"):tooltip({ Entry.label, Entry.description, });
+    end
+end
+
 --[[ CONSTRUCTION ]]
 
 --- The window is built once and reused
@@ -326,6 +379,21 @@ function TestsWindow:build()
     self.LogPanel = UI.Stack(Body):gap("xs");
     self.LogTitle = UI.Text(self.LogPanel):size("sm"):color("muted");
     self.Log = UI.TextArea(self.LogPanel):height(LOG_HEIGHT);
+
+    self.Entries = UI.List(Body)
+        :rowBuilder(function (Row)
+            self:buildEntryRow(Row);
+        end)
+        :rowFiller(function (Row, Item)
+            self:fillEntryRow(Row, Item);
+        end)
+        :onRowClick(function (Row)
+            if (Row.Item.Entry) then
+                GL.Test:openEntry(Row.Item.Entry);
+            end
+        end)
+        :maxRows(ENTRY_ROWS)
+        :items(self:entryItems());
 
     local Footer = UI.Row(Body):gap("sm");
     self.Back = UI.Button(Footer):text("Back"):tooltip("Pick other scenarios"):onClick(function ()

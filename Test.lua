@@ -1704,6 +1704,52 @@ do
         originalTheme = nil;
         UI:activateTheme(name);
     end
+
+    ---@type table<Frame, boolean>
+    local HookedTargets = {};
+
+    --- Keep a harness' controls window to the left of the window it tests, dragging either one moves both
+    ---
+    ---@param Harness table
+    ---@param Target Frame
+    ---@return nil
+    function Test:linkHarness(Harness, Target)
+        local function follow()
+            if (Harness.LinkedTarget == Target and Harness:IsShown()) then
+                -- UI:pinTopLeft re-anchors the harness to UIParent whenever its height changes
+                Harness:ClearAllPoints();
+                Harness:SetPoint("TOPRIGHT", Target, "TOPLEFT", -12, 0);
+            end
+        end
+
+        Harness.LinkedTarget = Target;
+        Harness:ClearAllPoints();
+        Harness:SetPoint("TOPRIGHT", Target, "TOPLEFT", -12, 0);
+
+        -- Also catches drag handles, they call StartMoving on the window directly
+        if (not HookedTargets[Target]) then
+            HookedTargets[Target] = true;
+            hooksecurefunc(Target, "StartMoving", follow);
+        end
+
+        if (Harness.linksDrag) then
+            return;
+        end
+
+        Harness.linksDrag = true;
+        Harness:SetScript("OnDragStart", function ()
+            Harness.LinkedTarget:StartMoving();
+        end);
+        Harness:SetScript("OnDragStop", function ()
+            local Linked = Harness.LinkedTarget;
+
+            Linked:StopMovingOrSizing();
+
+            if (Linked.identifier) then
+                UI:savePosition(Linked, Linked.identifier);
+            end
+        end);
+    end
 end
 
 --[[ ROLL WINDOW TEST HARNESS
@@ -1975,7 +2021,8 @@ do
         State = { GearKeys = {}, };
         fakeLootCouncil();
 
-        GL:onItemLoadDo(ITEM_ID, function (Details)
+        local itemID = Test:realItemIDs(1, { ITEM_ID, })[1];
+        GL:onItemLoadDo(itemID, function (Details)
             if (not State or not Details) then
                 return;
             end
@@ -1984,7 +2031,7 @@ do
             GL.RollOff.CurrentRollOff = {
                 initiator = GL.User.id,
                 time = DURATION,
-                itemID = ITEM_ID,
+                itemID = itemID,
                 itemName = Details.name,
                 itemLink = Details.link,
                 itemIcon = Details.icon,
@@ -1997,9 +2044,8 @@ do
 
             Harness = Harness or buildHarness();
             Harness:refreshLabels();
-            Harness:ClearAllPoints();
-            Harness:SetPoint("TOPRIGHT", GL.RollerUI.Window, "TOPLEFT", -12, 0);
             Harness:Show();
+            Test:linkHarness(Harness, GL.RollerUI.Window);
             UI:flush();
         end);
     end
@@ -2114,7 +2160,7 @@ do
         Auction:stopAutoBid();
         Auction.lastBidAt = 0;
         Auction.Current = {
-            itemID = ITEM_ID,
+            itemID = State.itemID,
             itemLink = State.itemLink,
             itemIcon = State.itemIcon,
             duration = DURATION,
@@ -2192,7 +2238,8 @@ do
         end
         State.bid = rawget(Auction, "bid");
 
-        GL:onItemLoadDo(ITEM_ID, function (Details)
+        State.itemID = Test:realItemIDs(1, { ITEM_ID, })[1];
+        GL:onItemLoadDo(State.itemID, function (Details)
             if (not State or not Details) then
                 return;
             end
@@ -2213,8 +2260,7 @@ do
 
             Harness = Harness or buildHarness();
             Harness:refreshLabels();
-            Harness:ClearAllPoints();
-            Harness:SetPoint("TOPRIGHT", GL.Interface.GDKP.Bidder.Window, "TOPLEFT", -12, 0);
+            Test:linkHarness(Harness, GL.Interface.GDKP.Bidder.Window);
             Harness:Show();
             UI:flush();
         end);
@@ -2406,8 +2452,7 @@ do
             restart();
 
             Harness = Harness or buildHarness();
-            Harness:ClearAllPoints();
-            Harness:SetPoint("TOPRIGHT", Overview.Window, "TOPLEFT", -12, 0);
+            Test:linkHarness(Harness, Overview.Window);
             Harness:Show();
             UI:flush();
         end);
@@ -2594,8 +2639,7 @@ do
 
             Harness = Harness or buildHarness();
             Harness:refreshLabels();
-            Harness:ClearAllPoints();
-            Harness:SetPoint("TOPRIGHT", GL.Interface.Award.Award.Window, "TOPLEFT", -12, 0);
+            Test:linkHarness(Harness, GL.Interface.Award.Award.Window);
             Harness:Show();
             UI:flush();
         end);
@@ -3130,9 +3174,11 @@ do
         Harness:refreshLabels();
         showOverview();
 
-        Harness:ClearAllPoints();
-        Harness:SetPoint("TOPRIGHT", GL.Interface.SoftRes.Overview.Window or UIParent, "TOPLEFT", -12, 0);
         Harness:Show();
+
+        if (GL.Interface.SoftRes.Overview.Window) then
+            Test:linkHarness(Harness, GL.Interface.SoftRes.Overview.Window);
+        end
         UI:flush();
     end
 
@@ -3237,8 +3283,7 @@ do
         Harness = Harness or buildHarness();
         Onboarding:open();
 
-        Harness:ClearAllPoints();
-        Harness:SetPoint("TOPRIGHT", Onboarding.Window, "TOPLEFT", -12, 0);
+        Test:linkHarness(Harness, Onboarding.Window);
         Harness:Show();
         UI:flush();
     end
@@ -3822,8 +3867,7 @@ do
         Preview:ClearAllPoints();
         Preview:SetPoint("TOPLEFT", UIParent, "CENTER", 6, 280);
         Preview:Show();
-        Harness:ClearAllPoints();
-        Harness:SetPoint("TOPRIGHT", Preview, "TOPLEFT", -12, 0);
+        Test:linkHarness(Harness, Preview);
         Harness:Show();
         UI:flush();
     end
@@ -3848,4 +3892,66 @@ do
         UI:registerTheme(TUNER, nil);
         UI:activateTheme(original);
     end
+end
+
+--[[ TEST WINDOW ENTRIES
+
+Everything the /gl t window lists below the E2E scenarios. Every UI test harness and every test or tool that
+runs without arguments gets an entry here: label, description, open and (if it has one) close.
+]]
+Test.Harnesses = {
+    { label = "Dialogs", description = "Every popup dialog with fake data, nothing is applied when you answer", open = function () Test:themeDialogs(); end, close = function () Test:themeDialogsClose(); end, },
+    { label = "Roll window", description = "The roll window with fake rolls, loot council votes and roll buttons", open = function () Test:themeRoller(); end, close = function () Test:themeRollerClose(); end, },
+    { label = "Bid window", description = "The GDKP bid window with a fake auction, nothing is sent to chat", open = function () Test:themeBidder(); end, close = function () Test:themeBidderClose(); end, },
+    { label = "Trade timers", description = "The trade timers window with fake items in every state (reserved, awarded, almost expired)", open = function () Test:themeTradeTimers(); end, close = function () Test:themeTradeTimersClose(); end, },
+    { label = "Award", description = "The award window and dialog with a simulated group, nothing is really awarded", open = function () Test:themeAward(); end, close = function () Test:themeAwardClose(); end, },
+    { label = "Soft-reserves", description = "The soft-reserve overview, importer and name fix dialog with fake reserves, nothing is saved", open = function () Test:themeSoftRes(); end, close = function () Test:themeSoftResClose(); end, },
+    { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },
+    { label = "Theme tuner", description = "Tweak theme tokens live on a preview of every widget", open = function () Test:themeTuner(); end, close = function () Test:themeTunerClose(); end, },
+};
+
+Test.Tools = {
+    { label = "Simulate a group", description = "Pretend to be in a group of 25, simulated players accept Gargul Master Loot", open = function () Test:simulateGroup(); end, close = function () Test:stopGroupSimulation(); end, },
+    { label = "Master loot assign preview", description = "The Gargul Master Loot assign window with a fake roll and simulated players, nothing is assigned", open = function () Test:previewGargulMasterLootAssign(); end, close = function () Test:stopGargulMasterLootAssignPreview(); end, },
+    { label = "Duplicate winner", description = "Award an item to you while others share your name, opens the player selector. Records a real award", open = function () Test.RollOff:duplicateWinner(); end, },
+    { label = "GDKP ledger fixture", description = "Fill the active GDKP session with 45 players and 90 sales. Changes that session for real", open = function () Test:gdkpTestFixture(); end, },
+    { label = "Identity", description = "Show every identity element at once for screenshots", open = function () Test:identity(); end, },
+    { label = "Item glow", description = "A test button that glows when clicked", open = function () Test:itemGlow(); end, },
+    { label = "All trade states", description = "Announce every trade scenario, a few seconds apart. Spams your chat", open = function () Test.TradeState:all(); end, },
+    { label = "Bonus loot", description = "Feed two bonus loot messages to the dropped loot ledger", open = function () Test.DroppedLoot:bonusLoot(); end, },
+    { label = "PackMule round robin", description = "Print the round robin targets for two rounds of your group", open = function () Test.PackMule:roundRobin(); end, },
+    { label = "Item link round trip", description = "Dehydrate and hydrate every test link, the result goes to /gl xda", open = function () Test.ItemLinks:roundTrip(); end, },
+    { label = "Chat link limit", description = "Post more and more item links to group chat to find the cap", open = function () Test.ItemLinks:chatLimit(); end, },
+    { label = "Chat link limit cause", description = "Post four messages to group chat to see whether links or length cap a message", open = function () Test.ItemLinks:chatLimitCause(); end, },
+    { label = "Locale labels", description = "List every locale label", open = function () Test.Locale:labels(); end, },
+    { label = "Sort translations", description = "Output every translation sorted by label", open = function () Test.Locale:sortTranslations(); end, },
+};
+
+---@type table|nil The harness that's open, harnesses share state so only one is open at a time
+local OpenHarness;
+
+---@param Entry table
+---@return nil
+function Test:openEntry(Entry)
+    local isHarness = tContains(Test.Harnesses, Entry);
+
+    if (isHarness and OpenHarness and OpenHarness ~= Entry) then
+        OpenHarness.close();
+    end
+
+    if (isHarness) then
+        OpenHarness = Entry;
+    end
+
+    Entry.open();
+end
+
+---@param Entry table
+---@return nil
+function Test:closeEntry(Entry)
+    if (OpenHarness == Entry) then
+        OpenHarness = nil;
+    end
+
+    Entry.close();
 end

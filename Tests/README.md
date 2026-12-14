@@ -29,7 +29,7 @@ Tests/
     GDKPAuction.lua     -- Single-item GDKP auction E2E (GL.Tests.E2E.GDKPAuction)
     GDKPMultiAuction.lua -- MultiAuction E2E (GL.Tests.E2E.GDKPMultiAuction)
   Offline/
-    GargulMasterLoot.lua -- Gargul Master Loot tests that run outside the game (not in the TOC, not packaged)
+    GargulMasterLoot.lua -- Gargul Master Loot tests that run outside the game (not in the TOC)
 ```
 
 - **Tests/Base.lua** – Loaded first (TOC). Provides `GL.Tests.Assert` (assert, assertEquals, isNil) and `GL.Tests.log(message)` for any test type.
@@ -57,6 +57,14 @@ Scripts\bin\lua5.1.exe Tests\Offline\GargulMasterLoot.lua  # Windows
 ### E2E tests (Launcher)
 
 Type `/gl t`, select scenarios (all are checked by default) and click **Start**. The same window then shows step progress: the active scenario is expanded and the previous one collapses when the next starts. The log below follows the running step, click a step to pin its log (click again to follow again). Closing the window doesn't stop the run, `/gl t` brings it back. When everything is done, **Show logs** opens `/gl xda` and **Back** returns to the scenario list. The Forever names scenario is only listed on the Forever client.
+
+### UI test harnesses and dev tools
+
+Below the scenarios, `/gl t` lists every UI test harness (Open/Close) and every test or tool that runs without arguments (Run/Close), hover the button for what it does. They're registered in `Test.Harnesses` and `Test.Tools` at the bottom of `Test.lua`.
+
+### Release zips
+
+Test code isn't packaged: the TOC test block sits between `#@do-not-package@` markers and `.pkgmeta` ignores `Test.lua`, `Tests/` and `Interface/Tests/`. `/gl tests` is registered from `Interface/Tests/Launcher.lua`, so it only exists in a dev checkout.
 
 ### E2E tests (manual)
 
