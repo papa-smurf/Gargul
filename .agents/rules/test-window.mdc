@@ -1,0 +1,18 @@
+---
+description: Adding tests, UI test harnesses or dev tools, and keeping them out of release zips
+globs: "Test.lua,Tests/**,Interface/Tests/**,Gargul.toc,.pkgmeta"
+alwaysApply: true
+---
+
+# Test Window
+
+`/gl t` (`Interface/Tests/`) is the one place to find every test: E2E scenarios, UI test harnesses and dev tools.
+
+## Rules
+
+1. Every UI test harness (`Test:theme<Name>()` / `Test:theme<Name>Close()`) gets an entry in `Test.Harnesses` at the bottom of `Test.lua`: `label`, `description`, `open` and `close`. Opening a harness from the window closes the one that was open.
+2. Every test or dev tool in `Test.lua` that runs without arguments gets an entry in `Test.Tools` (`close` only when it has a stop method). Tests that need arguments stay `/run` macros. Leave out anything that sends real mail.
+3. Descriptions say what opens and what's real: "nothing is saved", "records a real award", "posts to group chat".
+4. A harness' controls window sits next to the window it tests via `Test:linkHarness(Harness, TestedWindow)`, so dragging either one moves both.
+5. E2E scenarios are registered in `E2E_SCENARIOS` in `Interface/Tests/Launcher.lua` (see `Tests/README.md`).
+6. Test code never ships to players. New test files go inside the `#@do-not-package@` block in `Gargul.toc` and under a path `.pkgmeta` ignores (`Test.lua`, `Tests/`, `Interface/Tests/`). Non-test code must not reference `GL.Test`, `GL.Tests` or `GL.Interface.Tests`; anything the tests need from it (like the `/gl tests` command) is registered from the test files.

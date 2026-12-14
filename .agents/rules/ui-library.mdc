@@ -24,5 +24,5 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
    soft-reserves: `/run Gargul.Test:themeSoftRes()` and `/run Gargul.Test:themeSoftResClose()`
    quick start: `/run Gargul.Test:themeOnboarding()` and `/run Gargul.Test:themeOnboardingClose()`
    Give each macro in its own code block (see `copyable-commands.mdc`).
-   Every theme test harness (`Test:theme<Name>()` in `Test.lua`) has a theme dropdown in its controls window: call `Test:themeSelector(Window.Body)` first in the controls window and `Test:themeRestore()` in the close method. A new window needs a harness like this.
+   Every theme test harness (`Test:theme<Name>()` in `Test.lua`) has a theme dropdown in its controls window: call `Test:themeSelector(Window.Body)` first in the controls window and `Test:themeRestore()` in the close method. Place the controls window with `Test:linkHarness(Harness, TestedWindow)` so dragging either window moves both. A new window needs a harness like this, listed in the `/gl t` window (see `test-window.mdc`).
 7. Added a texture or font file? Say a full client restart is needed; Lua-only changes only need `/reload`.
