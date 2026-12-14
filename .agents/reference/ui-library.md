@@ -85,6 +85,8 @@ Each set a theme uses needs `<Set>Fill<r>.tga` and `<Set>Ring<r>.tga` for every 
 
 Themes: `Obsidian` (default, flat and modern) and `Azeroth` (extends Obsidian: Friz Quadrata, gold text, red buttons, metal window frame).
 
+Trying out values: `Test:themeTuner()` / `Test:themeTunerClose()` registers a temporary `Tuner` theme on top of the active one (registering a name again replaces it, `nil` removes it) with live sliders for the tokens and every number or token key in the component styles, plus a preview of every widget. Nothing is saved, "Show changes" lists the edits as Lua.
+
 ## Recipes
 
 **New widget** (`UI/Widgets/Name.lua`, add to the toc block):

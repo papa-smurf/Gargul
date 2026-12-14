@@ -3265,3 +3265,587 @@ do
         Test:themeRestore();
     end
 end
+
+--[[ THEME TUNER
+
+Sliders and dropdowns for the theme's tokens (font sizes, spacing, radii, fonts) and every number or token key
+in its component styles. Every open Gargul window restyles live, so open other theme harnesses next to it.
+Nothing is saved: closing (or a /reload) restores the theme. "Show changes" lists the edits as Lua.
+
+/run Gargul.Test:themeTuner()
+/run Gargul.Test:themeTunerClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local TUNER = "Tuner";
+    local LABEL_WIDTH = 130;
+    local TOKEN_SECTIONS = {
+        { value = "size", text = "Font sizes", },
+        { value = "space", text = "Spacing", },
+        { value = "radius", text = "Radii", },
+        { value = "font", text = "Fonts", },
+    };
+    local FONT_KEYS = { "regular", "bold", "glyph", };
+    local FONT_FILES = {
+        { value = "Interface\\AddOns\\Gargul\\Assets\\Fonts\\Inter-Regular.ttf", text = "Inter", },
+        { value = "Interface\\AddOns\\Gargul\\Assets\\Fonts\\Inter-SemiBold.ttf", text = "Inter SemiBold", },
+        { value = "Fonts\\FRIZQT__.TTF", text = "Friz Quadrata", },
+        { value = "Fonts\\ARIALN.TTF", text = "Arial Narrow", },
+        { value = "Fonts\\MORPHEUS.TTF", text = "Morpheus", },
+        { value = "Fonts\\SKURRI.TTF", text = "Skurri", },
+    };
+    local FONT_FLAGS = {
+        { value = "", text = "None", },
+        { value = "OUTLINE", text = "Outline", },
+        { value = "THICKOUTLINE", text = "Thick outline", },
+    };
+
+    ---@type table|nil { original, base, section, Tokens, Components, }, nil while closed
+    local State;
+    local Harness, Preview, Changes;
+    local applyQueued = false;
+
+    --[[ HELPERS ]]
+
+    ---@param Root table
+    ---@param Path string[]
+    ---@return table|nil
+    local function nodeAt(Root, Path)
+        local Node = Root;
+
+        for _, key in ipairs(Path) do
+            if (type(Node) ~= "table") then
+                return nil;
+            end
+
+            Node = Node[key];
+        end
+
+        return type(Node) == "table" and Node or nil;
+    end
+
+    --- The table at Path, created on the way
+    ---@param Root table
+    ---@param Path string[]
+    ---@return table
+    local function branch(Root, Path)
+        local Node = Root;
+
+        for _, key in ipairs(Path) do
+            Node[key] = Node[key] or {};
+            Node = Node[key];
+        end
+
+        return Node;
+    end
+
+    ---@param Source table
+    ---@return string[]
+    local function sortedKeys(Source)
+        local Keys = {};
+
+        for key in pairs(Source) do
+            table.insert(Keys, key);
+        end
+
+        table.sort(Keys, function (a, b)
+            return tostring(a) < tostring(b);
+        end);
+
+        return Keys;
+    end
+
+    --- Keys of a token group, smallest value first
+    ---@param Group table
+    ---@return string[]
+    local function keysByValue(Group)
+        local Keys = sortedKeys(Group);
+
+        table.sort(Keys, function (a, b)
+            if (Group[a] == Group[b]) then
+                return a < b;
+            end
+
+            return Group[a] < Group[b];
+        end);
+
+        return Keys;
+    end
+
+    --- Options for a field that holds a token key ("md", "card", "bold"), nil when it isn't one
+    ---@param Theme table
+    ---@param key string
+    ---@param value string
+    ---@return table|nil
+    local function tokenOptions(Theme, key, value)
+        local lower = strlower(key);
+        local Options = {};
+
+        if (lower == "font") then
+            for _, fontKey in ipairs(FONT_KEYS) do
+                table.insert(Options, { value = fontKey, text = fontKey, });
+            end
+
+            return Theme.font[value] and Options or nil;
+        end
+
+        local group = (strfind(lower, "radius") and "radius")
+            or (strfind(lower, "size") and "size")
+            or ((strfind(lower, "padding") or strfind(lower, "gap") or strfind(lower, "spacing")) and "space");
+
+        if (not group or Theme[group][value] == nil) then
+            return nil;
+        end
+
+        for _, tokenKey in ipairs(keysByValue(Theme[group])) do
+            table.insert(Options, { value = tokenKey, text = ("%s (%d)"):format(tokenKey, Theme[group][tokenKey]), });
+        end
+
+        return Options;
+    end
+
+    ---@param key string
+    ---@param value number
+    ---@return number, number, number
+    local function numberRange(key, value)
+        if (value <= 1 and (value ~= math.floor(value) or strfind(strlower(key), "alpha") or strfind(key, "At$"))) then
+            return 0, 1, .01;
+        end
+
+        if (value ~= math.floor(value)) then
+            return 0, math.max(20, value * 2), .1;
+        end
+
+        return 0, math.max(20, value * 2), 1;
+    end
+
+    ---@param Node table
+    ---@param indent string
+    ---@return string
+    local function serialize(Node, indent)
+        local Lines = {};
+
+        for _, key in ipairs(sortedKeys(Node)) do
+            local value = Node[key];
+
+            if (type(value) == "table") then
+                local inner = serialize(value, indent .. "    ");
+
+                if (inner ~= "") then
+                    table.insert(Lines, ("%s%s = {\n%s%s},"):format(indent, key, inner, indent));
+                end
+            else
+                table.insert(Lines, ("%s%s = %s,"):format(indent, key, type(value) == "string" and ("%q"):format(value) or tostring(value)));
+            end
+        end
+
+        return #Lines > 0 and table.concat(Lines, "\n") .. "\n" or "";
+    end
+
+    --[[ THEME ]]
+
+    ---@return nil
+    local function applyEdits()
+        applyQueued = false;
+
+        if (not State) then
+            return;
+        end
+
+        local Definition = {
+            extends = State.base,
+            components = function ()
+                return State.Components;
+            end,
+        };
+
+        for group, Values in pairs(State.Tokens) do
+            Definition[group] = Values;
+        end
+
+        UI:registerTheme(TUNER, Definition);
+        UI:activateTheme(TUNER);
+    end
+
+    --- Restyling everything is heavy, so at most once per frame while dragging
+    ---@return nil
+    local function queueApply()
+        if (applyQueued) then
+            return;
+        end
+
+        applyQueued = true;
+        C_Timer.After(0, applyEdits);
+    end
+
+    --[[ CONTROLS ]]
+
+    --- A labeled slider or dropdown bound to one theme value
+    ---@param Section table
+    ---@param Spec table { label, Path, key, isComponent, min, max, step, Options, }
+    ---@return nil
+    local function addControl(Section, Spec)
+        local Row = UI.Row(Section):gap("sm");
+        local Label = UI.Text(Row):text(Spec.label):width(LABEL_WIDTH);
+        local Control;
+
+        local function baseValue()
+            local Node = nodeAt(UI:resolvedTheme(State.base), Spec.Path);
+
+            return Node and Node[Spec.key];
+        end
+
+        local function edits()
+            return Spec.isComponent and State.Components or State.Tokens;
+        end
+
+        local function change(_, value)
+            local isBase = value == baseValue();
+
+            branch(edits(), Spec.Path)[Spec.key] = not isBase and value or nil;
+            Label:color(isBase and "text" or "accent");
+            queueApply();
+        end
+
+        if (Spec.Options) then
+            Control = UI.Select(Row):options(Spec.Options):grow():onChange(change);
+        else
+            Control = UI.Slider(Row):range(Spec.min, Spec.max, Spec.step):grow():onChange(change);
+        end
+
+        table.insert(Section.Controls, function ()
+            local Node = nodeAt(edits(), Spec.Path);
+            local edited = Node and Node[Spec.key];
+
+            Control:value(edited == nil and baseValue() or edited);
+            Label:color(edited == nil and "text" or "accent");
+        end);
+    end
+
+    --- A control for every number and token key in a component style, nested styles (button variants) after
+    ---@param Section table
+    ---@param Theme table
+    ---@param Path string[]
+    ---@param prefix string
+    ---@return nil
+    local function addComponentControls(Section, Theme, Path, prefix)
+        local Style = nodeAt(Theme, Path);
+        local Keys = sortedKeys(Style);
+
+        for _, key in ipairs(Keys) do
+            local value = Style[key];
+            local Spec = { label = prefix .. key, Path = Path, key = key, isComponent = true, };
+
+            if (type(value) == "number") then
+                Spec.min, Spec.max, Spec.step = numberRange(key, value);
+                addControl(Section, Spec);
+            elseif (type(value) == "string") then
+                Spec.Options = tokenOptions(Theme, key, value);
+
+                if (Spec.Options) then
+                    addControl(Section, Spec);
+                end
+            end
+        end
+
+        -- Lists are colors or shadow layers, skip those
+        for _, key in ipairs(Keys) do
+            local value = Style[key];
+
+            if (type(value) == "table" and value[1] == nil) then
+                local Child = { unpack(Path), };
+                table.insert(Child, key);
+                addComponentControls(Section, Theme, Child, prefix .. key .. ".");
+            end
+        end
+    end
+
+    ---@param name string A token group or component name
+    ---@return table
+    local function buildSection(name)
+        local Theme = UI:resolvedTheme(State.base);
+        local Section = UI.Stack(Harness.Sections):gap("xs");
+        Section.Controls = {};
+
+        if (name == "size" or name == "space") then
+            for _, key in ipairs(keysByValue(Theme[name])) do
+                addControl(Section, { label = key, Path = { name, }, key = key, min = name == "size" and 6 or 0, max = 32, step = 1, });
+            end
+        elseif (name == "radius") then
+            -- Only radii the theme already uses have textures
+            local Seen, Options = {}, {};
+            for _, key in ipairs(keysByValue(Theme.radius)) do
+                local radius = Theme.radius[key];
+
+                if (not Seen[radius]) then
+                    Seen[radius] = true;
+                    table.insert(Options, { value = radius, text = tostring(radius), });
+                end
+            end
+
+            for _, key in ipairs(keysByValue(Theme.radius)) do
+                addControl(Section, { label = key, Path = { "radius", }, key = key, Options = Options, });
+            end
+        elseif (name == "font") then
+            for _, key in ipairs(FONT_KEYS) do
+                local Options = { unpack(FONT_FILES), };
+                local known = false;
+
+                for _, Option in ipairs(Options) do
+                    known = known or Option.value == Theme.font[key];
+                end
+
+                if (not known) then
+                    table.insert(Options, 1, { value = Theme.font[key], text = "Theme font", });
+                end
+
+                addControl(Section, { label = key, Path = { "font", }, key = key, Options = Options, });
+            end
+
+            addControl(Section, { label = "flags", Path = { "font", }, key = "flags", Options = FONT_FLAGS, });
+        else
+            addComponentControls(Section, Theme, { name, }, "");
+        end
+
+        if (#Section.Controls == 0) then
+            UI.Text(Section):text("Only colors here, nothing to tune"):color("muted");
+        end
+
+        return Section;
+    end
+
+    --[[ WINDOWS ]]
+
+    ---@return table
+    local function buildChanges()
+        local Window = UI.Window("ThemeTunerChanges"):title("Theme changes"):width(420);
+        Window.Output = UI.TextArea(Window.Body):height(320);
+
+        return Window;
+    end
+
+    ---@return nil
+    local function showChanges()
+        local tokens = serialize(State.Tokens, "");
+        local components = serialize(State.Components, "");
+
+        Changes = Changes or buildChanges();
+        Changes.Output:text((tokens == "" and components == "") and "No changes" or ("-- Tokens\n%s\n-- components\n%s"):format(tokens, components));
+        Changes:ClearAllPoints();
+        Changes:SetPoint("TOPLEFT", Preview, "TOPRIGHT", 12, 0);
+        Changes:Show();
+        UI:flush();
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("ThemeTunerHarness"):title("Theme tuner"):width(340);
+        Window.SectionCache = {};
+        Window:onClose(function ()
+            Test:themeTunerClose();
+        end);
+
+        local BaseRow = UI.Row(Window.Body):gap("sm");
+        UI.Text(BaseRow):text("Base theme"):font("bold"):width(LABEL_WIDTH);
+        Window.Base = UI.Select(BaseRow):grow();
+
+        local SectionRow = UI.Row(Window.Body):gap("sm");
+        UI.Text(SectionRow):text("Section"):font("bold"):width(LABEL_WIDTH);
+        Window.Section = UI.Select(SectionRow):grow();
+
+        Window.Sections = UI.Stack(Window.Body);
+
+        local Actions = UI.Row(Window.Body):gap("sm");
+        UI.Button(Actions):text("Reset section"):grow(true, 0):onClick(function ()
+            local Edits = Window.SectionCache[State.base .. "/" .. State.section].isToken and State.Tokens or State.Components;
+
+            Edits[State.section] = nil;
+            Window:showSection(State.section);
+            applyEdits();
+        end);
+        UI.Button(Actions):text("Reset all"):grow(true, 0):onClick(function ()
+            State.Tokens, State.Components = {}, {};
+            Window:showSection(State.section);
+            applyEdits();
+        end);
+        UI.Button(Actions):text("Show changes"):variant("primary"):grow(true, 0):onClick(showChanges);
+
+        ---@param name string
+        ---@return nil
+        function Window:showSection(name)
+            State.section = name;
+
+            for _, Section in pairs(self.SectionCache) do
+                Section:shown(false);
+            end
+
+            local cacheKey = State.base .. "/" .. name;
+            local Section = self.SectionCache[cacheKey];
+
+            if (not Section) then
+                Section = buildSection(name);
+                Section.isToken = name == strlower(name);
+                self.SectionCache[cacheKey] = Section;
+            end
+
+            for _, sync in ipairs(Section.Controls) do
+                sync();
+            end
+
+            Section:shown(true);
+            self.Section:value(name);
+        end
+
+        --- Start over from another theme, the panel itself stays in that theme so it doesn't move while you drag
+        ---@param name string
+        ---@return nil
+        function Window:setBase(name)
+            State.base = name;
+            State.Tokens, State.Components = {}, {};
+
+            for _, Part in ipairs({ self, self.Body, self.Actions, self.CompactActions, }) do
+                Part:pinTheme(name);
+            end
+
+            local Theme = UI:resolvedTheme(name);
+            local Options, Known = {}, {};
+
+            for _, Option in ipairs(TOKEN_SECTIONS) do
+                table.insert(Options, Option);
+                Known[Option.value] = true;
+            end
+
+            for _, key in ipairs(sortedKeys(Theme)) do
+                if (type(Theme[key]) == "table" and strmatch(key, "^%u")) then
+                    table.insert(Options, { value = key, text = key, });
+                    Known[key] = true;
+                end
+            end
+
+            self.Base:value(name);
+            self.Section:options(Options);
+            self:showSection(Known[State.section] and State.section or "size");
+            applyEdits();
+        end
+
+        Window.Base:onChange(function (_, name)
+            Window:setBase(name);
+        end);
+        Window.Section:onChange(function (_, name)
+            Window:showSection(name);
+        end);
+
+        return Window;
+    end
+
+    ---@return table
+    local function buildPreview()
+        local Window = UI.Window("ThemeTunerPreview"):title("Theme preview"):width(360);
+        local Body = Window.Body;
+        Window:onClose(function ()
+            Test:themeTunerClose();
+        end);
+
+        for _, key in ipairs({ "xs", "sm", "md", "lg", "xl", }) do
+            UI.Text(Body):size(key):text(("%s: The quick brown fox jumps over the lazy dog"):format(key));
+        end
+
+        local Buttons = UI.Row(Body):gap("sm");
+        UI.Button(Buttons):text("Default");
+        UI.Button(Buttons):text("Primary"):variant("primary");
+        UI.Button(Buttons):text("Disabled"):enabled(false);
+        UI.Button(Buttons):variant("outline"):glyph("plus"):size(22, 22);
+        UI.Button(Buttons):variant("ghost"):glyph("menu"):size(22, 22);
+        UI.Button(Buttons):variant("link"):text("Link");
+
+        local Toggles = UI.Row(Body):gap("lg");
+        UI.Checkbox(Toggles):text("Checked"):checked(true);
+        UI.Checkbox(Toggles):text("Unchecked");
+
+        local Fields = UI.Row(Body):gap("sm");
+        UI.Input(Fields):placeholder("Input"):grow();
+        UI.Select(Fields):options({ { value = 1, text = "Select", }, { value = 2, text = "Another option", }, }):value(1);
+
+        UI.Slider(Body):range(0, 100, 1):value(60);
+
+        local Chips = UI.Row(Body):gap("xs");
+        for _, Chip in ipairs({ { "Tag", "default", }, { "SR", "sr", }, { "TMB", "tmb", }, { "HR", "hr", }, { "Prio", "prio", }, { "BoE", "boe", }, }) do
+            UI.Chip(Chips):text(Chip[1]):variant(Chip[2]);
+        end
+
+        UI.ProgressBar(Body):value(.6);
+
+        local Card = UI.Card(Body):padding("md"):gap("md");
+        UI.ItemIcon(Card):item(19364):size(36, 36);
+        local Info = UI.Stack(Card):gap("xxs"):grow();
+        UI.Text(Info):font("bold"):themeColor("quality", "epic"):text("Ashkandi, Greatsword of the Brotherhood");
+        UI.Text(Info):size("sm"):color("muted"):text("Two-Hand  ·  Sword  ·  Item level 77");
+
+        UI.List(Body)
+            :rowBuilder(function (Row)
+                Row.Label = UI.Text(Row);
+                Row.Label:SetPoint("LEFT", Row, "LEFT", 12, 0);
+            end)
+            :rowFiller(function (Row, name)
+                Row.Label:text(name);
+            end)
+            :maxRows(4)
+            :items({ "Brakkus", "Velyssa", "Kaelith", "Mirelle", "Thornax", "Zulmara", });
+
+        return Window;
+    end
+
+    --- Open the tuner and a preview of every widget (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeTuner()
+    ---@return nil
+    function Test:themeTuner()
+        self:themeTunerClose();
+        UI:theme();
+
+        State = { original = UI.themeName, section = "size", Tokens = {}, Components = {}, };
+
+        Preview = Preview or buildPreview();
+        Harness = Harness or buildHarness();
+
+        local Themes = {};
+        for _, name in ipairs(UI:themes()) do
+            if (name ~= TUNER) then
+                table.insert(Themes, { value = name, text = name, });
+            end
+        end
+
+        Harness.Base:options(Themes);
+        Harness:setBase(State.original);
+
+        Preview:ClearAllPoints();
+        Preview:SetPoint("TOPLEFT", UIParent, "CENTER", 6, 280);
+        Preview:Show();
+        Harness:ClearAllPoints();
+        Harness:SetPoint("TOPRIGHT", Preview, "TOPLEFT", -12, 0);
+        Harness:Show();
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeTunerClose()
+    ---@return nil
+    function Test:themeTunerClose()
+        if (not State) then
+            return;
+        end
+
+        local original = State.original;
+        State = nil;
+
+        Harness:Hide();
+        Preview:Hide();
+
+        if (Changes) then
+            Changes:Hide();
+        end
+
+        UI:registerTheme(TUNER, nil);
+        UI:activateTheme(original);
+    end
+end

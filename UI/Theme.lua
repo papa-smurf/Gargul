@@ -11,6 +11,9 @@ local COLOR_GROUPS = { "color", "class", "quality", "roll", };
 ---@type table<string, table>
 local Themes = {};
 
+---@type table<string, table>
+local ResolvedThemes = {};
+
 --- Parse "RRGGBB" (with an optional alpha) into { r, g, b, a }
 ---
 ---@param hex string
@@ -77,12 +80,14 @@ end
 
 --- Register a theme. It only has to define what differs from its parent: `extends = "Name"` or the default theme.
 --- `components` is a function that receives the resolved tokens and returns the component styles.
+--- Registering a name again replaces it, nil removes it.
 ---
 ---@param name string
----@param Definition table
+---@param Definition? table
 ---@return nil
 function UI:registerTheme(name, Definition)
     Themes[name] = Definition;
+    ResolvedThemes[name] = nil;
 end
 
 ---@return string[]
@@ -136,9 +141,6 @@ local function resolve(name)
 
     return Resolved;
 end
-
----@type table<string, table>
-local ResolvedThemes = {};
 
 --- The stylesheet of any registered theme (unknown names fall back to the default), active or not
 ---
