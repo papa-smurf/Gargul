@@ -2690,6 +2690,9 @@ do
                 hyperlink = "https://github.com/papa-smurf/Gargul/wiki/This-is-a-fairly-long-link-to-see-how-it-behaves",
             });
         end);
+        button("Softres link alert", function ()
+            GL.Interface.SoftRes.LinkAlert:show("https://softres.it/raid/abc123", GL.User.fqn);
+        end);
         button("Incoming +1 data", function ()
             Dialogs.IncomingPlusOneDataDialog:open({
                 question = LONG_QUESTION,

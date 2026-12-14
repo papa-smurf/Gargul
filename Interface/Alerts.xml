@@ -50,6 +50,26 @@
         </Layers>
     </ContainedAlertFrame>
 
+    <!-- THEMED NOTIFICATIONS: no art of their own, GL.UI draws the content (UI.Alert) -->
+    <ContainedAlertFrame name="GargulAlert" mixin="Gargul_ContainedAlertFrameMixin" parent="UIParent" hidden="true" frameStrata="DIALOG" virtual="true" inherits="AlertFrameTemplate">
+        <Size x="300" y="60"/>
+        <Animations>
+            <AnimationGroup parentKey="animIn">
+                <Alpha fromAlpha="1" toAlpha="0" duration="0" order="1"/>
+                <Alpha fromAlpha="0" toAlpha="1" duration="0.2" order="2"/>
+            </AnimationGroup>
+            <AnimationGroup parentKey="waitAndAnimOut">
+                <Alpha startDelay="15" fromAlpha="1" toAlpha="0" duration="1.5" parentKey="animOut">
+                    <Scripts>
+                        <OnFinished>
+                            self:GetRegionParent():Hide();
+                        </OnFinished>
+                    </Scripts>
+                </Alpha>
+            </AnimationGroup>
+        </Animations>
+    </ContainedAlertFrame>
+
     <!-- SOFTRES RELATED ALERTS -->
     <ContainedAlertFrame name="GargulSoftres" mixin="Gargul_ContainedAlertFrameMixin" parent="UIParent" hidden="true" frameStrata="DIALOG" virtual="true" inherits="AlertFrameTemplate">
         <Size x="249" y="71"/>

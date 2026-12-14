@@ -1783,11 +1783,26 @@ function SoftRes:receiveSoftRes(CommMessage)
     return false;
 end
 
+local POST_LINK_COOLDOWN = 30;
+
+--- Seconds until the softres.it link can be shared again, 0 when it can
+---
+---@return number
+function SoftRes:postLinkCooldown()
+    if (not self.linkPostedAt) then
+        return 0;
+    end
+
+    return math.max(0, math.ceil(self.linkPostedAt + POST_LINK_COOLDOWN - GetTime()));
+end
+
 --- Attempt to post the softres.it link in either party or raid chat
 ---
 ---@return boolean
 function SoftRes:postLink()
-    if (not self:userIsAllowedToPostLink()) then
+    if (not self:userIsAllowedToPostLink()
+        or self:postLinkCooldown() > 0
+    ) then
         return false;
     end
 
@@ -1798,13 +1813,81 @@ function SoftRes:postLink()
         return false;
     end
 
+    self.linkPostedAt = GetTime();
+
     -- Post the link in the chat for all group members to see
     GL:sendChatMessage(
         softResLink,
         "GROUP"
     );
 
+    -- Solo there's no one to send it to, show the alert ourselves (handy for testing)
+    if (not GL.User.isInGroup) then
+        self:queueURLAlert(softResLink, GL.User.fqn);
+
+        return true;
+    end
+
+    -- Group members with Gargul also get an alert that lets them copy it
+    GL.CommMessage.new({
+        action = CommActions.shareSoftResURL,
+        content = softResLink,
+        channel = "GROUP",
+    }):send();
+
     return true;
+end
+
+--- Only accept softres.it links, anyone in the group can send this
+---
+---@param url any
+---@return boolean
+local function isSoftResURL(url)
+    if (type(url) ~= "string" or strlen(url) > 200) then
+        return false;
+    end
+
+    local address = strlower(strtrim(url));
+    address = address:gsub("^https?://", ""):gsub("^www%.", "");
+
+    return GL:strStartsWith(address, "softres.it/");
+end
+
+--- A group member shared the softres.it link, show an alert to copy it once we're out of combat
+---
+---@param CommMessage CommMessage
+---@return nil
+function SoftRes:receiveURL(CommMessage)
+    if (CommMessage.Sender.isSelf
+        or not isSoftResURL(CommMessage.content)
+    ) then
+        return;
+    end
+
+    self:queueURLAlert(strtrim(CommMessage.content), CommMessage.senderFqn);
+end
+
+--- Show the softres.it link alert, or as soon as we leave combat
+---
+---@param url string
+---@param sender string
+---@return nil
+function SoftRes:queueURLAlert(url, sender)
+    self.SharedURL = {
+        url = url,
+        sender = sender,
+    };
+
+    -- Several shares during one fight only show the latest link
+    if (self.sharedURLAlertQueued) then
+        return;
+    end
+
+    self.sharedURLAlertQueued = true;
+    GL:afterCombatDo(function ()
+        self.sharedURLAlertQueued = false;
+        GL.Interface.SoftRes.LinkAlert:show(self.SharedURL.url, self.SharedURL.sender);
+    end);
 end
 
 --- How many reserves a player placed in total

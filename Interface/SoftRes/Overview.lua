@@ -475,6 +475,7 @@ function Overview:window()
 
     self.PostLinkButton = UI.Button(Footer):text(L["Share Softres URL"]):grow(true, 0):onClick(function ()
         SoftRes:postLink();
+        self:refreshPostLinkButton();
     end);
     UI.Button(Footer):text(L["Post missing SRs"]):grow(true, 0):onClick(function ()
         SoftRes:postMissingSoftReserves();
@@ -866,8 +867,31 @@ function Overview:refresh()
     self:refreshPlayers();
     self:refreshDetails();
     self.PostLinkButton:shown(SoftRes:userIsAllowedToPostLink());
+    self:refreshPostLinkButton();
     self.BroadcastButton:enabled(SoftRes:userIsAllowedToBroadcast());
     UI:flush();
+end
+
+--- Sharing the link has a cooldown, count it down on the button
+---
+---@return nil
+function Overview:refreshPostLinkButton()
+    local remaining = SoftRes:postLinkCooldown();
+
+    if (remaining <= 0) then
+        GL:cancelTimer("SoftResPostLinkCooldown");
+        self.PostLinkButton:text(L["Share Softres URL"]):enabled(true);
+
+        return;
+    end
+
+    self.PostLinkButton:text(("%s (%d)"):format(L["Share Softres URL"], remaining)):enabled(false);
+
+    if (not GL.Timers.SoftResPostLinkCooldown) then
+        GL:interval(1, "SoftResPostLinkCooldown", function ()
+            self:refreshPostLinkButton();
+        end);
+    end
 end
 
 ---@return nil

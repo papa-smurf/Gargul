@@ -110,6 +110,7 @@ UI/Widgets/ProgressBar.lua
 UI/Widgets/List.lua
 UI/Widgets/TextArea.lua
 UI/Widgets/Toast.lua
+UI/Widgets/Alert.lua
 UI/Widgets/Menu.lua
 UI/Widgets/Window.lua
 UI/Widgets/Dialog.lua
@@ -217,6 +218,7 @@ Interface/Settings/ExportingLoot.lua
 Interface/Settings/MasterLooting.lua
 Interface/Settings/SlashCommands.lua
 Interface/SoftRes/Importer.lua
+Interface/SoftRes/LinkAlert.lua
 Interface/SoftRes/NameFix.lua
 Interface/SoftRes/Overview.lua
 Interface/GDKP/Auctioneer.lua

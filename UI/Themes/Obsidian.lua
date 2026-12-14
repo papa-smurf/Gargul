@@ -317,6 +317,30 @@ UI:registerTheme("Obsidian", {
                 duration = 2,
             },
 
+            -- Content of Gargul's game alerts (Interface/Alerts.lua)
+            Alert = {
+                fill = C.background,
+                ring = C.border,
+                hoverRing = C.accent,
+                radius = "card",
+                width = 300,
+                padding = "lg",
+                gap = "md",
+                textGap = "xxs",
+                iconSize = 36,
+                iconRadius = "md",
+                iconInset = 1,
+                iconFill = UI:fade(C.accent, .14),
+                iconRing = UI:fade(C.accent, .35),
+                icon = "Interface\\AddOns\\Gargul\\Assets\\Buttons\\minimap",
+                titleSize = "lg",
+                title = C.text,
+                messageSize = "md",
+                message = C.muted,
+                hintSize = "sm",
+                hint = C.accent,
+            },
+
             GearPanel = {
                 width = 270,
                 rowHeight = 24,

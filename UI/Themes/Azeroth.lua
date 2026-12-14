@@ -182,6 +182,12 @@ UI:registerTheme("Azeroth", {
             Toast = {
                 texture = "Bevel",
             },
+
+            Alert = {
+                texture = "Bevel",
+                title = C.accent,
+                iconRing = UI:fade(C.border, .9),
+            },
         };
     end,
 });
