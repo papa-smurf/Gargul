@@ -881,7 +881,7 @@ Confirming records a real award, in a group it's announced too. Delete it in the
 function Test.RollOff:duplicateWinner(itemID, duplicates)
     GL:success("Running Test.RollOff:duplicateWinner() ...");
 
-    itemID = itemID == nil and 19019 or itemID;
+    itemID = itemID == nil and Test:realItemIDs(1, { 19019, })[1] or itemID;
     duplicates = duplicates == nil and 2 or duplicates;
 
     local Classes = {};
@@ -972,7 +972,7 @@ function Test:previewGargulMasterLootAssign(numberOfPlayers, seconds, itemID)
 
     numberOfPlayers = numberOfPlayers or 25;
     seconds = seconds or 60;
-    itemID = itemID or 19019;
+    itemID = itemID or self:realItemIDs(1, { 19019, })[1];
 
     GL:onItemLoadDo(itemID, function (Details)
         if (not Details or not Details.link) then
@@ -1094,9 +1094,14 @@ end
 /script _G.Gargul.Test:identity()
 ]]
 function Test:identity(itemLinkOrID)
-    itemLinkOrID = itemLinkOrID or 1433;
+    itemLinkOrID = itemLinkOrID or self:realItemIDs(1, { 1433, })[1];
 
     GL:onItemLoadDo(itemLinkOrID, function (Item)
+        if (not Item or not Item.link) then
+            GL:warning(("Item %s couldn't be loaded"):format(tostring(itemLinkOrID)));
+            return;
+        end
+
         --[[ GDKP LEDGER ]]
         do
             local LedgerList = GL.Interface.GDKP.LedgerList;
