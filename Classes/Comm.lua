@@ -10,6 +10,8 @@ local Version = GL.Version;
 GL.Comm = {
     initialized = false,
     channel = "",
+    SelfDeliveryQueue = {},
+    selfDeliveryScheduled = false,
 };
 
 ---@type Comm
@@ -318,7 +320,63 @@ end
 ---@param callback? function AceComm progress callback: (callbackArg, sent, textlen)
 ---@return nil
 function Comm:transmit(encoded, distribution, recipient, priority, callback)
+    -- Trial accounts can't send or receive addon messages (patch 12.1.7, Forever 1.60.1), solo messages go to ourselves
+    if (distribution == "WHISPER" and self:isTrialAccount() and self:isSelf(recipient)) then
+        self:deliverToSelf(encoded, distribution, callback);
+        return;
+    end
+
     GL.Ace:SendCommMessage(self.channel, encoded, distribution, recipient, priority, callback);
+end
+
+---@return boolean
+function Comm:isTrialAccount()
+    return (_G.IsTrialAccount and _G.IsTrialAccount() == true)
+        or (_G.IsVeteranTrialAccount and _G.IsVeteranTrialAccount() == true)
+        or false;
+end
+
+---@param playerName any
+---@return boolean
+function Comm:isSelf(playerName)
+    if (type(playerName) ~= "string" or playerName == "") then
+        return false;
+    end
+
+    return GL:playerNamesMatch(playerName, GL.User.name) or GL:playerNamesMatch(playerName, GL.User.fqn);
+end
+
+--- Hand a message straight to Comm:listen, on a later frame and in send order like the server's echo
+---
+---@param encoded string
+---@param distribution string
+---@param callback? function AceComm progress callback: (callbackArg, sent, textlen)
+---@return nil
+function Comm:deliverToSelf(encoded, distribution, callback)
+    tinsert(self.SelfDeliveryQueue, { encoded = encoded, distribution = distribution, callback = callback, });
+
+    if (self.selfDeliveryScheduled) then
+        return;
+    end
+
+    self.selfDeliveryScheduled = true;
+    GL:after(0, "Comm.DeliverToSelf", function ()
+        self.selfDeliveryScheduled = false;
+
+        local Queue = self.SelfDeliveryQueue;
+        self.SelfDeliveryQueue = {};
+
+        for _, Entry in ipairs(Queue) do
+            local ok, err = pcall(self.listen, self, Entry.encoded, Entry.distribution, GL.User.name);
+            if (not ok) then
+                geterrorhandler()(err);
+            end
+
+            if (type(Entry.callback) == "function") then
+                Entry.callback(nil, strlen(Entry.encoded), strlen(Entry.encoded));
+            end
+        end
+    end);
 end
 
 --- Listen to any and all messages on the self.channel channel
