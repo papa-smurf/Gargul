@@ -308,6 +308,7 @@ Tests/E2E/RollOffTimer.lua
 Tests/E2E/RollOffReminder.lua
 Tests/E2E/RollOffReopen.lua
 Tests/E2E/RollOffDisenchant.lua
+Tests/E2E/RollOffGroup.lua
 Tests/E2E/GDKPMultiAuction.lua
 Tests/E2E/GDKPAuction.lua
 #@end-do-not-package@

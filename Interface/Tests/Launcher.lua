@@ -25,8 +25,11 @@ local REFRESH_TIMER_ID = "GargulTestsLauncher.Refresh";
 local NEXT_SCENARIO_TIMER_ID = "GargulTestsLauncher.NextScenario";
 
 --- List of E2E scenarios: key in GL.Tests.E2E, display label. Scenario ref resolved at open.
---- Entries with an available function are only listed when it returns true.
+--- Entries with an available function are only listed when it returns true, unselected ones start unchecked.
 local E2E_SCENARIOS = {
+    { key = "RollOffGroup", label = "RollOff Virtual Group E2E", unselected = true, available = function ()
+        return GL.Tests.Fakes.Group.active;
+    end, },
     { key = "PackMule", label = "PackMule Handout & Errors E2E", },
     { key = "PackMuleRules", label = "PackMule Rules E2E", },
     { key = "PackMuleForever", label = "PackMule Forever Names E2E", available = function ()
@@ -67,7 +70,17 @@ end
 ---@param key string
 ---@return boolean
 function Launcher:isSelected(key)
-    return self.Selected[key] ~= false;
+    if (self.Selected[key] ~= nil) then
+        return self.Selected[key];
+    end
+
+    for _, entry in ipairs(E2E_SCENARIOS) do
+        if (entry.key == key) then
+            return not entry.unselected;
+        end
+    end
+
+    return true;
 end
 
 ---@param key string

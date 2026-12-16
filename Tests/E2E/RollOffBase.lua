@@ -280,6 +280,14 @@ function RollOffBase:stop()
     self:log("Stopped and cleaned up");
 end
 
+--- Why the scenario can't run in the current group, nil when it can
+---@return string|nil
+function RollOffBase:groupProblem()
+    if (GL.User.isInGroup) then
+        return "Leave your group first: the test would post in real group chat";
+    end
+end
+
 --- Check prerequisites, collect bag items and pin settings
 ---@return nil
 function RollOffBase:stepSetup()
@@ -287,8 +295,9 @@ function RollOffBase:stepSetup()
 
     self:log("Checking prerequisites and pinning settings...");
 
-    if (GL.User.isInGroup) then
-        self:error("Leave your group first: the test would post in real group chat");
+    local groupProblem = self:groupProblem();
+    if (groupProblem) then
+        self:error(groupProblem);
         return;
     end
 
