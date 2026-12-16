@@ -397,6 +397,11 @@ function Loot:install()
         self:uninstall();
     end
 
+    -- Both fake the group and share Env, the loot harness can't run on top of a virtual group
+    if (GL.Tests.Fakes.Group and GL.Tests.Fakes.Group.active) then
+        GL.Tests.Fakes.Group:clear();
+    end
+
     self:reset();
     self.installed = true;
 

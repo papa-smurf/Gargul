@@ -282,11 +282,17 @@ Interface/Alerts.xml
 Interface/Tests/Window.lua
 Interface/Tests/Runner.lua
 Interface/Tests/Launcher.lua
+Interface/Tests/VirtualGroup.lua
 Test.lua
 Tests/Base.lua
 Tests/Fakes/Env.lua
+Tests/Fakes/CommTransport.lua
+Tests/Fakes/Group.lua
+Tests/Fakes/WhisperTransport.lua
+Tests/Fakes/VirtualGroup.lua
 Tests/Fakes/Loot.lua
 Tests/Fakes/GroupLoot.lua
+Tests/Tools/WhisperCalibration.lua
 Tests/E2E/Base.lua
 Tests/E2E/PackMuleBase.lua
 Tests/E2E/PackMule.lua

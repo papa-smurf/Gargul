@@ -3932,6 +3932,9 @@ Test.Tools = {
     { label = "Item link round trip", description = "Dehydrate and hydrate every test link, the result goes to /gl xda", open = function () Test.ItemLinks:roundTrip(); end, },
     { label = "Chat link limit", description = "Post more and more item links to group chat to find the cap", open = function () Test.ItemLinks:chatLimit(); end, },
     { label = "Chat link limit cause", description = "Post four messages to group chat to see whether links or length cap a message", open = function () Test.ItemLinks:chatLimitCause(); end, },
+    { label = "Comm loopback", description = "Hand addon messages to yourself straight to Gargul instead of the wire. Always on for trial accounts", open = function () GL.Tests.Fakes.CommTransport:toggle(); end, },
+    { label = "Virtual group", description = "Group up without a real group: invite, accept, kick, assist and leave. Comm messages go over whispers", open = function () GL.Interface.Tests.VirtualGroup:open(); end, close = function () GL.Interface.Tests.VirtualGroup:close(); end, },
+    { label = "Whisper rate calibration", description = "Whispers your target, or whoever whispered you last. Sends 80 hidden whispers at rising rates, both sides print what arrived to /gl xda", open = function () GL.Tests.Tools.WhisperCalibration:start(); end, close = function () GL.Tests.Tools.WhisperCalibration:stop(); end, },
     { label = "Locale labels", description = "List every locale label", open = function () Test.Locale:labels(); end, },
     { label = "Sort translations", description = "Output every translation sorted by label", open = function () Test.Locale:sortTranslations(); end, },
 };

@@ -18,6 +18,9 @@ local E2E = {
     retryCount = 0,
     ExpiredRow = nil,
     RecycledBar = nil,
+
+    ---@type number|nil Cap the number of auctioned items, defaults to 2 over the whisper transport
+    maxItems = nil,
 };
 setmetatable(E2E, { __index = GL.Tests.E2E.Base });
 GL.Tests.E2E.GDKPMultiAuction = E2E; ---@type GDKPMultiAuction
@@ -51,6 +54,22 @@ local E2E_STEPS = {
     { title = "Verify Termination", fn = "step16_VerifyTermination", },
     { title = "Close Windows", fn = "step17_CloseWindows", },
 };
+
+--- Whispers carry about one line per second, so keep the auction small when other testers are reached that way
+---
+---@return number|nil
+function E2E:itemLimit()
+    if (self.maxItems) then
+        return self.maxItems;
+    end
+
+    local CommTransport = GL.Tests.Fakes.CommTransport;
+    if (CommTransport and CommTransport.installed and CommTransport.Remote) then
+        return 2;
+    end
+
+    return nil;
+end
 
 ---@return table Array of step title strings (used when Launcher opens Runner for queue).
 function E2E:getStepTitles()
@@ -327,13 +346,30 @@ function E2E:step8_SelectItems()
     self:log("Step 8: Selecting items...");
 
     local SelectAll = GL.Interface.GDKP.MultiAuction.Auctioneer.SelectAll;
-    if (SelectAll) then
-        SelectAll:Click();
-        local itemCount = #(GL.Interface.GDKP.MultiAuction.Auctioneer.ItemRows or {});
-        self:success(("Selected all %d items"):format(itemCount));
-    else
+    if (not SelectAll) then
         self:error("SelectAll checkbox not found");
         return;
+    end
+
+    SelectAll:Click();
+
+    local limit = self:itemLimit();
+    local selected = 0;
+    for _, Row in ipairs(GL.Interface.GDKP.MultiAuction.Auctioneer.ItemRows or {}) do
+        local visible = (tonumber(Row.GetAlpha and Row:GetAlpha() or 0) or 0) > 0;
+        if (visible and Row._Select) then
+            if (limit and selected >= limit) then
+                Row._Select:SetChecked(false);
+            else
+                selected = selected + 1;
+            end
+        end
+    end
+
+    if (limit) then
+        self:success(("Selected %d items (whisper transport, capped at %d)"):format(selected, limit));
+    else
+        self:success(("Selected all %d items"):format(selected));
     end
 
     self:next();

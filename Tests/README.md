@@ -9,8 +9,14 @@ Tests/
   Base.lua              -- Shared base for all tests: Assert helpers, generic log (GL.Tests.Assert, GL.Tests.log)
   Fakes/
     Env.lua             -- Private global environment for Gargul code, so fakes never write to _G
+    CommTransport.lua   -- Replaces Comm:transmit on trial accounts: loopback for yourself, whispers for others
+    Group.lua           -- Virtual group: fakes the raw WoW group APIs
+    WhisperTransport.lua -- Comm and control messages over hidden whispers
+    VirtualGroup.lua    -- /gl vg commands, roster sync and the roll bridge
     Loot.lua            -- Loot harness for E2E scenarios
     GroupLoot.lua       -- Group-loot roll harness (START_LOOT_ROLL, RollOnLoot, ConfirmLootRoll)
+  Tools/
+    WhisperCalibration.lua -- Measures how many whispers per second reach another player
   E2E/
     Base.lua            -- E2E-specific base: Runner integration, startWith, next, retry, runStep, success, error
     PackMuleBase.lua    -- Table-driven case runner shared by the PackMule scenarios
@@ -30,6 +36,7 @@ Tests/
     GDKPMultiAuction.lua -- MultiAuction E2E (GL.Tests.E2E.GDKPMultiAuction)
   Offline/
     GargulMasterLoot.lua -- Gargul Master Loot tests that run outside the game (not in the TOC)
+    WhisperTransport.lua -- Whisper transport chunking and reassembly, outside the game (not in the TOC)
 ```
 
 - **Tests/Base.lua** – Loaded first (TOC). Provides `GL.Tests.Assert` (assert, assertEquals, isNil) and `GL.Tests.log(message)` for any test type.
@@ -52,6 +59,7 @@ Run from the addon folder with the bundled Lua 5.1, no game needed. Exits non-ze
 ```bash
 Scripts/bin/lua5.1 Tests/Offline/GargulMasterLoot.lua      # macOS
 Scripts\bin\lua5.1.exe Tests\Offline\GargulMasterLoot.lua  # Windows
+Scripts\bin\lua5.1.exe Tests\Offline\WhisperTransport.lua  # Windows, whisper transport
 ```
 
 ### E2E tests (Launcher)
@@ -60,7 +68,7 @@ Type `/gl t`, select scenarios (all are checked by default) and click **Start**.
 
 ### UI test harnesses and dev tools
 
-Below the scenarios, `/gl t` lists every UI test harness (Open/Close) and every test or tool that runs without arguments (Run/Close), hover the button for what it does. They're registered in `Test.Harnesses` and `Test.Tools` at the bottom of `Test.lua`.
+Below the scenarios, `/gl t` lists every UI test harness (Open/Close) and every test or tool that runs without arguments (Run/Close), hover the button for what it does. The search box above them filters on label and description. They're registered in `Test.Harnesses` and `Test.Tools` at the bottom of `Test.lua`.
 
 ### Release zips
 
@@ -89,11 +97,21 @@ Test code isn't packaged: the TOC test block sits between `#@do-not-package@` ma
 /run Gargul.Tests.Fakes.Loot.verbose = true
 ```
 
+## Trial accounts
+
+Since patch 12.1.7 (Forever 1.60.1) trial accounts can't send or receive addon messages, invite or be invited. Testing still works:
+
+- **Solo:** on a trial account `CommTransport` installs itself and hands messages to yourself straight to `Comm:listen`. Every solo E2E runs as usual. Toggle it on other accounts with "Comm loopback" in `/gl t`.
+- **With other testers:** group up with `/gl vg invite <name>`, the other side gets an alert: click it to accept or decline (or run `/gl vg accept`). Gargul then believes you're grouped (only the raw WoW group APIs are faked) and comm messages for the others go over hidden whispers. Paid accounts in a virtual group use whispers too, they can't hear trial accounts either. Your `/roll` results are forwarded to the group.
+- **Commands:** "Virtual group" in `/gl t` opens a window (`Interface/Tests/VirtualGroup.lua`) with the roster, whisper counters and buttons for all of these. Or type `/gl vg invite <name>`, `accept`, `decline`, `leave`, `kick <name>`, `disband`, `raid`, `assist <name>`, `status`. A `/reload` leaves the group, invite again afterwards.
+- **Throughput:** the server queues whispers and delivers about 1.4 per second, bursts lose lines. The transport sends one 255 character line per second (about 170 bytes of payload), so keep tests small: two items in a multi-auction, a handful of players. Measure again with "Whisper rate calibration" in `/gl t`.
+- **Not covered:** real loot windows, master loot candidates, trading, and chat-based bids (raid chat or whisper bids). The PackMule E2Es fake the group themselves, starting one leaves the virtual group.
+
 ## Prerequisites
 
 - **RollOff E2Es:** Be solo (not in a group), have no unlocked GDKP session, and carry at least one item in your bags (two different items for Reminder). They pin and restore the roll settings, delete the awards they create, and use real clicks. Alt-click can't be faked, so Reminder passes items through `MasterLooterUI:draw(link)` and the others insert the link into the focused item box.
 - **GDKP Auction E2E:** Tradeable item in bags, active GDKP session (test creates one).
-- **GDKP MultiAuction E2E:** Be in a group (2+ players), tradeable items in bags.
+- **GDKP MultiAuction E2E:** Be in a real or virtual group (2+ players), tradeable items in bags. Over the whisper transport only 2 items are auctioned (`maxItems` overrides that).
 - **PackMule E2Es:** No real group or loot required. They temporarily replace loot and group APIs until cleanup, so don't queue them with scenarios that need real state. Item data is warmed in the Setup step; the Award scenario adds and removes its own award history entries.
 
 ## E2E scenario flow (examples)
