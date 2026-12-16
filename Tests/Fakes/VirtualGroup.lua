@@ -6,7 +6,7 @@ GL.Tests.Fakes = GL.Tests.Fakes or {};
 
 --- Group up with other testers without a real group: /gl vg invite, accept, decline, leave, kick, disband, raid, assist, status.
 --- The leader owns the roster and whispers it to everyone after every change, members apply it as-is.
---- While grouped, comm messages for the others go over whispers (WhisperTransport) and /roll results are forwarded.
+--- While grouped, comm messages for the others go over whispers (WhisperTransport), /roll results and party, raid and raid warning messages are forwarded.
 ---@class VirtualGroupFake
 local VirtualGroup = {
     PendingInvites = {},
@@ -506,6 +506,72 @@ function VirtualGroup:onRoll(sender, message)
     end
 end
 
+--[[ GROUP CHAT ]]
+
+local CHAT_EVENTS = { PARTY = "CHAT_MSG_PARTY", RAID = "CHAT_MSG_RAID", RAID_WARNING = "CHAT_MSG_RAID_WARNING", };
+local LEADER_CHAT_EVENTS = { PARTY = "CHAT_MSG_PARTY_LEADER", RAID = "CHAT_MSG_RAID_LEADER", };
+
+--- Show a group chat line and fire its chat event, like the real one would for every member
+---
+---@param senderName string
+---@param chatType string PARTY|RAID|RAID_WARNING
+---@param message string
+---@return nil
+function VirtualGroup:replayChat(senderName, chatType, message)
+    local Member = Group:memberByName(fqn(senderName));
+    if (not Member) then
+        return;
+    end
+
+    local Color = ChatTypeInfo and ChatTypeInfo[chatType] or { r = 1, g = .5, b = 0, };
+    DEFAULT_CHAT_FRAME:AddMessage(("[Virtual %s] %s: %s"):format((strlower(chatType):gsub("_", " ")), Member.name, message), Color.r, Color.g, Color.b);
+
+    GL.Events:fire((Member.rank == 2 and LEADER_CHAT_EVENTS[chatType]) or CHAT_EVENTS[chatType], message, senderName);
+end
+
+--- Real group chat doesn't reach anyone in a virtual group: replay it for ourselves and whisper it to the others
+---
+---@param message any
+---@param chatType any
+---@return nil
+function VirtualGroup:onOutgoingChat(message, chatType)
+    chatType = type(chatType) == "string" and strupper(chatType) or "";
+
+    if (not Group.active
+        or not CHAT_EVENTS[chatType]
+        or IsInGroup()
+        or type(message) ~= "string"
+        or (_G.issecretvalue and _G.issecretvalue(message))
+    ) then
+        return;
+    end
+
+    -- SendChatMessage and C_ChatInfo.SendChatMessage can both fire for one message
+    local key = ("%s|%s|%s"):format(GetTime(), chatType, message);
+    if (key == self.lastOutgoingChat) then
+        return;
+    end
+    self.lastOutgoingChat = key;
+
+    self:replayChat(GL.User.fqn, chatType, message);
+
+    local Targets = otherMemberFqns();
+    if (#Targets > 0) then
+        WhisperTransport:sendControl("CHAT", ("%s %s"):format(chatType, message), Targets);
+    end
+end
+
+---@param sender string
+---@param data string "<chatType> <message>"
+---@return nil
+function VirtualGroup:onChat(sender, data)
+    local chatType, message = strmatch(data, "^(%S+) (.*)$");
+
+    if (Group.active and chatType and CHAT_EVENTS[chatType]) then
+        self:replayChat(sender, chatType, message);
+    end
+end
+
 --[[ SETUP ]]
 
 ---@return nil
@@ -517,6 +583,24 @@ function VirtualGroup:_init()
     WhisperTransport.ControlHandlers.LEAVE = function (...) self:onLeave(...); end;
     WhisperTransport.ControlHandlers.DISBAND = function (...) self:onDisband(...); end;
     WhisperTransport.ControlHandlers.ROLL = function (...) self:onRoll(...); end;
+    WhisperTransport.ControlHandlers.CHAT = function (...) self:onChat(...); end;
+
+    local onOutgoingChat = function (message, chatType)
+        self:onOutgoingChat(message, chatType);
+    end;
+    hooksecurefunc("SendChatMessage", onOutgoingChat);
+    if (C_ChatInfo and C_ChatInfo.SendChatMessage) then
+        hooksecurefunc(C_ChatInfo, "SendChatMessage", onOutgoingChat);
+    end
+
+    -- Sending to a group we're not really in makes the game complain
+    local notInGroupErrors = { [_G.ERR_NOT_IN_GROUP or ""] = true, [_G.ERR_NOT_IN_RAID or ""] = true, };
+    local filter = (_G.ChatFrameUtil and _G.ChatFrameUtil.AddMessageEventFilter) or _G.ChatFrame_AddMessageEventFilter;
+    if (type(filter) == "function") then
+        filter("CHAT_MSG_SYSTEM", function (_, _, message)
+            return Group.active and type(message) == "string" and not (_G.issecretvalue and _G.issecretvalue(message)) and notInGroupErrors[message] == true;
+        end);
+    end
 
     local rollPattern = GL:createPattern(RANDOM_ROLL_RESULT);
     GL.Events:register("TestsVirtualGroupRollListener", "CHAT_MSG_SYSTEM", function (_, message)
