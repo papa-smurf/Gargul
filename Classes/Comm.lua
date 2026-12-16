@@ -278,7 +278,7 @@ function Comm:send(CommMessage, broadcastFinishedCallback, packageSentCallback)
     local sendStartedAt = GetTime();
     local wowRecipient = distribution == "WHISPER" and GL:unitPlayerName(recipient) or recipient;
 
-    GL.Ace:SendCommMessage(self.channel, compressedMessage, distribution, wowRecipient, priority, function (_, sent, textlen)
+    self:transmit(compressedMessage, distribution, wowRecipient, priority, function (_, sent, textlen)
         -- Cancel the throttle reset timer if it exists
         if (throttleResetTimer) then
             GL:cancelTimer(throttleResetTimer);
@@ -307,6 +307,18 @@ function Comm:send(CommMessage, broadcastFinishedCallback, packageSentCallback)
             end);
         end
     end);
+end
+
+--- Put an encoded payload on the wire. The only place Gargul hands addon messages to AceComm
+---
+---@param encoded string
+---@param distribution string
+---@param recipient? string
+---@param priority string
+---@param callback? function AceComm progress callback: (callbackArg, sent, textlen)
+---@return nil
+function Comm:transmit(encoded, distribution, recipient, priority, callback)
+    GL.Ace:SendCommMessage(self.channel, encoded, distribution, recipient, priority, callback);
 end
 
 --- Listen to any and all messages on the self.channel channel
