@@ -74,10 +74,11 @@ function VirtualGroupWindow:refresh()
     self.List:shown(active):items(active and GL:cloneTable(Group:members()) or {});
 
     local Transport = GL.Tests.Fakes.WhisperTransport;
-    self.Whispers:text(("Whispers: %d queued, %d sent, %d received"):format(
+    self.Whispers:text(("Whispers: %d queued, %d sent, %d received, last message %ds late"):format(
         Transport:queuedLines(),
         Transport.Stats.linesSent,
-        Transport.Stats.linesReceived
+        Transport.Stats.linesReceived,
+        Transport.Stats.lastLateBy
     ));
 
     self.Invite:enabled(not active or leader);

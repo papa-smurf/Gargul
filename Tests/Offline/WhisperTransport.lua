@@ -44,6 +44,8 @@ local LibDeflate = dofile(ROOT .. "/Libs/LibDeflate/LibDeflate.lua");
 
 _G.LibStub = { GetLibrary = function () return LibDeflate; end, };
 _G.GetTime = function () return now; end;
+_G.GetServerTime = function () return math.floor(now); end;
+_G.geterrorhandler = function () return error; end;
 _G.strlower, _G.strupper, _G.strfind, _G.strsub, _G.strlen, _G.strmatch = string.lower, string.upper, string.find, string.sub, string.len, string.match;
 _G.tinsert, _G.tremove = table.insert, table.remove;
 _G.floor, _G.max = math.floor, math.max;
@@ -69,14 +71,17 @@ local GL = {
     unitPlayerName = function (_, name) return name; end,
     registerForInit = function () end,
     Comm = {
-        listen = function (_, payload, distribution, sender)
-            table.insert(Listened, { payload = payload, distribution = distribution, sender = sender, });
-        end,
+        Actions = {},
     },
+    Data = { Constants = { Comm = { Actions = { startRollOff = "rollStart", }, }, }, },
     Tests = {},
 };
 
 local WhisperTransport = assert(loadfile(ROOT .. "/Tests/Fakes/WhisperTransport.lua"))("Gargul", GL);
+
+GL.Comm.listen = function (_, payload, distribution, sender)
+    table.insert(Listened, { payload = payload, distribution = distribution, sender = sender, lateBy = WhisperTransport.lateBy, });
+end;
 
 --[[ HELPERS ]]
 
@@ -213,6 +218,33 @@ do
     deliver({ ControlLine, }, "Gargul-Tester");
     check(#Received == 1 and Received[1].data == roster, "control data survives with its spaces");
     check(Received[1] and Received[1].sender == "Gargul-Tester", "control handlers get the sender");
+end
+
+-- Time spent in the queue is known while the message is handled, and comes off a roll's duration
+do
+    reset();
+    WhisperTransport:send(addonPayload(30), "RAID", { "Alpha-Realm", }, "BULK");
+    advance(7);
+    deliver(whispersTo("Alpha-Realm"), "Tester-Realm");
+    check(Listened[1] and Listened[1].lateBy == 7, ("lateBy is the time between queueing and arrival (%s)"):format(tostring(Listened[1] and Listened[1].lateBy)));
+    check(WhisperTransport.lateBy == nil, "lateBy is cleared once the message is handled");
+
+    local Handled = {};
+    GL.Comm.Actions = {
+        rollStart = function (Message) table.insert(Handled, Message.content.time); end,
+    };
+    WhisperTransport:compensateLateness();
+
+    WhisperTransport.lateBy = 4;
+    GL.Comm.Actions.rollStart({ content = { time = 30, }, });
+    WhisperTransport.lateBy = 40;
+    GL.Comm.Actions.rollStart({ content = { time = 30, }, });
+    WhisperTransport.lateBy = nil;
+    GL.Comm.Actions.rollStart({ content = { time = 30, }, });
+
+    check(Handled[1] == 26, "a roll that arrives 4 seconds late gets 4 seconds less");
+    check(Handled[2] == 1, "a roll never drops below one second");
+    check(Handled[3] == 30, "messages that didn't come over whispers are left alone");
 end
 
 -- Other whispers are left alone

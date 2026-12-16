@@ -5,7 +5,8 @@ GL.Tests = GL.Tests or {};
 GL.Tests.Fakes = GL.Tests.Fakes or {};
 
 --- Comm and virtual group control messages over hidden whispers, for trial accounts.
---- Line format: GLT1 <kind> <msgID> <part> <parts> <chunk>. Kind D = distribution code + chat-safe payload, C = "<TYPE> <data>".
+--- Line format: GLT1 <kind> <msgID> <part> <parts> <chunk>.
+--- Kind D = "<distribution code><server time queued> <chat-safe payload>", C = "<TYPE> <data>".
 --- The server delivers about 1.4 whispers per second and bursts lose lines, so one line per interval.
 ---@class WhisperTransportFake
 local WhisperTransport = {
@@ -16,10 +17,13 @@ local WhisperTransport = {
     Queues = { ALERT = {}, NORMAL = {}, BULK = {}, },
     Inbox = {},
 
+    ---@type number|nil Seconds between queueing and arrival of the comm message being handled, only set during Comm:listen
+    lateBy = nil,
+
     ---@type table<string, function> Control message handlers by type: function (sender, data)
     ControlHandlers = {},
 
-    Stats = { linesSent = 0, linesReceived = 0, messagesReceived = 0, },
+    Stats = { linesSent = 0, linesReceived = 0, messagesReceived = 0, lastLateBy = 0, },
 };
 
 GL.Tests.Fakes.WhisperTransport = WhisperTransport; ---@type WhisperTransportFake
@@ -122,7 +126,7 @@ function WhisperTransport:send(encoded, distribution, Targets, priority, callbac
     end
 
     local textLength = strlen(encoded);
-    local content = (DISTRIBUTION_CODES[distribution] or "W") .. printable;
+    local content = ("%s%d %s"):format(DISTRIBUTION_CODES[distribution] or "W", GetServerTime(), printable);
 
     self:enqueue("D", content, Targets, priority, function (linesSent, linesTotal)
         if (type(callback) == "function") then
@@ -241,14 +245,47 @@ end
 ---@param content string
 ---@return nil
 function WhisperTransport:receiveComm(sender, content)
-    local distribution = DISTRIBUTION_BY_CODE[strsub(content, 1, 1)] or "WHISPER";
-    local decoded = LibDeflate:DecodeForPrint(strsub(content, 2));
+    local code, queuedAt, printable = strmatch(content, "^(%a)(%d+) (.*)$");
+    local decoded = printable and LibDeflate:DecodeForPrint(printable);
     if (not decoded) then
         GL:xd(("[WhisperTransport] Couldn't decode a comm message from %s"):format(sender));
         return;
     end
 
-    GL.Comm:listen(LibDeflate:EncodeForWoWAddonChannel(decoded), distribution, sender);
+    self.lateBy = max(0, GetServerTime() - tonumber(queuedAt));
+    self.Stats.lastLateBy = self.lateBy;
+
+    local ok, err = pcall(GL.Comm.listen, GL.Comm, LibDeflate:EncodeForWoWAddonChannel(decoded), DISTRIBUTION_BY_CODE[code] or "WHISPER", sender);
+    self.lateBy = nil;
+
+    if (not ok) then
+        geterrorhandler()(err);
+    end
+end
+
+--- Durations in comm messages count from when they arrive, take off the time they spent in the whisper queue
+---@return nil
+function WhisperTransport:compensateLateness()
+    local Actions = GL.Data.Constants.Comm.Actions;
+    local Shorten = {
+        [Actions.startRollOff] = function (Content, lateBy)
+            if (type(Content.time) == "number") then
+                Content.time = max(1, Content.time - lateBy);
+            end
+        end,
+    };
+
+    for action, shorten in pairs(Shorten) do
+        local handler = GL.Comm.Actions[action];
+
+        GL.Comm.Actions[action] = function (Message)
+            if (self.lateBy and self.lateBy > 0 and type(Message.content) == "table") then
+                shorten(Message.content, self.lateBy);
+            end
+
+            return handler(Message);
+        end;
+    end
 end
 
 ---@param sender string
@@ -303,6 +340,8 @@ function WhisperTransport:_init()
 
     addChatFilter("CHAT_MSG_WHISPER", hide);
     addChatFilter("CHAT_MSG_WHISPER_INFORM", hide);
+
+    self:compensateLateness();
 end
 
 GL:registerForInit(WhisperTransport);
