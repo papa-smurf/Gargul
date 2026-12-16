@@ -61,10 +61,7 @@ end
 function VirtualGroup:stopWhisperTransport()
     CommTransport.Remote = nil;
     WhisperTransport:clearQueues();
-
-    if (not CommTransport:isTrialAccount()) then
-        CommTransport:uninstall();
-    end
+    CommTransport:uninstall();
 end
 
 --[[ ROSTER ]]
