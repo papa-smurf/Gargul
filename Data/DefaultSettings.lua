@@ -20,6 +20,7 @@ GL.Data.DefaultSettings = {
     highlightPriolistedItems = true,
     noSounds = false,
     profilerEnabled = false,
+    showAwardAlert = true,
     showUpdateAlert = false,
     soundChannel = "SFX",
     welcomeMessage = true,
