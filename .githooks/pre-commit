@@ -1,0 +1,17 @@
+#!/bin/sh
+# Lua syntax and test code leak checks before every commit. Skip once with: git commit --no-verify
+# Enable in a fresh clone with: git config core.hooksPath .githooks
+
+PYTHON=$(command -v python3 || command -v python)
+
+if [ -z "$PYTHON" ]; then
+    echo "pre-commit: Python not found, skipping Scripts/release_check.py"
+    exit 0
+fi
+
+"$PYTHON" -B Scripts/release_check.py > /tmp/gargul-release-check.log 2>&1 || {
+    cat /tmp/gargul-release-check.log
+    echo
+    echo "Commit stopped by Scripts/release_check.py (skip once with: git commit --no-verify)"
+    exit 1
+}

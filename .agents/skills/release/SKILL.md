@@ -25,9 +25,23 @@ python3 .agents/skills/release/scripts/release.py <level>
 
 This changes nothing. It aborts if HEAD is detached, the branch is behind its upstream, an unpushed commit has a different author or committer, `Gargul.toc` or `Data/Constants.lua` has uncommitted changes, or the tag already exists. On error, report the message and stop; don't work around it.
 
-## 2. Confirm
+## 2. Test the package in game
 
-Always ask with the AskQuestion tool before releasing, even if the user already said "release". Options: "Yes, release vX.Y.Z" and "No, cancel".
+```bash
+python3 Scripts/release_check.py install _forever_
+```
+
+Checks Lua syntax and test code isolation, builds what players will download from HEAD (takes a minute or two, run it in the background and wait) and installs it in the Forever client. If it fails, report the failure and stop. The user can name another client (e.g. `_classic_era_`).
+
+## 3. Confirm
+
+Always ask with the AskQuestion tool before releasing, even if the user already said "release". Options: "Yes, release vX.Y.Z" and "No, cancel". Right below the version lines, ask them to check the package first: `/reload` in Forever, no Lua errors, the version in the addon list title, `/gl t` unknown, and the windows changed since the last release work.
+
+Skipping or closing the question counts as "No, cancel". Whatever they pick, put their dev copy back before doing anything else, and report it if this fails:
+
+```bash
+python3 Scripts/release_check.py restore _forever_
+```
 
 If the preview printed a `WARNING: uncommitted changes` block, the prompt MUST start with it, in capitals, listing every file, e.g.:
 
@@ -45,7 +59,7 @@ About to release v8.0.3, you sure?
 
 Without changed files, start with "About to release vX.Y.Z, you sure?".
 
-## 3. Release
+## 4. Release
 
 Only after the user picks yes:
 
