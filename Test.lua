@@ -1656,7 +1656,8 @@ end
 --[[ THEME SELECTOR
 
 Every theme test harness has a theme dropdown in its controls window: add it with Test:themeSelector(Window.Body)
-and call Test:themeRestore() when the harness closes. Picking a theme here isn't saved.
+and call Test:themeRestore() when the harness closes. Picking a theme here isn't saved. The /gl t window has one
+too, while it's open closing a harness keeps the picked theme.
 ]]
 do
     local UI = GL.UI; ---@type UI
@@ -1696,7 +1697,10 @@ do
     ---
     ---@return nil
     function Test:themeRestore()
-        if (not originalTheme) then
+        local TestsWindow = GL.Interface.Tests.Window;
+
+        -- A theme picked in the /gl t window stays until that window closes
+        if (not originalTheme or (TestsWindow.Frame and TestsWindow.Frame:IsShown())) then
             return;
         end
 

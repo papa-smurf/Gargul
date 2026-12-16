@@ -359,6 +359,11 @@ function TestsWindow:build()
 
     local Body = Window.Body;
 
+    GL.Test:themeSelector(Body);
+    Window:HookScript("OnHide", function ()
+        GL.Test:themeRestore();
+    end);
+
     local Header = UI.Row(Body):gap("sm");
     self.Status = UI.Text(Header):size("sm"):color("muted"):grow();
     self.SelectToggle = UI.Button(Header):variant("link"):onClick(function ()
