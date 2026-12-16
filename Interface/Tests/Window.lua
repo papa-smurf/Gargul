@@ -105,6 +105,7 @@ function TestsWindow:refresh()
     self.List:items(running and Runner:items() or self:scenarioItems());
     self.List:maxRows(running and RUN_ROWS or SCENARIO_ROWS);
     self.LogPanel:shown(running);
+    self.Search:shown(not running);
     self.Entries:shown(not running);
     self.Back:shown(running):enabled(not busy);
     self.ShowLogs:shown(running and not busy);
@@ -292,16 +293,35 @@ end
 
 --[[ UI HARNESSES AND TOOLS ]]
 
+--- Entries whose label or description contains the search text, sections without a match are left out
+---
 ---@return table
 function TestsWindow:entryItems()
     local Items = {};
+    local phrase = strlower(strtrim(self.Search and self.Search:getText() or ""));
 
     for _, Section in ipairs({ { "UI harnesses", GL.Test.Harnesses, }, { "Dev tools", GL.Test.Tools, }, }) do
-        tinsert(Items, { label = Section[1], });
+        local Matches = {};
 
         for _, Entry in ipairs(Section[2]) do
-            tinsert(Items, { label = Entry.label, Entry = Entry, isTool = Section[2] == GL.Test.Tools, });
+            local haystack = strlower(Entry.label .. " " .. (Entry.description or ""));
+
+            if (phrase == "" or haystack:find(phrase, 1, true)) then
+                tinsert(Matches, { label = Entry.label, Entry = Entry, isTool = Section[2] == GL.Test.Tools, });
+            end
         end
+
+        if (#Matches > 0) then
+            tinsert(Items, { label = Section[1], });
+
+            for _, Item in ipairs(Matches) do
+                tinsert(Items, Item);
+            end
+        end
+    end
+
+    if (#Items == 0) then
+        tinsert(Items, { label = "Nothing matches your search", });
     end
 
     return Items;
@@ -384,6 +404,14 @@ function TestsWindow:build()
     self.LogPanel = UI.Stack(Body):gap("xs");
     self.LogTitle = UI.Text(self.LogPanel):size("sm"):color("muted");
     self.Log = UI.TextArea(self.LogPanel):height(LOG_HEIGHT);
+
+    self.Search = UI.Input(Body, "GargulUI_Tests_Search"):placeholder("Search UI harnesses and dev tools");
+    self.Search.EditBox:HookScript("OnTextChanged", function ()
+        self.Entries:items(self:entryItems());
+    end);
+    self.Search.EditBox:HookScript("OnEscapePressed", function ()
+        self.Search:text("");
+    end);
 
     self.Entries = UI.List(Body)
         :rowBuilder(function (Row)
