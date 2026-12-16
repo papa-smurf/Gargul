@@ -23,7 +23,7 @@ local WhisperTransport = {
     ---@type table<string, function> Control message handlers by type: function (sender, data)
     ControlHandlers = {},
 
-    Stats = { linesSent = 0, linesReceived = 0, messagesReceived = 0, lastLateBy = 0, },
+    Stats = { linesSent = 0, linesReceived = 0, messagesReceived = 0, messagesSuperseded = 0, lastLateBy = 0, },
 };
 
 GL.Tests.Fakes.WhisperTransport = WhisperTransport; ---@type WhisperTransportFake
@@ -64,6 +64,58 @@ end
 
 --[[ SENDING ]]
 
+--- Comm messages that hold their sender's complete current state: a newer one makes a queued older one pointless
+---
+---@param encoded string
+---@return string|nil
+function WhisperTransport:supersedeKey(encoded)
+    local Payload = GL.CommMessage:decompress(encoded);
+    if (type(Payload) ~= "table" or not Payload.action) then
+        return nil;
+    end
+
+    local Actions = GL.Data.Constants.Comm.Actions;
+    local action = Payload.action;
+
+    if (action == Actions.broadcastLootCouncilVotes) then
+        return ("%s:%s"):format(action, tostring(type(Payload.content) == "table" and Payload.content.i));
+    end
+
+    if (action == Actions.gmlHeartbeat
+        or action == Actions.broadcastEquippedGear
+        or action == Actions.broadcastGDKPAuctionQueue
+    ) then
+        return tostring(action);
+    end
+end
+
+--- Drop queued messages for target with the same supersede key, unless some of their lines went out already
+---
+---@param target string
+---@param key string
+---@return nil
+function WhisperTransport:dropSuperseded(target, key)
+    local Dropped = {};
+
+    for _, priority in ipairs(PRIORITIES) do
+        local Queue = self.Queues[priority];
+
+        for index = #Queue, 1, -1 do
+            local Message = Queue[index].Message;
+
+            if (Message.key == key and Message.target == target and Message.linesSent == 0) then
+                -- Reported as sent so progress callbacks still complete
+                tremove(Queue, index).onSent();
+                Dropped[Message] = true;
+            end
+        end
+    end
+
+    for _ in pairs(Dropped) do
+        self.Stats.messagesSuperseded = self.Stats.messagesSuperseded + 1;
+    end
+end
+
 --- Split content over as many lines as it takes and queue them for every target
 ---
 ---@param kind string "D" or "C"
@@ -71,8 +123,9 @@ end
 ---@param Targets string[]
 ---@param priority string
 ---@param onProgress? function (linesSent, linesTotal)
+---@param supersedeKey? string Queued messages with the same key are dropped, see supersedeKey()
 ---@return nil
-function WhisperTransport:enqueue(kind, content, Targets, priority, onProgress)
+function WhisperTransport:enqueue(kind, content, Targets, priority, onProgress, supersedeKey)
     self.nextMessageID = (self.nextMessageID + 1) % 100000;
     local messageID = self.nextMessageID;
 
@@ -94,8 +147,15 @@ function WhisperTransport:enqueue(kind, content, Targets, priority, onProgress)
     local linesSent = 0;
 
     for _, target in ipairs(Targets) do
+        if (supersedeKey) then
+            self:dropSuperseded(target, supersedeKey);
+        end
+
+        local Message = { key = supersedeKey, target = target, linesSent = 0, };
+
         for part, chunk in ipairs(Chunks) do
             tinsert(Queue, {
+                Message = Message,
                 target = target,
                 line = ("%s %s %s %s %s %s"):format(MARKER, kind, messageID, part, #Chunks, chunk),
                 onSent = function ()
@@ -127,12 +187,13 @@ function WhisperTransport:send(encoded, distribution, Targets, priority, callbac
 
     local textLength = strlen(encoded);
     local content = ("%s%d %s"):format(DISTRIBUTION_CODES[distribution] or "W", GetServerTime(), printable);
+    local supersedeKey = self:supersedeKey(encoded);
 
     self:enqueue("D", content, Targets, priority, function (linesSent, linesTotal)
         if (type(callback) == "function") then
             callback(nil, floor(textLength * linesSent / linesTotal), textLength);
         end
-    end);
+    end, supersedeKey and ("%s:%s"):format(distribution, supersedeKey));
 end
 
 ---@param controlType string
@@ -175,6 +236,7 @@ function WhisperTransport:sendNextLine()
 
     self.lastSentAt = GetTime();
     self.Stats.linesSent = self.Stats.linesSent + 1;
+    Entry.Message.linesSent = Entry.Message.linesSent + 1;
 
     local ok, err = pcall(SendChatMessage, Entry.line, "WHISPER", nil, GL:unitPlayerName(Entry.target));
     if (not ok) then

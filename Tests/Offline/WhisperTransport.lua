@@ -3,7 +3,8 @@
         Scripts/bin/lua5.1 Tests/Offline/WhisperTransport.lua
 
     Loads the real LibDeflate and Tests/Fakes/WhisperTransport.lua with stubbed WoW APIs and a fake clock.
-    Covers line length, chunking, out-of-order reassembly, priorities, progress callbacks and control messages.
+    Covers line length, chunking, out-of-order reassembly, priorities, progress callbacks, control messages,
+    roll timer lateness and replacing outdated full-state messages.
     Not part of the TOC.
 ]]
 
@@ -73,8 +74,20 @@ local GL = {
     Comm = {
         Actions = {},
     },
-    Data = { Constants = { Comm = { Actions = { startRollOff = "rollStart", }, }, }, },
+    Data = { Constants = { Comm = { Actions = {
+        startRollOff = "rollStart",
+        gmlHeartbeat = "heartbeat",
+        broadcastEquippedGear = "gear",
+        broadcastGDKPAuctionQueue = "queue",
+        broadcastLootCouncilVotes = "votes",
+    }, }, }, },
     Tests = {},
+};
+
+-- Payloads registered here decompress to that payload, everything else isn't a comm message
+local PayloadsByEncoded = {};
+GL.CommMessage = {
+    decompress = function (_, encoded) return PayloadsByEncoded[encoded]; end,
 };
 
 local WhisperTransport = assert(loadfile(ROOT .. "/Tests/Fakes/WhisperTransport.lua"))("Gargul", GL);
@@ -245,6 +258,56 @@ do
     check(Handled[1] == 26, "a roll that arrives 4 seconds late gets 4 seconds less");
     check(Handled[2] == 1, "a roll never drops below one second");
     check(Handled[3] == 30, "messages that didn't come over whispers are left alone");
+end
+
+-- A newer full-state message replaces a queued older one, unless the older one is already on its way
+do
+    reset();
+    WhisperTransport.Stats.messagesSuperseded = 0;
+
+    local blocker = addonPayload(1000);
+    local heartbeatOne, heartbeatTwo, heartbeatThree = addonPayload(20), addonPayload(21), addonPayload(22);
+    local votesSessionOne, votesSessionTwo = addonPayload(23), addonPayload(24);
+    PayloadsByEncoded[heartbeatOne] = { action = "heartbeat", };
+    PayloadsByEncoded[heartbeatTwo] = { action = "heartbeat", };
+    PayloadsByEncoded[heartbeatThree] = { action = "heartbeat", };
+    PayloadsByEncoded[votesSessionOne] = { action = "votes", content = { i = 1, }, };
+    PayloadsByEncoded[votesSessionTwo] = { action = "votes", content = { i = 2, }, };
+
+    local droppedProgress;
+    WhisperTransport:send(blocker, "RAID", { "Alpha-Realm", }, "NORMAL");
+    WhisperTransport:send(heartbeatOne, "RAID", { "Alpha-Realm", "Bravo-Realm", }, "NORMAL", function (_, sent, total)
+        droppedProgress = { sent = sent, total = total, };
+    end);
+    WhisperTransport:send(votesSessionOne, "RAID", { "Alpha-Realm", }, "NORMAL");
+    WhisperTransport:send(votesSessionTwo, "RAID", { "Alpha-Realm", }, "NORMAL");
+    WhisperTransport:send(heartbeatTwo, "RAID", { "Alpha-Realm", "Bravo-Realm", }, "NORMAL");
+    advance(120);
+    deliver(whispersTo("Alpha-Realm"), "Tester-Realm");
+
+    local Payloads = {};
+    for _, Message in ipairs(Listened) do
+        Payloads[Message.payload] = true;
+    end
+
+    check(not Payloads[heartbeatOne], "the queued older heartbeat is dropped");
+    check(Payloads[heartbeatTwo], "the newer heartbeat arrives");
+    check(Payloads[votesSessionOne] and Payloads[votesSessionTwo], "votes of different sessions don't replace each other");
+    check(Payloads[blocker], "other messages are left alone");
+    check(WhisperTransport.Stats.messagesSuperseded == 2, ("one drop per target (%d)"):format(WhisperTransport.Stats.messagesSuperseded));
+    check(droppedProgress and droppedProgress.sent == droppedProgress.total, "a dropped message still reports it finished");
+
+    -- A long heartbeat that already started going out is finished
+    reset();
+    local longHeartbeat = addonPayload(800);
+    PayloadsByEncoded[longHeartbeat] = { action = "heartbeat", };
+    WhisperTransport:send(longHeartbeat, "RAID", { "Alpha-Realm", }, "NORMAL");
+    advance(1.5);
+    WhisperTransport:send(heartbeatThree, "RAID", { "Alpha-Realm", }, "NORMAL");
+    advance(120);
+    deliver(whispersTo("Alpha-Realm"), "Tester-Realm");
+
+    check(#Listened == 2, ("a message that started going out is not cut off (%d delivered)"):format(#Listened));
 end
 
 -- Other whispers are left alone

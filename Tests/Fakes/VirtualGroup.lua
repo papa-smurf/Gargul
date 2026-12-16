@@ -6,7 +6,7 @@ GL.Tests.Fakes = GL.Tests.Fakes or {};
 
 --- Group up with other testers without a real group: /gl vg invite, accept, decline, leave, kick, disband, raid, assist, status.
 --- The leader owns the roster and whispers it to everyone after every change, members apply it as-is.
---- While grouped, comm messages for the others go over whispers (WhisperTransport), /roll results and party, raid and raid warning messages are forwarded.
+--- While grouped, comm messages for the others go over whispers (WhisperTransport) and /roll results are forwarded.
 ---@class VirtualGroupFake
 local VirtualGroup = {
     PendingInvites = {},
@@ -524,7 +524,7 @@ function VirtualGroup:replayChat(senderName, chatType, message)
     end
 
     local Color = ChatTypeInfo and ChatTypeInfo[chatType] or { r = 1, g = .5, b = 0, };
-    DEFAULT_CHAT_FRAME:AddMessage(("[Virtual %s] %s: %s"):format((strlower(chatType):gsub("_", " ")), Member.name, message), Color.r, Color.g, Color.b);
+    DEFAULT_CHAT_FRAME:AddMessage(("[Virtual %s] %s: %s"):format(strlower(chatType):gsub("_", " "), Member.name, message), Color.r, Color.g, Color.b);
 
     GL.Events:fire((Member.rank == 2 and LEADER_CHAT_EVENTS[chatType]) or CHAT_EVENTS[chatType], message, senderName);
 end

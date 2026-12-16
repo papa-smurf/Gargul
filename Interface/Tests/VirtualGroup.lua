@@ -74,11 +74,14 @@ function VirtualGroupWindow:refresh()
     self.List:shown(active):items(active and GL:cloneTable(Group:members()) or {});
 
     local Transport = GL.Tests.Fakes.WhisperTransport;
-    self.Whispers:text(("Whispers: %d queued, %d sent, %d received, last message %ds late"):format(
+    self.Whispers:text(("Whispers: %d queued, %d sent, %d received"):format(
         Transport:queuedLines(),
         Transport.Stats.linesSent,
-        Transport.Stats.linesReceived,
-        Transport.Stats.lastLateBy
+        Transport.Stats.linesReceived
+    ));
+    self.Delivery:text(("Last message %ds late, %d outdated messages skipped"):format(
+        Transport.Stats.lastLateBy,
+        Transport.Stats.messagesSuperseded
     ));
 
     self.Invite:enabled(not active or leader);
@@ -176,6 +179,7 @@ function VirtualGroupWindow:build()
         :maxRows(MEMBER_ROWS);
 
     self.Whispers = UI.Text(Body):size("sm"):color("muted");
+    self.Delivery = UI.Text(Body):size("sm"):color("muted");
 
     local Footer = UI.Row(Body):gap("sm");
     self.Leave = UI.Button(Footer):onClick(function ()
