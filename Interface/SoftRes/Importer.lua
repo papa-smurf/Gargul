@@ -50,7 +50,7 @@ function Importer:window()
         return self.Window;
     end
 
-    local Window = UI.Window("SoftReserveImport", GLOBAL_NAME):title(L["Soft-Reserves"]):width(WIDTH);
+    local Window = UI.Window("SoftReserveImport", GLOBAL_NAME):title(L["Soft-Reserves"]):icon("Interface\\AddOns\\Gargul\\Assets\\Icons\\softres"):width(WIDTH);
     Window.ownedByGargul = true;
     self.Window = Window;
 

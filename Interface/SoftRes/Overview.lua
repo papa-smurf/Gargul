@@ -326,7 +326,7 @@ function Overview:window()
     end
 
     local Style = UI:theme().SoftRes;
-    local Window = UI.Window("SoftReserveOverview", GLOBAL_NAME):title(L["Soft-Reserves"]):width(WIDTH);
+    local Window = UI.Window("SoftReserveOverview", GLOBAL_NAME):title(L["Soft-Reserves"]):icon("Interface\\AddOns\\Gargul\\Assets\\Icons\\softres"):width(WIDTH);
     Window.ownedByGargul = true;
     Window:SetScale(tonumber(GL.Settings:get("SoftRes.scale")) or 1);
     self.Window = Window;

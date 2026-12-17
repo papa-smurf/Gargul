@@ -14,6 +14,17 @@ function Window:title(text)
     return self;
 end
 
+--- Title bar icon, nil falls back to the theme's icon
+---
+---@param texture string|number|nil
+---@return table
+function Window:icon(texture)
+    self.iconTexture = texture;
+    self.Icon.Logo:SetTexture(texture or UI:theme().Window.icon);
+
+    return self;
+end
+
 --- Width of the regular and the compact (minimized) view
 ---
 ---@param width number
@@ -193,7 +204,7 @@ function Window:applyStyle(Theme)
     self.TitleBar.Divider:SetColorTexture(unpack(Style.divider));
     self.Icon.Surface:apply();
     self.Icon.Surface:colors(Style.iconFill, Style.iconRing);
-    self.Icon.Logo:SetTexture(Style.icon);
+    self.Icon.Logo:SetTexture(self.iconTexture or Style.icon);
     self.Icon.Logo:ClearAllPoints();
     self.Icon.Logo:SetPoint("TOPLEFT", self.Icon, "TOPLEFT", Style.iconInset, -Style.iconInset);
     self.Icon.Logo:SetPoint("BOTTOMRIGHT", self.Icon, "BOTTOMRIGHT", -Style.iconInset, Style.iconInset);
