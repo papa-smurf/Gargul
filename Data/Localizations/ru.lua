@@ -723,7 +723,6 @@ L["Imported on ${date} at ${time}"] = "Импортировано ${date} в ${t
 L["Imported on |c00A79EFF%s at |c00A79EFF%s"] = "Импортировано |c00A79EFF%s в |c00A79EFF%s";
 L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"] = "Импортировано |c00A79EFF%s в |c00A79EFF%s, обновлено |c00A79EFF%s в |c00A79EFF%s";
 L["In Group"] = "В группе";
-L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."] = "Для начала создай рейд на softres.it. Затем нажми «Addon Export», выбери «Gargul», скопируй данные и вставь их в форму ниже.";
 L["Inc"] = "Шаг";
 L["Include BOEs"] = "Включая BoE";
 L["Include BoE items obtained in raids"] = "Включая BoE-предметы из рейдов";
@@ -1293,6 +1292,7 @@ L["Type |c00A79EFF/gl gdkp|r or simply |c00A79EFF/gdkp|r or click the button bel
 L["Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window"] = "Введи |c00FFF569/gl ma|r или нажми значок мульти-аукциона в окне GDKP";
 L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Не удалось декодировать JSON. Скопируй данные как есть, без лишних символов и пробелов!";
 L["Unable to add %s to the trade window. Try adding it manually!"] = "Не удалось добавить %s в окно обмена. Попробуй добавить вручную!";
+L["To get started, create a raid on softres.it. Then click \"Gargul\" and \"Copy to Clipboard\". Paste it in the form below."] = "Для начала создай рейд на softres.it. Затем нажми «Gargul» и «Copy to Clipboard». Вставь данные в форму ниже.";
 L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Не удалось декодировать base64. Скопируй данные как есть, без лишних символов и пробелов!";
 L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"] = "Не удалось сжать данные zlib. Обратись в поддержку: https://discord.gg/D3mDhYPVzf";
 L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Не удалось распаковать данные zlib. Скопируй данные как есть, без лишних символов и пробелов!";

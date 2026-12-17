@@ -722,7 +722,6 @@ L["Imported on ${date} at ${time}"] = "Importé le ${date} à ${time}";
 L["Imported on |c00A79EFF%s at |c00A79EFF%s"] = "Importé le |c00A79EFF%s à |c00A79EFF%s";
 L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"] = "Importé le |c00A79EFF%s à |c00A79EFF%s, mis à jour le |c00A79EFF%s à |c00A79EFF%s";
 L["In Group"] = "En groupe";
-L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."] = "Pour commencer, crée d'abord un raid sur softres.it. Clique ensuite sur « Addon Export », sélectionne « Gargul », copie les données et colle-les dans le formulaire ci-dessous.";
 L["Inc"] = "Palier";
 L["Include BOEs"] = "Inclure les LqE";
 L["Include BoE items obtained in raids"] = "Inclure les objets LqE obtenus en raid";
@@ -1292,6 +1291,7 @@ L["Type |c00A79EFF/gl gdkp|r or simply |c00A79EFF/gdkp|r or click the button bel
 L["Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window"] = "Tape |c00FFF569/gl ma|r ou utilise l'icône d'enchères multiples dans la fenêtre GDKP";
 L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Impossible de décoder les données JSON. Copie-colle-les telles quelles, sans caractère ni espace supplémentaire !";
 L["Unable to add %s to the trade window. Try adding it manually!"] = "Impossible d'ajouter %s à la fenêtre d'échange. Essaie de l'ajouter manuellement !";
+L["To get started, create a raid on softres.it. Then click \"Gargul\" and \"Copy to Clipboard\". Paste it in the form below."] = "Pour commencer, crée un raid sur softres.it. Clique ensuite sur « Gargul » puis « Copy to Clipboard ». Colle-le dans le formulaire ci-dessous.";
 L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Impossible de décoder les données en base64. Copie-colle-les telles quelles, sans caractère ni espace supplémentaire !";
 L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"] = "Impossible de compresser les données avec zlib. Contacte le support via https://discord.gg/D3mDhYPVzf";
 L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "Impossible de décompresser les données avec zlib. Copie-colle-les telles quelles, sans caractère ni espace supplémentaire !";

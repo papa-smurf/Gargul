@@ -719,7 +719,6 @@ L["Imported on ${date} at ${time}"] = "${date} ${time}에 가져옴";
 L["Imported on |c00A79EFF%s at |c00A79EFF%s"] = "|c00A79EFF%s |c00A79EFF%s에 가져옴";
 L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"] = "|c00A79EFF%s |c00A79EFF%s에 가져옴, |c00A79EFF%s |c00A79EFF%s에 업데이트됨";
 L["In Group"] = "파티 중";
-L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."] = "시작하려면 먼저 softres.it에서 공격대를 만들어야 합니다. 그런 다음 'Addon Export'를 클릭하고 'Gargul'을 선택해 데이터를 복사한 뒤 아래 입력창에 붙여넣으세요.";
 L["Inc"] = "Inc";
 L["Include BOEs"] = "BOE 포함";
 L["Include BoE items obtained in raids"] = "공격대에서 얻은 착귀 아이템 포함";
@@ -1289,6 +1288,7 @@ L["Type |c00A79EFF/gl gdkp|r or simply |c00A79EFF/gdkp|r or click the button bel
 L["Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window"] = "|c00FFF569/gl ma|r를 입력하거나 GDKP 창의 다중 경매 아이콘을 사용하세요";
 L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "JSON 데이터를 디코딩할 수 없습니다. 문자나 공백을 추가하지 말고 그대로 복사해 붙여넣으세요!";
 L["Unable to add %s to the trade window. Try adding it manually!"] = "거래창에 %s을(를) 추가할 수 없습니다. 직접 추가해 보세요!";
+L["To get started, create a raid on softres.it. Then click \"Gargul\" and \"Copy to Clipboard\". Paste it in the form below."] = "시작하려면 softres.it에서 공격대를 만드세요. 그런 다음 'Gargul'과 'Copy to Clipboard'를 클릭하고 아래 입력창에 붙여넣으세요.";
 L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "base64 데이터를 디코딩할 수 없습니다. 문자나 공백을 추가하지 말고 그대로 복사해 붙여넣으세요!";
 L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"] = "데이터를 zlib으로 압축할 수 없습니다. https://discord.gg/D3mDhYPVzf 에서 지원팀에 문의하세요";
 L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "데이터를 zlib으로 압축 해제할 수 없습니다. 문자나 공백을 추가하지 말고 그대로 복사해 붙여넣으세요!";

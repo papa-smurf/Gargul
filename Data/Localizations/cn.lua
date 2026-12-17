@@ -723,7 +723,6 @@ L["Imported on ${date} at ${time}"] = "导入于 ${date} ${time}";
 L["Imported on |c00A79EFF%s at |c00A79EFF%s"] = "导入于 |c00A79EFF%s |c00A79EFF%s";
 L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"] = "导入于 |c00A79EFF%s |c00A79EFF%s，更新于 |c00A79EFF%s |c00A79EFF%s";
 L["In Group"] = "队内";
-L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."] = "开始之前，你需要先在 softres.it 上创建一个团队。然后点击“Addon Export”，选择“Gargul”，复制数据并粘贴到下方表单中。";
 L["Inc"] = "递增";
 L["Include BOEs"] = "包含装绑物品";
 L["Include BoE items obtained in raids"] = "包含团队副本中获得的装绑物品";
@@ -1293,6 +1292,7 @@ L["Type |c00A79EFF/gl gdkp|r or simply |c00A79EFF/gdkp|r or click the button bel
 L["Type |c00FFF569/gl ma|r or use the multi-auction icon in the GDKP window"] = "输入 |c00FFF569/gl ma|r 或使用 GDKP 窗口中的批量拍卖图标";
 L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "无法解码 JSON 数据。请确保原样复制/粘贴，不要添加任何额外字符或空格！";
 L["Unable to add %s to the trade window. Try adding it manually!"] = "无法将 %s 添加到交易窗口。请尝试手动添加！";
+L["To get started, create a raid on softres.it. Then click \"Gargul\" and \"Copy to Clipboard\". Paste it in the form below."] = "开始前，请先在 softres.it 上创建一个团队。然后点击“Gargul”和“Copy to Clipboard”，并粘贴到下方表单中。";
 L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "无法解码 base64 数据。请确保原样复制/粘贴，不要添加任何额外字符或空格！";
 L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"] = "无法用 zlib 压缩数据。请通过 https://discord.gg/D3mDhYPVzf 联系支持";
 L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"] = "无法用 zlib 解压数据。请确保原样复制/粘贴，不要添加任何额外字符或空格！";

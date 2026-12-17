@@ -62,7 +62,7 @@ function Importer:window()
     local Body = Window.Body;
 
     self.Description = UI.Text(Body):wrap(true):color("muted");
-    fitText(self.Description, L["In order to get started you first need to create a raid on softres.it. Afterwards click on 'Addon Export', select 'Gargul', copy the data and paste it in the form below."]);
+    fitText(self.Description, L["To get started, create a raid on softres.it. Then click \"Gargul\" and \"Copy to Clipboard\". Paste it in the form below."]);
 
     self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(170):placeholder(L["Paste your softres.it Gargul export here"]);
     self.Input.EditBox:SetMaxLetters(0);
