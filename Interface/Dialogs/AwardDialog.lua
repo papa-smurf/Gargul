@@ -28,7 +28,6 @@ function AwardDialog:open(Dialog)
     self.Dialog = Dialog;
 
     self.Question:text(Dialog.question or "");
-    self.Question:height(math.max(self.Question.lineHeight or 0, math.ceil(self.Question:GetStringHeight())));
 
     self.PlusOne:checked(GL:toboolean(Dialog.checkPlusOne));
     self.OffSpec:checked(GL:toboolean(Dialog.checkOS));
@@ -55,7 +54,7 @@ function AwardDialog:open(Dialog)
 
     Window:Show();
     Window:Raise();
-    UI:flush();
+    UI:remeasureWhenShown(Window, self.Question);
 
     if (showPrice) then
         self.Price:focus();
@@ -168,9 +167,7 @@ function AwardDialog:build()
     tinsert(UISpecialFrames, GLOBAL_NAME);
 
     local Body = Window.Body;
-    local Style = UI:theme().Window;
-
-    self.Question = UI.Text(Body):size("lg"):justify("CENTER"):wrap(true):width(WIDTH - Style.inset * 2 - UI:space(Style.padding) * 2);
+    self.Question = UI.Text(Body):size("lg"):justify("CENTER"):fitHeight(true);
 
     local Options = UI.Card(Body, "vertical"):padding("md"):gap("md");
 

@@ -3,240 +3,195 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-local AceGUI = LibStub("AceGUI-3.0");
+local UI = GL.UI; ---@type UI
+local DB = GL.DB; ---@type DB
+local Settings = GL.Settings; ---@type Settings
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
 
----@type DB
-local DB = GL.DB;
-
----@type Settings
-local Settings = GL.Settings;
-
----@type Interface
-local Interface = GL.Interface;
-
----@type GDKPSession
-local GDKPSession = GL.GDKP.Session;
+--[[ CONSTANTS ]]
+local WIDTH = 560;
+local GLOBAL_NAME = "GargulUI_GDKPExport_Window";
+local CUSTOM_FORMAT = 1;
+local JSON_FORMAT = 2;
+local SHARE_FORMAT = 3;
 
 ---@class GDKPExport
+---@field Window table|nil
 local Export = {
     isVisible = false,
     session = nil,
+    Window = nil,
 
     ---@type string
     disenchantedItemIdentifier = "||de||",
 };
 
----@type GDKPExport
-GL.Interface.GDKP.Export = Export;
+GL.Interface.GDKP.Export = Export; ---@type GDKPExport
 
--- [[ CONSTANTS ]]
-local CUSTOM_FORMAT = 1;
-local JSON_FORMAT = 2;
-local SHARE_FORMAT = 3;
+---@param session string
+---@return nil
 function Export:open(session)
-
-    local Window = Interface:get(self, "GDKPExport");
-
-    if (not Window) then
-        Window = self:build();
-    end
-
-    if (self.isVisible) then
-        self.session = session;
-        self:refresh();
-
-        return;
-    end
+    local Window = self:window();
 
     self.session = session;
     self.isVisible = true;
-
+    self:refreshControls();
     self:refresh();
     Window:Show();
+    UI:flush();
 end
 
---- Build the GDKP export. We only do this once and reuse it when reopened
-function Export:build()
-    ---@type Frame
-    local Spacer;
-
-    ---@type AceGUIFrame
-    local Window = Interface:get(self, "GDKPExport");
-
-    -- Looks like we already created the overview before
-    if (Window) then
-        return;
-    end
-
-    Window = AceGUI:Create("Frame");
-    Window.frame:SetFrameStrata("FULLSCREEN_DIALOG");
-    Interface:AceGUIDefaults(self, Window, "GDKPExport", 500, 600);
-    Interface:resizeBounds(Window, 300, 300);
-
-    local FixedHeightContentWrapper = GL.AceGUI:Create("SimpleGroup");
-    FixedHeightContentWrapper:SetFullWidth(true);
-    Window:AddChild(FixedHeightContentWrapper);
-
-    ---@type AceGUILabel
-    local Title = AceGUI:Create("Label");
-    Title:SetFontObject(GameFontNormalLarge);
-    Title:SetText();
-    Title:SetFullWidth(true);
-    Interface:set(self, "Title", Title);
-    FixedHeightContentWrapper:AddChild(Title);
-
-    local DropDownItems = {
-        [CUSTOM_FORMAT] = ("|c00FFF569%s|r"):format(L["Custom (create your own format)"]),
-        [JSON_FORMAT] = ("|c00FFF569%s|r"):format(L["Detailed (JSON)"]),
-        [SHARE_FORMAT] = ("|c00FFF569%s|r"):format(L["Share (can be imported by other players)"]),
-    };
-
-    ---@type AceGUIEditBox
-    local CustomExportFormat;
-
-    ---@type AceGUIDropdown
-    local ExportFormat = GL.AceGUI:Create("Dropdown");
-    ExportFormat:SetValue(GL.Settings:get("GDKP.exportFormat", 1));
-    ExportFormat:SetList(DropDownItems);
-    ExportFormat:SetText(DropDownItems[GL.Settings:get("GDKP.exportFormat", 1)]);
-    ExportFormat:SetFullWidth(true);
-    ExportFormat:SetCallback("OnValueChanged", function ()
-        GL.Settings:set("GDKP.exportFormat", ExportFormat:GetValue());
-        self:refresh();
-    end);
-    FixedHeightContentWrapper:AddChild(ExportFormat);
-
-    ---@type AceGUIEditBox
-    local CustomExportHeader = GL.AceGUI:Create("EditBox");
-    CustomExportHeader:SetHeight(20);
-    CustomExportHeader:SetFullWidth(true);
-    CustomExportHeader:SetText(GL.Settings:get("GDKP.customExportHeader"));
-    CustomExportHeader:SetLabel(("|c00FFF569%s|r"):format(L["Your custom header"]));
-    CustomExportHeader:DisableButton(true);
-    CustomExportHeader:SetCallback("OnTextChanged", function ()
-        local value = CustomExportHeader:GetText();
-
-        if (type(value) ~= "string") then
-            return;
-        end
-
-        GL.Settings:set("GDKP.customExportHeader", value);
-        self:refresh();
-    end);
-    CustomExportHeader:SetDisabled(ExportFormat:GetValue() ~= 1);
-    FixedHeightContentWrapper:AddChild(CustomExportHeader);
-
-    ---@type AceGUIEditBox
-    CustomExportFormat = GL.AceGUI:Create("EditBox");
-    CustomExportFormat:SetHeight(20);
-    CustomExportFormat:SetFullWidth(true);
-    CustomExportFormat:SetText(GL.Settings:get("GDKP.customExportFormat"));
-    CustomExportFormat:SetLabel(("|c00FFF569      %s|r"):format(L["Your custom format"]));
-    CustomExportFormat:DisableButton(true);
-    CustomExportFormat:SetCallback("OnTextChanged", function ()
-        local value = CustomExportFormat:GetText();
-
-        if (type(value) ~= "string"
-            or GL:empty(value)
-        ) then
-            return;
-        end
-
-        GL.Settings:set("GDKP.customExportFormat", value);
-        self:refresh();
-    end);
-    CustomExportFormat:SetDisabled(ExportFormat:GetValue() ~= 1);
-    FixedHeightContentWrapper:AddChild(CustomExportFormat);
-
-    ---@type AceGUIIcon
-    local HelpIcon = AceGUI:Create("Icon");
-
-    ---@type Frame
-    local HelpIconFrame = HelpIcon.frame;
-    HelpIcon:SetWidth(24);
-    HelpIcon:SetHeight(24);
-    HelpIcon:SetImageSize(12, 12);
-    HelpIcon:SetImage("interface/friendsframe/informationicon");
-    HelpIconFrame:SetParent(CustomExportFormat.frame);
-    HelpIconFrame:ClearAllPoints();
-    HelpIconFrame:SetPoint("BOTTOMRIGHT", CustomExportFormat.frame, "BOTTOMLEFT", 20, 22);
-    HelpIconFrame:Show();
-
-    local showCustomFormatHelpTooltip = function ()
-        GameTooltip:SetOwner(HelpIconFrame, "ANCHOR_RIGHT");
-        GameTooltip:SetText(L["Available values:"] .. "\n\n" .. table.concat({
-            "@ID",
-            "@LINK",
-            "@ITEM",
-            "@ILVL",
-            "@QUALITY",
-            "@GOLD",
-            "@WINNER",
-            "@REALM",
-            "@NORMALIZED - " .. L["Winner including realm if from different realm"],
-            "@CLASS",
-            "@GUILD",
-            "@YEAR",
-            "@YY",
-            "@MONTH",
-            "@DAY",
-            "@HOUR",
-            "@MINUTE",
-            "@DATE",
-            "@TIME",
-            "@ICON",
-            "@WOWHEAD",
-            "@CHECKSUM",
-            "@TITLE - " .. L["The title of the GDKP session"],
-            "@START - " .. L["Date/time at which the first item was awarded"],
-            "",
-            L["\\t is replaced by a tab"],
-        }, "\n"));
-        GameTooltip:Show();
-    end;
-    HelpIcon:SetCallback("OnEnter", function () showCustomFormatHelpTooltip() end);
-    HelpIcon:SetCallback("OnLeave", function () GameTooltip:Hide(); end);
-
-    Spacer = GL.AceGUI:Create("SimpleGroup");
-    Spacer:SetLayout("FILL");
-    Spacer:SetFullWidth(true);
-    Spacer:SetHeight(20);
-    Window:AddChild(Spacer);
-
-    -- Include disenchanted items
-    local Checkbox = AceGUI:Create("CheckBox");
-    Checkbox:SetValue(Settings:get("GDKP.ExportAuctions.includeDisenchantedItems"));
-    Checkbox:SetLabel(L["Include disenchanted items"]);
-    Checkbox:SetFullWidth(true);
-    Checkbox.text:SetTextColor(1, .95686, .40784);
-    Checkbox:SetCallback("OnValueChanged", function ()
-        Settings:set("GDKP.ExportAuctions.includeDisenchantedItems", Checkbox:GetValue());
-        self:refresh();
-    end);
-    Window:AddChild(Checkbox);
-
-    ---@type AceGUIMultiLineEditBox
-    local ExportBox = AceGUI:Create("MultiLineEditBox");
-    ExportBox:SetText("");
-    ExportBox:SetFullWidth(true);
-    ExportBox:DisableButton(true);
-    ExportBox:SetLabel("");
-    ExportBox:SetNumLines(1);
-    ExportBox:SetMaxLetters(0);
-    GL.Interface:set(self, "Export", ExportBox);
-
-    Window:AddChild(ExportBox);
-    Window:PauseLayout();
-    ExportBox.frame:SetPoint("BOTTOMRIGHT", Window.frame, "BOTTOMRIGHT", -20, 40);
-
-    return Window;
-end
-
+---@return nil
 function Export:close()
+    if (self.Window) then
+        self.Window:Hide();
+    end
 
     self.isVisible = false;
 end
 
+--- Refresh the export a moment after the last keystroke
+---
+---@return nil
+function Export:queueRefresh()
+    GL:after(.25, "GDKPExportRefresh", function ()
+        if (self.isVisible) then
+            self:refresh();
+        end
+    end);
+end
+
+---@return table
+function Export:customFormatHelp()
+    return {
+        L["Available values:"],
+        "@ID",
+        "@LINK",
+        "@ITEM",
+        "@ILVL",
+        "@QUALITY",
+        "@GOLD",
+        "@WINNER",
+        "@REALM",
+        "@NORMALIZED - " .. L["Winner including realm if from different realm"],
+        "@CLASS",
+        "@GUILD",
+        "@YEAR",
+        "@YY",
+        "@MONTH",
+        "@DAY",
+        "@HOUR",
+        "@MINUTE",
+        "@DATE",
+        "@TIME",
+        "@ICON",
+        "@WOWHEAD",
+        "@CHECKSUM",
+        "@TITLE - " .. L["The title of the GDKP session"],
+        "@START - " .. L["Date/time at which the first item was awarded"],
+        " ",
+        L["\\t is replaced by a tab"],
+    };
+end
+
+--- The window is built once and reused
+---
+---@return table
+function Export:window()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Overview = GL.Interface.GDKP.Overview;
+    local Window = UI.Window("GDKPExport", GLOBAL_NAME):title(L["Export GDKP Session"]):width(WIDTH);
+    Window.ownedByGargul = true;
+    self.Window = Window;
+
+    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:HookScript("OnHide", function ()
+        self.isVisible = false;
+        GL:cancelTimer("GDKPExportRefresh");
+    end);
+
+    local Body = Window.Body;
+
+    self.Title = UI.Text(Body):font("bold"):size("lg");
+
+    local Fields = UI.Stack(Body):gap("xs");
+    Overview:fieldLabel(Fields, L["Format"]);
+    self.Format = UI.Select(Fields)
+        :options({
+            { value = CUSTOM_FORMAT, text = L["Custom (create your own format)"], },
+            { value = JSON_FORMAT, text = L["Detailed (JSON)"], },
+            { value = SHARE_FORMAT, text = L["Share (can be imported by other players)"], },
+        })
+        :onChange(function (_, value)
+            Settings:set("GDKP.exportFormat", value);
+            self:refreshControls();
+            self:refresh();
+        end);
+
+    -- Only for the custom format
+    self.Custom = UI.Stack(Body):gap("xs");
+
+    Overview:fieldLabel(self.Custom, L["Your custom header"]);
+    self.Header = UI.Input(self.Custom);
+    self.Header.EditBox:SetMaxLetters(0);
+    self.Header.EditBox:HookScript("OnTextChanged", function (_, userInput)
+        if (userInput) then
+            Settings:set("GDKP.customExportHeader", self.Header:getText());
+            self:queueRefresh();
+        end
+    end);
+
+    Overview:fieldLabel(self.Custom, L["Your custom format"], self:customFormatHelp());
+    self.Entry = UI.Input(self.Custom);
+    self.Entry.EditBox:SetMaxLetters(0);
+    self.Entry.EditBox:HookScript("OnTextChanged", function (_, userInput)
+        local value = self.Entry:getText();
+
+        if (userInput and not GL:empty(value)) then
+            Settings:set("GDKP.customExportFormat", value);
+            self:queueRefresh();
+        end
+    end);
+
+    self.Disenchanted = UI.Checkbox(Body):text(L["Include disenchanted items"]):onChange(function (_, checked)
+        Settings:set("GDKP.ExportAuctions.includeDisenchantedItems", checked);
+        self:refresh();
+    end);
+
+    self.Output = UI.TextArea(Body):height(260);
+
+    local Footer = UI.Row(Body):gap("sm");
+    UI.Button(Footer):text(L["Close"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+
+    return Window;
+end
+
+--- Put the saved settings in the controls
+---
+---@return nil
+function Export:refreshControls()
+    local format = Settings:get("GDKP.exportFormat", CUSTOM_FORMAT);
+
+    self.Format:value(format);
+    self.Custom:shown(format == CUSTOM_FORMAT);
+    self.Header:text(Settings:get("GDKP.customExportHeader"));
+    self.Entry:text(Settings:get("GDKP.customExportFormat"));
+    self.Disenchanted:checked(Settings:get("GDKP.ExportAuctions.includeDisenchantedItems") and true or false);
+end
+
+---@param text string
+---@return nil
+function Export:setOutput(text)
+    self.Output:text(text or "");
+    self.Output.Scroll:SetVerticalScroll(0);
+end
+
+---@return nil
 function Export:refresh()
     local Session = GDKPSession:byID(self.session);
 
@@ -244,7 +199,7 @@ function Export:refresh()
         return;
     end
 
-    Interface:get(self, "Label.Title"):SetText(("|c00FFF569%s|r"):format(tostring(Session.title)));
+    self.Title:text(tostring(Session.title));
 
     -- We can't work with this session since there are no auction attached
     if (type(Session.Auctions) ~= "table") then
@@ -303,7 +258,7 @@ function Export:refresh()
 
     elseif (exportFormat == JSON_FORMAT) then
         local exportString = self:transformAuctionsToJSONFormat(Session, DisenchantedItems);
-        GL.Interface:get(self, "MultiLineEditBox.Export"):SetText(exportString);
+        self:setOutput(exportString);
     elseif (exportFormat == SHARE_FORMAT) then
         local zlibEncodeSucceeded;
         local LibDeflate = LibStub:GetLibrary("LibDeflate");
@@ -316,7 +271,7 @@ function Export:refresh()
         end
 
         exportString = GL.Base64.encode(exportString);
-        GL.Interface:get(self, "MultiLineEditBox.Export"):SetText(exportString);
+        self:setOutput(exportString);
     end
 end
 
@@ -432,6 +387,6 @@ function Export:exportAuctionsToCustomFormat(Session, Auctions)
             end
         end
 
-        GL.Interface:get(self, "MultiLineEditBox.Export"):SetText(exportString);
+        self:setOutput(exportString);
     end);
 end

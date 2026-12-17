@@ -3,115 +3,86 @@
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-local AceGUI = GL.AceGUI;
+local UI = GL.UI; ---@type UI
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
+local GDKPPot = GL.GDKP.Pot; ---@type GDKPPot
+
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPAddGold_Window";
 
 ---@class AddGold
-GL.Interface.GDKP.AddGold = {
+---@field Window table|nil
+---@field sessionID string|nil
+local AddGold = {
     isVisible = false,
+    Window = nil,
+    sessionID = nil,
 };
 
----@type AddGold
-local AddGold = GL.Interface.GDKP.AddGold;
+GL.Interface.GDKP.AddGold = AddGold; ---@type AddGold
 
----@type GDKPOverview
-local Overview = GL.Interface.GDKP.Overview;
-
----@type Interface
-local Interface = GL.Interface;
-
----@type GDKPSession
-local GDKPSession = GL.GDKP.Session;
-
----@type GDKPPot
-local GDKPPot = GL.GDKP.Pot;
-
----@return Frame
-function AddGold:build()
-    local Window = AceGUI:Create("InlineGroup");
-    Window:SetLayout("Flow");
-    Window:SetWidth(200);
-    Window:SetHeight(280);
-    Window.frame:SetFrameStrata("HIGH");
-    Window.frame:Show();
-    Interface:set(self, "Window", Window);
-
-    local Label = GL.AceGUI:Create("Label");
-    Label:SetHeight(20);
-    Label:SetFullWidth(true);
-    Label:SetText(" ");
-    Window:AddChild(Label);
-    Interface:set(self, "Title", Label);
-
-    local Gold = GL.AceGUI:Create("EditBox");
-    Gold:DisableButton(true);
-    Gold:SetHeight(20);
-    Gold:SetFullWidth(true);
-    Gold:SetLabel(L["Gold (- for removing gold)"]);
-    Interface:set(self, "Gold", Gold);
-    Window:AddChild(Gold);
-
-    local PaidForBy = GL.AceGUI:Create("EditBox");
-    PaidForBy:DisableButton(true);
-    PaidForBy:SetHeight(20);
-    PaidForBy:SetFullWidth(true);
-    PaidForBy:SetLabel(L["Paid for by"]);
-    Interface:set(self, "PaidForBy", PaidForBy);
-    Window:AddChild(PaidForBy);
-
-    local Note = GL.AceGUI:Create("EditBox");
-    Note:DisableButton(true);
-    Note:SetHeight(20);
-    Note:SetFullWidth(true);
-    Note:SetLabel(L["Note"]);
-    Interface:set(self, "Note", Note);
-    Window:AddChild(Note);
-
-    local Save = AceGUI:Create("Button");
-    Save:SetText(L["Ok"]);
-    Save:SetFullWidth(true);
-    Save:SetCallback("OnClick", function ()
-        local gold = tonumber(strtrim(Gold:GetText())) or 0;
-        if (not gold or gold == 0) then
-            GL:warning(L["Gold needs to be lower/higher than 0"]);
-            return;
-        end
-
-        local paidForBy = strtrim(PaidForBy:GetText());
-        if (GL:empty(paidForBy)) then
-            GL:warning(L["Who pays for this?"]);
-            return;
-        end
-
-        GDKPPot:addGold(Overview.selectedSession, gold, paidForBy, Note:GetText());
-
-        self:close();
-    end);
-    Window:AddChild(Save);
-
-    local Cancel = AceGUI:Create("Button");
-    Cancel:SetText(L["Cancel"]);
-    Cancel:SetFullWidth(true);
-    Cancel:SetCallback("OnClick", function ()
-        self:close();
-    end);
-    Window:AddChild(Cancel);
-
-    return Window;
-end
-
----@return Frame
+--- The window is built once and reused
+---
+---@return table
 function AddGold:window()
-    local Window = Interface:get(self, "Window");
-
-    if (not Window) then
-        Window = self:build();
+    if (self.Window) then
+        return self.Window;
     end
 
+    local Overview = GL.Interface.GDKP.Overview;
+    local Window = Overview:panel("GDKPAddGold", GLOBAL_NAME, function ()
+        self.isVisible = false;
+        self.sessionID = nil;
+    end);
+    self.Window = Window;
+
+    local Body = Window.Body;
+    local save = function ()
+        self:save();
+    end;
+
+    local Fields = UI.Stack(Body):gap("xs");
+
+    Overview:fieldLabel(Fields, L["Gold (- for removing gold)"]);
+    self.Gold = UI.Input(Fields):onSubmit(save);
+
+    Overview:fieldLabel(Fields, L["Paid for by"]);
+    self.PaidForBy = UI.Input(Fields):onSubmit(save);
+
+    Overview:fieldLabel(Fields, L["Note"]);
+    self.Note = UI.Input(Fields):onSubmit(save);
+    self.Note.EditBox:SetMaxLetters(0);
+
+    local Footer = UI.Row(Body):gap("sm");
+    UI.Button(Footer):text(L["Cancel"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+    UI.Button(Footer):text(L["Save"]):variant("primary"):grow(true, 0):onClick(save);
+
     return Window;
 end
 
---- Toggle the create session window that's anchored to the right side of the GDKP overview window
+---@return nil
+function AddGold:save()
+    local gold = tonumber(strtrim(self.Gold:getText())) or 0;
+
+    if (gold == 0) then
+        GL:warning(L["Gold needs to be lower/higher than 0"]);
+        return;
+    end
+
+    local paidForBy = strtrim(self.PaidForBy:getText());
+
+    if (GL:empty(paidForBy)) then
+        GL:warning(L["Who pays for this?"]);
+        return;
+    end
+
+    GDKPPot:addGold(self.sessionID, gold, paidForBy, self.Note:getText());
+    self:close();
+end
+
+--- Toggle the gold window that's docked to the right side of the GDKP overview window
 ---
 ---@return nil
 function AddGold:toggle()
@@ -124,34 +95,32 @@ end
 
 ---@return nil
 function AddGold:open()
+    local Overview = GL.Interface.GDKP.Overview;
     local Session = GDKPSession:byID(Overview.selectedSession);
 
-    if (not Session) then
-        return;
-    end
-
-    -- It seems our GDKP overview window is not opened
-    if (not Overview.isVisible) then
+    if (not Session or not Overview.isVisible) then
         return;
     end
 
     local Window = self:window();
 
-    Interface:get(self, "Label.Title"):SetText((L["Adjust gold in %s"]):format(Session.title));
-    Interface:get(self, "EditBox.Gold"):SetText("");
-    Interface:get(self, "EditBox.PaidForBy"):SetText(GL.User.name);
+    Window:title((L["Adjust gold in %s"]):format(Session.title));
+    self.Gold:text("");
+    self.PaidForBy:text(GL.User.name);
+    self.Note:text("");
 
+    self.sessionID = Session.ID;
     self.isVisible = true;
-    Window.frame:SetPoint("TOPLEFT", Interface:get(Overview, "GDKPOverview").frame, "TOPRIGHT", 2, 16);
-    Window.frame:Show();
+    Window:Show();
+    UI:flush();
+    self.Gold:focus();
 end
 
 ---@return nil
 function AddGold:close()
-    local Window = self:window();
-
-    if (self.isVisible) then
-        Window.frame:Hide();
-        self.isVisible = false;
+    if (self.Window) then
+        self.Window:Hide();
     end
+
+    self.isVisible = false;
 end

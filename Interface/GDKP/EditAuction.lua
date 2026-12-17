@@ -3,177 +3,191 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
----@type Interface
-local Interface = GL.Interface;
+local UI = GL.UI; ---@type UI
+local GDKPAuction = GL.GDKP.Auction; ---@type GDKPAuction
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-local AceGUI = GL.AceGUI;
-
----@type GDKPAuction
-local GDKPAuction = GL.GDKP.Auction;
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPEditAuction_Window";
 
 ---@class GDKPEditAuction
-GL.Interface.GDKP.EditAuction = {}
+---@field Window table|nil
+---@field sessionID string|nil
+---@field auctionID string|nil
+local EditAuction = {
+    Window = nil,
+    sessionID = nil,
+    auctionID = nil,
+};
 
----@type GDKPEditAuction
-local EditAuction = GL.Interface.GDKP.EditAuction;
+GL.Interface.GDKP.EditAuction = EditAuction; ---@type GDKPEditAuction
 
+--[[ CONSTRUCTION ]]
+
+--- The window is built once and reused
+---
+---@return table
+function EditAuction:window()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Overview = GL.Interface.GDKP.Overview;
+    local Style = UI:theme().GDKP;
+    local Window = Overview:panel("GDKPEditAuction", GLOBAL_NAME, function ()
+        self.sessionID = nil;
+        self.auctionID = nil;
+
+        if (self.Session.Popup) then
+            self.Session.Popup:Hide();
+        end
+    end):title(L["Edit"]);
+    self.Window = Window;
+
+    local Body = Window.Body;
+    local save = function ()
+        self:save();
+    end;
+
+    -- The item and who bought it for how much
+    local Header = UI.Row(Body):gap("sm");
+    self.Icon = UI.ItemIcon(Header):size(Style.panelIconSize, Style.panelIconSize):interactive();
+
+    local Lines = UI.Stack(Header):gap("xxs"):grow(true, 0);
+    self.Name = UI.Text(Lines):font("bold"):size(Style.nameSize):fitHeight(true);
+    self.Sub = UI.Text(Lines):size(Style.subSize):color("muted"):fitHeight(true);
+
+    local Fields = UI.Stack(Body):gap("xs");
+
+    Overview:fieldLabel(Fields, L["Session"]);
+    self.Session = UI.Select(Fields);
+
+    Overview:fieldLabel(Fields, L["Player"]);
+    self.Player = UI.Input(Fields):onSubmit(save);
+
+    Overview:fieldLabel(Fields, L["Note"]);
+    self.Note = UI.Input(Fields):onSubmit(save);
+    self.Note.EditBox:SetMaxLetters(0);
+
+    local paidHelp = strtrim(L["\n\nGargul automatically keeps track of gold traded. As long as players pay\nfor what they bought then you shouldn't ever need this field\n\n'Paid amount' refers to the amount of gold the buyer already traded you.\nThis does not change the actual price of the item!\n\nWarning: only set a value here if the player promises to pay\noutside of the raid or trades the gold from an alt / mail etc!\n\n\n"]);
+    Overview:fieldLabel(Fields, L["Paid"], paidHelp);
+    self.Paid = UI.Input(Fields):onSubmit(save):tooltip(paidHelp);
+
+    local Footer = UI.Row(Body):gap("sm");
+    UI.Button(Footer):text(L["Cancel"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+    UI.Button(Footer):text(L["Save"]):variant("primary"):grow(true, 0):onClick(save);
+
+    return Window;
+end
+
+--[[ CONTENT ]]
+
+--- Sessions the auction can be moved to: its own session and every other session that isn't deleted or locked
+---
+---@return table
+function EditAuction:sessionOptions()
+    local Options = {};
+
+    for _, Entry in ipairs(GL.Interface.GDKP.Overview:sessions()) do
+        local Session = Entry.Session;
+
+        if (Entry.ID == self.sessionID
+            or (not Session.deletedAt and not Session.lockedAt)
+        ) then
+            tinsert(Options, { value = Entry.ID, text = Session.title or Entry.ID, });
+        end
+    end
+
+    return Options;
+end
+
+---@return table|nil
+function EditAuction:auction()
+    return GL:tableGet(GDKPSession:byID(self.sessionID) or {}, "Auctions." .. tostring(self.auctionID));
+end
+
+---@param session string
+---@param checksum string
 ---@return nil
 function EditAuction:draw(session, checksum)
-    local VerticalSpacer;
-
-    -- Release any existing edit auction window
-    self:close();
+    local Overview = GL.Interface.GDKP.Overview;
 
     session = tostring(session);
     checksum = tostring(checksum);
-    local Auction = GL.DB:get(("GDKP.Ledger.%s.Auctions.%s"):format(session, checksum));
 
-    -- The given auction does not exist
-    if (not Auction) then
+    if (not Overview.isVisible
+        or not GL:tableGet(GDKPSession:byID(session) or {}, "Auctions." .. checksum)
+    ) then
         return;
     end
 
-    ---@type GDKPOverview
-    local Overview = GL.Interface.GDKP.Overview;
+    Overview:closeSubWindows();
 
-    -- It seems our GDKP overview window is not opened
-    if (not Overview.isVisible) then
-        return;
-    end
+    self.sessionID = session;
+    self.auctionID = checksum;
 
-    -- Create a container/parent frame
-    local Window = AceGUI:Create("InlineGroup");
-    Window:SetLayout("Flow");
-    Window:SetWidth(200);
-    Window:SetHeight(280);
-    Window:SetPoint("TOPLEFT", Interface:get(Overview, "GDKPOverview").frame, "TOPRIGHT", 2, 16);
-    Interface:set(self, "Window", Window);
-    Window.frame:SetFrameStrata("HIGH");
-    Window.frame:Show();
+    local Auction = self:auction();
+    local Description = Overview:describeAuction(Auction);
+    local Window = self:window();
 
-    local ItemLink = AceGUI:Create("Label");
-    ItemLink:SetFontObject(_G.GameFontNormal);
-    ItemLink:SetFullWidth(true);
-    ItemLink:SetText((L["\n%s paid |c00%s%s for\n%s"]):format(
-        GL:formatPlayerName(Auction.Winner.name, { colorize = true, }),
-        Interface.Colors.ROGUE,
-        Auction.price and GL:goldToMoneyTexture(Auction.price) or L["0"],
-        Auction.itemLink
-    ));
-    Window:AddChild(ItemLink);
+    Overview:showAuctionIcon(self.Icon, Auction);
+    self.Name:text(Description.name);
+    self.Sub:text(("%s  %s"):format(Description.sub, Description.price));
+    self.Session:options(self:sessionOptions()):value(session);
+    self.Player:text(GL:formatPlayerName(GL:tableGet(Auction, "Winner.guid") or GL:tableGet(Auction, "Winner.name") or ""));
+    self.Note:text(Auction.note);
+    self.Paid:text(Auction.paid);
 
-    VerticalSpacer = AceGUI:Create("SimpleGroup");
-    VerticalSpacer:SetLayout("FILL");
-    VerticalSpacer:SetFullWidth(true);
-    VerticalSpacer:SetHeight(4);
-    Window:AddChild(VerticalSpacer);
-
-    local DropDownItems = {};
-    local ItemOrder = {};
-
-    local Sessions = GL.DB:get("GDKP.Ledger");
-    table.sort(Sessions, function (a, b)
-        if (a.createdAt and b.createdAt) then
-            return a.createdAt < b.createdAt;
-        end
-
-        return false;
-    end);
-    for _, Session in pairs(Sessions) do
-        DropDownItems[Session.ID] = Session.title;
-        tinsert(ItemOrder, Session.ID);
-    end
-
-    local SessionDropdown = AceGUI:Create("Dropdown");
-    SessionDropdown:SetValue(session);
-    SessionDropdown:SetList(DropDownItems, ItemOrder);
-    SessionDropdown:SetText(DropDownItems[session]);
-    SessionDropdown:SetLabel(L["Session"]);
-    SessionDropdown:SetWidth(250);
-    Window:AddChild(SessionDropdown);
-
-    local PlayernameInput = GL.AceGUI:Create("EditBox");
-    PlayernameInput:DisableButton(true);
-    PlayernameInput:SetHeight(20);
-    PlayernameInput:SetWidth(250);
-    PlayernameInput:SetText(GL:formatPlayerName(Auction.Winner.guid));
-    PlayernameInput:SetLabel(L["Player"]);
-    Window:AddChild(PlayernameInput);
-
-    local NoteInput = GL.AceGUI:Create("EditBox");
-    NoteInput:DisableButton(true);
-    NoteInput:SetHeight(20);
-    NoteInput:SetWidth(250);
-    NoteInput:SetText(Auction.note);
-    NoteInput:SetLabel(L["Note"]);
-    Window:AddChild(NoteInput);
-
-    local AdjustPaidInput = GL.AceGUI:Create("EditBox");
-    AdjustPaidInput:DisableButton(true);
-    AdjustPaidInput:SetHeight(20);
-    AdjustPaidInput:SetWidth(250);
-    AdjustPaidInput:SetText(Auction.paid);
-    AdjustPaidInput:SetLabel("     " .. L["Set paid amount (read left)"]);
-    Window:AddChild(AdjustPaidInput);
-
-    local HelpIcon = AceGUI:Create("Icon");
-    HelpIcon:SetWidth(12);
-    HelpIcon:SetHeight(12);
-    HelpIcon:SetImageSize(12, 12);
-    HelpIcon:SetImage("interface/friendsframe/informationicon");
-    HelpIcon.frame:SetParent(AdjustPaidInput.frame);
-    HelpIcon.frame:SetPoint("BOTTOMLEFT", AdjustPaidInput.frame, "BOTTOMLEFT", 2, 22);
-    HelpIcon.frame:Show();
-
-    Interface:addTooltip(HelpIcon, L["\n\nGargul automatically keeps track of gold traded. As long as players pay\nfor what they bought then you shouldn't ever need this field\n\n'Paid amount' refers to the amount of gold the buyer already traded you.\nThis does not change the actual price of the item!\n\nWarning: only set a value here if the player promises to pay\noutside of the raid or trades the gold from an alt / mail etc!\n\n\n"], "RIGHT");
-
-    local SaveButton = AceGUI:Create("Button");
-    SaveButton:SetText(L["Ok"]);
-    SaveButton:SetFullWidth(true);
-    SaveButton:SetCallback("OnClick", function ()
-        local newName = strtrim(PlayernameInput:GetText());
-        local note = strtrim(NoteInput:GetText());
-        local paid = strtrim(AdjustPaidInput:GetText());
-
-        -- The winner was changed
-        if (not GL:empty(newName)
-            and Auction.Winner.name ~= newName
-        ) then
-            GDKPAuction:reassignAuction(session, checksum, newName);
-        end
-
-        -- The note was changed
-        if (Auction.note ~= note) then
-            GDKPAuction:setNote(session, checksum, note);
-        end
-
-        -- The note was changed
-        if (not GL:empty(paid)
-            and Auction.paid ~= paid
-            and tonumber(paid)
-        ) then
-            GDKPAuction:setPaid(session, checksum, paid);
-        end
-
-        -- The session was changed (make sure we do this last!)
-        if (session ~= SessionDropdown:GetValue()) then
-            GDKPAuction:move(checksum, session, SessionDropdown:GetValue());
-        end
-
-        self:close();
-    end);
-    Window:AddChild(SaveButton);
-
-    local CancelButton = AceGUI:Create("Button");
-    CancelButton:SetText(L["Cancel"]);
-    CancelButton:SetFullWidth(true);
-    CancelButton:SetCallback("OnClick", function ()
-        self:close();
-    end);
-    Window:AddChild(CancelButton);
+    Window:Show();
+    UI:flush();
 end
 
+--- Apply the changes, moving the auction to another session has to happen last
+---
+---@return nil
+function EditAuction:save()
+    local Auction = self:auction();
+
+    if (not Auction) then
+        self:close();
+        return;
+    end
+
+    local session, checksum = self.sessionID, self.auctionID;
+    local newName = strtrim(self.Player:getText());
+    local note = strtrim(self.Note:getText());
+    local paid = strtrim(self.Paid:getText());
+    local newSession = self.Session:getValue();
+
+    if (not GL:empty(newName)
+        and GL:tableGet(Auction, "Winner.name") ~= newName
+    ) then
+        GDKPAuction:reassignAuction(session, checksum, newName);
+    end
+
+    if ((Auction.note or "") ~= note) then
+        GDKPAuction:setNote(session, checksum, note);
+    end
+
+    if (not GL:empty(paid)
+        and tonumber(paid)
+        and tonumber(Auction.paid) ~= tonumber(paid)
+    ) then
+        GDKPAuction:setPaid(session, checksum, paid);
+    end
+
+    if (newSession and session ~= newSession) then
+        GDKPAuction:move(checksum, session, newSession);
+    end
+
+    self:close();
+end
+
+---@return nil
 function EditAuction:close()
-    Interface:release(self, "Window");
+    if (self.Window) then
+        self.Window:Hide();
+    end
 end

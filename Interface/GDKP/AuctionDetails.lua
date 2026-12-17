@@ -3,252 +3,275 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-local AceGUI = GL.AceGUI;
+local UI = GL.UI; ---@type UI
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
 
----@type Interface
-local Interface = GL.Interface;
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPAuctionDetails_Window";
+local MAX_FACTS = 5;
 
----@type Data
-local Constants = GL.Data.Constants;
-
----@class AuctionDetails
-GL.Interface.GDKP.AuctionDetails = {
-    auctionID = nil,
+---@class GDKPAuctionDetails
+---@field Window table|nil
+---@field sessionID string|nil
+---@field auctionID string|nil
+local AuctionDetails = {
+    Window = nil,
     sessionID = nil,
+    auctionID = nil,
 };
 
----@type AuctionDetails
-local AuctionDetails = GL.Interface.GDKP.AuctionDetails;
+GL.Interface.GDKP.AuctionDetails = AuctionDetails; ---@type GDKPAuctionDetails
 
+--[[ HELPERS ]]
+
+---@param label string
+---@param value string
+---@return table
+local function fact(label, value)
+    return { label = label, value = value, };
+end
+
+--- Open the details of an auction, or close them if they're already shown
+---
 ---@param sessionID string
 ---@param auctionID string
 ---@return nil
 function AuctionDetails:toggle(sessionID, auctionID)
-    if (self.sessionID == sessionID
+    if (self.Window
+        and self.Window:IsShown()
+        and self.sessionID == sessionID
         and self.auctionID == auctionID
     ) then
-        return self:close();
+        self:close();
+        return;
     end
 
     self:draw(sessionID, auctionID);
+end
+
+---@return table|nil
+function AuctionDetails:auction()
+    if (not self.sessionID or not self.auctionID) then
+        return;
+    end
+
+    return GL:tableGet(GDKPSession:byID(self.sessionID) or {}, "Auctions." .. self.auctionID);
+end
+
+--[[ CONSTRUCTION ]]
+
+--- The window is built once and reused
+---
+---@return table
+function AuctionDetails:window()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Overview = GL.Interface.GDKP.Overview;
+    local Style = UI:theme().GDKP;
+    local Window = Overview:panel("GDKPAuctionDetails", GLOBAL_NAME, function ()
+        self.sessionID = nil;
+        self.auctionID = nil;
+        GL.Events:unregister("GDKPAuctionDetailsChangedListener");
+    end):title(L["Details"]);
+    self.Window = Window;
+
+    local Body = Window.Body;
+
+    -- The item (or pot adjustment) with its winner and when it was sold
+    local Header = UI.Row(Body):gap("sm");
+    self.Icon = UI.ItemIcon(Header):size(Style.panelIconSize, Style.panelIconSize):interactive();
+
+    local Lines = UI.Stack(Header):gap("xxs"):grow(true, 0);
+    self.Name = UI.Text(Lines):font("bold"):size(Style.nameSize):fitHeight(true);
+    self.Sub = UI.Text(Lines):size(Style.subSize):color("muted"):fitHeight(true);
+    self.Date = UI.Text(Lines):size(Style.subSize):color("muted");
+
+    self.Facts = UI.Stack(Body):gap("xs");
+    self.FactLines = {};
+    for i = 1, MAX_FACTS do
+        self.FactLines[i] = UI.Text(self.Facts):fitHeight(true);
+    end
+
+    -- Every bid, highest first
+    self.Bids = UI.Stack(Body):gap("xs");
+    UI.Text(self.Bids):text(L["Bids"]):font("bold");
+    self.BidList = UI.List(self.Bids)
+        :rowHeight(Style.bidRowHeight)
+        :maxRows(Style.bidRows)
+        :rowBuilder(function (Row)
+            self:buildBidRow(Row);
+        end)
+        :rowFiller(function (Row, Bid)
+            self:fillBidRow(Row, Bid);
+        end);
+    self.NoBids = UI.Text(self.Bids):text(L["No bids"]):size("sm"):color("muted");
+
+    local Footer = UI.Row(Body):gap("sm");
+    self.EditButton = UI.Button(Footer):text(L["Edit"]):grow(true, 0):onClick(function ()
+        GL.Interface.GDKP.EditAuction:draw(self.sessionID, self.auctionID);
+    end);
+    UI.Button(Footer):text(L["Close"]):variant("primary"):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+
+    return Window;
+end
+
+---@param Row table
+---@return nil
+function AuctionDetails:buildBidRow(Row)
+    Row.Time = UI.Text(Row):size("sm"):color("muted"):justify("RIGHT");
+    Row.Time:SetPoint("RIGHT", Row, "RIGHT", -UI:space("sm"), 0);
+
+    Row.Bid = UI.Text(Row):font("bold"):color("accent"):justify("RIGHT");
+    Row.Bid:SetPoint("RIGHT", Row.Time, "LEFT", -UI:space("sm"), 0);
+
+    Row.Name = UI.Text(Row);
+    Row.Name:SetPoint("LEFT", Row, "LEFT", UI:space("sm"), 0);
+    Row.Name:SetPoint("RIGHT", Row.Bid, "LEFT", -UI:space("sm"), 0);
+end
+
+---@param Row table
+---@param Bid table
+---@return nil
+function AuctionDetails:fillBidRow(Row, Bid)
+    local Bidder = Bid.Bidder or {};
+
+    Row.Name:text(GL.Interface.GDKP.Overview:playerName(Bidder.name or Bid.bidder, Bidder.class));
+    Row.Bid:text(GL:goldToMoney(tonumber(Bid.bid) or 0));
+    Row.Time:text(Bid.createdAt and date(L["%H:%M"], Bid.createdAt) or "");
+end
+
+--[[ CONTENT ]]
+
+---@param Auction table
+---@param Description table
+---@return table
+function AuctionDetails:facts(Auction, Description)
+    local Overview = GL.Interface.GDKP.Overview;
+    local Facts = {};
+
+    if (not Description.isAdjustment and not Description.isDeleted) then
+        tinsert(Facts, fact(L["Price"], GL:goldToMoney(tonumber(Auction.price) or 0)));
+
+        if (tonumber(Auction.paid)) then
+            tinsert(Facts, fact(L["Paid"], GL:goldToMoney(tonumber(Auction.paid))));
+        end
+
+        local Winner = Auction.Winner or {};
+        local winner = Overview:playerName(Winner.name, Winner.class);
+
+        if (not GL:empty(Winner.guild)) then
+            winner = ("%s <%s>"):format(winner, Winner.guild);
+        end
+
+        tinsert(Facts, fact(L["Won by"], winner));
+    end
+
+    local CreatedBy = Auction.CreatedBy or {};
+    tinsert(Facts, fact(L["Created by"], Overview:playerName(CreatedBy.name, CreatedBy.class)));
+
+    if (not Description.isAdjustment and not GL:empty(Auction.note)) then
+        tinsert(Facts, fact(L["Note"], Auction.note));
+    end
+
+    return Facts;
+end
+
+---@param Auction table
+---@return table
+function AuctionDetails:sortedBids(Auction)
+    local Bids = {};
+
+    for _, Bid in pairs(Auction.Bids or {}) do
+        if (type(Bid) == "table") then
+            tinsert(Bids, Bid);
+        end
+    end
+
+    table.sort(Bids, function (a, b)
+        return (tonumber(a.bid) or 0) > (tonumber(b.bid) or 0);
+    end);
+
+    return Bids;
+end
+
+--- Fill the window with the current auction, closes it when the auction no longer exists
+---
+---@return nil
+function AuctionDetails:refresh()
+    local Auction = self:auction();
+
+    if (not Auction) then
+        self:close();
+        return;
+    end
+
+    local Overview = GL.Interface.GDKP.Overview;
+    local Session = GDKPSession:byID(self.sessionID) or {};
+    local Description = Overview:describeAuction(Auction);
+    local muted = UI:hex(UI:color("muted"));
+
+    Overview:showAuctionIcon(self.Icon, Auction);
+    self.Name:text(Description.name);
+    self.Sub:text(Description.sub);
+    self.Date:text(Auction.createdAt and date(L["%Y-%m-%d %H:%M"], Auction.createdAt) or "");
+
+    local Facts = self:facts(Auction, Description);
+    for i, Line in ipairs(self.FactLines) do
+        local Fact = Facts[i];
+
+        Line:shown(Fact ~= nil);
+
+        if (Fact) then
+            Line:text(("|c%s%s|r   %s"):format(muted, Fact.label, Fact.value));
+        end
+    end
+
+    local Bids = self:sortedBids(Auction);
+    self.Bids:shown(not Description.isAdjustment);
+    self.BidList:shown(#Bids > 0):items(Bids);
+    self.NoBids:shown(#Bids == 0);
+
+    self.EditButton:shown(not Description.isDeleted and not Description.isAdjustment and not Session.lockedAt);
+    UI:flush();
 end
 
 ---@param sessionID string
 ---@param auctionID string
 ---@return nil
 function AuctionDetails:draw(sessionID, auctionID)
-    local Spacer;
-
-    ---@type GDKPOverview
     local Overview = GL.Interface.GDKP.Overview;
 
-    -- It seems our GDKP overview window is not opened
-    if (not Overview.isVisible) then
+    if (not Overview.isVisible
+        or not GL:tableGet(GDKPSession:byID(sessionID) or {}, "Auctions." .. tostring(auctionID))
+    ) then
         return;
     end
 
-    -- Release any existing edit auction window
     Overview:closeSubWindows();
-
-    sessionID = tostring(sessionID);
-    auctionID = tostring(auctionID);
-    local Auction = GL.DB:get(("GDKP.Ledger.%s.Auctions.%s"):format(sessionID, auctionID));
-
-    -- The given auction does not exist
-    if (not Auction) then
-        return;
-    end
 
     self.sessionID = sessionID;
     self.auctionID = auctionID;
 
-    local GDKPOverviewFrame = Interface:get(Overview, "GDKPOverview").frame;
+    local Window = self:window();
+    Window:Show();
+    self:refresh();
 
-    -- This entry should always exist, if it doesn't something went wrong (badly)
-    local ItemEntry = GL:getCachedItem(Auction.itemLink);
-
-    if (GL:empty(ItemEntry)) then
-        return;
-    end
-
-    -- Create a container/parent frame
-    local Window = AceGUI:Create("InlineGroup");
-    Window:SetLayout("Flow");
-    Window:SetWidth(260);
-    Window:SetHeight(300);
-    Window:SetPoint("TOPLEFT", GDKPOverviewFrame, "TOPRIGHT", 2, 16);
-    Window:SetPoint("BOTTOMLEFT", GDKPOverviewFrame, "BOTTOMLEFT", 2);
-    Interface:set(self, "Window", Window);
-    Window.frame:SetFrameStrata("HIGH");
-    Window.frame:Show();
-
-    local ScrollFrameHolder = GL.AceGUI:Create("SimpleGroup");
-    ScrollFrameHolder:SetLayout("FILL")
-    ScrollFrameHolder:SetFullWidth(true);
-    ScrollFrameHolder:SetFullHeight(true);
-    Window:AddChild(ScrollFrameHolder);
-
-    local ScrollFrame = GL.AceGUI:Create("ScrollFrame");
-    ScrollFrame:SetLayout("Flow");
-    ScrollFrameHolder:AddChild(ScrollFrame);
-
-    local auctionWasDeleted = not Auction.price;
-    local concernsManualAdjustment = GL.GDKP.Auction:concernsManualAdjustment(Auction);
-    local itemLabel;
-
-    if (not auctionWasDeleted) then
-        if (concernsManualAdjustment) then
-            itemLabel = (L["\n|c00%s%s added to pot by %s\nNote: %s"]):format(
-                Constants.ClassHexColors.rogue,
-                Auction.price and GL:goldToMoneyTexture(Auction.price) or L["0"],
-                GL:formatPlayerName(Auction.Winner.name, { colorize = true, }),
-                Auction.note or ""
-            );
-        else
-            itemLabel = (L["\n%s paid |c00%s%s for\n%s"]):format(
-                GL:formatPlayerName(Auction.Winner.name, { colorize = true, }),
-                Constants.ClassHexColors.rogue,
-                Auction.price and GL:goldToMoneyTexture(Auction.price) or L["0"],
-                ItemEntry.link
-            );
-        end
-
-        -- Item was deleted
-    else
-        local reason = Auction.reason;
-
-        if (GL:empty(reason)) then
-            reason = "-";
-        end
-
-        itemLabel = (L["\n|c00be3333Deleted by %s\nReason: %s"]):format(
-            GL:formatPlayerName(Auction.CreatedBy.name, { colorize = true, }),
-            reason
-        );
-    end
-
-    local ItemLink = AceGUI:Create("Label");
-    ItemLink:SetFontObject(_G.GameFontNormal);
-    ItemLink:SetFullWidth(true);
-    ItemLink:SetText(itemLabel);
-    ScrollFrame:AddChild(ItemLink);
-
-    local AuctionEntry = AceGUI:Create("Label");
-    AuctionEntry:SetText(("\n|c00967FD2%s|r"):format(L["About"]));
-    AuctionEntry:SetFullWidth(true);
-    ScrollFrame:AddChild(AuctionEntry);
-    for key, val in pairs(Auction or {}) do
-        if (val and type(val) ~= "table") then
-            AuctionEntry = AceGUI:Create("Label");
-            AuctionEntry:SetText(("%s: %s"):format(key, val));
-            AuctionEntry:SetFullWidth(true);
-            ScrollFrame:AddChild(AuctionEntry);
-        end
-    end
-
-    local WinnerEntry = AceGUI:Create("Label");
-    WinnerEntry:SetText("\n|c00967FD2" .. L["Won by"] .. "|r");
-    WinnerEntry:SetFullWidth(true);
-    ScrollFrame:AddChild(WinnerEntry);
-
-    for key, val in pairs(Auction.Winner or {}) do
-        if (type(val) == "string" and val ~= "nil") then
-            WinnerEntry = AceGUI:Create("Label");
-            WinnerEntry:SetText(("%s: %s"):format(key, val));
-            WinnerEntry:SetFullWidth(true);
-            ScrollFrame:AddChild(WinnerEntry);
-        end
-    end
-
-    local CreatedByEntry = AceGUI:Create("Label");
-    CreatedByEntry:SetText("\n|c00967FD2" .. L["Created by"] .. "|r");
-    CreatedByEntry:SetFullWidth(true);
-    ScrollFrame:AddChild(CreatedByEntry);
-
-    for key, val in pairs(Auction.CreatedBy or {}) do
-        if (type(val) == "string" and val ~= "nil") then
-            CreatedByEntry = AceGUI:Create("Label");
-            CreatedByEntry:SetText(("%s: %s"):format(key, val));
-            CreatedByEntry:SetFullWidth(true);
-            ScrollFrame:AddChild(CreatedByEntry);
-        end
-    end
-
-    if (type(Auction.Bids) == "table") then
-        local SortedBids = GL:tableValues(Auction.Bids or {});
-        table.sort(SortedBids, function (a, b)
-            if (not a or not b or not a.bid or not b.bid) then
-                return false;
+    GL.Events:register("GDKPAuctionDetailsChangedListener", "GL.GDKP_AUCTION_CHANGED", function ()
+        GL:after(.1, "GDKPAuctionDetailsRefresh", function ()
+            if (Window:IsShown()) then
+                self:refresh();
             end
-
-            return a.bid > b.bid;
         end);
-
-        local BidEntry = AceGUI:Create("Label");
-        BidEntry:SetText("\n|c00967FD2" .. L["Bids"] .. "|r");
-        BidEntry:SetFullWidth(true);
-        ScrollFrame:AddChild(BidEntry);
-
-        local firstBid = true;
-        local linebreak = "";
-        for _, Bid in pairs(SortedBids) do
-            if (not firstBid) then
-                linebreak = "\n";
-            end
-
-            BidEntry = AceGUI:Create("Label");
-            BidEntry:SetText(("%s%s: %s"):format(linebreak, L["by"], GL:formatPlayerName(Bid.bidder)));
-            BidEntry:SetFullWidth(true);
-            ScrollFrame:AddChild(BidEntry);
-
-            for key, val in pairs(Bid or {}) do
-                if (type(val) ~= "table") then
-                    BidEntry = AceGUI:Create("Label");
-                    BidEntry:SetText(("%s: %s"):format(key, val));
-                    BidEntry:SetFullWidth(true);
-                    ScrollFrame:AddChild(BidEntry);
-                else
-                    for bidderKey, bidderVal in pairs(val or {}) do
-                        BidEntry = AceGUI:Create("Label");
-                        BidEntry:SetText(("%s: %s"):format(bidderKey, bidderVal));
-                        BidEntry:SetFullWidth(true);
-                        ScrollFrame:AddChild(BidEntry);
-                    end
-                end
-            end
-
-            firstBid = false;
-        end
-    end
-
-    Spacer = AceGUI:Create("SimpleGroup");
-    Spacer:SetLayout("FILL")
-    Spacer:SetFullWidth(true);
-    Spacer:SetHeight(30);
-    ScrollFrame:AddChild(Spacer);
-
-    local CloseButton = AceGUI:Create("Button");
-    CloseButton:SetText(L["Close"]);
-    CloseButton:SetFullWidth(true);
-    CloseButton:SetCallback("OnClick", function ()
-        self:close();
     end);
-    ScrollFrame:AddChild(CloseButton);
 end
 
---- Close the details
----
 ---@return nil
----
----@todo use build/draw to reuse frames. Can't simply :Release() because of ScrollBar
 function AuctionDetails:close()
-    local Window = Interface:get(self, "Window");
-
-    if (Window and Window.frame) then
-        Window.frame:Hide();
+    if (self.Window) then
+        self.Window:Hide();
     end
-
-    self.sessionID = nil;
-    self.auctionID = nil;
 end

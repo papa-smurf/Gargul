@@ -153,7 +153,7 @@ function E2E:step1_OpenGDKPOverview()
 
     GL.Interface.GDKP.Overview:open();
 
-    local Window = Gargul.Interface:get(GL.Interface.GDKP.Overview, "GDKPOverview");
+    local Window = GL.Interface.GDKP.Overview.Window;
     if (not Window or not Window:IsShown()) then
         self:error("Failed to open GDKP Overview");
         return;
@@ -172,13 +172,14 @@ function E2E:step2_OpenCreateSession()
 
     GL.Interface.GDKP.CreateSession:open();
 
-    local Window = Gargul.Interface:get(GL.Interface.GDKP.CreateSession, "Window");
+    local CreateSession = GL.Interface.GDKP.CreateSession;
+    local Window = CreateSession.Window;
     if (not Window) then
         self:error("Create Session window not found");
         return;
     end
 
-    if (not Window.frame or not Window.frame:IsShown()) then
+    if (not Window:IsShown()) then
         self:error("Create Session window did not open (Overview must be visible)");
         return;
     end
@@ -194,25 +195,25 @@ function E2E:step3_FillSessionDetails()
 
     self:log("Step 3: Filling session details...");
 
-    local Window = Gargul.Interface:get(GL.Interface.GDKP.CreateSession, "Window");
+    local CreateSession = GL.Interface.GDKP.CreateSession;
+    local Window = CreateSession.Window;
     if (not Window) then
         self:error("Create Session window not found");
         return;
     end
 
-    if (not Window.TitleBox or not Window.ManagementCutBox or not Window.SessionTypeDropdown or not Window.SwitchCheckbox) then
-        self:error("Create Session form widgets not found (TitleBox, ManagementCutBox, SessionTypeDropdown, SwitchCheckbox)");
+    if (not CreateSession.Name or not CreateSession.ManagementCut or not CreateSession.Type or not CreateSession.Switch) then
+        self:error("Create Session form widgets not found (Name, ManagementCut, Type, Switch)");
         return;
     end
 
-    Window.TitleBox:SetText(self.sessionName);
+    CreateSession.Name:text(self.sessionName);
     self:log("  - Name: " .. self.sessionName);
-    Window.ManagementCutBox:SetText("10");
+    CreateSession.ManagementCut:text("10");
     self:log("  - Management cut: 10%");
-    Window.SessionTypeDropdown:SetValue("multi");
-    Window.SessionTypeDropdown:SetText(L["Multi-Auction"]);
+    CreateSession.Type:value("multi");
     self:log("  - Type: Multi-Auction");
-    Window.SwitchCheckbox:SetValue(true);
+    CreateSession.Switch:checked(true);
     self:log("  - Auto-switch: Yes");
 
     self:success("Session details filled");
@@ -232,13 +233,14 @@ function E2E:step4_CreateSession()
         GL.Events:unregister("E2E.GDKPMultiAuction.Step4");
     end);
 
-    local Window = Gargul.Interface:get(GL.Interface.GDKP.CreateSession, "Window");
-    if (not Window or not Window.SaveButton) then
+    local CreateSession = GL.Interface.GDKP.CreateSession;
+    local Window = CreateSession.Window;
+    if (not Window or not CreateSession.SaveButton) then
         self:error("Create Session window or SaveButton not found");
         return;
     end
 
-    Window.SaveButton:Fire("OnClick");
+    CreateSession.SaveButton:Click();
 
     GL:after(.1, "E2E.GDKPMultiAuction.Step4Verify", function ()
         if (not self.isRunning) then return; end

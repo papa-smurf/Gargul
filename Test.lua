@@ -3229,6 +3229,419 @@ do
     end
 end
 
+--[[ GDKP OVERVIEW TEST HARNESS
+
+Opens the real GDKP overview (Interface/GDKP/Overview.lua) with fake sessions: an active multi-auction session with
+sales, pot adjustments and deleted entries, a locked session from another player, a deleted session and an empty one.
+Your own sessions are hidden and left alone, chat announcements are dropped. Closing (or logging out) removes every
+session made while the harness was open, including the ones you create yourself, and puts your active session back.
+
+/run Gargul.Test:themeGDKP()
+/run Gargul.Test:themeGDKPClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+    local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
+    local Overview = GL.Interface.GDKP.Overview; ---@type GDKPOverview
+
+    local ITEM_IDS = { 19019, 19364, 17076, 18814, 19137, 16922, 19347, 21126, 18832, 19348, 19375, 19406, };
+    local SCENARIOS = { "Sessions", "No sessions", "Only an empty session", };
+    local WINNERS = {
+        { "Zhorax", "WARRIOR", }, { "Lunaria", "PRIEST", }, { "Kaelthos", "MAGE", }, { "Brakka", "SHAMAN", },
+        { "Velyndra", "ROGUE", }, { "Thornak", "DRUID", }, { "Isolde", "PALADIN", }, { "Morgrim", "WARLOCK", },
+        { "Fenwick", "HUNTER", },
+    };
+    local LOGOUT_LISTENER = "GDKPOverviewHarnessLogoutListener";
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    ---@param Owner table
+    ---@param key string
+    ---@param replacement function
+    ---@return nil
+    local function stub(Owner, key, replacement)
+        table.insert(State.Stubs, { Owner = Owner, key = key, original = rawget(Owner, key), });
+        Owner[key] = replacement;
+    end
+
+    --- Remove every session that wasn't there when the harness opened and put the active session back
+    ---
+    ---@param Saved table
+    ---@return nil
+    local function restoreLedger(Saved)
+        local Ledger = GL.DB.GDKP.Ledger or {};
+
+        for ID in pairs(Ledger) do
+            if (not Saved.OriginalIDs[ID]) then
+                Ledger[ID] = nil;
+            end
+        end
+
+        GL.DB.GDKP.activeSession = Saved.originalActive;
+        GDKPSession.ItemHistory = {};
+    end
+
+    ---@param name string
+    ---@param class string
+    ---@return table
+    local function player(name, class)
+        return {
+            class = class,
+            name = name,
+            realm = GL.User.realm,
+            guid = strlower(("%s-%s"):format(name, GL.User.realm or "")),
+            uuid = name,
+        };
+    end
+
+    ---@param Session table
+    ---@param index number
+    ---@param Details table
+    ---@return nil
+    local function addAuction(Session, index, Details)
+        local ID = ("%s_%d"):format(Session.ID, index);
+        local itemID = Details.itemID;
+        local Item = GL:getCachedItem(itemID);
+
+        Session.Auctions[ID] = {
+            ID = ID,
+            itemID = itemID,
+            itemLink = Item and Item.link or nil,
+            price = Details.price,
+            note = Details.note,
+            reason = Details.reason,
+            manualAdjustment = Details.manualAdjustment,
+            createdAt = Session.createdAt + index * 240,
+            CreatedBy = Session.CreatedBy,
+            Bids = Details.Bids or {},
+            paid = Details.paid,
+            Winner = Details.Winner,
+            PreviousStates = Details.PreviousStates,
+        };
+    end
+
+    --- A session with a sale for most winners, a couple of pot adjustments and deleted entries
+    ---
+    ---@param ID string
+    ---@param title string
+    ---@param createdAt number
+    ---@param CreatedBy table
+    ---@param Extra? table
+    ---@return table
+    local function buildSession(ID, title, createdAt, CreatedBy, Extra)
+        local Session = {
+            ID = ID,
+            title = title,
+            createdAt = createdAt,
+            managementCut = 10,
+            type = "multi",
+            Auctions = {},
+            CreatedBy = CreatedBy,
+            Pot = { Mutators = GL:cloneTable(GL.Settings:get("GDKP.Mutators", {})), },
+        };
+
+        for key, value in pairs(Extra or {}) do
+            Session[key] = value;
+        end
+
+        return Session;
+    end
+
+    ---@param Session table
+    ---@param sales number
+    ---@return nil
+    local function fillSession(Session, sales)
+        local adjustmentItemID = GL.Data.Constants.GDKP.potIncreaseItemID;
+        local index = 0;
+
+        for sale = 1, sales do
+            local Winner = WINNERS[(sale % #WINNERS) + 1];
+            local price = 500 + ((sale * 1337) % 40) * 250;
+            local createdAt = Session.createdAt + (index + 1) * 240;
+            local Bids = {};
+
+            -- Every third sale went without bids, the others got outbid a few times before the winner's bid
+            if (sale % 3 ~= 0) then
+                local bidCount = sale == 1 and 12 or 1 + sale % 5;
+
+                for bid = 1, bidCount do
+                    local Bidder = bid == bidCount and Winner or WINNERS[((sale + bid) % #WINNERS) + 1];
+                    local BidPlayer = player(Bidder[1], Bidder[2]);
+
+                    table.insert(Bids, {
+                        Bidder = BidPlayer,
+                        bid = math.max(100, price - (bidCount - bid) * 250),
+                        bidder = BidPlayer.guid,
+                        createdAt = createdAt - (bidCount - bid) * 7,
+                    });
+                end
+            end
+
+            index = index + 1;
+            addAuction(Session, index, {
+                itemID = ITEM_IDS[(sale % #ITEM_IDS) + 1],
+                price = price,
+                paid = sale % 4 == 0 and price or nil,
+                note = sale == 2 and "Paid by mail from an alt" or nil,
+                Bids = Bids,
+                Winner = player(Winner[1], Winner[2]),
+            });
+        end
+
+        index = index + 1;
+        addAuction(Session, index, {
+            itemID = adjustmentItemID,
+            manualAdjustment = true,
+            price = 2500,
+            note = "Guild bank contribution",
+            Winner = player(WINNERS[1][1], WINNERS[1][2]),
+        });
+
+        index = index + 1;
+        addAuction(Session, index, {
+            itemID = adjustmentItemID,
+            manualAdjustment = true,
+            price = -750,
+            Winner = player(WINNERS[2][1], WINNERS[2][2]),
+        });
+
+        index = index + 1;
+        addAuction(Session, index, {
+            itemID = ITEM_IDS[1],
+            reason = "Wrong winner, sold again",
+            PreviousStates = { { createdAt = Session.createdAt, price = 1200, CreatedBy = player(WINNERS[3][1], WINNERS[3][2]), }, },
+        });
+    end
+
+    --- Put the fake sessions of the current scenario in the ledger
+    ---
+    ---@return nil
+    local function applyData()
+        restoreLedger(State);
+
+        local scenario = SCENARIOS[State.scenarioIndex];
+        local Ledger = GL.DB.GDKP.Ledger;
+        local now = GetServerTime();
+        local Me = player(GL.User.name, GL.User.class);
+        Me.guild = GL:tableGet(GL.User, "Guild.name");
+
+        GL.DB.GDKP.activeSession = nil;
+
+        if (scenario == "No sessions") then
+            return;
+        end
+
+        local Empty = buildSession("GargulTestEmpty", "Fresh session", now - 600, Me, { managementCut = 0, type = "single", });
+        Ledger[Empty.ID] = Empty;
+
+        if (scenario == "Only an empty session") then
+            return;
+        end
+
+        local Active = buildSession("GargulTestActive", "Molten Core GDKP", now - 7200, Me);
+        fillSession(Active, 24);
+        Ledger[Active.ID] = Active;
+        GL.DB.GDKP.activeSession = Active.ID;
+
+        local Locked = buildSession("GargulTestLocked", "Blackwing Lair GDKP", now - 86400 * 3, player("Lunaria", "PRIEST"), { lockedAt = now - 86400 * 2, managementCut = 5, type = "single", });
+        Locked.CreatedBy.guild = "Gold Diggers";
+        fillSession(Locked, 9);
+        Ledger[Locked.ID] = Locked;
+
+        local Deleted = buildSession("GargulTestDeleted", "Onyxia GDKP", now - 86400 * 5, Me, { deletedAt = now - 3600, managementCut = 0, });
+        fillSession(Deleted, 3);
+        Ledger[Deleted.ID] = Deleted;
+    end
+
+    ---@return nil
+    local function showOverview()
+        local ItemIDs = { GL.Data.Constants.GDKP.potIncreaseItemID, };
+        for _, itemID in ipairs(ITEM_IDS) do
+            table.insert(ItemIDs, itemID);
+        end
+
+        GL:onItemLoadDo(ItemIDs, function ()
+            if (not State) then
+                return;
+            end
+
+            applyData();
+            GL.Events:fire("GL.GDKP_ACTIVE_SESSION_CHANGED");
+            Overview.selectedSession = nil;
+            Overview:close();
+            Overview:open();
+            UI:flush();
+
+            if (Harness and Overview.Window) then
+                Test:linkHarness(Harness, Overview.Window);
+            end
+        end);
+    end
+
+    ---@return nil
+    local function installStubs()
+        local sessions = Overview.sessions;
+
+        -- Only the fake sessions (and the ones made while testing) show up
+        stub(Overview, "sessions", function (Self)
+            local Result = {};
+
+            for _, Entry in ipairs(sessions(Self)) do
+                if (not State.OriginalIDs[Entry.ID]) then
+                    table.insert(Result, Entry);
+                end
+            end
+
+            return Result;
+        end);
+
+        local sendChatMessage = GL.sendChatMessage;
+        stub(GL, "sendChatMessage", function (Self, message, chatType, language, channel, stw, pretend)
+            if (pretend) then
+                return sendChatMessage(Self, message, chatType, language, channel, stw, pretend);
+            end
+        end);
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("GDKPOverviewTestHarness"):title("GDKP overview test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeGDKPClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("Reset overview", showOverview);
+
+        local Scenario = button("", function ()
+            State.scenarioIndex = State.scenarioIndex % #SCENARIOS + 1;
+            showOverview();
+            Window:refreshLabels();
+        end);
+
+        button("Simulate a group of 25", function ()
+            Test:simulateGroup(25);
+            Overview:refresh();
+        end);
+
+        -- The first sale of the active session has a long bid history
+        local function openEntry(Panel)
+            if (not Overview.isVisible or not GL.DB.GDKP.Ledger.GargulTestActive) then
+                return;
+            end
+
+            Overview:select("GargulTestActive");
+            Panel:draw("GargulTestActive", "GargulTestActive_1");
+        end
+
+        button("Open entry details", function ()
+            openEntry(GL.Interface.GDKP.AuctionDetails);
+        end);
+
+        button("Edit entry", function ()
+            openEntry(GL.Interface.GDKP.EditAuction);
+        end);
+
+        button("Import session", function ()
+            GL.Interface.GDKP.Import:open();
+        end);
+
+        button("Export session", function ()
+            if (GL.DB.GDKP.Ledger.GargulTestActive) then
+                GL.Interface.GDKP.Export:open("GargulTestActive");
+            end
+        end);
+
+        function Window:refreshLabels()
+            Scenario:text(SCENARIOS[State.scenarioIndex]);
+        end
+
+        return Window;
+    end
+
+    --- Open the real overview with fake sessions (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeGDKP()
+    ---@return nil
+    function Test:themeGDKP()
+        self:themeGDKPClose();
+
+        GL.DB.GDKP.Ledger = GL.DB.GDKP.Ledger or {};
+
+        State = {
+            Stubs = {},
+            OriginalIDs = {},
+            originalActive = GL.DB.GDKP.activeSession,
+            originalSelected = Overview.selectedSession,
+            scenarioIndex = 1,
+            startedSimulation = not groupMembersOverridden,
+        };
+
+        for ID in pairs(GL.DB.GDKP.Ledger) do
+            State.OriginalIDs[ID] = true;
+        end
+
+        -- A reload while testing must not save the fake sessions
+        GL.Events:register(LOGOUT_LISTENER, "PLAYER_LOGOUT", function ()
+            if (State) then
+                restoreLedger(State);
+            end
+        end);
+
+        ITEM_IDS = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+        installStubs();
+
+        Harness = Harness or buildHarness();
+        Harness:refreshLabels();
+        Harness:Show();
+        showOverview();
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeGDKPClose()
+    ---@return nil
+    function Test:themeGDKPClose()
+        if (not State) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = State;
+        State = nil;
+
+        Overview:close();
+        GL.Interface.GDKP.Import:close();
+        GL.Interface.GDKP.Export:close();
+
+        for _, Stub in ipairs(Saved.Stubs) do
+            Stub.Owner[Stub.key] = Stub.original;
+        end
+
+        restoreLedger(Saved);
+        GL.Events:unregister(LOGOUT_LISTENER);
+        GL.Events:fire("GL.GDKP_ACTIVE_SESSION_CHANGED");
+        Overview.selectedSession = Saved.originalSelected;
+
+        if (Saved.startedSimulation and groupMembersOverridden) then
+            self:stopGroupSimulation();
+        end
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
 --[[ QUICK START TEST HARNESS
 
 Opens the real quick start guide (Interface/Onboarding.lua). Switching the language only reports what would
@@ -3915,6 +4328,7 @@ Test.Harnesses = {
     { label = "Trade timers", description = "The trade timers window with fake items in every state (reserved, awarded, almost expired)", open = function () Test:themeTradeTimers(); end, close = function () Test:themeTradeTimersClose(); end, },
     { label = "Award", description = "The award window and dialog with a simulated group, nothing is really awarded", open = function () Test:themeAward(); end, close = function () Test:themeAwardClose(); end, },
     { label = "Soft-reserves", description = "The soft-reserve overview, importer and name fix dialog with fake reserves, nothing is saved", open = function () Test:themeSoftRes(); end, close = function () Test:themeSoftResClose(); end, },
+    { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },
     { label = "Theme tuner", description = "Tweak theme tokens live on a preview of every widget", open = function () Test:themeTuner(); end, close = function () Test:themeTunerClose(); end, },
 };

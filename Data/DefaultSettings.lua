@@ -256,6 +256,7 @@ GL.Data.DefaultSettings = {
         numberOfSecondsToCountdown = 5,
         numberOfFiveSecondsToCountdown = 15,
         outbidSound = "Gargul: uh-oh",
+        overviewScale = 1,
         precision = 0,
         queuedAuctionNoBidsAction = "SKIP",
         showBidWindow = true,

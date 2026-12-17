@@ -3,188 +3,212 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-local AceGUI = LibStub("AceGUI-3.0");
+local UI = GL.UI; ---@type UI
 
----@type Interface
-local Interface = GL.Interface;
+--[[ CONSTANTS ]]
+local WIDTH = 520;
+local GLOBAL_NAME = "GargulUI_GDKPImport_Window";
 
 ---@class GDKPImport
-GL.Interface.GDKP.Import = {
+---@field Window table|nil
+---@field Data table|nil The session that was pasted, when it's valid
+local Import = {
     isVisible = false,
+    Window = nil,
+    Data = nil,
 };
 
----@type GDKPImport
-local Import = GL.Interface.GDKP.Import;
+GL.Interface.GDKP.Import = Import; ---@type GDKPImport
+
+--- The window is built once and reused
+---
+---@return table
+function Import:window()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Window = UI.Window("GDKPImport", GLOBAL_NAME):title(L["Import GDKP Session"]):width(WIDTH);
+    Window.ownedByGargul = true;
+    self.Window = Window;
+
+    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:HookScript("OnHide", function ()
+        self.isVisible = false;
+    end);
+
+    local Body = Window.Body;
+
+    UI.Text(Body):color("muted"):fitHeight(true):text(L["Here you can import (and continue) a GDKP session. In order to get a GDKP session from someone they need to export it in |c00FFF569/gdkp|r where they select the 'Share (can be imported by other players)' format"]);
+
+    self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(170):placeholder(L["Paste your GDKP session here"]);
+    self.Input:onChange(function (_, text)
+        self:update(text);
+    end);
+
+    -- What's about to be imported
+    local Preview = UI.Card(Body, "vertical"):padding("md", "lg"):gap("sm"):shown(false);
+    self.Preview = Preview;
+
+    local TitleRow = UI.Row(Preview):gap("sm");
+    self.PreviewTitle = UI.Text(TitleRow):font("bold"):size("lg"):grow();
+    self.PreviewDate = UI.Text(TitleRow):size("sm"):color("muted");
+
+    self.PreviewCreator = UI.Text(Preview):size("sm"):color("muted");
+
+    local Chips = UI.Row(Preview):gap("xs");
+    self.ItemsChip = UI.Chip(Chips);
+    self.LockedChip = UI.Chip(Chips):variant("prio"):text(L["Locked"]);
+
+    self.Status = UI.Text(Body):fitHeight(true):color("danger"):shown(false);
+
+    local Buttons = UI.Row(Body):gap("sm");
+    UI.Button(Buttons):text(L["Cancel"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+    self.ImportButton = UI.Button(Buttons):text(L["Import"]):variant("primary"):enabled(false):grow(true, 0):onClick(function ()
+        self:import();
+    end);
+
+    return Window;
+end
+
+---@param message? string
+---@param color? string A theme color key, danger by default
+---@return nil
+function Import:setStatus(message, color)
+    message = message or "";
+
+    self.Status:color(color or "danger");
+    self.Status:text(message);
+    self.Status:shown(message ~= "");
+    UI:flush();
+end
+
+--- Preview what was pasted when it's a valid session, tell what's wrong when it isn't
+---
+---@param text string
+---@return nil
+function Import:update(text)
+    text = strtrim(text or "");
+
+    self.Data = nil;
+    self.Preview:shown(false);
+    self.ImportButton:enabled(false);
+
+    if (text == "") then
+        self:setStatus("");
+        return;
+    end
+
+    local Data, errorMessage = self:decode(text);
+
+    if (not Data) then
+        self:setStatus(errorMessage);
+        return;
+    end
+
+    local items = 0;
+    for _, Auction in pairs(type(Data.Auctions) == "table" and Data.Auctions or {}) do
+        if (type(Auction) == "table" and Auction.price) then
+            items = items + 1;
+        end
+    end
+
+    local createdAt = tonumber(Data.createdAt) or 0;
+    local Creator = Data.CreatedBy;
+
+    self.PreviewTitle:text(tostring(Data.title or Data.ID));
+    self.PreviewDate:text(createdAt > 0 and date(L["%Y-%m-%d %H:%M"], createdAt) or "");
+    self.PreviewCreator:text(("%s %s"):format(L["Created by"], GL.Interface.GDKP.Overview:playerName(Creator.name or GL:formatPlayerName(Creator.guid), Creator.class)));
+    self.ItemsChip:text((L["Items: %s"]):format(items));
+    self.LockedChip:shown(Data.lockedAt ~= nil);
+    self.Preview:shown(true);
+
+    self.Data = Data;
+    self:setStatus(L["Ready to import"], "success");
+    self.ImportButton:enabled(true);
+end
+
+--- Confirm, then add the pasted session to the ledger
+---
+---@return nil
+function Import:import()
+    local Data = self.Data;
+
+    if (not Data) then
+        return;
+    end
+
+    local exists = GL.DB:has("GDKP.Ledger." .. Data.ID);
+    local creator = GL:formatPlayerName(Data.CreatedBy.guid);
+
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = exists
+            and (L["This GDKP session created by %s appears to exist already, do you wish to override it?"]):format(creator)
+            or (L["You're about to import a GDKP session created by %s, are you sure?"]):format(creator),
+        OnYes = function ()
+            GL.DB:set("GDKP.Ledger." .. Data.ID, Data);
+            self:close();
+            GL.Commands:call("gdkp");
+            GL.Events:fire(exists and "GL.GDKP_SESSION_CHANGED" or "GL.GDKP_SESSION_CREATED");
+        end,
+    });
+end
 
 ---@return nil
 function Import:open()
-    local Window = Interface:get(self, "GDKPImport");
-
-    if (not Window) then
-        Window = self:build();
-    end
+    local Window = self:window();
 
     if (self.isVisible) then
         return;
     end
 
     self.isVisible = true;
-
+    self.Input:text("");
+    self:update("");
     Window:Show();
-end
-
---- Build the GDKP import window. We only do this once and reuse it when reopened
----
----@return nil
-function Import:build()
-    ---@type AceGUIFrame
-    local Window = Interface:get(self, "GDKPImport");
-
-    -- Looks like we already created the overview before
-    if (Window) then
-        return Window;
-    end
-
-    Window = AceGUI:Create("Frame");
-    Window.statustext:GetParent():Hide(); -- Hide the statustext bar
-    Window.frame:SetFrameStrata("FULLSCREEN_DIALOG");
-    Interface:AceGUIDefaults(self, Window, "GDKPImport", 500, 600);
-    Interface:resizeBounds(Window, 300, 300);
-
-    local HorizontalSpacer;
-
-    local FixedHeightContentWrapper = GL.AceGUI:Create("SimpleGroup");
-    FixedHeightContentWrapper:SetFullWidth(true);
-    Window:AddChild(FixedHeightContentWrapper);
-
-    ---@type AceGUILabel
-    local Title = AceGUI:Create("Label");
-    Title:SetFontObject(GameFontNormalLarge);
-    Title:SetText(L["Import GDKP Session"]);
-    Title:SetFullWidth(true);
-    Interface:set(self, "Title", Title);
-    FixedHeightContentWrapper:AddChild(Title);
-
-    HorizontalSpacer = AceGUI:Create("SimpleGroup");
-    HorizontalSpacer:SetLayout("FILL");
-    HorizontalSpacer:SetFullWidth(true);
-    HorizontalSpacer:SetHeight(10);
-    FixedHeightContentWrapper:AddChild(HorizontalSpacer);
-
-    local MoreInfoLabel = AceGUI:Create("Label");
-    MoreInfoLabel:SetText(L["Here you can import (and continue) a GDKP session. In order to get a GDKP session from someone they need to export it in |c00FFF569/gdkp where they select the 'Share (can be imported by other players)' format"]);
-    MoreInfoLabel:SetFontObject(_G.GameFontNormal);
-    MoreInfoLabel:SetFullWidth(true);
-    FixedHeightContentWrapper:AddChild(MoreInfoLabel);
-
-    HorizontalSpacer = AceGUI:Create("SimpleGroup");
-    HorizontalSpacer:SetLayout("FILL");
-    HorizontalSpacer:SetFullWidth(true);
-    HorizontalSpacer:SetHeight(10);
-    FixedHeightContentWrapper:AddChild(HorizontalSpacer);
-
-    ---@type AceGUIMultiLineEditBox
-    local ImportBox = AceGUI:Create("MultiLineEditBox");
-    ImportBox:SetText("");
-    ImportBox:SetFullWidth(true);
-    ImportBox:DisableButton(true);
-    ImportBox:SetLabel(" ");
-    ImportBox:SetNumLines(1);
-    ImportBox:SetMaxLetters(0);
-    GL.Interface:set(self, "Import", ImportBox);
-
-    local Import = AceGUI:Create("Button");
-    Import:SetText(L["Import"]);
-    Import:SetWidth(72);
-    Import:SetHeight(20);
-    Import:SetCallback("OnClick", function ()
-        local data = self:decompress(ImportBox:GetText() or "");
-
-        if (type(data) ~= "table"
-            or not data.ID
-            or not data.CreatedBy
-            or not data.CreatedBy.guid
-        ) then
-            return;
-        end
-
-        local import = function (data)
-            GL.DB:set("GDKP.Ledger." .. data.ID, data);
-        end;
-
-        if (GL.DB:has("GDKP.Ledger." .. data.ID)) then
-            -- Show a confirmation dialog before overriding the existing session
-            GL.Interface.Dialogs.PopupDialog:open({
-                question = (L["This GDKP session created by %s appears to exist already, do you wish to override it?"]):format(GL:formatPlayerName(data.CreatedBy.guid)),
-                OnYes = function ()
-                    import(data);
-                    self:close();
-                    GL.Commands:call("gdkp");
-                    GL.Events:fire("GL.GDKP_SESSION_CHANGED");
-                end,
-            });
-        else
-            -- Show a confirmation dialog before import a new session
-            GL.Interface.Dialogs.PopupDialog:open({
-                question = (L["You're about to import a GDKP session created by %s, are you sure?"]):format(GL:formatPlayerName(data.CreatedBy.guid)),
-                OnYes = function ()
-                    import(data);
-                    self:close();
-                    GL.Commands:call("gdkp");
-                    GL.Events:fire("GL.GDKP_SESSION_CREATED");
-                end,
-            });
-        end
-    end);
-
-    Window:PauseLayout();
-
-    Window:AddChild(ImportBox);
-    Window:AddChild(Import);
-    ImportBox.frame:SetPoint("TOPLEFT", Window.frame, "TOPLEFT", 20, -90);
-    ImportBox.frame:SetPoint("BOTTOMRIGHT", Window.frame, "BOTTOMRIGHT", -20, 50);
-    Import.frame:SetPoint("BOTTOMLEFT", Window.frame, "BOTTOMLEFT", 20, 20);
-    Import.frame:SetPoint("TOPRIGHT", Window.frame, "BOTTOMLEFT", 100, 40);
-
-    return Window;
+    self.Input:focus();
+    UI:flush();
 end
 
 ---@return nil
 function Import:close()
-    local Window = Interface:get(self, "GDKPImport");
-
-    if (Window) then
-        Window:Hide();
+    if (self.Window) then
+        self.Window:Hide();
+        self.Input:text("");
+        self:update("");
     end
 
     self.isVisible = false;
 end
 
+--- Turn a shared session string into a session, returns nil and what went wrong when that fails
+---
 ---@param data string
----@return nil|table
-function Import:decompress(data)
-    local base64DecodeSucceeded;
-    base64DecodeSucceeded, data = pcall(function () return GL.Base64.decode(data); end);
+---@return table|nil, string|nil
+function Import:decode(data)
+    local succeeded;
 
-    -- Something went wrong while base64 decoding the payload
-    if (not base64DecodeSucceeded) then
-        return GL:error(L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"]);
+    succeeded, data = pcall(function () return GL.Base64.decode(data); end);
+    if (not succeeded or type(data) ~= "string") then
+        return nil, L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
     end
 
     local LibDeflate = LibStub:GetLibrary("LibDeflate");
-    local zlibDecodeSucceeded;
-    zlibDecodeSucceeded, data = pcall(function () return LibDeflate:DecompressZlib(data); end);
-
-    -- Something went wrong while zlib decoding the payload
-    if (not zlibDecodeSucceeded) then
-        return GL:error(L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"]);
+    succeeded, data = pcall(function () return LibDeflate:DecompressZlib(data); end);
+    if (not succeeded or type(data) ~= "string") then
+        return nil, L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
     end
 
-    -- Something went wrong while json decoding the payload
-    local jsonDecodeSucceeded;
-    jsonDecodeSucceeded, data = pcall(function () return GL.JSON:decode(data); end);
-    if (not jsonDecodeSucceeded) then
-        return GL:error(L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"]);
+    succeeded, data = pcall(function () return GL.JSON:decode(data); end);
+    if (not succeeded
+        or type(data) ~= "table"
+        or not data.ID
+        or type(data.CreatedBy) ~= "table"
+        or not data.CreatedBy.guid
+    ) then
+        return nil, L["Unable to JSON decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
     end
 
     return data;

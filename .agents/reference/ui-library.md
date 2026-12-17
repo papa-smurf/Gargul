@@ -1,6 +1,6 @@
 ﻿# GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
 ## Files and load order
 
@@ -12,7 +12,7 @@ Loaded from `Gargul.toc` in this order (dependencies first), add new widgets to 
 | `UI/Theme.lua` | Theme registry: `registerTheme`, `activateTheme`, `theme`, color helpers |
 | `UI/Themes/<Name>.lua` | One theme each, tokens + component styles |
 | `UI/Layout.lua` | `UI.Stack`, `UI.Row`, `UI.Spacer`, batched layout |
-| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Chip`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Alert`, `Menu`, `Window`, `Dialog`, `GearPanel`, `PlayerGrid` |
+| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Chip`, `Help`, `Card`, `ItemIcon`, `ProgressBar`, `List`, `TextArea`, `Toast`, `Alert`, `Menu`, `Window`, `Dialog`, `GearPanel`, `PlayerGrid` |
 
 ## Widget basics
 
@@ -43,10 +43,11 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 | Constructor | Main methods |
 | --- | --- |
 | `UI.Text(Parent)` | `text`, `getText`, `size`, `font`, `color`, `themeColor(group, key)` (a `quality`/`class`/`roll` color that follows theme switches), `justify`, `wrap`, `fitHeight` (wraps and grows its height with the lines, needs a fixed width or a parent Stack). Font string, no word wrap by default |
-| `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"menu"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus, minimize and menu are drawn bars sized by `glyphLength`/`glyphThickness`/`glyphGap`). Labels truncate with an ellipsis |
+| `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"menu"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus, minimize and menu are drawn bars sized by `glyphLength`/`glyphThickness`/`glyphGap`). Labels truncate with an ellipsis. Text buttons are `default` or `primary` (Azeroth draws both with the game's panel button art, so they match side by side); `ghost` and `outline` are for small glyph buttons only (title bar controls, +/-), Azeroth draws them as red and stone squares |
 | `UI.Checkbox(Parent, globalName?)` | `checked`, `isChecked`, `text` (optional label), `enabled`, `onChange(fn(Checkbox, checked))` |
 | `UI.Input(Parent, globalName?)` | Single line text box: `text`, `getText`, `placeholder`, `onSubmit(fn(Input, text))` (enter), `focus`, `clearFocus`. `globalName` names the inner `EditBox`. Use `onSubmit`, `onEnter` is the hover handler |
 | `UI.Chip(Parent)` | `text`, `variant` (a color key in `Theme.Chip`, e.g. `tmb`, `sr`) |
+| `UI.Help(Parent)` | `tooltip` (a "?" badge next to a label, the way to explain a field; don't use a tiny ghost button with "?", it reads as a dot or disappears) |
 | `UI.Card(Parent, direction?)` | A Row (or Stack with `"vertical"`) on a card surface |
 | `UI.ItemIcon(Parent)` | `item(linkOrID)`, `texture`, `dimmed`, `interactive` (tooltip + modified clicks) |
 | `UI.ProgressBar(Parent)` | `start(duration, remaining)`, `pause`, `remaining`, `value`, `tone`, `fillShown`, `onTick`, `onFinish` |
@@ -77,7 +78,7 @@ A window remembers its position under `UI.<identifier>.Position` and sizes its h
 Definition:
 - `extends = "Name"`: only define what differs, tables merge deeply, lists (colors) are replaced. Without `extends` a theme still falls back to Obsidian, so Obsidian must define every token and component style.
 - Tokens: `textures` (folder path), `font` (`regular`, `bold`, `glyph` for button glyphs, `flags`, `shadow`), `size`, `space`, `radius`, and color groups `color`, `class`, `quality`, `roll`. Colors are `"RRGGBB"` or `{ "RRGGBB", alpha }`.
-- `components = function (T)` gets the resolved tokens and returns the component styles: `Window` (`inset` = border thickness the title bar and body stay clear of), `Text`, `Button` (per variant: `normal`/`hover`/`pressed`/`disabled` with `fill`, `ring`, `text`, `sheen`), `Checkbox` (`normal`/`hover`/`checked`/`checkedHover`/`disabled` with `fill`, `ring`, `check`), `Input` (`normal`/`hover`/`focus` with `fill`, `ring`), `Chip`, `Card`, `ItemIcon`, `Bar`, `List`, `TextArea`, `Toast`, `Alert`, `Menu`, `GearPanel`, `TradeTimers`.
+- `components = function (T)` gets the resolved tokens and returns the component styles: `Window` (`inset` = border thickness the title bar and body stay clear of), `Text`, `Button` (per variant: `normal`/`hover`/`pressed`/`disabled` with `fill`, `ring`, `text`, `sheen`), `Checkbox` (`normal`/`hover`/`checked`/`checkedHover`/`disabled` with `fill`, `ring`, `check`), `Input` (`normal`/`hover`/`focus` with `fill`, `ring`), `Chip`, `Help` (`normal`/`hover` with `fill`, `ring`, `text`), `Card`, `ItemIcon`, `Bar`, `List`, `TextArea`, `Toast`, `Alert`, `Menu`, `GearPanel`, `TradeTimers`.
 - `Button.art` (optional): texture files per state (`normal`, `pressed`, `disabled`, `glow`), `capWidth` and `coords` (`{ capRight, middleRight, width, height, }`) for a 3-slice button. Variants opt in with `art = true`; a state's `glow` color keeps the `glow` texture on (additive), e.g. Azeroth's gold marked roll.
 - Surface styles (`Window`, `Button` and its variants, `Chip`, `Card`, `ItemIcon`, `List`, `Toast`, `Bar` fill, `Bar.trackTexture`) take an optional `texture` set: `Rounded` (default, flat), `Bevel` (lit from above) or `Frame` (metal border). Textures are grayscale, the style colors tint them.
 
@@ -208,6 +209,17 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 - `NameFix` (`GL.Interface.SoftRes.NameFix`, global `GargulUI_SoftResNameFix_Window`): `open({ Proposals, ClassBySoftResName, callback(Accepted), })`, answers `{}` when dismissed.
 - Data: `SoftRes:decodeGargulData(string)` decodes an export without importing it. `DB.SoftRes.MetaData` also holds `instances`, `lockedAt` and `note`, reservations hold `ItemNotes` (item ID string > note), and `DetailsByPlayerName[name]` has `ItemOrder` (item ID strings in reserve order) and `ItemNotes`.
 - Test harness: `Test:themeSoftRes()` / `Test:themeSoftResClose()` in `Test.lua` fakes soft-reserves for a simulated group (full raid, nothing reserved, no hard-reserves), opens the importer with a fake or broken export and the name fix dialog. Nothing is saved, announced or broadcast.
+
+## GDKP overview contracts
+
+`Interface/GDKP/Overview.lua` (`GL.Interface.GDKP.Overview`, `/gdkp`), global `GargulUI_GDKPOverview_Window`, position identifier `GDKPOverview` (same as the old window):
+- `Overview.Window` (built once), `isVisible`, `selectedSession` (read by the docked GL.UI sub windows `CreateSession`, `EditSession`, `AddGold`, `EditAuction`, `AuctionDetails`). Build a new sub window with `Overview:panel(identifier, globalName, onHide?)` (docked, Escape closes it, `onHide` resets its state however it got hidden) and label its fields with `Overview:fieldLabel(Parent, text, help?)`.
+- `CreateSession`: `open`, `close`, `toggle`, `isVisible`, widgets `Name`, `ManagementCut`, `Type`, `Switch`, `SaveButton` (the GDKP E2E scenarios fill these), `typeOptions()`, `typeHelp()`, `validate(Name, ManagementCut)` (shared with `EditSession`). `EditSession` / `AddGold`: `open`, `close`, `toggle`, `save`.
+- `Import` (`GargulUI_GDKPImport_Window`, `open`, `close`, `decode(text)` returns the session or nil and the error) previews what's pasted. `Export` (`GargulUI_GDKPExport_Window`, `open(sessionID)`, `close`, `refresh`) keeps its format settings (`GDKP.exportFormat`, `GDKP.customExportHeader`, `GDKP.customExportFormat`).
+- Public methods: `open`, `close`, `refresh`, `refreshLedger` (settings page, `GDKP.ledgerAuctionScale` sizes the ledger icons), `getSelectedSession`, `closeSubWindows`, `sessions()` (the listed sessions), `anchor(Frame, stretch?)` (docks a sub window to the right of the overview, every sub window uses it), `dock(Panel)` (for GL.UI sub windows: stays docked when its height changes, takes the overview's scale, dragging it drags the overview), `describeAuction(Auction)` / `showAuctionIcon(Icon, Auction)` / `playerName(name, class)` (how a ledger entry looks, shared with the panels).
+- `AuctionDetails` (`GargulUI_GDKPAuctionDetails_Window`): `toggle(sessionID, auctionID)`, `draw`, `close`, `refresh` (re-runs on `GL.GDKP_AUCTION_CHANGED` while shown). `EditAuction` (`GargulUI_GDKPEditAuction_Window`): `draw(sessionID, auctionID)`, `save` (reassign, note, paid, then move last), `close`. Both are built once, `close` works before they're built.
+- Settings: `GDKP.overviewScale` (menu). Style: `Theme.GDKP` (`panel*` and `bid*` keys size the panels).
+- Test harness: `Test:themeGDKP()` / `Test:themeGDKPClose()` in `Test.lua` adds fake sessions to the ledger and only lists those, the first sale of the active session has 12 bids ("Open entry details" / "Edit entry" buttons). Closing, or logging out while it's open, removes every session made since it opened and restores the active session.
 
 ## Quick start contracts
 

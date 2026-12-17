@@ -104,6 +104,7 @@ UI/Widgets/Input.lua
 UI/Widgets/Select.lua
 UI/Widgets/Slider.lua
 UI/Widgets/Chip.lua
+UI/Widgets/Help.lua
 UI/Widgets/Card.lua
 UI/Widgets/ItemIcon.lua
 UI/Widgets/ProgressBar.lua

@@ -117,6 +117,23 @@ function Text:naturalSize(maxWidth)
     return width, self.fixedHeight or self.lineHeight;
 end
 
+--- Wrapped text measured while hidden (or before its font loaded) can come out a line high, measure again once shown
+---
+---@param Window table
+---@param Text table
+---@return nil
+function UI:remeasureWhenShown(Window, Text)
+    Text:invalidate();
+    UI:flush();
+
+    C_Timer.After(0, function ()
+        if (Window:IsShown()) then
+            Text:invalidate();
+            UI:flush();
+        end
+    end);
+end
+
 --- A themed font string: UI.Text(Parent):text("Hi"):size("sm"):color("muted")
 ---
 ---@param Parent Frame

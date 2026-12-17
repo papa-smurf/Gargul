@@ -10,16 +10,12 @@ local SOUND_CLOSE = 799; -- SOUNDKIT.GS_TITLE_OPTION_EXIT
 ---@class UIDialog
 local Dialog = {};
 
---- Set the question and size its text block to fit
+--- Set the question, its height follows the wrapped lines
 ---
 ---@param text string|nil
 ---@return table
 function Dialog:question(text)
-    local Style = UI:theme().Window;
-
-    self.Question:width(self.normalWidth - Style.inset * 2 - UI:space(Style.padding) * 2);
     self.Question:text(text or "");
-    self.Question:height(math.max(self.Question.lineHeight or 0, math.ceil(self.Question:GetStringHeight())));
 
     return self;
 end
@@ -100,7 +96,7 @@ function Dialog:open()
     UI:restorePosition(self, self.positionIdentifier);
     self:Show();
     self:Raise();
-    UI:flush();
+    UI:remeasureWhenShown(self, self.Question);
 end
 
 --- A question with room for custom content (Dialog.Content) and Yes, No and (optional) Cancel buttons
@@ -116,7 +112,7 @@ function UI.Dialog(identifier, globalName, width)
     Window.positionIdentifier = identifier;
     UI:mix(Window, Dialog);
 
-    Window.Question = UI.Text(Window.Body):size("lg"):justify("CENTER"):wrap(true);
+    Window.Question = UI.Text(Window.Body):size("lg"):justify("CENTER"):fitHeight(true);
     Window.Content = UI.Stack(Window.Body):gap("md"):shown(false); -- Shown by dialogs that put something in it
 
     local Buttons = UI.Row(Window.Body):gap("sm");

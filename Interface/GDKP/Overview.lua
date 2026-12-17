@@ -3,1106 +3,1132 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-local AceGUI = LibStub("AceGUI-3.0");
-
----@type Data
-local Constants = GL.Data.Constants;
-
----@type DB
-local DB = GL.DB;
-
----@type Interface
-local Interface = GL.Interface;
-
----@type Events
-local Events = GL.Events;
-
----@type Settings
-local Settings = GL.Settings;
-
----@type GDKPPot
-local GDKPPot = GL.GDKP.Pot;
-
----@type GDKPSession
-local GDKPSession = GL.GDKP.Session;
-
----@type GDKPAuction
-local GDKPAuction = GL.GDKP.Auction;
+local UI = GL.UI; ---@type UI
+local DB = GL.DB; ---@type DB
+local Settings = GL.Settings; ---@type Settings
+local GDKPPot = GL.GDKP.Pot; ---@type GDKPPot
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
+local GDKPAuction = GL.GDKP.Auction; ---@type GDKPAuction
 
 --[[ CONSTANTS ]]
-local SESSION_ROWS = 22;
-local HEIGHT_PER_SESSION_ROW = 18;
-
----@class GDKPOverview
-local Overview = {
-    _initialized = false,
-
-    isVisible = false,
-    phrase = nil,
-    selectedSession = nil,
-    styleWindowAfterResize = nil,
-
-    -- All action buttons are stored here so we can release them properly
-    ActionButtons = {},
-
-    -- Released buttons are added to this pool so that we can reuse them later
-    ButtonPool = {},
+local WIDTH = 760;
+local GLOBAL_NAME = "GargulUI_GDKPOverview_Window";
+local POT_ICON = "Interface/AddOns/Gargul/Assets/Icons/achievement_guildperk_cashflow";
+local GUIDE_STEPS = 4;
+local REFRESH_EVENTS = {
+    { "GDKPOverviewAuctionChangedListener", "GL.GDKP_AUCTION_CHANGED", },
+    { "GDKPOverviewSessionLockedListener", "GL.GDKP_SESSION_LOCKED", },
+    { "GDKPOverviewSessionUnlockedListener", "GL.GDKP_SESSION_UNLOCKED", },
+    { "GDKPOverviewActiveSessionChangedListener", "GL.GDKP_ACTIVE_SESSION_CHANGED", },
+    { "GDKPOverviewSessionChangedListener", "GL.GDKP_SESSION_CHANGED", },
+    { "GDKPOverviewRosterListener", "GROUP_ROSTER_UPDATE", },
 };
 
----@type GDKPOverview
-GL.Interface.GDKP.Overview = Overview;
+---@class GDKPOverview
+---@field Window table|nil
+---@field SessionList table|nil
+---@field LedgerList table|nil
+---@field Search table|nil
+---@field selectedSession string|nil
+---@field phrase string
+local Overview = {
+    isVisible = false,
+    Window = nil,
+    SessionList = nil,
+    LedgerList = nil,
+    Search = nil,
+    selectedSession = nil,
+    phrase = "",
+};
 
----@return nil
-function Overview:_init()
-    if (self._initialized) then
-        return;
-    end
+GL.Interface.GDKP.Overview = Overview; ---@type GDKPOverview
 
-    self._initialized = true;
+--[[ HELPERS ]]
 
-    GL.Events:register({
-        { "GDKPOverviewGDKPAuctionChangedListener", "GL.GDKP_AUCTION_CHANGED", },
-        { "GDKPOverviewGDKPSessionLockedListener", "GL.GDKP_SESSION_LOCKED", },
-        { "GDKPOverviewGDKPSessionUnlockedListener", "GL.GDKP_SESSION_UNLOCKED", },
-    }, function ()
-        GL:after(.1, nil, function ()
-            self:updatePot();
-
-            if (not self.isVisible) then return; end
-            self:refreshLedger();
-            self.styleWindowAfterResize();
-        end);
-    end);
-
-    GL.Events:register({
-        { "GDKPOverviewGDKPActiveSessionChangedListener", "GL.GDKP_ACTIVE_SESSION_CHANGED", },
-        { "GDKPOverviewGDKPSessionChangedListener", "GL.GDKP_SESSION_CHANGED", },
-        { "GDKPOverviewGDKPSessionChangedListener", "GL.GDKP_SESSION_CREATED", }
-    }, function ()
-        if (not self.isVisible) then return; end
-        self:refreshSessions();
-        self.styleWindowAfterResize();
-    end);
-
-    GL.Events:register({
-        { "GDKPOverviewGDKPOverviewSessionChangedListener", "GL.GDKP_OVERVIEW_SESSION_CHANGED", },
-        { "GDKPOverviewGDKPOverviewSessionsRefreshed", "GL.GDKP_OVERVIEW_SESSIONS_REFRESHED", }
-    }, function ()
-        self:sessionChanged();
-        self.styleWindowAfterResize();
-    end);
+---@return number
+local function innerWidth()
+    return WIDTH - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
 end
 
----@return nil
-function Overview:sessionChanged()
-    local Session = self:getSelectedSession();
+---@return number
+local function ledgerWidth()
+    return innerWidth() - UI:theme().GDKP.listWidth - UI:space("md");
+end
 
-    if (not Session) then
-        return GL:debug(("Unknown GDKP session '%s'"):format(self.selectedSession));
+---@param value string|number
+---@return string
+local function highlight(value)
+    return ("|c%s%s|r"):format(UI:hex(UI:color("accent")), tostring(value));
+end
+
+---@param name string|nil
+---@param class string|nil
+---@return string
+local function playerName(name, class)
+    if (GL:empty(name)) then
+        return L["unknown"];
     end
 
-    local DeleteOrRestoreButton = Interface:get(self, "Button.DeleteRestore");
-    if (DeleteOrRestoreButton) then
-        if (Session.deletedAt) then
-            DeleteOrRestoreButton:SetText(L["Restore"]);
-            DeleteOrRestoreButton:SetWidth(78);
-            DeleteOrRestoreButton.mode = "restore";
+    return ("|c%s%s|r"):format(UI:hex(UI:classColor(class)), GL:disambiguateName(name));
+end
+
+--- Place a row's name and sub line between two regions (nil is the row's edge), centered on the row
+---
+---@param Row table
+---@param After Region|nil
+---@param Before Region|nil
+---@param hasSub boolean
+---@return nil
+local function placeLines(Row, After, Before, hasSub)
+    local shift = hasSub and 7 or 0;
+
+    for _, Line in ipairs({ { Row.Name, shift, }, { Row.Sub, -shift, }, }) do
+        local Text, y = Line[1], Line[2];
+
+        Text:ClearAllPoints();
+
+        if (After) then
+            Text:SetPoint("LEFT", After, "RIGHT", 8, y);
         else
-            DeleteOrRestoreButton:SetText(L["Delete"]);
-            DeleteOrRestoreButton:SetWidth(74);
-            DeleteOrRestoreButton.mode = "delete";
+            Text:SetPoint("LEFT", Row, "LEFT", 12, y);
+        end
+
+        if (Before) then
+            Text:SetPoint("RIGHT", Before, "LEFT", -6, y);
+        else
+            Text:SetPoint("RIGHT", Row, "RIGHT", -10, y);
         end
     end
 
-    local EnableOrDisableButton = Interface:get(self, "Button.EnableDisable");
-    if (EnableOrDisableButton) then
-        if (Session.deletedAt) then
-            EnableOrDisableButton:SetDisabled(true);
-        else
-            EnableOrDisableButton:SetDisabled(false);
+    Row.Sub:SetShown(hasSub);
+end
+
+--- Players with lead or master loot can change the pot while in a group
+---
+---@return boolean
+local function hasLootRights()
+    return not GL.User.isInGroup or GL.User.isLead or GL.User.isMasterLooter;
+end
+
+---@param Session table|nil
+---@return boolean
+local function isEditable(Session)
+    return Session ~= nil and not Session.deletedAt and not Session.lockedAt;
+end
+
+--[[ DATA ]]
+
+--- Every session in the ledger: the active one first, then the newest, deleted sessions last
+---
+---@return table[]
+function Overview:sessions()
+    local Sessions = {};
+    local activeID = GDKPSession:activeSessionID();
+
+    for ID, Session in pairs(DB:get("GDKP.Ledger", {})) do
+        if (type(Session) == "table") then
+            table.insert(Sessions, {
+                ID = ID,
+                Session = Session,
+                isActive = ID == activeID,
+                createdAt = tonumber(Session.createdAt) or 0,
+            });
+        end
+    end
+
+    table.sort(Sessions, function (a, b)
+        if (a.isActive ~= b.isActive) then
+            return a.isActive;
         end
 
-        if (DB.GDKP.activeSession == Session.ID) then
-            EnableOrDisableButton:SetText(L["Disable"]);
-            EnableOrDisableButton.mode = "disable";
-        else
-            EnableOrDisableButton:SetText(L["Enable"]);
-            EnableOrDisableButton.mode = "enable";
+        local aDeleted, bDeleted = a.Session.deletedAt ~= nil, b.Session.deletedAt ~= nil;
+        if (aDeleted ~= bDeleted) then
+            return bDeleted;
+        end
+
+        if (a.createdAt ~= b.createdAt) then
+            return a.createdAt > b.createdAt;
+        end
+
+        return a.ID < b.ID;
+    end);
+
+    return Sessions;
+end
+
+---@return table|nil
+function Overview:getSelectedSession()
+    return GDKPSession:byID(self.selectedSession);
+end
+
+--- The ledger of a session, newest first, filtered by the search phrase
+---
+---@param Session table
+---@return table[]
+function Overview:ledgerRows(Session)
+    local Rows = {};
+
+    for checksum, Auction in pairs(Session.Auctions or {}) do
+        if (type(Auction) == "table") then
+            local Item = GL:getCachedItem(Auction.itemLink);
+            local winner = GL:tableGet(Auction, "Winner.name", "");
+            local searchText = strlower(("%s %s %s"):format(Item and Item.name or "", winner, Auction.note or ""));
+
+            if (self.phrase == "" or strfind(searchText, self.phrase, 1, true)) then
+                table.insert(Rows, {
+                    checksum = checksum,
+                    Auction = Auction,
+                    isAdjustment = GDKPAuction:concernsManualAdjustment(Auction),
+                    isDeleted = not Auction.price,
+                    createdAt = tonumber(Auction.createdAt) or 0,
+                });
+            end
         end
     end
 
-    self:refreshLedger();
-    self:updatePot();
+    table.sort(Rows, function (a, b)
+        if (a.createdAt ~= b.createdAt) then
+            return a.createdAt > b.createdAt;
+        end
+
+        return a.checksum < b.checksum;
+    end);
+
+    return Rows;
 end
 
----@return nil
-function Overview:updatePot()
-    local Session = self:getSelectedSession();
+--[[ WINDOW ]]
 
-    if (not Session) then
-        return;
+--- Build the window once, it's hidden and shown from then on
+---
+---@return table
+function Overview:window()
+    if (self.Window) then
+        return self.Window;
     end
 
-    local Pot = Interface:get(self, "Frame.Pot");
+    local Style = UI:theme().GDKP;
+    local Window = UI.Window("GDKPOverview", GLOBAL_NAME):title(L["GDKP"]):width(WIDTH);
+    Window.ownedByGargul = true;
+    Window:SetScale(tonumber(Settings:get("GDKP.overviewScale")) or 1);
+    self.Window = Window;
 
-    if (not Pot) then
-        return;
-    end
+    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:HookScript("OnHide", function ()
+        self:handleHide();
+    end);
 
-    local pot = GDKPPot:humanTotal(Session.ID);
-    Pot:SetText(("|cFF%s%s|r"):format(Interface.Colors.ROGUE, pot));
-end
+    self:buildMenu(Window);
+    self:buildActionsMenu();
 
----@return nil
-function Overview:open()
-    local Window = Interface:get(self, "GDKPOverview");
-
-    if (not Window) then
-        Window = self:build();
-    end
-
-    self:updatePot();
-    self:refreshLedger();
-
-    if (self.isVisible) then
-        return;
-    end
-
-    self.isVisible = true;
-
-    Window:Show();
-end
-
---- Build the GDKP overview. We only do this once and reuse it when reopened
-function Overview:build()
-    local Window = Interface:get(self, "GDKPOverview");
-
-    -- Looks like we already created the overview before
-    if (Window) then
-        return;
-    end
-
-    self:_init();
-
-    Window = AceGUI:Create("Frame");
-
-    ---@type Frame
-    local WindowFrame = Window.frame;
-
-    Interface:AceGUIDefaults(self, Window, "GDKPOverview", 660, 410);
-    Interface:resizeBounds(Window, 680, 300);
-    Window.statustext:GetParent():Hide(); -- Hide the statustext bar
+    local Body = Window.Body;
 
     --[[
-        SETTINGS BUTTON
+        HEADER: THE SELECTED SESSION
     ]]
-    local Cogwheel = GL.LegacyUI:createSettingsButton(
-        Window.frame,
-        "GDKP"
-    );
-    Cogwheel:SetScript("OnClick", function (_, button)
-        if (button == "LeftButton") then
-            Interface:get(self, "GDKPOverview"):Hide();
+    local Header = UI.Card(Body):padding("md", "lg"):gap("lg");
 
-            GL.Settings:draw("GDKP", function ()
-                self:open();
-            end);
-        end
+    local Info = UI.Stack(Header):gap("xs"):grow();
+    local TitleRow = UI.Row(Info):gap("sm");
+    self.Title = UI.Text(TitleRow):font("bold"):size("xl");
+    local Chips = UI.Row(TitleRow):gap("xs");
+    self.ActiveChip = UI.Chip(Chips):variant("success"):text(L["Active"]);
+    self.LockedChip = UI.Chip(Chips):variant("prio"):text(L["Locked"]);
+    self.DeletedChip = UI.Chip(Chips):variant("danger"):text(L["Deleted"]);
+    self.TypeChip = UI.Chip(Chips):variant("sr"):text(L["Multi-Auction"]);
+    self.CutChip = UI.Chip(Chips);
+    self.Meta = UI.Text(Info):size("sm"):color("muted");
+
+    local Pot = UI.Stack(Header):gap("xxs"):align("end");
+    self.PotValue = UI.Text(Pot):font("bold"):size(Style.potSize):color("accent"):justify("RIGHT");
+    UI.Text(Pot):text(L["Pot"]):size("sm"):color("muted"):justify("RIGHT");
+    Pot:EnableMouse(true);
+    Pot:tooltip(function (Owner)
+        self:showPotTooltip(Owner);
     end);
-
-    --[[ POT ICON AND VALUE ]]
-    local PotIcon = AceGUI:Create("Icon");
-
-    ---@type Frame
-    local PotIconFrame = PotIcon.frame;
-
-    PotIcon:SetImage("Interface/AddOns/Gargul/Assets/Icons/achievement_guildperk_cashflow");
-    PotIcon:SetImageSize(26, 26);
-    PotIcon:SetWidth(26);
-    PotIcon:SetHeight(26);
-
-    PotIconFrame:SetParent(WindowFrame);
-    PotIconFrame:SetPoint("TOPRIGHT", WindowFrame, "TOPRIGHT", -60, GL.elvUILoaded and -14 or -20);
-    PotIconFrame:Show();
-
-    PotIcon:SetCallback("OnClick", function ()
-        local Session = GDKPSession:byID(self.selectedSession);
-
-        if (Session and not GL:empty(Session.Auctions)) then
-            Interface.GDKP.Distribute.Overview:open(self.selectedSession, true);
-            Window.frame:Hide();
-        end
+    Pot:SetScript("OnMouseUp", function ()
+        self:openCuts();
     end);
+    self.Pot = Pot;
 
-    PotIcon:SetCallback("OnEnter", function ()
-        if (not self.selectedSession) then
-            return;
-        end
+    --[[
+        MAIN: SESSIONS LEFT, LEDGER RIGHT
+    ]]
+    local Main = UI.Row(Body):gap("md"):align("start");
+    local listPadding = UI:theme().List.padding;
+    local holderHeight = Style.listRows * Style.sessionRowHeight + listPadding * 2;
+    self.holderHeight = holderHeight;
 
-        local Session = GDKPSession:byID(self.selectedSession);
-        local pot = GDKPPot:total(Session.ID);
-        local numberOfRaidMembers = math.max(#GL.User:groupMemberNames(), 1);
-        local managementCut = tonumber(Session.managementCut or 0) or 0;
-        local managementPot = math.ceil(pot * (0 + managementCut / 100));
-
-        Interface:addTooltip(PotIcon, (L["\nPot: %s\nManagement cut (%s%%): %sg\nPer player cut (1/%s): %sg\n"]):format(
-            GL:goldToMoney(pot),
-            managementCut,
-            managementPot,
-            numberOfRaidMembers,
-            GL:floor((pot - managementPot) / numberOfRaidMembers, Settings:get("GDKP.precision"))
-        ), "TOP");
+    local Left = UI.Stack(Main):gap("sm"):width(Style.listWidth);
+    local SessionButtons = UI.Row(Left):gap("xs");
+    self.NewButton = UI.Button(SessionButtons):text(L["New"]):grow(true, 0):onClick(function ()
+        self:createSession();
     end);
-
-    local Pot = PotIconFrame:CreateFontString(nil, "ARTWORK", "GameFontWhite");
-    Pot:SetPoint("CENTER", PotIconFrame, "CENTER");
-    Pot:SetPoint("TOP", PotIconFrame, "BOTTOM", 0, -6);
-    Pot:SetText();
-    Interface:set(self, "Pot", Pot);
-
-    --[[ MULTI AUCTION ICON ]]
-    local MultiAuctionIcon = AceGUI:Create("Icon");
-
-    ---@type Frame
-    local MultiAuctionFrame = MultiAuctionIcon.frame;
-
-    MultiAuctionIcon:SetImage("Interface/icons/ACHIEVEMENT_Guildperk_Everybodysfriend");
-    MultiAuctionIcon:SetImageSize(26, 26);
-    MultiAuctionIcon:SetWidth(26);
-    MultiAuctionIcon:SetHeight(26);
-
-    MultiAuctionFrame:SetParent(WindowFrame);
-    MultiAuctionFrame:SetPoint("TOPRIGHT", Pot, "TOPLEFT", -16, 32);
-    MultiAuctionFrame:Show();
-
-    Interface:addTooltip(MultiAuctionFrame, L["Multi-auction: auction multiple items at once!"], "TOP")
-
-    MultiAuctionIcon:SetCallback("OnClick", function ()
-        self:close();
-        Interface.GDKP.MultiAuction.Auctioneer:open();
-    end);
-
-    --[[ LOCK STATUS ICON ]]
-    local LockIcon = AceGUI:Create("Icon");
-
-    ---@type Frame
-    local LockIconFrame = LockIcon.frame;
-
-    LockIcon:SetImage("Interface/AddOns/Gargul/Assets/Icons/unlocked");
-    LockIcon:SetImage("Interface/AddOns/Gargul/Assets/Icons/locked");
-    LockIcon:SetImageSize(26, 26);
-    LockIcon:SetWidth(26);
-    LockIcon:SetHeight(26);
-    Interface:set(self, "LockIcon", LockIcon);
-
-    LockIconFrame:SetParent(WindowFrame);
-    LockIconFrame:SetPoint("TOPRIGHT", MultiAuctionFrame, "TOPLEFT", -20, 0);
-    LockIconFrame:Show();
-
-    Interface:addTooltip(LockIcon, function ()
-        local Session = self:getSelectedSession();
-        if (not Session) then
-            return L["Lock or unlock the session"];
-        end
-
-        return Session.lockedAt and L["Unlock the session"] or L["Lock the session for payout"];
-    end, "TOP");
-
-    --[[ FIRST COLUMN: sessions ]]
-    local FirstColumn = AceGUI:Create("SimpleGroup");
-    FirstColumn:SetLayout("FILL")
-    FirstColumn:SetWidth(200);
-    FirstColumn:SetFullHeight(true);
-
-    self.SessionsTable = self:createSessionsTable(Window);
-    FirstColumn:AddChild(self.SessionsTable);
-
-    --[[ SECOND COLUMN: ledger ]]
-    local SecondColumn = AceGUI:Create("SimpleGroup");
-    SecondColumn:SetLayout("FLOW")
-    SecondColumn:SetFullHeight(true);
-
-    local Title = AceGUI:Create("Label");
-    Title:SetFontObject(_G.GameFontNormalLarge);
-    Title:SetFullWidth(true);
-    Title:SetText("\n ");
-    SecondColumn:AddChild(Title);
-
-    local Note = AceGUI:Create("Label");
-    Note:SetFontObject(_G.GameFontNormalSmall);
-    Note:SetFullWidth(true);
-    Note:SetText("\n ");
-    SecondColumn:AddChild(Note);
-
-    local ScrollFrameHolder = AceGUI:Create("InlineGroup");
-    ScrollFrameHolder:SetLayout("FILL")
-    ScrollFrameHolder:SetFullWidth(true)
-    ScrollFrameHolder:SetFullHeight(true)
-    SecondColumn:AddChild(ScrollFrameHolder);
-
-    --[[ ADD GOLD BUTTON ]]
-    local AddGoldButton = Interface:createButton(ScrollFrameHolder, {
-        onClick = function ()
-            self:closeSubWindows();
-            Interface.GDKP.AddGold:toggle(self.selectedSession);
-        end,
-        tooltip = L["Add/Remove gold"],
-        disabledTooltip = L["\nYou need lead or master loot to adjust gold.\nYou can't adjust gold on locked/deleted sessions"],
-        normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/bag",
-        update = function (self)
-            local SelectedSession = Overview:getSelectedSession();
-
-            self:SetEnabled(SelectedSession and SelectedSession.deletedAt == nil and SelectedSession.lockedAt == nil and (not GL.User.isInGroup or GL.User.isLead or GL.User.isMasterLooter));
-        end,
-        updateOnCreate = false,
-        updateOn = {
-            "GROUP_ROSTER_UPDATE",
-            "GL.GDKP_OVERVIEW_SESSION_CHANGED",
-            "GL.GDKP_OVERVIEW_SESSION_CHANGED",
-            "GL.GDKP_OVERVIEW_SESSIONS_REFRESHED",
-            "GL.GDKP_SESSION_CHANGED",
-            "GL.GDKP_SESSION_LOCKED",
-            "GL.GDKP_SESSION_UNLOCKED",
-        },
-    });
-    AddGoldButton:SetPoint("TOP", ScrollFrameHolder.frame, "TOP", -30, -7);
-
-    ----[[ LIST VIEW BUTTON ]]
-    local ListViewButton = Interface:createButton(ScrollFrameHolder, {
-        onClick = function ()
-            Window:Hide();
-            GL.Interface.GDKP.LedgerList:open(self.selectedSession);
-        end,
-        tooltip = L["\nShow a full overview of the ledger,\nideal for screenshotting purposes!"],
-        normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/award",
-        updateOn = { "GL.GDKP_OVERVIEW_SESSION_CHANGED", "GL.GDKP_OVERVIEW_SESSION_CHANGED", "GL.GDKP_OVERVIEW_SESSIONS_REFRESHED", "GL.GDKP_AUCTION_CHANGED", },
-        update = function (self)
-            self:SetEnabled(not GL:empty(GL:tableGet(Overview:getSelectedSession() or {}, "Auctions")));
-        end,
-    });
-    ListViewButton:SetPoint("TOPLEFT", AddGoldButton, "TOPRIGHT", 2, 0);
-
-    ----[[ SEARCH BUTTON ]]
-    local SearchButton;
-    SearchButton = Interface:createButton(ScrollFrameHolder, {
-        onClick = function (Button)
-            if (self.phrase) then
-                self.phrase = nil;
-                self:refreshLedger();
-                SearchButton.normalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/eye");
-                Interface:addTooltip(SearchButton, "Search by item or player name");
-
-                return;
-            end
-
-            GL.Interface.Dialogs.ConfirmWithSingleInputDialog:open({
-                question = L["Search by item name or player name"],
-                OnYes = function (phrase)
-                    if (GL:empty(phrase)) then
-                        return;
-                    end
-
-                    self.phrase = phrase;
-                    self:refreshLedger();
-
-                    SearchButton.normalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/restore");
-                    Interface:addTooltip(SearchButton, "Clear search");
-                end,
-                focus = true,
-            });
-        end,
-        normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/eye",
-        updateOn = { "GL.GDKP_OVERVIEW_SESSION_CHANGED", "GL.GDKP_OVERVIEW_SESSION_CHANGED", "GL.GDKP_OVERVIEW_SESSIONS_REFRESHED" },
-        update = function (Button)
-            Button:SetEnabled(not GL:empty(GL:tableGet(Overview:getSelectedSession() or {}, "Auctions")));
-        end,
-    });
-    Interface:addTooltip(SearchButton, "Search by item or player name");
-    SearchButton:SetPoint("TOPLEFT", ListViewButton, "TOPRIGHT", 2, 0);
-
-    Interface:set(self, "Title", Title);
-    Interface:set(self, "Note", Note);
-    Interface:set(self, "SectionWrapper", ScrollFrameHolder);
-
-    Window:AddChildren(FirstColumn, SecondColumn);
-
-    --[[ FOOTER BUTTONS ]]
-    local ThirdColumn = AceGUI:Create("SimpleGroup");
-    ThirdColumn:SetLayout("FLOW");
-    ThirdColumn:SetWidth(600);
-    ThirdColumn:SetHeight(40);
-
-    local EnableOrDisableSession = AceGUI:Create("Button");
-    EnableOrDisableSession:SetText(L["Enable"]);
-    EnableOrDisableSession:SetWidth(74); ---@TODO: TOO SHORT FOR FR
-    EnableOrDisableSession:SetHeight(20);
-    EnableOrDisableSession:SetCallback("OnClick", function ()
-        if (EnableOrDisableSession.mode == "enable") then
-            GDKPSession:setActive(self.selectedSession);
-        else
-            GDKPSession:clearActive();
-        end
-    end);
-    Interface:set(self, "EnableDisable", EnableOrDisableSession);
-
-    local CreateSession = AceGUI:Create("Button");
-    CreateSession:SetText(L["New"]);
-    CreateSession:SetWidth(64); ---@TODO: TOO SHORT FOR FR
-    CreateSession:SetHeight(20);
-    CreateSession:SetCallback("OnClick", function ()
-        self:closeSubWindows();
-        Interface.GDKP.CreateSession:toggle();
-    end);
-
-    local EditSession = AceGUI:Create("Button");
-    EditSession:SetText(L["Edit"]);
-    EditSession:SetWidth(60); ---@TODO: TOO SHORT FOR FR
-    EditSession:SetHeight(20);
-    EditSession:SetCallback("OnClick", function ()
-        self:closeSubWindows();
-        Interface.GDKP.EditSession:toggle(self.selectedSession);
-    end);
-
-    local DeleteOrRestoreSession = AceGUI:Create("Button");
-    DeleteOrRestoreSession:SetText(L["Delete"]);
-    DeleteOrRestoreSession:SetWidth(72); ---@TODO: TOO SHORT FOR FR
-    DeleteOrRestoreSession:SetHeight(20);
-    DeleteOrRestoreSession:SetCallback("OnClick", function ()
-        if (DeleteOrRestoreSession.mode == "delete") then
-            GDKPSession:delete(self.selectedSession);
-        else
-            GDKPSession:restore(self.selectedSession);
-        end
-    end);
-    Interface:set(self, "DeleteRestore", DeleteOrRestoreSession);
-    GL.Interface:addTooltip(DeleteOrRestoreSession.frame, L["Sessions with auctions attached to them will be deleted after 48 hours"]);
-
-    local Import = AceGUI:Create("Button");
-    Import:SetText(L["Import"]);
-    Import:SetWidth(76);
-    Import:SetHeight(20);
-    Import:SetCallback("OnClick", function ()
+    UI.Button(SessionButtons):text(L["Import"]):grow(true, 0):tooltip(L["Import a session from another player or account"]):onClick(function ()
         GL.Interface.GDKP.Import:open();
     end);
-    GL.Interface:addTooltip(Import, L["Import a session from another player or account"]);
 
-    local Export = AceGUI:Create("Button");
-    Export:SetText(L["Export"]);
-    Export:SetWidth(72); ---@TODO: TOO SHORT FOR FR
-    Export:SetHeight(20);
-    Export:SetCallback("OnClick", function ()
+    local SessionHolder = CreateFrame("Frame", nil, Left);
+    UI:adopt(SessionHolder, Left):height(holderHeight);
+    self.SessionList = UI.List(SessionHolder)
+        :rowHeight(Style.sessionRowHeight)
+        :maxRows(Style.listRows)
+        :rowBuilder(function (Row)
+            self:buildSessionRow(Row);
+        end)
+        :rowFiller(function (Row, Entry)
+            self:fillSessionRow(Row, Entry);
+        end)
+        :onRowClick(function (_, Entry)
+            self:select(Entry.ID);
+        end);
+    self.SessionList:SetPoint("TOPLEFT", SessionHolder, "TOPLEFT");
+    self.SessionList:SetPoint("TOPRIGHT", SessionHolder, "TOPRIGHT");
+
+    self.SessionsEmpty = UI.Text(self.SessionList):color("muted"):justify("CENTER"):wrap(true);
+    self.SessionsEmpty:SetPoint("TOPLEFT", self.SessionList, "TOPLEFT", 12, -24);
+    self.SessionsEmpty:SetPoint("TOPRIGHT", self.SessionList, "TOPRIGHT", -12, -24);
+
+    local Right = UI.Stack(Main):gap("sm"):grow(true, 0);
+    local Toolbar = UI.Row(Right):gap("xs");
+    self.Search = UI.Input(Toolbar, "GargulUI_GDKPOverview_Search"):placeholder(L["Search by item name or player name"]):grow();
+    self.Search.EditBox:HookScript("OnTextChanged", function ()
+        local phrase = strlower(strtrim(self.Search:getText()));
+
+        if (phrase ~= self.phrase) then
+            self.phrase = phrase;
+            self:refreshLedger();
+        end
+    end);
+    self.Search:onSubmit(function ()
+        self.Search:clearFocus();
+    end);
+
+    self.AddGoldButton = UI.Button(Toolbar):text(L["Add/Remove gold"]):onClick(function ()
+        self:closeSubWindows();
+        GL.Interface.GDKP.AddGold:toggle(self.selectedSession);
+    end):tooltip(function (Owner)
+        if (not Owner:IsEnabled()) then
+            UI:showTooltip(Owner, strtrim(L["\nYou need lead or master loot to adjust gold.\nYou can't adjust gold on locked/deleted sessions"]));
+        end
+    end);
+
+    UI.Button(Toolbar):text(L["Multi-Auction"]):tooltip(L["Multi-auction: auction multiple items at once!"]):onClick(function ()
+        self:close();
+        GL.Interface.GDKP.MultiAuction.Auctioneer:open();
+    end);
+
+    local LedgerHolder = CreateFrame("Frame", nil, Right);
+    UI:adopt(LedgerHolder, Right):height(holderHeight);
+    self.LedgerHolder = LedgerHolder;
+    self.LedgerList = UI.List(LedgerHolder)
+        :rowBuilder(function (Row)
+            self:buildLedgerRow(Row);
+        end)
+        :rowFiller(function (Row, Entry)
+            self:fillLedgerRow(Row, Entry);
+        end)
+        :onRowClick(function (Row, Entry, mouseButton)
+            self:clickLedgerRow(Row, Entry, mouseButton);
+        end);
+    self.LedgerList:SetPoint("TOPLEFT", LedgerHolder, "TOPLEFT");
+    self.LedgerList:SetPoint("TOPRIGHT", LedgerHolder, "TOPRIGHT");
+
+    self.LedgerEmpty = UI.Text(self.LedgerList):color("muted"):justify("CENTER"):wrap(true);
+    self.LedgerEmpty:SetPoint("TOPLEFT", self.LedgerList, "TOPLEFT", 12, -24);
+    self.LedgerEmpty:SetPoint("TOPRIGHT", self.LedgerList, "TOPRIGHT", -12, -24);
+
+    self:buildGuide(LedgerHolder);
+
+    --[[
+        FOOTER: SESSION ACTIONS
+    ]]
+    local Footer = UI.Row(Body):gap("sm");
+
+    self.EnableButton = UI.Button(Footer):grow(true, 0):onClick(function ()
+        if (self.selectedSession == GDKPSession:activeSessionID()) then
+            GDKPSession:clearActive();
+        else
+            GDKPSession:setActive(self.selectedSession);
+        end
+    end);
+
+    self.EditButton = UI.Button(Footer):text(L["Edit"]):grow(true, 0):onClick(function ()
+        self:closeSubWindows();
+        GL.Interface.GDKP.EditSession:toggle(self.selectedSession);
+    end);
+
+    self.LockButton = UI.Button(Footer):grow(true, 0):onClick(function ()
+        self:toggleLock();
+    end):tooltip(function (Owner)
+        local Session = self:getSelectedSession();
+
+        UI:showTooltip(Owner, Session and Session.lockedAt and L["Unlock the session"] or L["Lock the session for payout"]);
+    end);
+
+    self.DeleteButton = UI.Button(Footer):grow(true, 0):onClick(function ()
+        local Session = self:getSelectedSession();
+
+        if (Session and Session.deletedAt) then
+            GDKPSession:restore(self.selectedSession);
+        else
+            GDKPSession:delete(self.selectedSession);
+        end
+    end):tooltip(L["Sessions with auctions attached to them will be deleted after 48 hours"]);
+
+    self.ExportButton = UI.Button(Footer):text(L["Export"]):grow(true, 0):onClick(function ()
         GL.Interface.GDKP.Export:open(self.selectedSession);
-    end);
-    GL.Interface:addTooltip(Export, L["Export a session so others can view session details or even replace you as a loot master"]);
+    end):tooltip(L["Export a session so others can view session details or even replace you as a loot master"]);
 
-    local Cuts = AceGUI:Create("Button");
-    Cuts:SetText(L["Cuts"]);
-    Cuts:SetWidth(90);
-    Cuts:SetHeight(20);
-    Cuts:SetCallback("OnClick", function ()
-        GL.Interface.GDKP.Distribute.Overview:open(self.selectedSession, true);
-        Window.frame:Hide();
-    end);
+    self.LedgerButton = UI.Button(Footer):text(L["Ledger"]):grow(true, 0):onClick(function ()
+        self.Window:Hide();
+        GL.Interface.GDKP.LedgerList:open(self.selectedSession);
+    end):tooltip(strtrim(L["\nShow a full overview of the ledger,\nideal for screenshotting purposes!"]));
 
-    ThirdColumn:AddChildren(EnableOrDisableSession, CreateSession, EditSession, DeleteOrRestoreSession, Import, Export, Cuts);
-    ThirdColumn.frame:SetParent(WindowFrame);
-    ThirdColumn.frame:SetPoint("BOTTOMLEFT", WindowFrame, "BOTTOMLEFT", 20, 15);
-
-    self:refreshSessions();
-
-    local originalOnHeightSet = Window.OnHeightSet;
-    self.styleWindowAfterResize = function ()
-        SecondColumn:SetWidth(math.max(WindowFrame:GetWidth() - FirstColumn.frame:GetWidth() - 50, 100));
-        ScrollFrameHolder:DoLayout();
-        SecondColumn:DoLayout();
-        Window:DoLayout();
-
-        self.SessionsTable:SetDisplayRows(math.floor(FirstColumn.frame:GetHeight() / HEIGHT_PER_SESSION_ROW - 1), HEIGHT_PER_SESSION_ROW);
-    end;
-    Window.OnHeightSet = function (...)
-        originalOnHeightSet(...);
-        self.styleWindowAfterResize();
-    end
-
-    GL:after(.05, nil, function ()
-        self.styleWindowAfterResize();
+    self.CutsButton = UI.Button(Footer):text(L["Cuts"]):variant("primary"):grow(true, 0):onClick(function ()
+        self:openCuts();
     end);
 
     return Window;
 end
 
+--- The "..." menu in the title bar
+---
+---@param Window table
 ---@return nil
-function Overview:close()
-    local Window = Interface:get(self, "GDKPOverview");
+function Overview:buildMenu(Window)
+    local Menu = UI.Menu();
+    self.Menu = Menu;
 
-    if (Window and Window.Hide) then
-        Window:Hide();
+    Menu:item(L["Settings"], function ()
+        self:close();
+        GL.Settings:draw("GDKP", function ()
+            self:open();
+        end);
+    end);
+
+    Menu:divider();
+
+    Menu:scale(L["Window Scale"], function ()
+        return Settings:get("GDKP.overviewScale");
+    end, function (scale)
+        Settings:set("GDKP.overviewScale", scale);
+        self.Window:rescale(scale);
+    end);
+
+    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
+    MenuButton:onClick(function ()
+        Menu:toggle(MenuButton);
+    end);
+    Window.Actions:add(MenuButton, 1);
+end
+
+--- The menu behind every ledger row's "..." button (or a right click on the row)
+---
+---@return nil
+function Overview:buildActionsMenu()
+    local Menu = UI.Menu();
+    self.ActionsMenu = Menu;
+
+    local function current()
+        return self.ActionsEntry, self:getSelectedSession();
     end
 
-    self:closeSubWindows();
-    self:clearDetailsFrame();
+    Menu:item(L["Details"], function ()
+        local Entry, Session = current();
 
-    self.isVisible = false;
+        if (Entry and Session) then
+            GL.Interface.GDKP.AuctionDetails:toggle(Session.ID, Entry.checksum);
+        end
+    end);
+
+    local Edit = Menu:item(L["Edit"], function ()
+        local Entry, Session = current();
+
+        if (Entry and Session) then
+            self:closeSubWindows();
+            GL.Interface.GDKP.EditAuction:draw(Session.ID, Entry.checksum);
+        end
+    end);
+
+    local Delete = Menu:item(L["Delete"], function ()
+        local Entry, Session = current();
+
+        if (not Entry or not Session) then
+            return;
+        end
+
+        -- Shift skips the reason
+        if (IsShiftKeyDown()) then
+            GDKPAuction:delete(Session.ID, Entry.Auction.ID, "-");
+            return;
+        end
+
+        GL.Interface.Dialogs.ConfirmWithSingleInputDialog:open({
+            question = L["Provide a reason for deleting this entry"],
+            OnYes = function (reason)
+                GDKPAuction:delete(Session.ID, Entry.Auction.ID, reason);
+            end,
+        });
+    end):tooltip(function (Owner)
+        -- The menu shares the tooltip strata, so show it beside the menu instead of on top of it
+        GameTooltip:SetOwner(Owner, "ANCHOR_LEFT", -8, 0);
+        GameTooltip:SetText(L["Delete. Hold shift to bypass note"], 1, 1, 1, 1, true);
+        GameTooltip:Show();
+    end);
+
+    local Restore = Menu:item(L["Restore"], function ()
+        local Entry, Session = current();
+
+        if (Entry and Session) then
+            GDKPAuction:restore(Session.ID, Entry.Auction.ID);
+        end
+    end);
+
+    Menu:onOpen(function ()
+        local Entry, Session = current();
+        local editable = Entry ~= nil and isEditable(Session);
+
+        Edit:shown(editable and not Entry.isDeleted);
+        Delete:shown(editable and not Entry.isDeleted);
+        Restore:shown(editable and Entry.isDeleted);
+    end);
 end
 
----@return nil
-function Overview:closeSubWindows()
-    Interface.GDKP.CreateSession:close();
-    Interface.GDKP.EditSession:close();
-    Interface.GDKP.EditAuction:close();
-    Interface.GDKP.AuctionDetails:close();
-    Interface.GDKP.AddGold:close();
-end
-
---- Get the actively selected GDKP session
+--- Steps to get going, shown in place of the ledger until there's something to show
 ---
----@return table|nil
-function Overview:getSelectedSession()
-    local sessionIdentifier = self.selectedSession;
-    if (not sessionIdentifier) then
+---@param Parent Frame
+---@return nil
+function Overview:buildGuide(Parent)
+    local Guide = UI.Stack(Parent):gap("md"):padding("lg");
+    Guide:SetPoint("TOPLEFT", Parent, "TOPLEFT");
+    Guide:SetFrameLevel(self.LedgerList:GetFrameLevel() + 5);
+    self.Guide = Guide;
+
+    self.GuideTitle = UI.Text(Guide):font("bold"):size("lg"):text(L["Getting started"]);
+    self.GuideSteps = {};
+
+    for index = 1, GUIDE_STEPS do
+        self.GuideSteps[index] = UI.Text(Guide):fitHeight();
+    end
+
+    self.GuideButton = UI.Button(Guide):variant("primary"):alignSelf("start"):onClick(function ()
+        if (GL:empty(self:sessions())) then
+            self:createSession();
+        else
+            GDKPSession:setActive(self.selectedSession);
+        end
+    end);
+end
+
+--[[ SESSION LIST ]]
+
+---@param Row table
+---@return nil
+function Overview:buildSessionRow(Row)
+    local Style = UI:theme().GDKP;
+
+    Row.Chips = UI.Row(Row);
+    Row.Chips:SetPoint("RIGHT", Row, "RIGHT", -10, 0);
+    Row.Badge = UI.Chip(Row.Chips);
+    Row.Name = UI.Text(Row):size(Style.nameSize);
+    Row.Sub = UI.Text(Row):size(Style.subSize):color("muted");
+end
+
+---@param Row table
+---@param Entry table
+---@return nil
+function Overview:fillSessionRow(Row, Entry)
+    local Session = Entry.Session;
+    local badge, variant;
+
+    if (Entry.isActive) then
+        badge, variant = L["Active"], "success";
+    elseif (Session.deletedAt) then
+        badge, variant = L["Deleted"], "danger";
+    elseif (Session.lockedAt) then
+        badge, variant = L["Locked"], "prio";
+    end
+
+    Row.Badge:text(badge or ""):variant(variant or "default"):shown(badge ~= nil);
+    Row.Name:text(Session.title or "");
+    Row.Sub:text(Entry.createdAt > 0 and date(L["%Y-%m-%d"], Entry.createdAt) or "");
+    Row:SetAlpha(Session.deletedAt and UI:theme().GDKP.deletedAlpha or 1);
+    placeLines(Row, nil, badge and Row.Chips or nil, Entry.createdAt > 0);
+    Row.selected = Entry.ID == self.selectedSession;
+end
+
+--- Refill the session list, keeping the selection when that session still exists
+---
+---@return nil
+function Overview:refreshSessions()
+    if (not self.Window) then
         return;
     end
 
-    return GDKPSession:byID(sessionIdentifier);
-end
+    local Sessions = self:sessions();
+    local selectedExists = false;
 
----@return nil
-function Overview:refreshLedger()
-    local LockIcon = Interface:get(self, "Icon.LockIcon");
-    LockIcon.frame:Show();
-
-    if (not self.selectedSession) then
-        LockIcon.frame:Hide();
-        return self:showTutorial();
+    for _, Entry in ipairs(Sessions) do
+        if (Entry.ID == self.selectedSession) then
+            selectedExists = true;
+            break;
+        end
     end
 
+    if (not selectedExists) then
+        self.selectedSession = Sessions[1] and Sessions[1].ID or nil;
+    end
+
+    self.SessionList:minHeight(#Sessions == 0 and self.holderHeight or 0);
+    self.SessionList:items(Sessions);
+    self.SessionsEmpty:text(#Sessions == 0 and L["No GDKP sessions yet"] or "");
+
+    for index, Entry in ipairs(Sessions) do
+        if (Entry.ID == self.selectedSession) then
+            self.SessionList:reveal(index);
+            break;
+        end
+    end
+end
+
+---@param sessionID string
+---@return nil
+function Overview:select(sessionID)
+    if (self.selectedSession ~= sessionID) then
+        self:closeSubWindows();
+    end
+
+    self.selectedSession = sessionID;
+    self.SessionList:refresh();
+    self:sessionChanged();
+end
+
+--[[ LEDGER ]]
+
+---@param Row table
+---@return nil
+function Overview:buildLedgerRow(Row)
+    local Style = UI:theme().GDKP;
+
+    Row:RegisterForClicks("LeftButtonUp", "RightButtonUp");
+
+    Row.Icon = UI.ItemIcon(Row);
+    Row.Icon:SetPoint("LEFT", Row, "LEFT", 8, 0);
+
+    Row.Actions = UI.Button(Row):variant("ghost"):glyph("menu"):size(22, 22);
+    Row.Actions:SetPoint("RIGHT", Row, "RIGHT", -6, 0);
+    Row.Actions:onClick(function ()
+        self:openActions(Row);
+    end);
+
+    Row.Price = UI.Text(Row):font("bold"):size(Style.priceSize):justify("RIGHT");
+    Row.Price:SetPoint("RIGHT", Row.Actions, "LEFT", -6, 0);
+
+    Row.Name = UI.Text(Row):size(Style.nameSize);
+    Row.Sub = UI.Text(Row):size(Style.subSize):color("muted");
+
+    Row:HookScript("OnEnter", function ()
+        local Entry = Row.Item;
+
+        if (Entry and not Entry.isAdjustment) then
+            UI:itemTooltip(Row, Entry.Auction.itemLink);
+        end
+    end);
+    Row:HookScript("OnLeave", function ()
+        UI:hideTooltip(Row);
+    end);
+end
+
+--- How a ledger entry is shown: the ledger rows and the details and edit panels share this
+---
+---@param Auction table
+---@return table { isAdjustment, isDeleted, name, sub, price, priceColor, DeletedBy }
+function Overview:describeAuction(Auction)
+    local Style = UI:theme().GDKP;
+    local price = tonumber(Auction.price) or 0;
+    local Description = {
+        isAdjustment = GDKPAuction:concernsManualAdjustment(Auction),
+        isDeleted = not Auction.price,
+    };
+
+    if (Description.isAdjustment) then
+        Description.name = GL:empty(Auction.note) and L["Pot adjustment"] or Auction.note;
+        Description.sub = (price < 0 and L["Removed by %s"] or L["Added by %s"]):format(playerName(GL:tableGet(Auction, "Winner.name"), GL:tableGet(Auction, "Winner.class")));
+        Description.price = ("%s%s"):format(price < 0 and "-" or "+", GL:goldToMoney(math.abs(price)));
+        Description.priceColor = price < 0 and Style.removed or Style.added;
+    else
+        Description.name = Auction.itemLink or ("item:%s"):format(tostring(Auction.itemID));
+        Description.sub = playerName(GL:tableGet(Auction, "Winner.name"), GL:tableGet(Auction, "Winner.class"));
+        Description.price = GL:goldToMoney(price);
+        Description.priceColor = Style.price;
+    end
+
+    if (Description.isDeleted) then
+        local reason = GL:empty(Auction.reason) and "-" or Auction.reason;
+        local States = type(Auction.PreviousStates) == "table" and Auction.PreviousStates or {};
+
+        Description.DeletedBy = GL:tableGet(States[#States] or {}, "CreatedBy") or Auction.CreatedBy or {};
+        Description.sub = (L["Deleted by %s: %s"]):format(playerName(Description.DeletedBy.name, Description.DeletedBy.class), reason);
+        Description.price = "";
+    end
+
+    return Description;
+end
+
+--- Show an entry's item (or the pot icon for adjustments) on an item icon
+---
+---@param Icon table
+---@param Auction table
+---@return nil
+function Overview:showAuctionIcon(Icon, Auction)
+    if (GDKPAuction:concernsManualAdjustment(Auction)) then
+        Icon:texture(POT_ICON);
+    else
+        Icon:item(Auction.itemLink or Auction.itemID);
+    end
+
+    Icon:dimmed(not Auction.price);
+end
+
+---@param name string|nil
+---@param class string|nil
+---@return string
+function Overview:playerName(name, class)
+    return playerName(name, class);
+end
+
+---@param Row table
+---@param Entry table
+---@return nil
+function Overview:fillLedgerRow(Row, Entry)
+    local Description = self:describeAuction(Entry.Auction);
+    local iconSize = self.ledgerIconSize;
+
+    Row.Icon:size(iconSize, iconSize);
+    self:showAuctionIcon(Row.Icon, Entry.Auction);
+    Row.Name:text(Description.name);
+    Row.Name:SetAlpha(Entry.isDeleted and UI:theme().GDKP.deletedAlpha or 1);
+    Row.Sub:text(Description.sub);
+    Row.Price:text(Description.price):color(Description.priceColor);
+    placeLines(Row, Row.Icon, Row.Price, true);
+end
+
+---@param Row table
+---@param Entry table
+---@param mouseButton string
+---@return nil
+function Overview:clickLedgerRow(Row, Entry, mouseButton)
+    if (mouseButton == "RightButton") then
+        self:openActions(Row);
+        return;
+    end
+
+    if (not Entry.isAdjustment and (IsModifiedClick("CHATLINK") or IsModifiedClick("DRESSUP"))) then
+        HandleModifiedItemClick(Entry.Auction.itemLink);
+        return;
+    end
+
+    GL.Interface.GDKP.AuctionDetails:toggle(self.selectedSession, Entry.checksum);
+end
+
+---@param Row table
+---@return nil
+function Overview:openActions(Row)
+    if (self.ActionsMenu:IsShown() and self.ActionsEntry == Row.Item) then
+        self.ActionsMenu:Hide();
+        return;
+    end
+
+    self.ActionsEntry = Row.Item;
+    self.ActionsMenu:open(Row.Actions);
+end
+
+--- Show the ledger of the selected session, or the steps to get there
+---
+---@return nil
+function Overview:refreshLedger()
+    if (not self.Window) then
+        return;
+    end
+
+    local Session = self:getSelectedSession();
+    local hasAuctions = Session ~= nil and not GL:empty(Session.Auctions);
+
+    self.Guide:shown(not hasAuctions);
+    self.LedgerList:shown(true);
+
+    if (not hasAuctions) then
+        self.LedgerEmpty:text("");
+        self.LedgerList:minHeight(self.holderHeight):items({});
+        self:refreshGuide(Session);
+
+        return;
+    end
+
+    local Links = {};
+    for _, Auction in pairs(Session.Auctions) do
+        if (type(Auction) == "table" and Auction.itemLink) then
+            table.insert(Links, Auction.itemLink);
+        end
+    end
+
+    GL:onItemLoadDo(Links, function ()
+        if (not self.Window or self.selectedSession ~= Session.ID) then
+            return;
+        end
+
+        local Style = UI:theme().GDKP;
+        local listPadding = UI:theme().List.padding;
+        local iconSize = math.max(16, math.min(50, tonumber(Settings:get("GDKP.ledgerAuctionScale")) or Style.iconSize));
+        local rowHeight = math.max(Style.ledgerRowHeight, iconSize + 8);
+        local Rows = self:ledgerRows(Session);
+
+        self.ledgerIconSize = iconSize;
+        self.LedgerList:rowHeight(rowHeight);
+        self.LedgerList:maxRows(math.floor((self.holderHeight - listPadding * 2) / rowHeight));
+        self.LedgerList:minHeight(self.holderHeight);
+        self.LedgerList:items(Rows);
+        self.LedgerEmpty:text(#Rows == 0 and L["No items match your search"] or "");
+    end);
+end
+
+---@param Session table|nil
+---@return nil
+function Overview:refreshGuide(Session)
+    local Steps, buttonText = {}, nil;
+
+    if (not Session) then
+        Steps = { L["Create your first GDKP session, it will show up in the list on the left"], };
+        buttonText = L["New"];
+    elseif (Session.ID ~= GDKPSession:activeSessionID()) then
+        Steps = { L["Enable this session to start selling items"], };
+        buttonText = not Session.deletedAt and L["Enable"] or nil;
+    else
+        Steps = {
+            (L["%s an item to auction it or add it to the queue"]):format(highlight(GL.Settings:get("ShortcutKeys.rollOffOrAuction"))),
+            (L["%s an item to sell it without bidding: pick a winner and set a price"]):format(highlight(GL.Settings:get("ShortcutKeys.award"))),
+            (L["Auction several items at once with %s or the Multi-Auction button above"]):format(highlight("/gl ma")),
+            L["Sold items show up here. Test everything by yourself before your first GDKP raid, you don't need a group for that"],
+        };
+    end
+
+    self.Guide:width(ledgerWidth());
+
+    for index, Text in ipairs(self.GuideSteps) do
+        local step = Steps[index];
+
+        Text:text(step and (#Steps > 1 and ("%s  %s"):format(highlight(index .. "."), step) or step) or "");
+        Text:shown(step ~= nil);
+    end
+
+    self.GuideButton:text(buttonText or ""):shown(buttonText ~= nil);
+end
+
+--[[ HEADER AND FOOTER ]]
+
+---@return nil
+function Overview:refreshHeader()
+    local Session = self:getSelectedSession();
+
+    self.Pot:shown(Session ~= nil);
+
+    if (not Session) then
+        self.Title:text(L["GDKP"]);
+        self.Meta:text(L["No GDKP sessions yet"]);
+
+        for _, Chip in ipairs({ self.ActiveChip, self.LockedChip, self.DeletedChip, self.TypeChip, self.CutChip, }) do
+            Chip:shown(false);
+        end
+
+        return;
+    end
+
+    local CreatedBy = Session.CreatedBy or {};
+    local creator = playerName(CreatedBy.name, CreatedBy.class);
+    local managementCut = tonumber(Session.managementCut) or 0;
+
+    if (not GL:empty(CreatedBy.guild)) then
+        creator = ("%s <%s>"):format(creator, CreatedBy.guild);
+    end
+
+    self.Title:text(Session.title or "");
+    self.ActiveChip:shown(Session.ID == GDKPSession:activeSessionID());
+    self.LockedChip:shown(Session.lockedAt ~= nil);
+    self.DeletedChip:shown(Session.deletedAt ~= nil);
+    self.TypeChip:shown(Session.type == "multi");
+    self.CutChip:text(("%s %s%%"):format(L["Cut"], managementCut)):shown(managementCut > 0);
+    self.Meta:text((L["By %s on %s"]):format(creator, date(L["%Y-%m-%d"], tonumber(Session.createdAt) or 0)));
+    self.PotValue:text(GDKPPot:humanTotal(Session.ID));
+end
+
+---@param Owner Frame
+---@return nil
+function Overview:showPotTooltip(Owner)
     local Session = self:getSelectedSession();
 
     if (not Session) then
         return;
     end
 
-    local question;
-    if (Session.lockedAt) then
-        LockIcon:SetImage("Interface/AddOns/Gargul/Assets/Icons/locked");
-        question = L["Unlocking and changing the pot or cuts can get really messy, especially if you've already done payouts. Are you sure?"];
-    else
-        LockIcon:SetImage("Interface/AddOns/Gargul/Assets/Icons/unlocked");
-        question = L["Locking a session means you can't auction items or otherwise change anything until you unlock it, are you sure?"];
-    end
-    LockIcon:SetCallback("OnClick", function ()
-        GL.Interface.Dialogs.PopupDialog:open({
-            question = question,
-            OnYes = function ()
-                GDKPSession:toggleLock(self.selectedSession);
-            end,
-        });
-    end);
+    local pot = GDKPPot:total(Session.ID);
+    local raidMembers = math.max(#GL.User:groupMemberNames(), 1);
+    local managementCut = tonumber(Session.managementCut) or 0;
+    local managementPot = math.ceil(pot * managementCut / 100);
 
-    if (GL:empty(Session.Auctions)) then
-        LockIcon.frame:Hide();
-        return self:showTutorial();
-    end
-
-    local Wrapper = Interface:get(self, "Frame.SectionWrapper");
-    local Details = Interface:get(self, "ScrollFrame.SessionDetails") or GL.AceGUI:Create("ScrollFrame");
-    Interface:set(self, "SessionDetails", Details);
-    Details:SetLayout("Flow");
-    Wrapper:AddChild(Details);
-
-    local Title = Interface:get(self, "Label.Title");
-    Title:SetText(("\n|c00%s%s|r"):format(Constants.addonHexColor, Session.title));
-
-    local Note = Interface:get(self, "Label.Note");
-    local CreatedBy = Session.CreatedBy or { class = "priest", name = L["unknown"], guild = L["unknown"], uuid = L["unknown"], };
-    local managementCut = "";
-    local guild = "";
-
-    if (Session.managementCut) then
-        managementCut = (" | %s |c00%s%s%%|r"):format(L["Cut"], Constants.addonHexColor, Session.managementCut);
-    end
-
-    if (CreatedBy.guild) then
-        guild = (" |c001EFF00<%s>|r"):format(CreatedBy.guild);
-    end
-
-    Note:SetText((L["By %s%s | On |c00%s%s%s"]):format(
-        GL:formatPlayerName(CreatedBy.name, { realm = CreatedBy.realm, colorize = true, }),
-        guild,
-        Constants.addonHexColor,
-        date(L["%Y-%m-%d"], Session.createdAt),
-        managementCut
-    ));
-
-    GL:onItemLoadDo(GL:tableColumn(Session.Auctions, "itemLink"), function ()
-        self:clearDetailsFrame();
-        local Auctions = {};
-        local RawAuctions = Session.Auctions or {};
-
-        -- RawAuctions is an associative table, which does not work with table.sort
-        for checksum, Entry in pairs(RawAuctions) do
-            Entry.checksum = checksum; -- We need this step because the table.sort will remove the keys
-            tinsert(Auctions, Entry);
-        end
-
-        -- Sort the auctions based on date/time (highest to lowest)
-        table.sort(Auctions, function (a, b)
-            local aCreatedAt = tonumber(a.createdAt);
-            local bCreatedAt = tonumber(b.createdAt);
-
-            if (aCreatedAt and bCreatedAt) then
-                return aCreatedAt > bCreatedAt;
-            end
-
-            return false;
-        end);
-
-        -- Add placeholders for all the item icons and labels
-        for _, Auction in pairs(Auctions) do
-            (function ()
-                if (self.phrase
-                    and not GL:empty(self.phrase)
-                    and (not GL:strContains(Auction.itemLink, self.phrase)
-                        and not GL:strContains(GL:tableGet(Auction, "Winner.name", ""), self.phrase)
-                    )
-                ) then
-                    return;
-                end
-
-                local price = Auction.price or 0;
-                local auctionWasDeleted = not Auction.price;
-                local concernsManualAdjustment = GDKPAuction:concernsManualAdjustment(Auction);
-
-                -- This entry should always exist, if it doesn't something went wrong (badly)
-                local ItemEntry = GL:getCachedItem(Auction.itemLink);
-
-                if (GL:empty(ItemEntry)) then
-                    -- A pot adjustment whose marker item doesn't resolve; render a placeholder.
-                    if (not concernsManualAdjustment) then
-                        return;
-                    end
-
-                    ItemEntry = { link = Auction.itemLink, };
-                end
-
-                -- [[ SET DETAILS ]]
-                local iconPath = ItemEntry.icon;
-                local itemLabel;
-
-                if (concernsManualAdjustment) then
-                    iconPath = "Interface/AddOns/Gargul/Assets/Icons/achievement_guildperk_cashflow";
-                end
-
-                local ItemRow = AceGUI:Create("SimpleGroup");
-                ItemRow:SetLayout("FLOW")
-                ItemRow:SetHeight(Settings:get("GDKP.ledgerAuctionScale"));
-                ItemRow:SetFullWidth(true);
-                Details:AddChild(ItemRow);
-
-                --[[
-                    ITEM ICON
-                ]]
-                local ItemIcon = AceGUI:Create("Icon");
-                ItemIcon:SetWidth(Settings:get("GDKP.ledgerAuctionScale"));
-                ItemIcon:SetHeight(Settings:get("GDKP.ledgerAuctionScale"));
-                ItemIcon:SetImageSize(Settings:get("GDKP.ledgerAuctionScale"), Settings:get("GDKP.ledgerAuctionScale"));
-                ItemIcon:SetImage(iconPath);
-                ItemRow:AddChild(ItemIcon);
-                ItemIcon:SetCallback("OnEnter", function ()
-                    if (concernsManualAdjustment) then
-                        return;
-                    end
-
-                    GameTooltip:SetOwner(ItemIcon.frame, "ANCHOR_TOP");
-                    GameTooltip:SetHyperlink(Auction.itemLink);
-                    GameTooltip:Show();
-                end);
-                ItemIcon:SetCallback("OnLeave", function ()
-                    GameTooltip:Hide();
-                end);
-                ItemIcon:SetCallback("OnClick", function (_, _, mouseButtonPressed)
-                    HandleModifiedItemClick(Auction.itemLink, mouseButtonPressed);
-                end);
-
-                --[[
-                ITEM ICON/LABEL SPACER
-                ]]
-                local ItemSpacer = AceGUI:Create("SimpleGroup");
-                ItemSpacer:SetLayout("FILL")
-                ItemSpacer:SetWidth(10);
-                ItemSpacer:SetHeight(Settings:get("GDKP.ledgerAuctionScale"));
-                ItemRow:AddChild(ItemSpacer);
-
-                --[[
-                    ITEM LABEL
-                ]]
-                local ItemLabel = AceGUI:Create("Label");
-                ItemLabel:SetFontObject(_G.GameFontNormalSmall);
-                ItemLabel:SetWidth(268);
-
-                -- Item was sold
-                if (not auctionWasDeleted) then
-                    price = price or 0;
-                    if (concernsManualAdjustment) then
-                        local mutator = L["added to"];
-                        if (price < 0) then
-                            mutator = L["removed from"];
-                        end
-
-                        itemLabel = (L["\n|c00%s%s %s pot by %s\nNote: %s"]):format(
-                            Interface.Colors.ROGUE,
-                            GL:goldToMoneyTexture(price),
-                            mutator,
-                            GL:formatPlayerName(Auction.Winner.name, { class = Auction.Winner.class, colorize = true, }),
-                            Auction.note or ""
-                        );
-                    else
-                        itemLabel = (L["\n%s paid |c00%s%s for\n%s"]):format(
-                            GL:formatPlayerName(Auction.Winner.name, { class = Auction.Winner.class, colorize = true, }),
-                            Interface.Colors.ROGUE,
-                            GL:goldToMoneyTexture(price),
-                            Auction.itemLink
-                        );
-                    end
-
-                -- Item was deleted
-                else
-                    local reason = Auction.reason;
-
-                    if (GL:empty(reason)) then
-                        reason = "-";
-                    end
-
-                    itemLabel = (L["\n|c00be3333Deleted by %s\nReason: %s"]):format(
-                        GL:formatPlayerName(Auction.CreatedBy.name, { class = Auction.CreatedBy.class, colorize = true, }),
-                        reason
-                    );
-                end
-
-                ItemLabel:SetText(itemLabel);
-                ItemRow:AddChild(ItemLabel);
-
-                self.ActionButtons[Auction.ID] = {};
-
-                --[[ DETAILS BUTTON ]]
-                local Eye = Interface:createButton(ItemRow.frame, {
-                    onClick = function ()
-                        Interface.GDKP.AuctionDetails:toggle(Session.ID, Auction.checksum);
-                    end,
-                    tooltip = L["Details"],
-                    normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/eye",
-                });
-                Eye:SetPoint("CENTER", ItemRow.frame, "CENTER");
-                Eye:SetPoint("RIGHT", ItemRow.frame, "RIGHT", 0, 0);
-                self.ActionButtons[Auction.ID].DetailsButton = Eye;
-
-                --[[ DELETE BUTTON ]]
-                local Restore, Delete;
-                if (not auctionWasDeleted) then
-                    Delete = Interface:createButton(ItemRow.frame, {
-                        onClick = function ()
-                            -- Shift button was held, skip reason
-                            if (IsShiftKeyDown()) then
-                                GDKPAuction:delete(Session.ID, Auction.ID, "-");
-                                return;
-                            end
-
-                            Interface.Dialogs.ConfirmWithSingleInputDialog:open({
-                                question = L["Provide a reason for deleting this entry"],
-                                OnYes = function (reason)
-                                    GDKPAuction:delete(Session.ID, Auction.ID, reason);
-                                end,
-                            });
-                        end,
-                        tooltip = L["Delete. Hold shift to bypass note"],
-                        disabledTooltip = L["\nYou need lead or master loot to delete entries.\nYou can't delete entries on locked/deleted sessions"],
-                        normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/delete",
-                        update = function (self)
-                            self:SetEnabled(not auctionWasDeleted and not Session.deletedAt and not Session.lockedAt);
-                        end,
-                    });
-                    Delete:SetPoint("TOPRIGHT", Eye, "TOPLEFT", -2, 0);
-                    self.ActionButtons[Auction.ID].DeleteButton = Delete;
-                end
-
-                --[[ RESTORE BUTTON ]]
-                if (auctionWasDeleted) then
-                    Restore = Interface:createButton(ItemRow.frame, {
-                        onClick = function () GDKPAuction:restore(Session.ID, Auction.ID); end,
-                        tooltip = L["Restore"],
-                        disabledTooltip = L["\nYou need lead or master loot to restore entries.\nYou can't restore entries of locked/deleted sessions"],
-                        normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/restore",
-                        update = function (self)
-                            self:SetEnabled(not Session.deletedAt and not Session.lockedAt);
-                        end,
-                    });
-                    Restore:SetPoint("TOPRIGHT", Eye, "TOPLEFT", -2, 0);
-                    self.ActionButtons[Auction.ID].RestoreButton = Restore;
-                end
-
-                --[[ EDIT BUTTON ]]
-                local Edit = Interface:createButton(ItemRow.frame, {
-                    onClick = function ()
-                        self:closeSubWindows();
-                        Interface.GDKP.EditAuction:draw(Session.ID, Auction.checksum);
-                    end,
-                    tooltip = L["Edit"],
-                    disabledTooltip = L["\nYou need lead or master loot to edit entries.\nYou can't edit deleted entries or entries on locked/deleted sessions"],
-                    normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/edit",
-                    update = function (self)
-                        self:SetEnabled(not auctionWasDeleted and not Session.deletedAt and not Session.lockedAt);
-                    end,
-                });
-                Edit:SetPoint("TOPRIGHT", Delete or Restore, "TOPLEFT", -2, 0);
-                self.ActionButtons[Auction.ID].EditButton = Edit;
-            end)();
-        end
-    end);
-
-    Interface:get(self, "GDKPOverview"):DoLayout();
+    UI:showTooltip(Owner, strtrim((L["\nPot: %s\nManagement cut (%s%%): %sg\nPer player cut (1/%s): %sg\n"]):format(
+        GL:goldToMoney(pot),
+        managementCut,
+        managementPot,
+        raidMembers,
+        GL:floor((pot - managementPot) / raidMembers, Settings:get("GDKP.precision"))
+    )));
 end
 
 ---@return nil
-function Overview:showTutorial()
-    self:clearDetailsFrame();
+function Overview:refreshFooter()
+    local Session = self:getSelectedSession();
+    local hasSession = Session ~= nil;
+    local isDeleted = hasSession and Session.deletedAt ~= nil;
+    local hasAuctions = hasSession and not GL:empty(Session.Auctions);
+    local isActive = hasSession and Session.ID == GDKPSession:activeSessionID();
 
-    local Wrapper = Interface:get(self, "Frame.SectionWrapper");
-    local Details = Interface:get(self, "ScrollFrame.SessionDetails") or GL.AceGUI:Create("ScrollFrame");
-    Details:SetLayout("Flow");
-    Interface:set(self, "SessionDetails", Details);
-    Wrapper:AddChild(Details);
-
-    local Title = Interface:get(self, "Label.Title");
-    Title:SetText(("\n|c00FFF569%s|r"):format(L["Getting started"]));
-
-    local Note = Interface:get(self, "Label.Note");
-    Note:SetText(("|c00A79EFF%s|r"):format(L["Follow the steps below to quickly get started with Gargul GDKP!"]));
-
-    local Steps;
-    if (GL:empty(DB:get("GDKP.Ledger"))) then
-        Steps = {
-            { 1, ("|c00A79EFF%s|r"):format(L["Click the |c00FFF569New button below to create your first GDKP session. It will show on the left when created"]), },
-        };
-    elseif (not GDKPSession:activeSessionID()
-        or GDKPSession:activeSessionID() ~= self.selectedSession
-    ) then
-        Steps = {
-            { 1, ("|c00A79EFF%s|r"):format(L["Activate this session by clicking the |c00FFF569Enable button below!"]), },
-        };
-    else
-        Steps = {
-            { 1, ("|c00A79EFF%s|r"):format(L["You're ready to sell items! |c00BE3333Read all the steps below carefully and test them all by yourself (no need to be in a raid) before starting your first GDKP raid!"]), },
-            { 2, ("|c00A79EFF%s|r"):format((L["|c00FFF569%s an item to auction or queue a single item"]):format(GL.Settings:get("ShortcutKeys.rollOffOrAuction"))), },
-            { 3, ("|c00A79EFF%s|r"):format(L["Want to auction multiple items at once? Run |c00FFF569/gl ma (or |c00FFF569/gl multiauction) or click the multi-auction icon in the top right of this window!"]), },
-            { 4, ("|c00A79EFF%s|r"):format((L["Want to sell an item without anyone bidding? |c00FFF569%s on an item, pick a winner and set a price!"]):format(GL.Settings:get("ShortcutKeys.award"))), },
-            { 5, ("|c00A79EFF%s|r"):format(L["If all went well then you will see your freshly auctioned item(s) here!"]), },
-            { 6, ("|c00A79EFF%s|r"):format(L["\nHelpful commands:\n- |c00FFF569/gdkp to open this window\n- |c00FFF569/gl ma to open the multi-auction window\n- |c00FFF569/gl au to open the single item auctioneer / queue\n- |c00FFF569/gl pm to set up auto-looting\n\n"]), },
-        };
-    end
-
-    table.sort(Steps, function (a, b)
-        if (a[1] and b[1]) then
-            return a[1] < b[1];
-        end
-
-        return false;
-    end);
-
-    -- Add placeholders for all the item icons and labels
-    for order, Step in pairs(Steps) do
-        local step = Step[2];
-        local iconPath = "Interface/AddOns/Gargul/Assets/Icons/" .. order;
-
-        local ItemRow = AceGUI:Create("SimpleGroup");
-        ItemRow:SetLayout("FLOW")
-        ItemRow:SetHeight(Settings:get("GDKP.ledgerAuctionScale"));
-        ItemRow:SetFullWidth(true);
-        Details:AddChild(ItemRow);
-
-        --[[
-            ITEM ICON
-        ]]
-        local ItemIcon = AceGUI:Create("Icon");
-        ItemIcon:SetWidth(Settings:get("GDKP.ledgerAuctionScale"));
-        ItemIcon:SetHeight(Settings:get("GDKP.ledgerAuctionScale"));
-        ItemIcon:SetImageSize(Settings:get("GDKP.ledgerAuctionScale"), Settings:get("GDKP.ledgerAuctionScale"));
-        ItemIcon:SetImage(iconPath);
-        ItemRow:AddChild(ItemIcon);
-
-        --[[
-           ITEM ICON/LABEL SPACER
-        ]]
-        local ItemSpacer = AceGUI:Create("SimpleGroup");
-        ItemSpacer:SetLayout("FILL")
-        ItemSpacer:SetWidth(10);
-        ItemSpacer:SetHeight(Settings:get("GDKP.ledgerAuctionScale"));
-        ItemRow:AddChild(ItemSpacer);
-
-        --[[
-            ITEM LABEL
-        ]]
-        local ItemLabel = AceGUI:Create("Label");
-        ItemLabel:SetFontObject(_G.GameFontNormalSmall);
-        ItemLabel:SetWidth(268);
-        ItemLabel:SetText(step);
-        ItemRow:AddChild(ItemLabel);
-    end
-
-    self.styleWindowAfterResize();
-    Interface:get(self, "GDKPOverview"):DoLayout();
+    self.EnableButton:text(isActive and L["Disable"] or L["Enable"]):enabled(hasSession and not isDeleted);
+    self.EditButton:enabled(hasSession and not isDeleted);
+    self.LockButton:text(hasSession and Session.lockedAt and L["Unlock"] or L["Lock"]):enabled(hasAuctions and not isDeleted);
+    self.DeleteButton:text(isDeleted and L["Restore"] or L["Delete"]):enabled(hasSession);
+    self.ExportButton:enabled(hasSession);
+    self.LedgerButton:enabled(hasAuctions);
+    self.CutsButton:enabled(hasAuctions);
+    self.AddGoldButton:enabled(isEditable(Session) and hasLootRights());
 end
 
--- Clear the details frame
+--[[ ACTIONS ]]
+
 ---@return nil
-function Overview:clearDetailsFrame()
-    -- Release all of the action buttons into our pool so that we can reuse them later
-    for _, Buttons in pairs(self.ActionButtons or {}) do
-        for _, Button in pairs(Buttons) do
-            Interface:releaseButton(Button);
-        end
-    end
-
-    self.ActionButtons = {};
-
-    local ScrollFrame = Interface:get(self, "ScrollFrame.SessionDetails");
-    if (ScrollFrame) then
-        GL.Interface:releaseChildren(ScrollFrame);
-    end
+function Overview:createSession()
+    self:closeSubWindows();
+    GL.Interface.GDKP.CreateSession:toggle();
 end
 
---- Draw the GDKP sessions table (left-hand side of the overview)
----
 ---@return nil
-function Overview:createSessionsTable()
-    local columns = {
-        {
-            name = "",
-            width = 130,
-            align = "LEFT",
-            color = {
-                r = 0.5,
-                g = 0.5,
-                b = 1.0,
-                a = 1
-            },
-            colorargs = nil,
-            defaultsort = GL.Data.Constants.ScrollingTable.ascending,
-        },
-        {
-            name = "checksum",
-            width = 0,
-            colorargs = nil,
-        },
-        {
-            name = "priority",
-            width = 30,
-            sort = GL.Data.Constants.ScrollingTable.ascending,
-            sortnext = 1,
-        },
-    };
+function Overview:openCuts()
+    local Session = self:getSelectedSession();
 
-    local Table = AceGUI:Create("CLMLibScrollingTable");
-    self.SessionsTable = Table;
-    Table:SetDisplayCols(columns);
-    Table:SetDisplayRows(SESSION_ROWS, HEIGHT_PER_SESSION_ROW);
-    Table:EnableSelection(true);
-    Table:GetScrollingTable().multiselection = false;
-
-    Table:RegisterEvents({
-        OnClick = function (_, _, data, _, _, realrow)
-            -- Make sure something is actually selected, better safe than lua error
-            if (not GL:higherThanZero(realrow)
-                or type(data) ~= "table"
-                or not data[realrow]
-                or not data[realrow].cols
-                or not data[realrow].cols[2]
-            ) then
-                return;
-            end
-
-            -- We always select the first column of the selected row because that contains the player name
-            self.selectedSession = data[realrow].cols[2].value;
-            Events:fire("GL.GDKP_OVERVIEW_SESSION_CHANGED");
-        end
-    });
-
-    return Table;
-end
-
---- Refresh the sessions table
----
----@return nil
-function Overview:refreshSessions()
-    -- If there's no sessions table then there's nothing to refresh
-    if (not self.SessionsTable) then
+    if (not Session or GL:empty(Session.Auctions)) then
         return;
     end
 
-    local Table = self.SessionsTable;
-    local TableData = {};
+    GL.Interface.GDKP.Distribute.Overview:open(Session.ID, true);
+    self.Window:Hide();
+end
 
-    local lowestPriority = 99999999999;
-    local deletedAtPriorityModifier = 19999999999;
-    local lowestPriorityTableItem = 1;
-    local selectedTableItem;
-    local tableItem = 1;
+---@return nil
+function Overview:toggleLock()
+    local Session = self:getSelectedSession();
 
-    for checksum, Session in pairs(DB:get("GDKP.Ledger", {})) do
-        local title = Session.title;
-        local priority = 99999999999 - (Session.createdAt or 0);
-
-        local color = { r = 1, g = 1, b = 1, };
-        if (Session.deletedAt) then
-            priority = priority + deletedAtPriorityModifier;
-            color = { r = .77, g = .12, b = .23, };
-            title = ("%s " .. L["(deleted)"]):format(title);
-        end
-
-        if (checksum == DB.GDKP.activeSession) then
-            priority = 0;
-            title = ("%s " .. L["(active)"]):format(title);
-        end
-
-        -- Make sure we select the currently selected session by default
-        if (self.selectedSession
-            and self.selectedSession == checksum
-        ) then
-            selectedTableItem = tableItem;
-        end
-
-        if (priority < lowestPriority) then
-            lowestPriority = priority;
-            lowestPriorityTableItem = tableItem;
-        end
-
-        tinsert(TableData, {
-            cols = {
-                { value = title, color = color, },
-                { value = checksum, color = color, },
-                { value = priority, color = color, }
-            },
-        });
-
-        tableItem = tableItem + 1;
+    if (not Session) then
+        return;
     end
 
-    if (not selectedTableItem
-        and lowestPriorityTableItem
-        and TableData[lowestPriorityTableItem]
-    ) then
-        selectedTableItem = lowestPriorityTableItem;
-        self.selectedSession = TableData[lowestPriorityTableItem].cols[2].value;
-    end
-    Table:SetData(TableData);
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = Session.lockedAt
+            and L["Unlocking and changing the pot or cuts can get really messy, especially if you've already done payouts. Are you sure?"]
+            or L["Locking a session means you can't auction items or otherwise change anything until you unlock it, are you sure?"],
+        OnYes = function ()
+            GDKPSession:toggleLock(Session.ID);
+        end,
+    });
+end
 
-    -- Highlight the correct section in the table on the left
-    -- This nasty delay is necessary because of how lib-st handles click and selection events
-    Table:ClearSelection();
-    GL:after(.1, nil, function ()
-        if (Table and Table:GetSelection() ~= selectedTableItem) then
-            Table:SetSelection(selectedTableItem);
+--- Dock a sub window (create session, add gold, auction details...) to the right of the overview
+---
+---@param Frame Frame
+---@param stretch? boolean Also line up the bottom edges
+---@return nil
+function Overview:anchor(Frame, stretch)
+    if (not self.Window) then
+        return;
+    end
+
+    Frame:ClearAllPoints();
+    Frame:SetPoint("TOPLEFT", self.Window, "TOPRIGHT", UI:space("xs"), 0);
+
+    if (stretch) then
+        Frame:SetPoint("BOTTOMLEFT", self.Window, "BOTTOMRIGHT", UI:space("xs"), 0);
+    end
+end
+
+--- Keep a GL.UI panel docked to the right of the overview: it stays there when its height changes and dragging it
+--- drags the overview along
+---
+---@param Panel table A UI.Window
+---@return nil
+function Overview:dock(Panel)
+    local fitToBody = Panel.fitToBody;
+
+    Panel.fitToBody = function (Target, bodyHeight)
+        fitToBody(Target, bodyHeight);
+        self:anchor(Target);
+    end;
+
+    Panel:HookScript("OnShow", function ()
+        if (self.Window) then
+            Panel:SetScale(self.Window:GetScale());
         end
+
+        self:anchor(Panel);
     end);
 
-    Events:fire("GL.GDKP_OVERVIEW_SESSIONS_REFRESHED");
+    Panel:SetScript("OnDragStart", function ()
+        if (self.Window) then
+            self.Window:StartMoving();
+        end
+    end);
+    Panel:SetScript("OnDragStop", function ()
+        if (self.Window) then
+            self.Window:StopMovingOrSizing();
+            UI:savePosition(self.Window, self.Window.identifier);
+        end
+    end);
+end
+
+--- A GL.UI sub window docked to the right of the overview, closes with Escape
+---
+---@param identifier string
+---@param globalName string
+---@param onHide? function Called however the window got hidden
+---@return table
+function Overview:panel(identifier, globalName, onHide)
+    local Panel = UI.Window(identifier, globalName):width(UI:theme().GDKP.panelWidth);
+    Panel.ownedByGargul = true;
+
+    tinsert(UISpecialFrames, globalName);
+    self:dock(Panel);
+
+    if (onHide) then
+        Panel:HookScript("OnHide", onHide);
+    end
+
+    return Panel;
+end
+
+--- A muted label above a form field, with a "?" that explains it when help is given
+---
+---@param Parent table
+---@param text string
+---@param help? string|function Tooltip content
+---@return table The row holding the label
+function Overview:fieldLabel(Parent, text, help)
+    local Row = UI.Row(Parent):gap("sm");
+    UI.Text(Row):text(text):size("sm"):color("muted");
+
+    if (help) then
+        UI.Help(Row):tooltip(help);
+    end
+
+    return Row;
+end
+
+---@return nil
+function Overview:closeSubWindows()
+    GL.Interface.GDKP.CreateSession:close();
+    GL.Interface.GDKP.EditSession:close();
+    GL.Interface.GDKP.EditAuction:close();
+    GL.Interface.GDKP.AuctionDetails:close();
+    GL.Interface.GDKP.AddGold:close();
+end
+
+--[[ PUBLIC ]]
+
+--- Refresh everything that depends on the selected session
+---
+---@return nil
+function Overview:sessionChanged()
+    if (not self.Window) then
+        return;
+    end
+
+    self:refreshHeader();
+    self:refreshFooter();
+    self:refreshLedger();
+    UI:flush();
+end
+
+---@return nil
+function Overview:updatePot()
+    if (self.isVisible) then
+        self:refreshHeader();
+    end
+end
+
+---@return nil
+function Overview:refresh()
+    if (not self.Window) then
+        return;
+    end
+
+    self:refreshSessions();
+    self:sessionChanged();
+end
+
+---@return nil
+function Overview:open()
+    local Window = self:window();
+
+    if (not Window:IsShown()) then
+        self.isVisible = true;
+        self.phrase = "";
+        self.Search:text("");
+
+        GL.Events:register(REFRESH_EVENTS, function ()
+            GL:after(.1, "GDKPOverviewRefresh", function ()
+                if (self.isVisible) then
+                    self:refresh();
+                end
+            end);
+        end);
+
+        -- Select a session as soon as it's created
+        GL.Events:register("GDKPOverviewSessionCreatedListener", "GL.GDKP_SESSION_CREATED", function (_, Instance)
+            if (type(Instance) == "table" and Instance.ID) then
+                self.selectedSession = Instance.ID;
+            end
+
+            GL:after(.1, "GDKPOverviewRefresh", function ()
+                if (self.isVisible) then
+                    self:refresh();
+                end
+            end);
+        end);
+
+        Window:Show();
+    end
+
+    self:refresh();
+end
+
+---@return nil
+function Overview:handleHide()
+    self.isVisible = false;
+
+    for _, Event in ipairs(REFRESH_EVENTS) do
+        GL.Events:unregister(Event[1]);
+    end
+
+    GL.Events:unregister("GDKPOverviewSessionCreatedListener");
+    GL:cancelTimer("GDKPOverviewRefresh");
+    self.Menu:Hide();
+    self.ActionsMenu:Hide();
+    self:closeSubWindows();
+    UI:hideTooltip();
+end
+
+---@return nil
+function Overview:close()
+    if (self.Window) then
+        self.Window:Hide();
+    end
+
+    self.isVisible = false;
 end

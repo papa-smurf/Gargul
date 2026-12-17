@@ -248,6 +248,17 @@ UI:registerTheme("Obsidian", {
                 hr = C.tagHR,
                 prio = C.tagPrio,
                 boe = C.tagBoE,
+                success = C.success,
+                danger = C.danger,
+            },
+
+            -- The "?" badge next to labels that has a tooltip
+            Help = {
+                size = 16,
+                radius = "md",
+                textSize = "xs",
+                normal = { fill = UI:fade(C.accent, .18), ring = UI:fade(C.accent, .60), text = C.accent, },
+                hover = { fill = C.accent, ring = C.accent, text = C.accentText, },
             },
 
             Card = {
@@ -402,6 +413,31 @@ UI:registerTheme("Obsidian", {
                 missing = C.danger,
                 reserved = C.success,
                 emptyAlpha = .55,
+            },
+
+            -- The GDKP overview: the sessions next to the ledger of the selected session
+            GDKP = {
+                listWidth = 210,
+                listRows = 12,
+                sessionRowHeight = 36,
+                ledgerRowHeight = 38,
+
+                -- Ledger item icons, unless the "GDKP.ledgerAuctionScale" setting says otherwise
+                iconSize = 30,
+                nameSize = "md",
+                subSize = "sm",
+                priceSize = "md",
+                potSize = "xl",
+                price = C.accent,
+                added = C.success,
+                removed = C.danger,
+                deletedAlpha = .55,
+
+                -- The details and edit panels docked next to the overview
+                panelWidth = 300,
+                panelIconSize = 40,
+                bidRows = 8,
+                bidRowHeight = 24,
             },
 
             TradeTimers = {
