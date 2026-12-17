@@ -379,6 +379,10 @@ function SoftRes:materializeData()
                 end
             end
 
+            if (GL:higherThanZero(tonumber(SoftResEntry.reserveLimit))) then
+                DetailsByPlayerName[name].reserveLimit = tonumber(SoftResEntry.reserveLimit);
+            end
+
             -- Store the player's class in the ClassByPlayerName array if the class is valid
             if (not GL:empty(class)
                 and Constants.Classes[class]
@@ -1258,6 +1262,7 @@ function SoftRes:importGargulData(data)
         local class = Entry.class or false;
         local note = Entry.note or "";
         local plusOnes = tonumber(Entry.plusOnes) or 0;
+        local reserveLimit = tonumber(Entry.maxReserves) or 0;
 
         -- WoW itself uses Death Knight, so let's rewrite for compatibility
         if (strlower(class) == "deathknight") then
@@ -1287,6 +1292,10 @@ function SoftRes:importGargulData(data)
                 plusOnes = plusOnes,
                 Items = {},
             };
+
+            if (GL:higherThanZero(reserveLimit)) then
+                PlayerEntry.reserveLimit = reserveLimit;
+            end
 
             -- Softres.it tells us in which order the player reserved their items
             local SortedItems = {};
@@ -1904,21 +1913,14 @@ function SoftRes:reserveCount(Details)
     return count;
 end
 
---- How many reserves a player is allowed, 0 when unknown. softres.it doesn't export this, so this
---- is the single place to hook a source into later (a per-player value on the details, or a raid wide default).
+--- How many reserves a player is allowed (softres.it's maxReserves), 0 when unknown
 ---
 ---@param playerName string
 ---@return number
 function SoftRes:reserveLimitFor(playerName)
     local Details = self.MaterializedData.DetailsByPlayerName[GL:playerNameKey(playerName)];
 
-    if (Details and tonumber(Details.reserveLimit)) then
-        return tonumber(Details.reserveLimit);
-    end
-
-    local MetaData = GL.DB:get("SoftRes.MetaData") or {};
-
-    return tonumber(MetaData.reservesPerPlayer) or 0;
+    return Details and tonumber(Details.reserveLimit) or 0;
 end
 
 --- Players in our group that placed some, but not all of their reserves

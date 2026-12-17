@@ -2925,6 +2925,7 @@ do
                     class = Member.class,
                     note = index % 5 == 0 and "Raiding late, please roll for me and keep my reserves safe!" or nil,
                     items = Items,
+                    maxReserves = 3,
                     plusOnes = index % 6 == 0 and 2 or (index % 9 == 0 and 1 or 0),
                 });
             end
@@ -2989,7 +2990,7 @@ do
         local now = GetServerTime();
 
         for _, Entry in ipairs(Entries) do
-            local Reservation = { name = Entry.name, class = Entry.class, note = Entry.note or "", plusOnes = Entry.plusOnes, Items = {}, ItemNotes = {}, };
+            local Reservation = { name = Entry.name, class = Entry.class, note = Entry.note or "", plusOnes = Entry.plusOnes, reserveLimit = Entry.maxReserves, Items = {}, ItemNotes = {}, };
 
             for _, Item in ipairs(Entry.items) do
                 table.insert(Reservation.Items, Item.id);
@@ -3015,7 +3016,6 @@ do
                 hidden = true,
                 instances = { "molten_core", "onyxias_lair", },
                 note = "Bring flasks and keep your reserves up to date",
-                reservesPerPlayer = 3, -- Not part of the export, only set here to preview the incomplete reserves UI
                 importedBySelf = true, -- The harness stands in for the player who imported
                 importString = "",
             },
