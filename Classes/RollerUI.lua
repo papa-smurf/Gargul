@@ -101,6 +101,18 @@ function RollerUI:draw(time, itemLink, itemIcon, note, SupportedRolls, userCanUs
     local RollButtons = {};
     local numberOfButtons = #SupportedRolls;
 
+    -- Softres bad luck protection can add a shared pool (" S") and combined ("+") button next to the regular one
+    local BoostedRollDescriptions = {};
+    if (boostedRollIdentifier) then
+        for _, RollDetails in pairs(SupportedRolls) do
+            if (RollDetails[1] == boostedRollIdentifier .. " S") then
+                BoostedRollDescriptions[boostedRollIdentifier] = L["Uses your bad luck protection for this item"];
+                BoostedRollDescriptions[boostedRollIdentifier .. " S"] = L["Uses your shared bad luck protection pool, which counts for all your items"];
+                BoostedRollDescriptions[boostedRollIdentifier .. "+"] = L["Combines this item's bad luck protection with your shared pool"];
+            end
+        end
+    end
+
     local rollerUIWidth = 0;
     for i = 1, numberOfButtons do
         local RollDetails = SupportedRolls[i] or {};
@@ -141,7 +153,8 @@ function RollerUI:draw(time, itemLink, itemIcon, note, SupportedRolls, userCanUs
             end);
         end
 
-        local isBoostedRollButton = boostedRollIdentifier and GL:iEquals(identifier, boostedRollIdentifier);
+        local boostedRollDescription = boostedRollIdentifier and BoostedRollDescriptions[identifier];
+        local isBoostedRollButton = boostedRollIdentifier and (GL:iEquals(identifier, boostedRollIdentifier) or boostedRollDescription);
 
         if (isBoostedRollButton) then
             local existingOnEnter = Button:GetScript("OnEnter");
@@ -154,6 +167,11 @@ function RollerUI:draw(time, itemLink, itemIcon, note, SupportedRolls, userCanUs
 
                 GameTooltip:SetOwner(Button, "ANCHOR_TOP");
                 GameTooltip:SetText((L["%s Roll: %s-%s"]):format(identifier, min, max));
+
+                if (boostedRollDescription) then
+                    GameTooltip:AddLine(boostedRollDescription, 1, 1, 1, true);
+                end
+
                 GameTooltip:Show();
             end);
             Button:SetScript("OnLeave", function ()

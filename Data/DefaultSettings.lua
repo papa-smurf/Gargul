@@ -189,6 +189,12 @@ GL.Data.DefaultSettings = {
         showVotesOnAward = true,
     },
     SoftRes = {
+        BadLuckProtection = {
+            allowCombined = true,
+            allowUnreserved = true,
+            importBonusRolls = true,
+        },
+
         announceInfoInChat = true,
         announceInfoWhenRolling = true,
         enableTooltips = true,

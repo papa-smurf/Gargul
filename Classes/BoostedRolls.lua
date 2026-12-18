@@ -5,6 +5,7 @@ local _, GL = ...;
 
 local DB = GL.DB; ---@type DB
 local CommActions = GL.Data.Constants.Comm.Actions;
+local SOFTRES_BASE_POINTS = 100;
 
 ---@class BoostedRolls
 local BoostedRolls = {
@@ -226,6 +227,73 @@ function BoostedRolls:getPoints(name)
     return GL:tableGet(self.MaterializedData or {}, "DetailsByPlayerName." .. normalizedName .. ".points", default);
 end
 
+--- Get a player's Softres bad luck protection options for an item. The first option is rolled with the regular
+--- boosted roll button, the others get their own button: " S" (shared pool) and "+" (item and shared pool combined)
+---
+---@param name string
+---@param itemID number|string
+---@return table[] Array of { kind = "item"|"shared"|"combined", suffix = ""|" S"|"+", points = number, }
+function BoostedRolls:softresRollOptions(name, itemID)
+    local Options = {};
+
+    if (type(name) ~= "string"
+        or not self:importedFromSoftres()
+        or not self:hasPoints(name)
+    ) then
+        return Options;
+    end
+
+    itemID = tonumber(itemID);
+    local Details = self.MaterializedData.DetailsByPlayerName[self:normalizedName(name)];
+    local reserved = GL.SoftRes:itemIDIsReservedByPlayer(itemID, name);
+    local allowUnreserved = DB:get("BoostedRolls.MetaData.reservedOnly") == false
+        and GL.Settings:get("SoftRes.BadLuckProtection.allowUnreserved", true);
+
+    if (not reserved and not allowUnreserved) then
+        return Options;
+    end
+
+    local itemBonus = reserved and Details.ItemBonuses[itemID] or 0;
+    local sharedBonus = math.max(0, Details.points - SOFTRES_BASE_POINTS);
+
+    if (itemBonus > 0) then
+        tinsert(Options, { kind = "item", points = SOFTRES_BASE_POINTS + itemBonus, });
+    end
+
+    if (sharedBonus > 0) then
+        tinsert(Options, { kind = "shared", points = SOFTRES_BASE_POINTS + sharedBonus, });
+    end
+
+    if (itemBonus > 0 and sharedBonus > 0
+        and GL.Settings:get("SoftRes.BadLuckProtection.allowCombined", true)
+    ) then
+        tinsert(Options, { kind = "combined", points = SOFTRES_BASE_POINTS + itemBonus + sharedBonus, });
+    end
+
+    for index, Option in ipairs(Options) do
+        Option.suffix = index == 1 and "" or (Option.kind == "shared" and " S" or "+");
+    end
+
+    return Options;
+end
+
+--- Find the Softres bad luck protection option a roll range belongs to. Identical ranges count as the item's own bonus first
+---
+---@param name string
+---@param itemID number|string
+---@param low number
+---@param high number
+---@return table|nil See softresRollOptions
+function BoostedRolls:softresRollOptionForRange(name, itemID, low, high)
+    for _, Option in ipairs(self:softresRollOptions(name, itemID)) do
+        if (self:minBoostedRoll(Option.points) == tonumber(low)
+            and self:maxBoostedRoll(Option.points) == tonumber(high)
+        ) then
+            return Option;
+        end
+    end
+end
+
 --[[ ROLL MATH ]]
 
 --- Format a boosted roll.
@@ -357,7 +425,7 @@ function BoostedRolls:applySoftresSettings()
     GL.Settings:set("BoostedRolls.enabled", true);
     GL.Settings:set("BoostedRolls.automaticallyShareData", false);
     GL.Settings:set("BoostedRolls.reserveThreshold", 0);
-    GL.Settings:set("BoostedRolls.defaultPoints", 100);
+    GL.Settings:set("BoostedRolls.defaultPoints", SOFTRES_BASE_POINTS);
 
     return PreviousSettings;
 end
@@ -391,6 +459,7 @@ function BoostedRolls:clear(redraw)
 
     DB.BoostedRolls = {
         Points = {},
+        ItemBonuses = {},
         Aliases = {},
         MetaData = {},
     };
@@ -405,11 +474,12 @@ function BoostedRolls:clear(redraw)
     end
 end
 
---- Import bonus rolls exported by Softres.it, converting bonus points into Boosted Roll points (100 base + bonus).
+--- Import Softres.it bad luck protection, converting the shared bonus into Boosted Roll points (100 base + bonus).
+--- Item bonuses are kept separately, players can roll with either pool or both combined.
 ---
----@param BonusRolls table Array of { name, bonus } as provided by the Softres.it Gargul export
+---@param BonusRolls table Array of { name, bonus, perItemBonus? } as provided by the Softres.it Gargul export
 ---@param PlayerMap table Map of Softres name -> in-game name, as returned by SoftRes:fixPlayerNames
----@param Options table { softresID string, consumedOnUse boolean, force? boolean }
+---@param Options table { softresID string, consumedOnUse boolean, reservedOnly? boolean, force? boolean }
 ---@return boolean
 function BoostedRolls:importFromSoftres(BonusRolls, PlayerMap, Options)
     Options = Options or {};
@@ -418,9 +488,17 @@ function BoostedRolls:importFromSoftres(BonusRolls, PlayerMap, Options)
         return false;
     end
 
-    PlayerMap = PlayerMap or {};
+    -- Softres names keep their original casing in the player map
+    local LowercasePlayerMap = {};
+    for softresName, playerName in pairs(PlayerMap or {}) do
+        LowercasePlayerMap[strlower(softresName)] = playerName;
+    end
+    PlayerMap = LowercasePlayerMap;
+
     local softresID = tostring(Options.softresID or "");
     local consumedOnUse = GL:toboolean(Options.consumedOnUse);
+    -- Exports from before bonusrolls_reserved_only only allowed bonuses on reserved items
+    local reservedOnly = Options.reservedOnly ~= false;
     local force = GL:toboolean(Options.force);
 
     -- We already imported this exact Softres data, no need (and no want, we might've consumed bonuses since) to redo it
@@ -435,18 +513,38 @@ function BoostedRolls:importFromSoftres(BonusRolls, PlayerMap, Options)
         local PreviousSettings = self:applySoftresSettings();
 
         local Points = {};
+        local ItemBonuses = {};
         local Aliases = {};
 
         for _, Entry in pairs(BonusRolls) do
             local softresName = strlower(tostring(Entry.name or ""));
-            local bonus = tonumber(Entry.bonus) or 0;
+            local bonus = math.max(0, tonumber(Entry.bonus) or 0);
 
-            if (not GL:empty(softresName)) then
+            -- perItemBonus is keyed by item ID (as a string, JSON keys are always strings)
+            local PlayerItemBonuses = {};
+            if (type(Entry.perItemBonus) == "table") then
+                for itemID, itemBonus in pairs(Entry.perItemBonus) do
+                    itemID = tonumber(itemID);
+                    itemBonus = tonumber(itemBonus);
+
+                    if (GL:higherThanZero(itemID) and GL:higherThanZero(itemBonus)) then
+                        PlayerItemBonuses[itemID] = itemBonus;
+                    end
+                end
+            end
+
+            if (not GL:empty(softresName)
+                and (bonus > 0 or not GL:empty(PlayerItemBonuses))
+            ) then
                 local mainName = PlayerMap[softresName] or softresName;
                 local mainGUID = self:playerGUID(mainName);
                 local _, mainRealm = GL:stripRealm(mainGUID);
 
-                Points[mainGUID] = 100 + bonus;
+                Points[mainGUID] = SOFTRES_BASE_POINTS + bonus;
+
+                if (not GL:empty(PlayerItemBonuses)) then
+                    ItemBonuses[mainGUID] = PlayerItemBonuses;
+                end
 
                 -- The player's name was "fixed", link the original Softres name as an alias
                 if (PlayerMap[softresName]) then
@@ -465,6 +563,7 @@ function BoostedRolls:importFromSoftres(BonusRolls, PlayerMap, Options)
 
         DB.BoostedRolls = {
             Points = Points,
+            ItemBonuses = ItemBonuses,
             Aliases = Aliases,
             MetaData = {
                 importedAt = GetServerTime(),
@@ -473,6 +572,7 @@ function BoostedRolls:importFromSoftres(BonusRolls, PlayerMap, Options)
                 source = GL.Data.Constants.BoostedRollSources.softres,
                 softresID = softresID,
                 consumedOnUse = consumedOnUse,
+                reservedOnly = reservedOnly,
                 PreviousSettings = PreviousSettings,
             },
         };
@@ -499,28 +599,55 @@ function BoostedRolls:importFromSoftres(BonusRolls, PlayerMap, Options)
     return apply();
 end
 
---- Consume a player's Softres-derived bonus after they use or win a Boosted Roll on an item they reserved.
+--- Consume the Softres bad luck protection a player rolled with: the item's bonus, the shared pool, or both.
+--- The roll range tells which one was used.
 ---
 ---@param playerName string
 ---@param itemID number|string
+---@param low number The minimum of the boosted roll
+---@param high number The maximum of the boosted roll
 ---@return number|nil The points that were consumed, or nil if nothing was consumed
-function BoostedRolls:consumeSoftresBonus(playerName, itemID)
-    if (not self:importedFromSoftres()
-        or not GL.SoftRes:itemIDIsReservedByPlayer(itemID, playerName)
-    ) then
+function BoostedRolls:consumeSoftresBonus(playerName, itemID, low, high)
+    if (not self:importedFromSoftres()) then
+        return;
+    end
+
+    local Option = self:softresRollOptionForRange(playerName, itemID, low, high);
+
+    if (not Option) then
         return;
     end
 
     local normalizedName = self:normalizedName(playerName);
+    local Details = self.MaterializedData.DetailsByPlayerName[normalizedName];
+    itemID = tonumber(itemID);
 
-    if (not self:hasPoints(normalizedName)) then
-        return;
+    if (Option.kind ~= "shared") then
+        Details.ItemBonuses[itemID] = nil;
+
+        if (DB.BoostedRolls.ItemBonuses and DB.BoostedRolls.ItemBonuses[normalizedName]) then
+            DB.BoostedRolls.ItemBonuses[normalizedName][itemID] = nil;
+        end
     end
 
-    local points = self:getPoints(normalizedName);
-    self:deletePoints(normalizedName);
+    if (Option.kind ~= "item") then
+        Details.points = SOFTRES_BASE_POINTS;
+        DB.BoostedRolls.Points[normalizedName] = SOFTRES_BASE_POINTS;
+    end
 
-    return points;
+    DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
+
+    -- Bonuses on items the player didn't reserve can never be spent
+    local hasBonusLeft = Details.points > SOFTRES_BASE_POINTS;
+    for bonusItemID in pairs(Details.ItemBonuses) do
+        hasBonusLeft = hasBonusLeft or GL.SoftRes:itemIDIsReservedByPlayer(bonusItemID, playerName);
+    end
+
+    if (not hasBonusLeft) then
+        self:deletePoints(normalizedName);
+    end
+
+    return Option.points;
 end
 
 --- Set aliases
@@ -624,6 +751,10 @@ function BoostedRolls:deletePoints(name, dontBroadcast)
 
     self.MaterializedData.DetailsByPlayerName[normalizedName] = nil;
     DB.BoostedRolls.Points[normalizedName] = nil;
+
+    if (DB.BoostedRolls.ItemBonuses) then
+        DB.BoostedRolls.ItemBonuses[normalizedName] = nil;
+    end
     DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
 
     if (not dontBroadcast
@@ -754,7 +885,24 @@ function BoostedRolls:materializeData()
         ) then
             GL:tableSet(DetailsByPlayerName, name .. ".Aliases", {});
             DetailsByPlayerName[name].points = points;
+            DetailsByPlayerName[name].ItemBonuses = {};
             DetailsByPlayerName[name].class = GL.Player:classByName(name);
+        end
+    end
+
+    --- Add Softres item bonuses
+    for name, ItemBonuses in pairs(DB:get("BoostedRolls.ItemBonuses", {})) do
+        name = self:playerGUID(name);
+
+        if (DetailsByPlayerName[name] and type(ItemBonuses) == "table") then
+            for itemID, bonus in pairs(ItemBonuses) do
+                itemID = tonumber(itemID);
+                bonus = self:toPoints(bonus);
+
+                if (itemID and GL:higherThanZero(bonus)) then
+                    DetailsByPlayerName[name].ItemBonuses[itemID] = bonus;
+                end
+            end
         end
     end
 

@@ -934,12 +934,15 @@ function SoftRes:import(data, openOverview)
 
         DB:set("SoftRes.MetaData.playerMap", RewiredNames);
 
-        -- Convert any Softres.it bonus rolls into Boosted Roll points
-        GL.BoostedRolls:importFromSoftres(self.PendingBonusRolls, RewiredNames, {
-            softresID = DB:get("SoftRes.MetaData.id"),
-            consumedOnUse = DB:get("SoftRes.MetaData.bonusRollsConsumedOnUse", false),
-            force = openOverview,
-        });
+        -- Convert any Softres.it bad luck protection into Boosted Roll points
+        if (Settings:get("SoftRes.BadLuckProtection.importBonusRolls", true)) then
+            GL.BoostedRolls:importFromSoftres(self.PendingBonusRolls, RewiredNames, {
+                softresID = DB:get("SoftRes.MetaData.id"),
+                consumedOnUse = DB:get("SoftRes.MetaData.bonusRollsConsumedOnUse", false),
+                reservedOnly = DB:get("SoftRes.MetaData.bonusRollsReservedOnly", true),
+                force = openOverview,
+            });
+        end
 
         -- Reset the materialized data
         self.MaterializedData = {
@@ -1214,17 +1217,19 @@ function SoftRes:importGargulData(data)
     end
 
     -- Store softres meta data (id, url etc)
-    local createdAt = tonumber(data.metadata.createdAt) or 0;
-    local updatedAt = tonumber(data.metadata.updatedAt) or 0;
+    local createdAt = tonumber(data.metadata.createdAt or data.metadata.created_at) or 0;
+    local updatedAt = tonumber(data.metadata.updatedAt or data.metadata.updated_at) or 0;
     local discordUrl = tostring(data.metadata.discordUrl) or "";
     local hidden = GL:toboolean(data.metadata.hidden or false);
     local id = tostring(data.metadata.id) or "";
     local url = data.metadata.url;
     local raidStartsAt = data.metadata.raidStartsAt or 0;
     local bonusRollsConsumedOnUse = GL:toboolean(data.metadata.bonusrolls_consumed_on_use or false);
+    local bonusRollsReservedOnly = data.metadata.bonusrolls_reserved_only ~= false;
 
     DB.SoftRes.MetaData = {
         bonusRollsConsumedOnUse = bonusRollsConsumedOnUse,
+        bonusRollsReservedOnly = bonusRollsReservedOnly,
         createdAt = createdAt,
         discordUrl = discordUrl,
         hidden = hidden,

@@ -277,5 +277,6 @@ Tests/E2E/RollOffTimer.lua
 Tests/E2E/RollOffReminder.lua
 Tests/E2E/RollOffReopen.lua
 Tests/E2E/RollOffDisenchant.lua
+Tests/E2E/RollOffSoftresBonus.lua
 Tests/E2E/GDKPMultiAuction.lua
 Tests/E2E/GDKPAuction.lua

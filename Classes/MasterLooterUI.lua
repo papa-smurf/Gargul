@@ -964,11 +964,17 @@ function MasterLooterUI:drawPlayersTable(parent)
             end
 
             local boostedRollsLine = "";
-            if (GL.BoostedRolls:enabled()) then
-                boostedRollsLine = (L["%s points: %d"]):format(
-                    GL.Settings:get("BoostedRolls.identifier", "BR"),
-                    GL.BoostedRolls:getPoints(normalizedRoller)
-                );
+            local boostedRollIdentifier = GL.Settings:get("BoostedRolls.identifier", "BR");
+            if (GL.BoostedRolls:enabled()
+                and GL.BoostedRolls:importedFromSoftres()
+            ) then
+                local Lines = {};
+                for _, Option in ipairs(GL.BoostedRolls:softresRollOptions(normalizedRoller, GL.RollOff.CurrentRollOff.itemID)) do
+                    tinsert(Lines, (L["%s points: %d"]):format(boostedRollIdentifier .. Option.suffix, Option.points));
+                end
+                boostedRollsLine = table.concat(Lines, "\n");
+            elseif (GL.BoostedRolls:enabled()) then
+                boostedRollsLine = (L["%s points: %d"]):format(boostedRollIdentifier, GL.BoostedRolls:getPoints(normalizedRoller));
             end
 
             local ItemsWonByRollerInTheLast8Hours = GL.AwardedLoot:byWinner(GL:addRealm(roller), GetServerTime() - (8 * 60 * 60)) or {};
@@ -1287,6 +1293,17 @@ function MasterLooterUI:passItemLink(itemLink)
 
     if (GL.RollOff.inProgress) then
         return GL:warning(L["A roll is currently in progress"]);
+    end
+
+    local itemID = type(itemLink) == "string" and tonumber(strtrim(itemLink));
+    if (itemID) then
+        GL:onItemLoadDo(itemID, function (Details)
+            if (Details and Details.link) then
+                self:passItemLink(Details.link);
+            end
+        end);
+
+        return;
     end
 
     local ItemBox = GL.Interface:get(self, "EditBox.Item");

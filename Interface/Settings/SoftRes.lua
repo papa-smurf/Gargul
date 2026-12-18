@@ -53,6 +53,26 @@ function SoftRes:draw(Parent)
 
     Overview:drawCheckboxes(Checkboxes, Parent);
 
+    Overview:drawHeader(L["Bad luck protection"], Parent);
+
+    Overview:drawCheckboxes({
+        {
+            label = L["Import bad luck protection"],
+            description = L["Softres.it bad luck protection is turned into boosted rolls when you import soft-reserves"],
+            setting = "SoftRes.BadLuckProtection.importBonusRolls",
+        },
+        {
+            label = L["Combine item and shared pool"],
+            description = L["Players with bad luck protection for an item and a shared pool get an extra button to roll with both combined"],
+            setting = "SoftRes.BadLuckProtection.allowCombined",
+        },
+        {
+            label = L["Allow on items that weren't reserved"],
+            description = L["When the softres.it raid allows it, players can use their shared pool on items they didn't reserve"],
+            setting = "SoftRes.BadLuckProtection.allowUnreserved",
+        },
+    }, Parent);
+
     local HorizontalSpacer = GL.AceGUI:Create("SimpleGroup");
     HorizontalSpacer:SetLayout("FILL");
     HorizontalSpacer:SetFullWidth(true);
