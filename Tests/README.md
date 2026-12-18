@@ -112,7 +112,7 @@ Since patch 12.1.7 (Forever 1.60.1) trial accounts can't send or receive addon m
 
 ## Prerequisites
 
-- **RollOff E2Es:** Be solo (not in a group), have no unlocked GDKP session, and carry at least one item in your bags (two different items for Reminder). They pin and restore the roll settings, delete the awards they create, and use real clicks. Alt-click can't be faked, so Reminder passes items through `MasterLooterUI:draw(link)` and the others insert the link into the focused item box.
+- **RollOff E2Es:** Be solo (not in a group), have no unlocked GDKP session, and carry at least one item in your bags (two different items for Reminder). They pin and restore the roll settings, delete the awards they create, and use real clicks. Alt-click can't be faked, so they pass items through `MasterLooterUI:draw(link)`, the same path alt-click takes.
 - **RollOff Softres Bonus E2E:** Same as the other RollOff E2Es, plus 5 different items in your bags. It imports its own Softres seeds built from those items and restores your Softres, Boosted Roll and PlusOne data afterwards.
 - **GDKP Auction E2E:** Tradeable item in bags, active GDKP session (test creates one).
 - **GDKP MultiAuction E2E:** Be in a real or virtual group (2+ players), tradeable items in bags. Over the whisper transport only 2 items are auctioned (`maxItems` overrides that).

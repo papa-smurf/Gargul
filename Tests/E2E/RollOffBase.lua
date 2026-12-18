@@ -50,30 +50,18 @@ local PINNED_SETTINGS = {
     end,
 };
 
----@param id string
----@return any
-local function ml(id)
-    return GL.Interface:get(GL.MasterLooterUI, id);
-end
+local ML = GL.MasterLooterUI;
 
 ---@param widget any
 ---@return boolean
 local function isShown(widget)
-    if (not widget) then
-        return false;
-    end
-
-    if (widget.frame) then
-        return widget.frame:IsShown() and true or false;
-    end
-
-    return widget.IsShown and widget:IsShown() and true or false;
+    return widget ~= nil and widget.IsShown and widget:IsShown() and true or false;
 end
 
----@param widget any AceGUI widget
+---@param widget any GL.UI button or input
 ---@return boolean
 local function isDisabled(widget)
-    return widget == nil or widget.disabled == true;
+    return widget == nil or not (widget.EditBox or widget):IsEnabled();
 end
 
 --- Scenarios are queued by the Launcher, steps run quickly so short roll timers survive
@@ -123,11 +111,11 @@ function RollOffBase:poll(max, delay, cond, okMessage, failMessage, onOk)
     end
 end
 
----@param widget any AceGUI widget
+---@param widget any GL.UI button
 ---@param name string
 ---@return boolean
 function RollOffBase:clickWidget(widget, name)
-    if (not widget or not widget.frame) then
+    if (not widget) then
         self:error(("%s not found"):format(name));
         return false;
     end
@@ -137,7 +125,7 @@ function RollOffBase:clickWidget(widget, name)
         return false;
     end
 
-    widget.frame:Click();
+    widget:Click();
 
     return true;
 end
@@ -170,27 +158,6 @@ local function findChild(frame, predicate)
         local child = select(i, frame:GetChildren());
         if (child and predicate(child)) then
             return child;
-        end
-    end
-end
-
---- Find a visible StaticPopup by its dialog type and return it with one of its buttons.
----@param which string
----@param index number
----@return Frame|nil popup
----@return Button|nil button
-function RollOffBase:staticPopup(which, index)
-    for i = 1, 4 do
-        local Popup = _G["StaticPopup" .. i];
-        if (Popup and Popup:IsShown()
-            and (Popup.which == which or Popup.dialog == _G.StaticPopupDialogs[which])
-        ) then
-            local Button = Popup["button" .. index]
-                or (Popup.GetButton and Popup:GetButton(index))
-                or _G[Popup:GetName() .. "Button" .. index]
-                or (Popup.ButtonContainer and Popup.ButtonContainer.Buttons and Popup.ButtonContainer.Buttons[index]);
-
-            return Popup, Button;
         end
     end
 end
@@ -238,7 +205,9 @@ function RollOffBase:stop()
     end
     PopupDialog.Current = nil;
 
-    GL.Dialog:hide("NEW_ROLL_WITHOUT_AWARDING_PREVIOUS");
+    if (ML.Reminder) then
+        ML.Reminder:Hide();
+    end
     GL.Interface.PlayerSelector:close();
 
     if (GL.RollOff.inProgress) then
@@ -251,11 +220,11 @@ function RollOffBase:stop()
     GL.LootCouncil:endSession();
 
     GL.RollerUI:hide();
-    GL.MasterLooterUI:closeReopenMasterLooterUIButton();
-    if (ml("Window")) then
-        GL.MasterLooterUI:reset();
-        GL.MasterLooterUI:close();
-        GL.MasterLooterUI:closeReopenMasterLooterUIButton();
+    ML:closeReopenMasterLooterUIButton();
+    if (ML.Window) then
+        ML:reset();
+        ML:close();
+        ML:closeReopenMasterLooterUIButton();
     end
 
     GL.Events:unregister(LISTENER_ID);
@@ -347,14 +316,14 @@ function RollOffBase:stepOpenMasterLooter()
     self:log("Opening the Master Looter UI...");
     GL.Commands:call("rolloff");
 
-    if (not isShown(ml("Window"))) then
+    if (not isShown(ML.Window)) then
         self:error("Master Looter UI did not open");
         return;
     end
 
-    if (not self:clickWidget(ml("Button.Clear"), "Clear button")) then return; end
+    if (not self:clickWidget(ML.ClearButton, "Clear button")) then return; end
 
-    if (ml("EditBox.Item"):GetText() ~= "") then
+    if (ML:itemLink() ~= "") then
         self:error("Item box not empty after Clear");
         return;
     end
@@ -370,7 +339,7 @@ function RollOffBase:stepInsertItem()
 
     self:log("Passing item to the Master Looter UI: " .. self.itemLinks[1]);
 
-    -- Typing a link into the box never reaches MasterLooterUI:update, alt-click uses draw(link)
+    -- Alt-click uses draw(link), the same path as here
     self:passItem(1);
 
     self:success("Item passed");
@@ -387,8 +356,8 @@ end
 ---@return nil
 function RollOffBase:stepAssertItemAccepted()
     self:poll(10, .3, function ()
-        return GL.MasterLooterUI.ItemBoxHoldsValidItem
-            and not isDisabled(ml("Button.Start"));
+        return ML.ItemBoxHoldsValidItem
+            and not isDisabled(ML.StartButton);
     end, "Item accepted, Start enabled", "Master Looter UI did not accept the item");
 end
 
@@ -396,7 +365,7 @@ end
 function RollOffBase:stepSetTimer()
     if (not self.isRunning) then return; end
 
-    ml("EditBox.Duration"):SetText(tostring(self.timer));
+    ML.Duration:text(self.timer);
 
     self:success(("Timer set to %s"):format(self.timer));
     self:next();
@@ -407,7 +376,7 @@ function RollOffBase:stepClickStart()
     if (not self.isRunning) then return; end
 
     self:log("Clicking Start...");
-    if (not self:clickWidget(ml("Button.Start"), "Start button")) then return; end
+    if (not self:clickWidget(ML.StartButton, "Start button")) then return; end
 
     self:success("Start clicked");
     self:next();
@@ -417,9 +386,9 @@ end
 function RollOffBase:stepAssertStarted()
     self:poll(15, .3, function ()
         return GL.RollOff.inProgress
-            and not isDisabled(ml("Button.Stop"))
-            and isDisabled(ml("Button.Start"))
-            and isDisabled(ml("EditBox.Item"));
+            and not isDisabled(ML.StopButton)
+            and isDisabled(ML.StartButton)
+            and isDisabled(ML.ItemBox);
     end, "Roll started: Stop enabled, Start and item box locked", "Roll did not start");
 end
 
@@ -473,15 +442,14 @@ end
 ---@return nil
 function RollOffBase:stepAssertRollRows()
     self:poll(15, .5, function ()
-        local Table = ml("Table.Players");
-        local Data = Table and Table.data or {};
-        if (#Data ~= self.expectedRolls or #GL.RollOff.CurrentRollOff.Rolls ~= self.expectedRolls) then
+        local Entries = ML.RollList and ML.RollList.Items or {};
+        if (#Entries ~= self.expectedRolls or #GL.RollOff.CurrentRollOff.Rolls ~= self.expectedRolls) then
             return false;
         end
 
         local foundSecondRoll = false;
-        for _, Row in ipairs(Data) do
-            local name, amount, rollType = Row.cols[1].value, tonumber(Row.cols[2].value), Row.cols[4].value;
+        for _, Entry in ipairs(Entries) do
+            local name, amount, rollType = Entry.displayName, tonumber(Entry.amount), Entry.classification;
             if (not strfind(strlower(name), strlower(GL.User.name), 1, true)
                 or not amount or amount < 1 or amount > 100
                 or rollType ~= L["MS"]
@@ -508,7 +476,7 @@ function RollOffBase:stepClickStop()
     if (not self.isRunning) then return; end
 
     self:log("Clicking Stop...");
-    if (not self:clickWidget(ml("Button.Stop"), "Stop button")) then return; end
+    if (not self:clickWidget(ML.StopButton, "Stop button")) then return; end
 
     self:success("Stop clicked");
     self:next();
@@ -518,26 +486,25 @@ end
 function RollOffBase:stepAssertStopped()
     self:poll(20, .5, function ()
         return not GL.RollOff.inProgress
-            and not isDisabled(ml("Button.Award"))
-            and not isDisabled(ml("Button.Start"));
+            and not isDisabled(ML.AwardButton)
+            and not isDisabled(ML.StartButton);
     end, "Roll stopped, Award enabled", "Roll did not stop");
 end
 
---- Select the first row by clicking its cell
+--- Select the first row by clicking it
 ---@return nil
 function RollOffBase:stepSelectRow()
     if (not self.isRunning) then return; end
 
-    local Table = ml("Table.Players");
-    local Cell = Table and Table.rows[1] and Table.rows[1].cols[1];
-    if (not Cell) then
-        self:error("Roll table row not found");
+    local Row = ML.RollList and ML.RollList.Rows[1];
+    if (not Row or not Row:IsShown()) then
+        self:error("Roll list row not found");
         return;
     end
 
-    Cell:Click("LeftButton");
+    Row:Click("LeftButton");
 
-    if (not Table:GetSelection()) then
+    if (not ML:selectedRoll()) then
         self:error("Clicking the row did not select it");
         return;
     end
@@ -551,7 +518,7 @@ function RollOffBase:stepClickAward()
     if (not self.isRunning) then return; end
 
     self:log("Clicking Award...");
-    if (not self:clickWidget(ml("Button.Award"), "Award button")) then return; end
+    if (not self:clickWidget(ML.AwardButton, "Award button")) then return; end
 
     self:success("Award clicked");
     self:next();
@@ -595,7 +562,7 @@ function RollOffBase:stepAssertAwarded()
             error(("Award holds %d rolls, expected %d"):format(#Entry.Rolls, self.expectedRolls));
         end
 
-        return not isShown(ml("Window"));
+        return not isShown(ML.Window);
     end, "Item awarded to you, Master Looter UI closed", "Award was not recorded");
 end
 

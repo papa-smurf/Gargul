@@ -2689,6 +2689,348 @@ do
     end
 end
 
+--[[ ROLL OFF TEST HARNESS
+
+Opens the real roll off window (/gl ro, Classes/MasterLooterUI.lua) with an item from your bags and fake rolls, next to a
+panel that adds rolls, turns loot council votes on, pretends a roll is running, shows the reopen button and the "new roll"
+reminder. Nothing is announced, awarded or shared: Start, Stop, Award, Disenchant and Share only print what would have
+happened. Closing clears the window and restores everything the harness touched (current roll off, stubs, fake gear).
+
+/run Gargul.Test:themeRollOff()
+/run Gargul.Test:themeRollOffClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local ITEM_ID = 19364;
+    local ROLL_TYPES = { { "MS", 1, 100, 1, }, { "OS", 1, 99, 5, }, { "TMB", 1, 100, 3, }, { "+1", 1, 98, 4, }, };
+    local GEAR_IDS = { 19019, 17182, 19351, 18816, 19346, 17075, };
+    local FAKE_PLAYERS = {
+        { "Brakkus", "WARRIOR", }, { "Gorrak", "HUNTER", }, { "Rineblade", "DEATHKNIGHT", }, { "Ironvow", "PALADIN", },
+        { "Velyssa", "PRIEST", }, { "Kaelith", "MAGE", }, { "Mirelle", "DRUID", }, { "Thornax", "ROGUE", },
+        { "Zulmara", "SHAMAN", }, { "Dreadmaw", "WARLOCK", }, { "Sunshard", "MONK", }, { "Vexilia-Stormcrowned", "DEMONHUNTER", },
+    };
+    local SOFTRES_NOTES = { "", "BiS for my offspec", "Last piece of my set", };
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    --- Replace a method until the harness closes
+    ---
+    ---@param Owner table
+    ---@param key string
+    ---@param replacement function
+    ---@return nil
+    local function stub(Owner, key, replacement)
+        table.insert(State.Stubs, { Owner = Owner, key = key, original = rawget(Owner, key), });
+        Owner[key] = replacement;
+    end
+
+    ---@param playerName string
+    ---@return string
+    local function fakeKey(playerName)
+        return strlower((strsplit("-", playerName)));
+    end
+
+    ---@param Player table { name, class }
+    ---@return nil
+    local function addRoll(Player)
+        local Type = ROLL_TYPES[math.random(1, #ROLL_TYPES)];
+        local player = strfind(Player[1], "-", 1, true) and Player[1] or Player[1] .. "-Preview";
+
+        table.insert(GL.RollOff.CurrentRollOff.Rolls, {
+            player = player,
+            class = Player[2],
+            amount = math.random(Type[2], Type[3]),
+            classification = Type[1],
+            priority = Type[4],
+            time = GetServerTime(),
+        });
+
+        if (State.GearKeys[player]) then
+            return;
+        end
+
+        State.GearKeys[player] = true;
+        State.Reserved[fakeKey(player)] = math.random(1, 3) == 1 and SOFTRES_NOTES[math.random(1, #SOFTRES_NOTES)] or nil;
+
+        if (math.random(1, 4) == 1) then
+            return;
+        end
+
+        local Gear = {};
+        for _, slot in ipairs({ 1, 3, 5, 16, 17, }) do
+            if (slot >= 16 or math.random(1, 2) == 1) then
+                Gear[slot] = "item:" .. GEAR_IDS[math.random(1, #GEAR_IDS)];
+            end
+        end
+
+        GL.RollOff.EquippedGearByPlayer[player] = Gear;
+        GL.RollOff.GearWasInspectedByPlayer[player] = math.random(1, 3) == 1 or nil;
+    end
+
+    --- A roll from the next player who didn't roll yet, once everyone did players roll again ("[2] Name")
+    ---
+    ---@return nil
+    local function addRandomRoll()
+        local index = #GL.RollOff.CurrentRollOff.Rolls + 1;
+
+        addRoll(FAKE_PLAYERS[index] or FAKE_PLAYERS[math.random(1, #FAKE_PLAYERS)]);
+
+        if (State.council) then
+            local Roll = GL.RollOff.CurrentRollOff.Rolls[index];
+            State.Votes[Roll.player] = State.Votes[Roll.player] or math.random(0, 3);
+        end
+    end
+
+    ---@return nil
+    local function refresh()
+        GL.RollOff:refreshRollsTable();
+        GL.MasterLooterUI:refreshReopenButton();
+    end
+
+    ---@return nil
+    local function installStubs()
+        local preview = function (message, ...)
+            GL:success(("Roll off preview: " .. message):format(...));
+        end;
+
+        stub(GL.RollOff, "announceStart", function (_, itemLink, time)
+            preview("a %ss roll for %s would start", tostring(time), tostring(itemLink));
+
+            return false;
+        end);
+        stub(GL.RollOff, "announceStop", function ()
+            preview("the roll would stop");
+        end);
+        stub(GL.RollOff, "award", function (_, roller, itemLink, _, identicalRollDetected)
+            preview("%s would go to %s%s", tostring(itemLink), tostring(roller), identicalRollDetected and " (identical roll detected)" or "");
+        end);
+        stub(GL.RollOff, "shareEquippedGear", function ()
+            preview("your worn gear would be shared");
+        end);
+        stub(GL.PackMule, "disenchant", function (_, itemLink)
+            preview("%s would be disenchanted", tostring(itemLink));
+        end);
+
+        -- Loot council votes and soft-reserve notes for the fake players
+        stub(GL.LootCouncil, "active", function ()
+            return State.council;
+        end);
+        stub(GL.LootCouncil, "enabled", function ()
+            return State.council;
+        end);
+        stub(GL.LootCouncil, "sortByVotes", function ()
+            return false;
+        end);
+        stub(GL.LootCouncil, "votesFor", function (_, player)
+            return State.council and State.Votes[player] or 0;
+        end);
+        stub(GL.LootCouncil, "votersFor", function (_, player)
+            local Voters = {};
+            for i = 1, State.council and State.Votes[player] or 0 do
+                table.insert(Voters, FAKE_PLAYERS[i][1]);
+            end
+
+            return Voters;
+        end);
+
+        local SoftRes = GL.SoftRes;
+        local isReserved, reserves, details = SoftRes.itemIDIsReservedByPlayer, SoftRes.playerReservesOnItem, SoftRes.getDetailsForPlayer;
+        stub(SoftRes, "itemIDIsReservedByPlayer", function (Self, itemID, playerName)
+            return State.Reserved[fakeKey(playerName)] ~= nil or isReserved(Self, itemID, playerName);
+        end);
+        stub(SoftRes, "playerReservesOnItem", function (Self, idOrLink, playerName)
+            return State.Reserved[fakeKey(playerName)] and 1 or reserves(Self, idOrLink, playerName);
+        end);
+        stub(SoftRes, "getDetailsForPlayer", function (Self, name)
+            local note = State.Reserved[fakeKey(name)];
+
+            return note and { note = note, } or details(Self, name);
+        end);
+    end
+
+    ---@return nil
+    local function restart()
+        local MasterLooterUI = GL.MasterLooterUI;
+
+        State.council, State.running, State.Votes = false, false, {};
+        GL.RollOff.inProgress = false;
+        GL.RollOff.CurrentRollOff.Rolls = {};
+
+        MasterLooterUI:draw();
+        MasterLooterUI:reset();
+        MasterLooterUI:passItemLink(GL.RollOff.CurrentRollOff.itemLink);
+
+        for _ = 1, 5 do
+            addRandomRoll();
+        end
+
+        refresh();
+    end
+
+    --[[ CONTROLS ]]
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("RollOffTestHarness"):title("Roll off window test"):width(200);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeRollOffClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(function ()
+                onClick();
+                Window:refreshLabels();
+            end);
+        end
+
+        button("Add a roll", function ()
+            addRandomRoll();
+            refresh();
+        end);
+        button("Add 8 rolls (scroll)", function ()
+            for _ = 1, 8 do
+                addRandomRoll();
+            end
+            refresh();
+        end);
+        button("Clear rolls", function ()
+            GL.RollOff.CurrentRollOff.Rolls = {};
+            refresh();
+        end);
+        local Council = button("", function ()
+            State.council = not State.council;
+
+            for _, Roll in ipairs(GL.RollOff.CurrentRollOff.Rolls) do
+                State.Votes[Roll.player] = State.Votes[Roll.player] or math.random(0, 3);
+            end
+
+            GL.MasterLooterUI:updateCouncilChip();
+            refresh();
+        end);
+        local Running = button("", function ()
+            State.running = not State.running;
+            GL.RollOff.inProgress = State.running;
+            GL.MasterLooterUI:updateWidgets();
+            refresh();
+        end);
+        button("Close window (reopen button)", function ()
+            State.running = true;
+            GL.RollOff.inProgress = true;
+            GL.MasterLooterUI:close();
+        end);
+        button("New roll reminder", function ()
+            local MasterLooterUI = GL.MasterLooterUI;
+
+            MasterLooterUI:draw();
+            MasterLooterUI:showReminder(MasterLooterUI:itemLink(), function ()
+                GL:success("Roll off preview: the rolls would be cleared for the new item");
+            end);
+        end);
+        button("Restart", restart);
+
+        function Window:refreshLabels()
+            Council:text(("Loot council: %s"):format(State.council and "on" or "off"));
+            Running:text(("Roll running: %s"):format(State.running and "on" or "off"));
+        end
+
+        return Window;
+    end
+
+    --- Open the real roll off window with fake rolls (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeRollOff()
+    ---@return nil
+    function Test:themeRollOff()
+        self:themeRollOffClose();
+
+        if (GL.RollOff.inProgress) then
+            GL:warning("A roll off is in progress, try again once it's done");
+            return;
+        end
+
+        State = { Stubs = {}, GearKeys = {}, Reserved = {}, Votes = {}, };
+
+        local itemID = Test:realItemIDs(1, { ITEM_ID, })[1];
+        GL:onItemLoadDo(itemID, function (Details)
+            if (not State or not Details) then
+                return;
+            end
+
+            State.CurrentRollOff = GL.RollOff.CurrentRollOff;
+            GL.RollOff.CurrentRollOff = {
+                initiator = GL.User.id,
+                itemID = itemID,
+                itemName = Details.name,
+                itemLink = Details.link,
+                itemIcon = Details.icon,
+                Rolls = {},
+                note = "",
+            };
+
+            installStubs();
+            restart();
+
+            Harness = Harness or buildHarness();
+            Harness:refreshLabels();
+            Harness:Show();
+            Test:linkHarness(Harness, GL.MasterLooterUI.Window);
+            UI:flush();
+        end);
+    end
+
+    ---@test /run Gargul.Test:themeRollOffClose()
+    ---@return nil
+    function Test:themeRollOffClose()
+        if (not State) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = State;
+        State = nil;
+
+        for index = #Saved.Stubs, 1, -1 do
+            local Stub = Saved.Stubs[index];
+            Stub.Owner[Stub.key] = Stub.original;
+        end
+
+        -- Not running anymore before the window closes, otherwise closing it shows the reopen button
+        GL.RollOff.inProgress = false;
+
+        local MasterLooterUI = GL.MasterLooterUI;
+        if (MasterLooterUI.Reminder) then
+            MasterLooterUI.Reminder:Hide();
+        end
+
+        if (MasterLooterUI.Window) then
+            MasterLooterUI:reset();
+            MasterLooterUI:close();
+        end
+        MasterLooterUI:closeReopenMasterLooterUIButton();
+
+        if (Saved.CurrentRollOff) then
+            GL.RollOff.CurrentRollOff = Saved.CurrentRollOff;
+        end
+
+        for player in pairs(Saved.GearKeys) do
+            GL.RollOff.EquippedGearByPlayer[player] = nil;
+            GL.RollOff.GearWasInspectedByPlayer[player] = nil;
+        end
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
 --[[ DIALOGS TEST HARNESS
 
 Opens the real popup dialogs (Interface/Dialogs/) next to a panel with one button per kind: a plain
@@ -4464,6 +4806,7 @@ Test.Harnesses = {
     { label = "Bid window", description = "The GDKP bid window with a fake auction, nothing is sent to chat", open = function () Test:themeBidder(); end, close = function () Test:themeBidderClose(); end, },
     { label = "Trade timers", description = "The trade timers window with fake items in every state (reserved, awarded, almost expired)", open = function () Test:themeTradeTimers(); end, close = function () Test:themeTradeTimersClose(); end, },
     { label = "Award", description = "The award window and dialog with a simulated group, nothing is really awarded", open = function () Test:themeAward(); end, close = function () Test:themeAwardClose(); end, },
+    { label = "Roll off", description = "The /gl ro window with an item from your bags and fake rolls, votes and gear. Nothing is announced, awarded or shared", open = function () Test:themeRollOff(); end, close = function () Test:themeRollOffClose(); end, },
     { label = "Soft-reserves", description = "The soft-reserve overview, importer and name fix dialog with fake reserves, nothing is saved", open = function () Test:themeSoftRes(); end, close = function () Test:themeSoftResClose(); end, },
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },

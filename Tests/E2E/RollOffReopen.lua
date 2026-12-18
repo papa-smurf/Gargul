@@ -36,40 +36,27 @@ local E2E = {
 setmetatable(E2E, { __index = GL.Tests.E2E.RollOffBase });
 GL.Tests.E2E.RollOffReopen = E2E; ---@type RollOffReopen
 
----@param id string
----@return any
-local function ml(id)
-    return GL.Interface:get(GL.MasterLooterUI, id);
-end
+local ML = GL.MasterLooterUI;
 
 ---@return Button|nil
 local function reopenButton()
-    return GL.Interface:get(GL.MasterLooterUI, "Frame.OpenMasterLooterButton");
+    return ML.ReopenButton;
 end
 
---- Press the window's own Close button
+--- Press the window's own close button
 ---@return nil
 function E2E:stepCloseWindow()
     if (not self.isRunning) then return; end
 
-    local Window = ml("Window");
-    local CloseButton;
-    for i = 1, Window.frame:GetNumChildren() do
-        local child = select(i, Window.frame:GetChildren());
-        if (child and child.GetText and child:GetText() == _G.CLOSE) then
-            CloseButton = child;
-            break;
-        end
-    end
-
-    if (not CloseButton) then
+    local Window = ML.Window;
+    if (not Window or not Window.Close) then
         self:error("Close button not found on the Master Looter UI");
         return;
     end
 
-    CloseButton:Click();
+    Window.Close:Click();
 
-    if (Window.frame:IsShown()) then
+    if (Window:IsShown()) then
         self:error("Master Looter UI is still shown");
         return;
     end
@@ -83,7 +70,7 @@ function E2E:stepAssertReopenButton()
     self:poll(10, .3, function ()
         local Button = reopenButton();
         return Button and Button:IsShown()
-            and Button.RollCountText:GetText() == (L["rolls: %s"]):format(1);
+            and Button.RollCount:getText() == (L["rolls: %s"]):format(1);
     end, "Reopen button shown with 1 roll", "Reopen button missing or wrong roll count");
 end
 
@@ -91,7 +78,7 @@ end
 function E2E:stepClickReopenStop()
     if (not self.isRunning) then return; end
 
-    local Button = reopenButton() and reopenButton().PlayStopButton;
+    local Button = reopenButton() and reopenButton().PlayStop;
     if (not Button) then
         self:error("Play/Stop button not found");
         return;
@@ -131,9 +118,9 @@ end
 ---@return nil
 function E2E:stepAssertReopened()
     self:poll(10, .3, function ()
-        local Window = ml("Window");
-        return Window and Window.frame:IsShown()
-            and #(ml("Table.Players").data or {}) == 1
+        local Window = ML.Window;
+        return Window and Window:IsShown()
+            and #(ML.RollList.Items or {}) == 1
             and not reopenButton():IsShown();
     end, "Master Looter UI reopened with its roll", "Master Looter UI did not reopen cleanly");
 end

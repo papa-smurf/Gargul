@@ -37,11 +37,7 @@ local E2E = {
 setmetatable(E2E, { __index = GL.Tests.E2E.RollOffBase });
 GL.Tests.E2E.RollOffDisenchant = E2E; ---@type RollOffDisenchant
 
----@param id string
----@return any
-local function ml(id)
-    return GL.Interface:get(GL.MasterLooterUI, id);
-end
+local ML = GL.MasterLooterUI;
 
 ---@return nil
 function E2E:stop()
@@ -70,7 +66,7 @@ end
 function E2E:stepClickDisenchant()
     if (not self.isRunning) then return; end
 
-    if (not self:clickWidget(ml("Button.Disenchant"), "Disenchant button")) then return; end
+    if (not self:clickWidget(ML.DisenchantButton, "Disenchant button")) then return; end
 
     self:success("Disenchant clicked");
     self:next();
@@ -94,7 +90,7 @@ function E2E:stepAssertPlayerSelector()
 
         return Window and Window:IsShown()
             and firstPlayerButton()
-            and not ml("Window").frame:IsShown();
+            and not ML.Window:IsShown();
     end, "Player selector shown, Master Looter UI closed", "Player selector did not appear");
 end
 

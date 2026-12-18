@@ -116,11 +116,7 @@ local E2E = {
 setmetatable(E2E, { __index = RollOffBase });
 GL.Tests.E2E.RollOffSoftresBonus = E2E; ---@type RollOffSoftresBonus
 
----@param id string
----@return any
-local function ml(id)
-    return GL.Interface:get(GL.MasterLooterUI, id);
-end
+local ML = GL.MasterLooterUI;
 
 --- The identifier rolls are classified with
 ---@return string
@@ -269,7 +265,9 @@ end
 --- Forget the previous roll so the next one doesn't trigger the "not awarded" reminder
 ---@return nil
 function E2E:resetRoll()
-    GL.Dialog:hide("NEW_ROLL_WITHOUT_AWARDING_PREVIOUS");
+    if (ML.Reminder) then
+        ML.Reminder:Hide();
+    end
 
     if (GL.RollOff.inProgress) then
         GL.RollOff:stop();
@@ -279,12 +277,12 @@ function E2E:resetRoll()
     GL.RollOff.CurrentRollOff.Rolls = {};
     GL.RollerUI:hide();
 
-    if (ml("Window")) then
-        GL.MasterLooterUI:reset();
-        GL.MasterLooterUI:close();
+    if (ML.Window) then
+        ML:reset();
+        ML:close();
     end
 
-    GL.MasterLooterUI:closeReopenMasterLooterUIButton();
+    ML:closeReopenMasterLooterUIButton();
 end
 
 --- The boosted roll buttons in the RollerUI, by suffix
@@ -373,11 +371,11 @@ end
 ---@return nil
 function E2E:stepCaseClickStart()
     self:poll(10, .3, function ()
-        local Start = ml("Button.Start");
-        return GL.MasterLooterUI.ItemBoxHoldsValidItem and Start and not Start.disabled;
+        local Start = ML.StartButton;
+        return ML.ItemBoxHoldsValidItem and Start and Start:IsEnabled();
     end, "Roll started", "Master Looter UI did not accept the item", function ()
-        ml("EditBox.Duration"):SetText(tostring(self.timer));
-        ml("Button.Start").frame:Click();
+        ML.Duration:text(self.timer);
+        ML.StartButton:Click();
     end);
 end
 
@@ -446,9 +444,8 @@ function E2E:stepCaseAssertRoll()
     local low, high = splitRange(Case.buttons[Case.roll]);
 
     self:poll(15, .5, function ()
-        local Table = ml("Table.Players");
-        local Data = Table and Table.data or {};
-        if (#Data ~= self.expectedRolls or #GL.RollOff.CurrentRollOff.Rolls ~= self.expectedRolls) then
+        local Entries = ML.RollList and ML.RollList.Items or {};
+        if (#Entries ~= self.expectedRolls or #GL.RollOff.CurrentRollOff.Rolls ~= self.expectedRolls) then
             return false;
         end
 

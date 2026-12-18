@@ -1,6 +1,6 @@
 ﻿# GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
 ## Files and load order
 
@@ -167,6 +167,14 @@ Other code and the E2E tests rely on these in `Classes/RollerUI.lua`:
 - `RollerUI.Window` (set while shown, nil after `hide`), `RollerUI.RollButtons` (roll buttons in order, `[1]:GetText()` is the first roll type), `RollerUI.PassButton`, `RollerUI.RollAcceptedNotification` (set after rolling), `RollerUI.RollTrackerFrame`.
 - Public methods: `show`, `draw`, `showRollAcceptedNotification`, `rollOffStopped`, `markRollOffEnded`, `reopen`, `closeIfRollOffEnded`, `hide`, `refreshRollTracker`, `toggleRollTracker`, `showVoteTooltip`.
 - Test harness: `Test:themeRoller()` / `Test:themeRollerClose()` in `Test.lua` fakes a roll off (and loot council) and drives the real window.
+
+## Roll off window contracts
+
+`Classes/MasterLooterUI.lua` (`GL.MasterLooterUI`, `/gl ro` and alt-click), global `GargulUI_MasterLooterUI_Window`, position identifier `MasterLooterUI` (same as the old window). Built once:
+- Widgets the E2E tests use: `Window`, `ItemBox` (a `UI.Input`, accepts typed links, drag and drop and shift-click while focused), `Duration`, `Note`, `StartButton`, `StopButton`, `AwardButton`, `DisenchantButton`, `ClearButton`, `RollList` (a `UI.List` of `RollOff:buildSortedRollData()` entries, click a row to select it), `Reminder` (the "new roll without awarding" `UI.Dialog`, `Yes` is "New roll"), `ReopenButton` (`RollCount`, `PlayStop`, `Disenchant`, left mouse up reopens the window; position identifier `ReopenMasterLooterUIButton`).
+- State: `ItemBoxHoldsValidItem`, `awardedCurrentItem`, `selectedRoll()` (the selected entry).
+- Public methods: `draw(itemLink?)`, `close`, `itemLink`, `passItemLink`, `update`, `updateItemNote`, `reset(keepItem?)`, `updateWidgets`, `refreshRolls` (`RollOff:refreshRollsTable()` calls it), `showReminder`, `drawReopenMasterLooterUIButton`, `closeReopenMasterLooterUIButton`, `refreshReopenButton`, `updateCouncilChip`.
+- Test harness: `Test:themeRollOff()` / `Test:themeRollOffClose()` in `Test.lua` uses an item from your bags with fake rolls, votes, soft-reserve notes and gear. Start, Stop, Award, Disenchant and Share only print.
 
 ## Bid window contracts
 

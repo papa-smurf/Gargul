@@ -1865,7 +1865,7 @@ end
 
 --- Resolve the gear widgets for a roll entry: the two relevant item slots, whether
 --- we know anything at all about this player's gear, and the icon alpha.
---- Used by both the MasterLooterUI table and the RollerUI roll tracker so the two stay in sync.
+--- Used by both the MasterLooterUI roll list and the RollerUI roll tracker so the two stay in sync.
 ---
 ---@param Entry table An entry produced by buildSortedRollData
 ---@return table { leftLink, rightLink, placeholder, hasGear, alpha, playerKey }
@@ -1906,7 +1906,7 @@ function RollOff:gearDisplayForRollEntry(Entry)
 end
 
 --- Build an enriched, priority-sorted array of roll entries.
---- Used by both the MasterLooterUI table and the RollerUI roll tracker.
+--- Used by both the MasterLooterUI roll list and the RollerUI roll tracker.
 ---
 ---@return table[] Array of { player, displayName, class, amount, plusOnes, plusOnesRaw, classification, sortPriority, rollNotes }
 function RollOff:buildSortedRollData()
@@ -2057,103 +2057,9 @@ function RollOff:buildSortedRollData()
 end
 
 -- Whenever a new roll comes in we need to refresh
--- the rolls table to make sure it actually shows up
+-- the master looter's roll list to make sure it actually shows up
 function RollOff:refreshRollsTable()
-    local RollsTable = GL.Interface:get(GL.MasterLooterUI, "Table.Players");
-
-    if (not RollsTable) then
-        return;
-    end
-
-    -- The votes column and sort order depend on the loot council session
-    local columnsKey = ("%s%s"):format(tostring(GL.LootCouncil:active()), tostring(GL.LootCouncil:sortByVotes()));
-    if (GL.MasterLooterUI.columnsKey ~= columnsKey) then
-        RollsTable:SetDisplayCols(GL.MasterLooterUI:tableColumns());
-    end
-
-    -- Remember the selected player, a late vote can change the order
-    local selectedPlayer;
-    local selectedRow = RollsTable:GetSelection();
-    if (selectedRow) then
-        local SelectedData = RollsTable:GetRow(selectedRow);
-        selectedPlayer = SelectedData and SelectedData.cols and SelectedData.cols[1] and SelectedData.cols[1].value;
-    end
-
-    local EnrichedRolls = self:buildSortedRollData();
-    local RollTableData = {};
-
-    for _, Entry in pairs(EnrichedRolls) do
-        local Gear = self:gearDisplayForRollEntry(Entry);
-
-        local Row = {
-            cols = {
-                {
-                    value = Entry.displayName,
-                    color = GL:classRGBAColor(Entry.class),
-                },
-                {
-                    value = Entry.amount,
-                    color = GL:classRGBAColor(Entry.class),
-                },
-                {
-                    value = GL:higherThanZero(Entry.plusOnes) and L["+"] .. Entry.plusOnes or "",
-                    color = GL:classRGBAColor(Entry.class),
-                },
-                {
-                    value = Entry.classification,
-                    color = GL:classRGBAColor(Entry.class),
-                },
-                {
-                    value = self:formatRollNotes(Entry.rollNotes),
-                    color = GL:classRGBAColor(Entry.class),
-                },
-                {
-                    value = Entry.votes > 0 and Entry.votes or "",
-                    color = GL:classRGBAColor(Entry.class),
-                    _player = Entry.player,
-                },
-                {
-                    value = Entry.sortPriority,
-                },
-                {
-                    value = Entry.plusOnesRaw,
-                },
-                {
-                    value = Entry.votes,
-                },
-                {
-                    value = Gear.leftLink,
-                    _alpha = Gear.alpha,
-                },
-                {
-                    value = Gear.rightLink,
-                    _alpha = Gear.alpha,
-                    _placeholder = Gear.placeholder or nil,
-                },
-                {
-                    value = Gear.hasGear and GL.Data.Constants.GearPanelToggle.label or "",
-                    _tooltip = L["Show all worn items"],
-                    _playerFQN = Gear.hasGear and Entry.player or nil,
-                },
-            },
-        };
-        tinsert(RollTableData, Row);
-    end
-
-    RollsTable:SetData(RollTableData);
-    RollsTable:SortData();
-
-    if (selectedPlayer) then
-        local selection;
-        for realrow, rowData in ipairs(RollTableData) do
-            if (rowData.cols[1].value == selectedPlayer) then
-                selection = realrow;
-                break;
-            end
-        end
-
-        RollsTable:SetSelection(selection);
-    end
+    GL.MasterLooterUI:refreshRolls();
 end
 
 -- Reset the last rolloff. This happens when the master looter

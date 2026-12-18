@@ -1337,37 +1337,6 @@ function GL.LibStItemLinkCellUpdate (rowFrame, frame, data, cols, row, realrow, 
     return true;
 end
 
---- Toggle cell for opening a player's worn-gear panel in the rolls table.
----@return nil
-function GL.LibStGearArrowCellUpdate (rowFrame, frame, data, cols, row, realrow, column, fShow, table, ...)
-    local cellData = data[realrow] and data[realrow].cols[column];
-
-    if (not fShow
-        or type(cellData) ~= "table"
-        or GL:empty(cellData._playerFQN)
-        or GL:empty(cellData.value)
-    ) then
-        frame.text:SetText("");
-        frame:SetScript("OnEnter", nil);
-        frame:SetScript("OnLeave", nil);
-        frame:Hide();
-        return;
-    end
-
-    frame.text:SetText(cellData.value or GL.Data.Constants.GearPanelToggle.label);
-    frame:Show();
-
-    frame:SetScript("OnEnter", function ()
-        GameTooltip:SetOwner(frame, "ANCHOR_RIGHT");
-        GameTooltip:AddLine(cellData._tooltip or L["Show all worn items"]);
-        GameTooltip:Show();
-    end);
-
-    frame:SetScript("OnLeave", function ()
-        GameTooltip:Hide();
-    end);
-end
-
 hooksecurefunc("HandleModifiedItemClick", function (itemLink)
     GL:handleItemClick(itemLink, GetMouseButtonClicked());
 end);

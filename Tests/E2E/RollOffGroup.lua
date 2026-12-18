@@ -119,16 +119,16 @@ end
 ---@return nil
 function E2E:stepAssertBothRolls()
     self:poll(90, 1, function ()
-        local Table = GL.Interface:get(GL.MasterLooterUI, "Table.Players");
-        local Data = Table and Table.data or {};
+        local List = GL.MasterLooterUI.RollList;
+        local Entries = List and List.Items or {};
         local Rolls = GL.RollOff.CurrentRollOff.Rolls or {};
 
-        if (#Rolls < 2 or #Data < 2) then
+        if (#Rolls < 2 or #Entries < 2) then
             return false;
         end
 
-        for _, Row in ipairs(Data) do
-            if (self:isMemberName(Row.cols[1].value)) then
+        for _, Entry in ipairs(Entries) do
+            if (self:isMemberName(Entry.displayName)) then
                 return true;
             end
         end
@@ -141,13 +141,12 @@ end
 function E2E:stepSelectMemberRow()
     if (not self.isRunning) then return; end
 
-    local Table = GL.Interface:get(GL.MasterLooterUI, "Table.Players");
-    for _, Row in ipairs(Table and Table.rows or {}) do
-        local Cell = Row.cols and Row.cols[1];
-        if (Cell and Cell:IsShown() and self:isMemberName(Cell.text and Cell.text:GetText())) then
-            Cell:Click("LeftButton");
+    local List = GL.MasterLooterUI.RollList;
+    for _, Row in ipairs(List and List.Rows or {}) do
+        if (Row:IsShown() and Row.Item and self:isMemberName(Row.Item.displayName)) then
+            Row:Click("LeftButton");
 
-            if (not Table:GetSelection()) then
+            if (not GL.MasterLooterUI:selectedRoll()) then
                 self:error("Clicking their row did not select it");
                 return;
             end
