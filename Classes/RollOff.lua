@@ -1219,10 +1219,11 @@ end
 ---@param numberOfTimesRolledByPlayer int
 ---@return string
 function RollOff:formatRollerName(playerName, numberOfTimesRolledByPlayer)
-    -- If this isn't the player's first roll for the current item then
-    -- we add a number behind the players name like so: PlayerName [#]
+    -- If this isn't the player's first roll for the current item then we prefix
+    -- the players name with the roll number like so: [#] PlayerName
+    -- Prefixed so that long names being truncated can't hide the number
     if (numberOfTimesRolledByPlayer > 1) then
-        playerName = ("%s [%s]"):format(playerName, numberOfTimesRolledByPlayer);
+        playerName = ("[%s] %s"):format(numberOfTimesRolledByPlayer, playerName);
     end
 
     return playerName;
