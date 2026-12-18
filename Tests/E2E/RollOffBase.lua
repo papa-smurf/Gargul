@@ -489,13 +489,13 @@ function RollOffBase:stepAssertRollRows()
                 error(("Unexpected row: %s / %s / %s"):format(tostring(name), tostring(amount), tostring(rollType)));
             end
 
-            if (strfind(name, " %[2%]")) then
+            if (strfind(name, "^%[2%] ")) then
                 foundSecondRoll = true;
             end
         end
 
         if (self.expectedRolls > 1 and not foundSecondRoll) then
-            error("No 'Name [2]' row for the second roll");
+            error("No '[2] Name' row for the second roll");
         end
 
         local TopRow = GL.RollerUI.RollTrackerTopRow;
