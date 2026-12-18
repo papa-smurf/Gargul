@@ -160,6 +160,7 @@ GL.Data.DefaultSettings = {
         scale = 1,
         showRollOffWindow = true,
         showRollTracker = true,
+        trackerRows = 3,
     },
     AutoRoll = {
         enabled = false,

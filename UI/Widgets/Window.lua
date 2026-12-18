@@ -102,6 +102,27 @@ function Window:close()
     self:Hide();
 end
 
+--- Called with (Window, delta, finished) while the bottom grip is dragged. delta is how far the cursor moved
+--- down since the drag started, in the window's scale. Resize the content, the window follows it
+---
+---@param handler function|nil
+---@return table
+function Window:onResize(handler)
+    self.onResizeHandler = handler;
+
+    return self;
+end
+
+--- Show or hide the bottom grip that calls the onResize handler
+---
+---@param enable boolean
+---@return table
+function Window:resizable(enable)
+    self.Grip:shown(enable and self.onResizeHandler ~= nil);
+
+    return self;
+end
+
 ---@param enable boolean
 ---@return table
 function Window:closeOnRightClick(enable)
@@ -210,6 +231,7 @@ function Window:applyStyle(Theme)
     self.Icon.Logo:SetPoint("BOTTOMRIGHT", self.Icon, "BOTTOMRIGHT", -Style.iconInset, Style.iconInset);
     UI:maskIcon(self.Icon, self.Icon.Logo);
     self.Title:size(Style.titleSize):color(Style.titleColor);
+    self.Grip:place();
 
     self.Body:ClearAllPoints();
     self.Body:SetPoint("TOPLEFT", self, "TOPLEFT", inset, self.isCompact and -inset or -titleHeight);
@@ -230,6 +252,129 @@ end
 local function handleDragStop(self)
     self:StopMovingOrSizing();
     UI:savePosition(self, self.identifier);
+end
+
+--[[ RESIZE GRIP ]]
+
+---@class UIWindowGrip
+local Grip = {};
+
+--- Keep the lines above the window border, a thick border (e.g. a metal frame) would cover them
+---
+---@return nil
+function Grip:place()
+    local inset = UI:theme().Window.inset;
+
+    self:SetHeight(inset + 10);
+
+    for i, Line in ipairs(self.Lines) do
+        Line:ClearAllPoints();
+        Line:SetPoint("BOTTOM", self, "BOTTOM", 0, inset + 2 + (i - 1) * 3);
+    end
+
+    self:refresh();
+end
+
+--- Highlight the lines while hovered or dragged
+---
+---@return nil
+function Grip:refresh()
+    local Style = UI:theme().Window;
+    local Color = (self.isHovered or self.dragStart) and Style.gripHover or Style.grip;
+
+    for _, Line in ipairs(self.Lines) do
+        Line:SetColorTexture(unpack(Color));
+    end
+end
+
+---@param finished boolean
+---@return nil
+function Grip:reportDrag(finished)
+    local Owner = self:GetParent();
+    local _, y = GetCursorPosition();
+    local delta = (self.dragStart - y) / Owner:GetEffectiveScale();
+
+    if (Owner.onResizeHandler and (finished or delta ~= self.lastDelta)) then
+        self.lastDelta = delta;
+        Owner.onResizeHandler(Owner, delta, finished);
+    end
+end
+
+---@return nil
+function Grip:stopDrag()
+    if (not self.dragStart) then
+        return;
+    end
+
+    self:SetScript("OnUpdate", nil);
+    self:reportDrag(true);
+    self.dragStart = nil;
+    self:refresh();
+end
+
+---@param mouseButton string
+---@return nil
+local function gripMouseDown(self, mouseButton)
+    if (mouseButton ~= "LeftButton") then
+        return;
+    end
+
+    local _, y = GetCursorPosition();
+
+    self.dragStart, self.lastDelta = y, nil;
+    self:SetScript("OnUpdate", function ()
+        self:reportDrag(false);
+    end);
+end
+
+---@param mouseButton string
+---@return nil
+local function gripMouseUp(self, mouseButton)
+    if (mouseButton == "LeftButton") then
+        self:stopDrag();
+    else
+        handleMouseUp(self:GetParent(), mouseButton);
+    end
+end
+
+---@param Owner table
+---@return table
+local function createGrip(Owner)
+    local Frame = CreateFrame("Frame", nil, Owner);
+
+    Frame:SetPoint("BOTTOMLEFT");
+    Frame:SetPoint("BOTTOMRIGHT");
+    Frame:EnableMouse(true);
+    Frame:Hide();
+
+    Frame.Lines = {};
+    for i = 1, 2 do
+        Frame.Lines[i] = Frame:CreateTexture(nil, "OVERLAY");
+        Frame.Lines[i]:SetSize(20, 1);
+    end
+
+    UI:adopt(Frame, nil, Grip);
+
+    Frame:SetScript("OnMouseDown", gripMouseDown);
+    Frame:SetScript("OnMouseUp", gripMouseUp);
+    Frame:SetScript("OnEnter", function ()
+        Frame.isHovered = true;
+        Frame:refresh();
+    end);
+    Frame:SetScript("OnLeave", function ()
+        Frame.isHovered = false;
+        Frame:refresh();
+    end);
+    Frame:SetScript("OnShow", function ()
+        Frame:SetFrameLevel(Owner:GetFrameLevel() + 20);
+    end);
+    Frame:SetScript("OnHide", function ()
+        Frame.isHovered = false;
+        Frame:stopDrag();
+        Frame:refresh();
+    end);
+
+    return Frame;
 end
 
 --- A movable, themed window that sizes itself to its content. Add widgets to Window.Body.
@@ -283,6 +428,7 @@ function UI.Window(identifier, globalName)
     Frame.Title:SetPoint("RIGHT", Frame.Actions, "LEFT", -8, 0);
 
     Frame.Body = UI.Stack(Frame);
+    Frame.Grip = createGrip(Frame);
 
     -- Shown in the owner's compact header, which takes the place of the title bar
     Frame.CompactActions = UI.Row(Frame):gap("xxs");

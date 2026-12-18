@@ -164,6 +164,16 @@ function List:minHeight(height)
     return self:refresh();
 end
 
+--- Keep room for this many rows (pinned ones included) while expanded, even when there are fewer items
+---
+---@param count? number
+---@return table
+function List:minRows(count)
+    self.minRowsValue = count;
+
+    return self:refresh();
+end
+
 --- Collapsed lists only show their pinned rows
 ---
 ---@param collapsed boolean
@@ -326,6 +336,11 @@ function List:refresh()
 
     local height = visible > 0 and Style.padding * 2 + visible * rowHeight or 0;
     height = math.max(height, self.minHeightValue or 0);
+
+    if (visible > 0 and not self.isCollapsed and self.minRowsValue) then
+        height = math.max(height, Style.padding * 2 + self.minRowsValue * rowHeight);
+    end
+
     if (height ~= self.contentHeight) then
         self.contentHeight = height;
         self:SetHeight(math.max(height, 1));
