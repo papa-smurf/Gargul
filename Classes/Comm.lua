@@ -441,7 +441,7 @@ function Comm:listen(payload, distribution, playerName)
         Version:addRelease(payload.version, true);
     end
 
-    if (not payload.senderFqn or not type(payload.senderFqn) == "string") then
+    if (not payload.senderFqn or type(payload.senderFqn) ~= "string") then
         return false;
     end
 
@@ -501,7 +501,7 @@ function Comm:listen(payload, distribution, playerName)
         return false;
     end
 
-    if (not type(payload.action) == "string") then
+    if (type(payload.action) ~= "string") then
         return false;
     end
 
