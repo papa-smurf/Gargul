@@ -253,4 +253,5 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 - `PopupDialog:open({ question, OnYes, OnNo, OnCancel, OnClose, withCancel, closeOnEscape, })`. `PopupDialog.Current` is the last window, `Current.Yes`/`No`/`Cancel` are its buttons (the E2E tests click them). Globals `GargulUI_PopupDialog_Window<n>`.
 - `ConfirmWithSingleInputDialog:open({ question, OnYes(text), OnNo(text), inputValue, focus, })`, `HyperlinkDialog:open({ description, hyperlink, OnConfirm(value), closeOnConfirm, })` (returns the window), `IncomingPlusOneDataDialog:open` and `IncomingBoostedRollDataDialog:open({ question, sender, OnYes, OnNo, })` (made by `IncomingDataDialog:new`).
 - `MasterLooterDialog:draw`/`close`, global `GargulUI_MasterLooterDialog_Window`.
-- Test harness: `Test:themeDialogs()` / `Test:themeDialogsClose()` in `Test.lua`.
+- `GL.Interface.PlayerSelector` (`Interface/PlayerSelector.lua`, picks the disenchanter or who gets an item): `draw(description, PlayerNames, callback(playerName))`, `close`, `isVisible`. Global `GargulUI_PlayerSelector_Window`, position identifier `PlayerSelector`. The disenchant E2E test clicks `PlayerSelector.Grid.Tiles` (a `UI.PlayerGrid`) and checks `PlayerSelector.Window`.
+- Test harness: `Test:themeDialogs()` / `Test:themeDialogsClose()` in `Test.lua` (also opens a question with an item link and the player selector).

@@ -3,25 +3,24 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-local PlayerGrid = GL.Interface.PlayerGrid; ---@type PlayerGrid
+local UI = GL.UI; ---@type UI
 
 --[[ CONSTANTS ]]
-local WINDOW_NAME = "Gargul.Interface.PlayerSelector.Window";
-local PADDING = 20;
-local DESCRIPTION_TOP = 42;
-local SPACING = 10;
-local SEARCH_HEIGHT = 20;
+local WIDTH = 480;
+local GLOBAL_NAME = "GargulUI_PlayerSelector_Window";
 
 --- Pick one of the given group members, e.g. who gets an item or who disenchants
 ---@class PlayerSelectorInterface
----@field Window Frame|nil
----@field Widgets table
----@field Grid PlayerGrid|nil
+---@field Window table|nil Built once, hidden and shown from then on
+---@field Description table|nil
+---@field Search table|nil
+---@field Grid table|nil
 ---@field callback function|nil Gets the name of the player that was picked
 ---@field isVisible boolean
 local PlayerSelector = {
     Window = nil,
-    Widgets = {},
+    Description = nil,
+    Search = nil,
     Grid = nil,
     callback = nil,
     isVisible = false,
@@ -36,11 +35,8 @@ local function raiseDialogs()
     for _, Dialog in pairs({ GL.Interface.Dialogs.PopupDialog, GL.Interface.Dialogs.AwardDialog, }) do
         local Current = Dialog.Current;
 
-        -- Legacy dialogs wrap their frame, GL.UI windows are the frame
-        local Frame = Current and (Current.frame or Current);
-
-        if (Frame and Frame.IsShown and Frame:IsShown()) then
-            Frame:Raise();
+        if (Current and Current:IsShown()) then
+            Current:Raise();
         end
     end
 end
@@ -55,7 +51,6 @@ function PlayerSelector:draw(description, PlayerNames, callback)
     end
 
     local Window = self:window();
-    local Widgets = self.Widgets;
     self.callback = callback;
 
     local Players = {};
@@ -64,7 +59,7 @@ function PlayerSelector:draw(description, PlayerNames, callback)
 
         for _, playerName in pairs(PlayerNames) do
             if (GL:playerNamesMatch(realmlessMemberName, GL:stripRealm(playerName))) then
-                table.insert(Players, {
+                tinsert(Players, {
                     id = Member.fqn,
                     name = Member.fqn,
                     classFile = Member.classFile,
@@ -75,22 +70,16 @@ function PlayerSelector:draw(description, PlayerNames, callback)
         end
     end
 
-    Widgets.Description:SetText(description);
-    Widgets.Search:Clear();
-    self.Grid:setPlayers(Players);
-
-    PlayerGrid.setHeightKeepingTop(Window, DESCRIPTION_TOP
-        + Widgets.Description:GetStringHeight()
-        + SPACING + SEARCH_HEIGHT + SPACING
-        + self.Grid:height()
-        + PADDING
-    );
+    self.Description:text(description or "");
+    self.Search:text("");
+    self.Grid:players(Players);
 
     Window:Show();
     Window:Raise();
     self.isVisible = true;
+    UI:remeasureWhenShown(Window, self.Description);
 
-    Widgets.Search:SetFocus();
+    self.Search:focus();
 end
 
 ---@return nil
@@ -102,68 +91,37 @@ end
 
 --- Build the window once, it's hidden and shown from then on
 ---
----@return Frame
+---@return table
 function PlayerSelector:window()
     if (self.Window) then
         return self.Window;
     end
 
-    local Interface = GL.Interface;
-
-    local Window = Interface:createWindow({
-        name = WINDOW_NAME,
-        width = PADDING * 2 + PlayerGrid.WIDTH,
-        height = 200,
-        hideMinimizeButton = true,
-        hideResizeButton = true,
-        hideWatermark = true,
-    });
-    Window:Hide();
-
-    -- Drag anywhere, not just by the move button
-    Window:RegisterForDrag("LeftButton");
-    Window:SetScript("OnDragStart", function () Window:StartMoving(); end);
-    Window:SetScript("OnDragStop", function ()
-        Window:StopMovingOrSizing();
-        Interface:storePosition(Window);
-    end);
-
-    local Title = Interface:createFontString(Window, ("|c00%s%s|r"):format(GL.Data.Constants.addonHexColor, (L["Gargul v%s"]):format(GL.version)));
-    Title:SetFont(1.25, "OUTLINE");
-    Title:SetPoint("TOP", Window, "TOP", 0, -18);
-
-    local Description = Interface:createFontString(Window, "");
-    Description:SetWidth(PlayerGrid.WIDTH);
-    Description:SetJustifyH("CENTER");
-    Description:SetPoint("TOPLEFT", Window, "TOPLEFT", PADDING, -DESCRIPTION_TOP);
-
-    -- The template's border sticks out on the left, shift it so it lines up with the buttons
-    ---@type EditBox
-    local Search = Interface:inputBox(Window, nil, L["Type player name here"]);
-    Search:SetPoint("TOPLEFT", Description, "BOTTOMLEFT", 6, -SPACING);
-    Search:SetWidth(PlayerGrid.TILE_WIDTH * 2 + PlayerGrid.TILE_SPACING - 6);
-
-    local Grid = PlayerGrid.new(Window, function (Player)
-        if (self.callback) then
-            self.callback(GL:formatPlayerName(Player.name));
-            raiseDialogs();
-        end
-    end);
-    Grid.Frame:SetPoint("TOPLEFT", Search, "BOTTOMLEFT", -6, -SPACING);
-    Grid:attachSearch(Search);
-
-    self.Widgets = {
-        Description = Description,
-        Search = Search,
-    };
-    self.Grid = Grid;
+    local Window = UI.Window("PlayerSelector", GLOBAL_NAME)
+        :title(L["Gargul"])
+        :width(WIDTH)
+        :closeOnRightClick(true);
+    Window.ownedByGargul = true;
     self.Window = Window;
+    tinsert(UISpecialFrames, GLOBAL_NAME);
 
-    Window:SetScript("OnHide", function ()
+    local Body = Window.Body;
+    self.Description = UI.Text(Body):size("lg"):justify("CENTER"):fitHeight(true):linkTooltips();
+    self.Search = UI.Input(Body, "GargulUI_PlayerSelector_Search"):placeholder(L["Type player name here"]);
+
+    self.Grid = UI.PlayerGrid(Body)
+        :onPick(function (Player)
+            if (self.callback) then
+                self.callback(GL:formatPlayerName(Player.name));
+                raiseDialogs();
+            end
+        end)
+        :attachSearch(self.Search);
+
+    Window:HookScript("OnHide", function ()
         self.isVisible = false;
         self.callback = nil;
-        Search:Clear();
-        Interface:storePosition(Window);
+        self.Search:text("");
     end);
 
     return Window;

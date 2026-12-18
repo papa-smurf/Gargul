@@ -3034,8 +3034,9 @@ end
 --[[ DIALOGS TEST HARNESS
 
 Opens the real popup dialogs (Interface/Dialogs/) next to a panel with one button per kind: a plain
-question, a question with Cancel, a question with an input, a link to copy, and the incoming +1 and
-boosted roll data confirmations. Nothing is applied when you answer.
+question, a question with Cancel, a question with an item link (hover it), a question with an input,
+a link to copy, the player selector, and the incoming +1 and boosted roll data confirmations.
+Nothing is applied when you answer.
 
 /run Gargul.Test:themeDialogs()
 /run Gargul.Test:themeDialogsClose()
@@ -3068,6 +3069,19 @@ do
         end);
         button("Question, no escape", function ()
             Dialogs.PopupDialog:open({ question = "Answer me!", closeOnEscape = false, });
+        end);
+        button("Question with item", function ()
+            GL:onItemLoadDo(Test:realItemIDs(1)[1], function (Details)
+                if (Details and Details.link) then
+                    Dialogs.PopupDialog:open({ question = ("Hover the item: send %s to yourself?"):format(Details.link), });
+                end
+            end);
+        end);
+        button("Player selector", function ()
+            GL.Interface.PlayerSelector:draw("Who is your disenchanter?", GL.User:groupMemberNames(), function (playerName)
+                GL:success("Dialog test: picked " .. tostring(playerName));
+                GL.Interface.PlayerSelector:close();
+            end);
         end);
         button("Question with input", function ()
             Dialogs.ConfirmWithSingleInputDialog:open({
@@ -3126,6 +3140,7 @@ do
         end
 
         GL.Interface.MasterLooterDialog:close();
+        GL.Interface.PlayerSelector:close();
 
         if (Harness) then
             Harness:Hide();
