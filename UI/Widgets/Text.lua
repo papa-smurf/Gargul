@@ -101,6 +101,41 @@ function Text:fitHeight(enable)
     return self:invalidate();
 end
 
+--- Hovering an item link in the text shows its tooltip, clicking it works like a chat link (shift-click to link it)
+---
+---@return table
+function Text:linkTooltips()
+    if (self.LinkHost) then
+        return self;
+    end
+
+    -- Font strings can't handle links themselves, a frame that owns them can
+    local Host = CreateFrame("Frame", nil, self:GetParent());
+    Host:SetAllPoints(self);
+    Host:EnableMouse(true);
+    Host:SetHyperlinksEnabled(true);
+    Host:SetScript("OnHyperlinkEnter", function (_, link)
+        if (type(link) ~= "string" or not strfind(link, "^item:")) then
+            return;
+        end
+
+        GameTooltip:SetOwner(Host, "ANCHOR_TOP");
+        GameTooltip:SetHyperlink(link);
+        GameTooltip:Show();
+    end);
+    Host:SetScript("OnHyperlinkLeave", function ()
+        UI:hideTooltip(Host);
+    end);
+    Host:SetScript("OnHyperlinkClick", function (_, link, text, button)
+        SetItemRef(link, text, button);
+    end);
+
+    self:SetParent(Host);
+    self.LinkHost = Host;
+
+    return self;
+end
+
 ---@param maxWidth? number The width a parent stack will stretch us to
 ---@return number, number
 function Text:naturalSize(maxWidth)

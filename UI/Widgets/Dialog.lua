@@ -112,7 +112,7 @@ function UI.Dialog(identifier, globalName, width)
     Window.positionIdentifier = identifier;
     UI:mix(Window, Dialog);
 
-    Window.Question = UI.Text(Window.Body):size("lg"):justify("CENTER"):fitHeight(true);
+    Window.Question = UI.Text(Window.Body):size("lg"):justify("CENTER"):fitHeight(true):linkTooltips();
     Window.Content = UI.Stack(Window.Body):gap("md"):shown(false); -- Shown by dialogs that put something in it
 
     local Buttons = UI.Row(Window.Body):gap("sm");

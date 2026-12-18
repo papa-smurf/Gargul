@@ -167,7 +167,7 @@ function AwardDialog:build()
     tinsert(UISpecialFrames, GLOBAL_NAME);
 
     local Body = Window.Body;
-    self.Question = UI.Text(Body):size("lg"):justify("CENTER"):fitHeight(true);
+    self.Question = UI.Text(Body):size("lg"):justify("CENTER"):fitHeight(true):linkTooltips();
 
     local Options = UI.Card(Body, "vertical"):padding("md"):gap("md");
 
