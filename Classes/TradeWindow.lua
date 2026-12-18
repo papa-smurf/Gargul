@@ -128,6 +128,55 @@ local createPlayerTradeMoneyFrame = function ()
     return PlayerTradeMoneyFrame;
 end;
 
+--- Shrink the "Announce Trade" label so that it and its cogwheel never overlap
+--- whatever element sits to the right of it (UI addons move the Trade button around)
+---
+---@return nil
+local fitAnnounceCheckboxLabel = function ()
+    local CheckBox = TradeWindow.AnnouncementCheckBox;
+    local Label = _G.GargulAnnounceTradeDetailsText;
+    local Cogwheel = _G.TradeWindowAnnouncementBox;
+
+    if (not CheckBox or not Label or not Cogwheel) then
+        return;
+    end
+
+    local available = Label:GetUnboundedStringWidth();
+    local left, bottom, top = Label:GetLeft(), CheckBox:GetBottom(), CheckBox:GetTop();
+
+    if (left and bottom and top) then
+        local scale = CheckBox:GetEffectiveScale();
+        local reserved = Cogwheel:GetWidth() + 8;
+
+        for _, Child in ipairs({ TradeFrame:GetChildren() }) do
+            -- Your own money input boxes are forbidden frames, calling any method on them errors
+            if (Child ~= CheckBox
+                and Child ~= Cogwheel
+                and not (Child.IsForbidden and Child:IsForbidden())
+                and Child:IsShown()
+            ) then
+                local childLeft, childBottom, childTop = Child:GetLeft(), Child:GetBottom(), Child:GetTop();
+
+                if (childLeft and childBottom and childTop) then
+                    -- Compare in the checkbox's coordinate space, skins may scale individual elements
+                    local ratio = Child:GetEffectiveScale() / scale;
+                    childLeft, childBottom, childTop = childLeft * ratio, childBottom * ratio, childTop * ratio;
+
+                    if (childLeft > left and childBottom < top and childTop > bottom) then
+                        available = math.min(available, childLeft - left - reserved);
+                    end
+                end
+            end
+        end
+    end
+
+    Label:SetWordWrap(false);
+    Label:SetJustifyH("LEFT");
+
+    -- SetWidth(0) means unbounded, never go below 1
+    Label:SetWidth(math.max(1, available));
+end;
+
 --- Add the "Announce Trade" checkbox and its settings cogwheel to the trade window
 ---
 ---@return nil
@@ -153,7 +202,7 @@ local createAnnounceTradeCheckbox = function ()
     Cogwheel:Show();
     Cogwheel:SetClipsChildren(true);
     Cogwheel:SetSize(13, 13);
-    Cogwheel:SetPoint("TOPRIGHT", CheckBox, "TOPRIGHT", 138, -5);
+    Cogwheel:SetPoint("LEFT", _G.GargulAnnounceTradeDetailsText, "RIGHT", 4, 0);
 
     local CogwheelTexture = Cogwheel:CreateTexture();
     CogwheelTexture:SetPoint("BOTTOMRIGHT", 0, 0);
@@ -172,6 +221,11 @@ local createAnnounceTradeCheckbox = function ()
         if (button == "LeftButton") then
             GL.Settings:draw("TradeAnnouncements");
         end
+    end);
+
+    -- UI addons reposition trade window elements in their own OnShow hooks, wait for their layout to settle
+    TradeFrame:HookScript("OnShow", function ()
+        GL:after(0, "TradeWindow.fitAnnounceCheckboxLabel", fitAnnounceCheckboxLabel);
     end);
 end;
 
