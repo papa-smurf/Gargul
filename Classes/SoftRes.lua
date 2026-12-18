@@ -962,12 +962,15 @@ function SoftRes:import(data, openOverview)
 
         DB:set("SoftRes.MetaData.playerMap", RewiredNames);
 
-        -- Convert any Softres.it bonus rolls into Boosted Roll points
-        GL.BoostedRolls:importFromSoftres(self.PendingBonusRolls, RewiredNames, {
-            softresID = DB:get("SoftRes.MetaData.id"),
-            consumedOnUse = DB:get("SoftRes.MetaData.bonusRollsConsumedOnUse", false),
-            force = openOverview,
-        });
+        -- Convert any Softres.it bad luck protection into Boosted Roll points
+        if (Settings:get("SoftRes.BadLuckProtection.importBonusRolls", true)) then
+            GL.BoostedRolls:importFromSoftres(self.PendingBonusRolls, RewiredNames, {
+                softresID = DB:get("SoftRes.MetaData.id"),
+                consumedOnUse = DB:get("SoftRes.MetaData.bonusRollsConsumedOnUse", false),
+                reservedOnly = DB:get("SoftRes.MetaData.bonusRollsReservedOnly", true),
+                force = openOverview,
+            });
+        end
 
         -- Reset the materialized data
         self.MaterializedData = {
@@ -1223,6 +1226,7 @@ function SoftRes:importGargulData(data)
     local url = Metadata.url;
     local raidStartsAt = tonumber(Metadata.raidStartsAt) or 0;
     local bonusRollsConsumedOnUse = GL:toboolean(Metadata.bonusrolls_consumed_on_use or false);
+    local bonusRollsReservedOnly = Metadata.bonusrolls_reserved_only ~= false;
     local note = type(Metadata.note) == "string" and Metadata.note or "";
 
     local Instances = {};
@@ -1236,6 +1240,7 @@ function SoftRes:importGargulData(data)
 
     DB.SoftRes.MetaData = {
         bonusRollsConsumedOnUse = bonusRollsConsumedOnUse,
+        bonusRollsReservedOnly = bonusRollsReservedOnly,
         createdAt = createdAt,
         discordUrl = discordUrl,
         hidden = hidden,

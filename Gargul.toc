@@ -42,7 +42,7 @@
 ## IconTexture: Interface\AddOns\Gargul\Assets\Buttons\minimap
 ## OptionalDeps: LibStub, CallbackHandler-1.0, LibSharedMedia-3.0, LibDeflate, LibSerialize, Masque, LibCustomGlow, ChatThrottleLib
 ## Author: Zhorax - Firemaw
-## Version: 8.1.6
+## Version: 8.1.7
 ## DefaultState: enabled
 ## SavedVariables: GargulDB
 ## X-Donate: https://www.patreon.com/gargul
@@ -309,6 +309,7 @@ Tests/E2E/RollOffReminder.lua
 Tests/E2E/RollOffReopen.lua
 Tests/E2E/RollOffDisenchant.lua
 Tests/E2E/RollOffGroup.lua
+Tests/E2E/RollOffSoftresBonus.lua
 Tests/E2E/GDKPMultiAuction.lua
 Tests/E2E/GDKPAuction.lua
 #@end-do-not-package@

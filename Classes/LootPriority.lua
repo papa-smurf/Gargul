@@ -26,9 +26,11 @@ local LootPriority = GL.LootPriority;
 function LootPriority:getPriority(itemLink, itemName)
     itemName = itemName or GL:getItemNameFromLink(itemLink);
 
-    local prioByName = DB:get("LootPriority." .. itemName);
-    if (prioByName) then
-        return prioByName;
+    if (type(itemName) == "string") then
+        local prioByName = DB:get("LootPriority." .. itemName);
+        if (prioByName) then
+            return prioByName;
+        end
     end
 
     local itemID = GL:getItemIDFromLink(itemLink);

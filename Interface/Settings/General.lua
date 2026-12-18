@@ -65,6 +65,11 @@ function General:draw(Parent)
             setting = "showUpdateAlert",
         },
         {
+            label = L["Show award alert"],
+            description = L["Show an alert when you're awarded an item. Left-click the alert to open this setting"],
+            setting = "showAwardAlert",
+        },
+        {
             label = L["No sounds"],
             setting = "noSounds",
         },

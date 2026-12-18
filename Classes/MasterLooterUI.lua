@@ -462,12 +462,9 @@ function MasterLooterUI:draw(itemLink)
                     return GL:warning(L["You need to select a player first"]);
                 end
 
-                -- If the roller has a roll number suffixed to his name
-                -- e.g. "playerName [2]" then make sure to remove that number
-                local openingBracketPosition = strfind(selectedPlayer, " %[");
-                if (openingBracketPosition) then
-                    selectedPlayer = strsub(selectedPlayer, 1, openingBracketPosition - 1);
-                end
+                -- If the roller has a roll number prefixed to his name
+                -- e.g. "[2] playerName" then make sure to remove that number
+                selectedPlayer = (gsub(selectedPlayer, "^%[%d+%] ", ""));
 
                 local RollBracket = (function ()
                     -- Boosted rolls don't have a defined bracket (roll ranges are dynamic!)
@@ -952,12 +949,9 @@ function MasterLooterUI:drawPlayersTable(parent)
                 end
             end
 
-            -- If the roller has a roll number suffixed to his name
-            -- e.g. "playerName [2]" then make sure to remove that number
-            local openingBracketPosition = strfind(roller, " %[");
-            if (openingBracketPosition) then
-                roller = strsub(roller, 1, openingBracketPosition - 1);
-            end
+            -- If the roller has a roll number prefixed to his name
+            -- e.g. "[2] playerName" then make sure to remove that number
+            roller = (gsub(roller, "^%[%d+%] ", ""));
 
             local softResNote = "";
             local normalizedRoller = strlower(roller);
@@ -970,11 +964,17 @@ function MasterLooterUI:drawPlayersTable(parent)
             end
 
             local boostedRollsLine = "";
-            if (GL.BoostedRolls:enabled()) then
-                boostedRollsLine = (L["%s points: %d"]):format(
-                    GL.Settings:get("BoostedRolls.identifier", "BR"),
-                    GL.BoostedRolls:getPoints(normalizedRoller)
-                );
+            local boostedRollIdentifier = GL.Settings:get("BoostedRolls.identifier", "BR");
+            if (GL.BoostedRolls:enabled()
+                and GL.BoostedRolls:importedFromSoftres()
+            ) then
+                local Lines = {};
+                for _, Option in ipairs(GL.BoostedRolls:softresRollOptions(normalizedRoller, GL.RollOff.CurrentRollOff.itemID)) do
+                    tinsert(Lines, (L["%s points: %d"]):format(boostedRollIdentifier .. Option.suffix, Option.points));
+                end
+                boostedRollsLine = table.concat(Lines, "\n");
+            elseif (GL.BoostedRolls:enabled()) then
+                boostedRollsLine = (L["%s points: %d"]):format(boostedRollIdentifier, GL.BoostedRolls:getPoints(normalizedRoller));
             end
 
             local ItemsWonByRollerInTheLast8Hours = GL.AwardedLoot:byWinner(GL:addRealm(roller), GetServerTime() - (8 * 60 * 60)) or {};
@@ -1293,6 +1293,17 @@ function MasterLooterUI:passItemLink(itemLink)
 
     if (GL.RollOff.inProgress) then
         return GL:warning(L["A roll is currently in progress"]);
+    end
+
+    local itemID = type(itemLink) == "string" and tonumber(strtrim(itemLink));
+    if (itemID) then
+        GL:onItemLoadDo(itemID, function (Details)
+            if (Details and Details.link) then
+                self:passItemLink(Details.link);
+            end
+        end);
+
+        return;
     end
 
     local ItemBox = GL.Interface:get(self, "EditBox.Item");

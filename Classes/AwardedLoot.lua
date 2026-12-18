@@ -1304,6 +1304,7 @@ function AwardedLoot:receiveAwardedItem(Award, Sender)
     -- Gargul Master Loot items are won through a roll, which already shows Blizzard's own alert
     if ((not GL.isEra or GL.isForever)
         and _G.LootWonAlertFrame_SetUp
+        and GL.Settings:get("showAwardAlert")
         and GL:playerNamesMatch(Award.awardedTo, GL.User.name)
         and not GL.GargulMasterLoot.Monitor:wasAssigned(itemID, GL.User.name)
     ) then
@@ -1317,9 +1318,30 @@ function AwardedLoot:receiveAwardedItem(Award, Sender)
 
                 local Notification = ...;
 
-                if (Notification and Notification.Label and Notification.Label.SetText) then
+                if (not Notification) then
+                    return;
+                end
+
+                if (Notification.Label and Notification.Label.SetText) then
                     Notification.Label:SetText(L["You won"]);
                 end
+
+                -- Pooled frames get set up more than once, don't wrap our own handler
+                Notification.gargulOriginalOnClick = Notification.gargulOriginalOnClick or Notification:GetScript("OnClick");
+                Notification:SetScript("OnClick", function (self, button, down)
+                    if (button ~= "LeftButton" or IsModifiedClick()) then
+                        if (self.gargulOriginalOnClick) then
+                            self.gargulOriginalOnClick(self, button, down);
+                        end
+
+                        return;
+                    end
+
+                    self:Hide();
+                    GL:afterCombatDo(function ()
+                        GL.Settings:draw("General");
+                    end);
+                end);
             end
             local LootAlertSystem = AlertFrame:AddQueuedAlertFrameSubSystem("LootWonAlertFrameTemplate", callback, 6, math.huge);
             LootAlertSystem:AddAlert(itemLink);

@@ -643,7 +643,7 @@ GL.Data.Constants = {
     ]]
     Comm = {
         channel = "GargulComm2",
-        minimumAppVersion = "8.0.2",
+        minimumAppVersion = "8.1.0",
 
         ---@class CommActions
         Actions = {

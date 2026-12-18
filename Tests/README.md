@@ -33,6 +33,7 @@ Tests/
     RollOffReopen.lua   -- Reopen master looter button mid-roll (GL.Tests.E2E.RollOffReopen)
     RollOffDisenchant.lua -- Disenchant button, player selector, disenchanter popup (GL.Tests.E2E.RollOffDisenchant)
     RollOffGroup.lua    -- Roll with a virtual group member and award to them, their Gargul rolls by itself (GL.Tests.E2E.RollOffGroup)
+    RollOffSoftresBonus.lua -- Softres bad luck protection: BR / BR S / BR+ buttons, consumption on win/use, reserved-only, settings, legacy exports (GL.Tests.E2E.RollOffSoftresBonus)
     GDKPAuction.lua     -- Single-item GDKP auction E2E (GL.Tests.E2E.GDKPAuction)
     GDKPMultiAuction.lua -- MultiAuction E2E (GL.Tests.E2E.GDKPMultiAuction)
   Offline/
@@ -82,7 +83,7 @@ Test code isn't packaged: the TOC test block sits between `#@do-not-package@` ma
 /run Gargul.Tests.E2E.GDKPAuction:start()
 /run Gargul.Tests.E2E.GDKPAuction:stop()
 
--- RollOff E2Es (swap RollOffAward for RollOffLootCouncil, RollOffTimer, RollOffReminder, RollOffReopen or RollOffDisenchant)
+-- RollOff E2Es (swap RollOffAward for RollOffLootCouncil, RollOffTimer, RollOffReminder, RollOffReopen, RollOffDisenchant or RollOffSoftresBonus)
 /run Gargul.Tests.E2E.RollOffAward:start()
 /run Gargul.Tests.E2E.RollOffAward:stop()
 
@@ -112,6 +113,7 @@ Since patch 12.1.7 (Forever 1.60.1) trial accounts can't send or receive addon m
 ## Prerequisites
 
 - **RollOff E2Es:** Be solo (not in a group), have no unlocked GDKP session, and carry at least one item in your bags (two different items for Reminder). They pin and restore the roll settings, delete the awards they create, and use real clicks. Alt-click can't be faked, so Reminder passes items through `MasterLooterUI:draw(link)` and the others insert the link into the focused item box.
+- **RollOff Softres Bonus E2E:** Same as the other RollOff E2Es, plus 5 different items in your bags. It imports its own Softres seeds built from those items and restores your Softres, Boosted Roll and PlusOne data afterwards.
 - **GDKP Auction E2E:** Tradeable item in bags, active GDKP session (test creates one).
 - **GDKP MultiAuction E2E:** Be in a real or virtual group (2+ players), tradeable items in bags. Over the whisper transport only 2 items are auctioned (`maxItems` overrides that).
 - **PackMule E2Es:** No real group or loot required. They temporarily replace loot and group APIs until cleanup, so don't queue them with scenarios that need real state. Item data is warmed in the Setup step; the Award scenario adds and removes its own award history entries.

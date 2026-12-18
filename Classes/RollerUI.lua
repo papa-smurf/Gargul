@@ -343,6 +343,18 @@ end
 function RollerUI:drawButtons(SupportedRolls, userCanUseItem, boostedRollIdentifier)
     local RollButtons = {};
 
+    -- Softres bad luck protection can add a shared pool (" S") and combined ("+") button next to the regular one
+    local BoostedRollDescriptions = {};
+    if (boostedRollIdentifier) then
+        for _, RollDetails in pairs(SupportedRolls) do
+            if (RollDetails[1] == boostedRollIdentifier .. " S") then
+                BoostedRollDescriptions[boostedRollIdentifier] = L["Uses your bad luck protection for this item"];
+                BoostedRollDescriptions[boostedRollIdentifier .. " S"] = L["Uses your shared bad luck protection pool, which counts for all your items"];
+                BoostedRollDescriptions[boostedRollIdentifier .. "+"] = L["Combines this item's bad luck protection with your shared pool"];
+            end
+        end
+    end
+
     for i = 1, #SupportedRolls do
         local RollDetails = SupportedRolls[i] or {};
         local identifier = RollDetails[1];
@@ -355,13 +367,19 @@ function RollerUI:drawButtons(SupportedRolls, userCanUseItem, boostedRollIdentif
         local Button = self.ButtonPool[i] or self:createRollButton(i);
         local min = math.floor(tonumber(RollDetails[2]) or 0);
         local max = math.floor(tonumber(RollDetails[3]) or 0);
-        local isBoosted = boostedRollIdentifier and GL:iEquals(identifier, boostedRollIdentifier);
+        local boostedRollDescription = boostedRollIdentifier and BoostedRollDescriptions[identifier];
+        local isBoosted = boostedRollIdentifier and (GL:iEquals(identifier, boostedRollIdentifier) or boostedRollDescription);
+        local tooltip = truncatedLabelTooltip;
+
+        if (isBoosted) then
+            tooltip = { (L["%s Roll: %s-%s"]):format(identifier, min, max), boostedRollDescription, };
+        end
 
         Button.identifier, Button.min, Button.max = identifier, min, max;
         Button:text(identifier)
             :enabled(userCanUseItem)
             :enableOnHover(not userCanUseItem)
-            :tooltip(isBoosted and (L["%s Roll: %s-%s"]):format(identifier, min, max) or truncatedLabelTooltip)
+            :tooltip(tooltip)
             :shown(true);
 
         table.insert(RollButtons, Button);

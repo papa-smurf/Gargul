@@ -44,6 +44,7 @@ local E2E_SCENARIOS = {
     { key = "RollOffReminder", label = "RollOff Reminder & Clear E2E", },
     { key = "RollOffReopen", label = "RollOff Reopen Button E2E", },
     { key = "RollOffDisenchant", label = "RollOff Disenchant E2E", },
+    { key = "RollOffSoftresBonus", label = "RollOff Softres Bonus Rolls E2E", },
     { key = "GDKPMultiAuction", label = "GDKP Multi-Auction E2E", },
     { key = "GDKPAuction", label = "GDKP Auction E2E", },
 };

@@ -63,7 +63,13 @@ local CommActions = GL.Data.Constants.Comm.Actions;
 local Events = GL.Events; ---@type Events
 local DB = GL.DB; ---@type DB
 
--- Add the current player's boosted-roll bracket to SupportedRolls, if any
+--- Range map keys of the extra Softres bad luck protection buttons, by button suffix
+local BOOSTED_RANGE_KEY_SUFFIXES = {
+    [" S"] = "#s",
+    ["+"] = "#c",
+};
+
+-- Add the current player's boosted-roll bracket(s) to SupportedRolls, if any
 ---@param SupportedRolls table
 ---@param identifier string|nil
 ---@param RangePerPlayer table|nil
@@ -84,17 +90,26 @@ local function appendBoostedRollBracket(SupportedRolls, identifier, RangePerPlay
     end
 
     -- Ranges arrive over comm and out of the DB, don't trust their shape
-    local myRange = RangePerPlayer[GL.BoostedRolls:normalizedName(GL.User.fqn)];
-    if (type(myRange) ~= "string") then
+    local myName = GL.BoostedRolls:normalizedName(GL.User.fqn);
+    local function bracket(label, range)
+        if (type(range) ~= "string") then
+            return false;
+        end
+
+        local low, high = range:match("^(%d+)-(%d+)$");
+        if (low) then
+            table.insert(SupportedRolls, { label, low, high, });
+        end
+
+        return low ~= nil;
+    end
+
+    if (not bracket(identifier, RangePerPlayer[myName])) then
         return false;
     end
 
-    local low, high = myRange:match("^(%d+)-(%d+)$");
-    if (not low) then
-        return false;
-    end
-
-    table.insert(SupportedRolls, { identifier, low, high, });
+    bracket(identifier .. " S", RangePerPlayer[myName .. BOOSTED_RANGE_KEY_SUFFIXES[" S"]]);
+    bracket(identifier .. "+", RangePerPlayer[myName .. BOOSTED_RANGE_KEY_SUFFIXES["+"]]);
 
     return true;
 end
@@ -155,7 +170,7 @@ function RollOff:announceStart(itemLink, time, note)
         local identifier = strsub(GL.Settings:get("BoostedRolls.identifier", "BR"), 1, 3);
         local RangePerPlayer = {};
 
-        -- Softres bonus rolls can only be spent on the items a player reserved
+        -- Softres bad luck protection depends on the item, players can have up to three ranges for it
         local softresItemID = GL.BoostedRolls:importedFromSoftres() and GL:getItemIDFromLink(itemLink) or nil;
 
         for _, Player in pairs(GL.User:groupMembers()) do
@@ -165,14 +180,18 @@ function RollOff:announceStart(itemLink, time, note)
                     return;
                 end
 
-                if (softresItemID
-                    and not GL.SoftRes:itemIDIsReservedByPlayer(softresItemID, Player.fqn)
-                ) then
-                    return;
+                local Options = { { suffix = "", points = GL.BoostedRolls:getPoints(normalizedName), }, };
+                if (softresItemID) then
+                    Options = GL.BoostedRolls:softresRollOptions(Player.fqn, softresItemID);
                 end
 
-                local points = GL.BoostedRolls:getPoints(normalizedName);
-                RangePerPlayer[normalizedName] = ("%d-%d"):format(GL.BoostedRolls:minBoostedRoll(points), GL.BoostedRolls:maxBoostedRoll(points));
+                -- Older clients only read the player's own key, extra options get their own key
+                for _, Option in ipairs(Options) do
+                    RangePerPlayer[normalizedName .. (BOOSTED_RANGE_KEY_SUFFIXES[Option.suffix] or "")] = ("%d-%d"):format(
+                        GL.BoostedRolls:minBoostedRoll(Option.points),
+                        GL.BoostedRolls:maxBoostedRoll(Option.points)
+                    );
+                end
             end)();
         end
 
@@ -873,6 +892,19 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
     local isOS, addPlusOne = GL:toboolean(RollBracket[5]), GL:toboolean(RollBracket[6]);
     local Rolls = type(RollOff.CurrentRollOff.Rolls) == "table" and GL:cloneTable(RollOff.CurrentRollOff.Rolls) or {};
 
+    -- The winner's boosted roll range tells which Softres bad luck protection they used
+    local consumeSoftresBonus = function (player)
+        for i = #Rolls, 1, -1 do
+            local Roll = Rolls[i];
+
+            if (GL:iEquals(Roll.classification, rollIdentifier)
+                and GL:playerNamesMatch(Roll.player, player)
+            ) then
+                return GL.BoostedRolls:consumeSoftresBonus(player, GL:getItemIDFromLink(itemLink), Roll.min, Roll.max);
+            end
+        end
+    end;
+
     local identicalRollDetectedString = "";
     if (identicalRollDetected) then
         identicalRollDetectedString = ("|c00BE3333\n%s\n\n|r"):format(L["Warning: another identical roll was found which can point to a tie"]);
@@ -887,7 +919,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
         ) then
             -- A Softres bonus roll consumes whatever's left of the player's reservation bonus, no manual cost involved
             if (softresBR) then
-                BRCost = GL.BoostedRolls:consumeSoftresBonus(roller, GL:getItemIDFromLink(itemLink));
+                BRCost = consumeSoftresBonus(roller);
             end
 
             -- Add a +1 if that's expected for this roll bracket
@@ -945,7 +977,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 end
 
                 if (softresBR) then
-                    BRCost = GL.BoostedRolls:consumeSoftresBonus(roller, GL:getItemIDFromLink(itemLink));
+                    BRCost = consumeSoftresBonus(roller);
 
                     if (BRCost) then
                         GL.Interface.BoostedRolls.Overview:refreshTable();
@@ -1012,7 +1044,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 end
 
                 if (softresBR) then
-                    BRCost = GL.BoostedRolls:consumeSoftresBonus(player, GL:getItemIDFromLink(itemLink));
+                    BRCost = consumeSoftresBonus(player);
 
                     if (BRCost) then
                         GL.Interface.BoostedRolls.Overview:refreshTable();
@@ -1127,11 +1159,15 @@ function RollOff:processRoll(message)
             and GL.BoostedRolls:available()
             and GL.BoostedRolls:isBoostedRoll(low, high)
         ) then
-            local points = GL.BoostedRolls:getPoints(rollerName);
-            local allowedMinimumRoll = GL.BoostedRolls:minBoostedRoll(points);
-            local allowedMaximumRoll = GL.BoostedRolls:maxBoostedRoll(points);
+            local isAllowedRange;
+            if (GL.BoostedRolls:importedFromSoftres()) then
+                isAllowedRange = GL.BoostedRolls:softresRollOptionForRange(rollerName, self.CurrentRollOff.itemID, low, high) ~= nil;
+            else
+                local points = GL.BoostedRolls:getPoints(rollerName);
+                isAllowedRange = low == GL.BoostedRolls:minBoostedRoll(points) and high == GL.BoostedRolls:maxBoostedRoll(points);
+            end
 
-            if (low == allowedMinimumRoll and high == allowedMaximumRoll) then
+            if (isAllowedRange) then
                 RollType = {
                     [1] = GL.Settings:get("BoostedRolls.identifier", "BR"),
                     [4] = GL.Settings:get("BoostedRolls.priority", 1),
@@ -1179,12 +1215,12 @@ function RollOff:processRoll(message)
 
     tinsert(self.CurrentRollOff.Rolls, Roll);
 
-    -- The roll owner is authoritative: consume a Softres bonus roll on use if it was spent on a reserved item
+    -- The roll owner is authoritative: consume the Softres bad luck protection the roll's range belongs to
     if (self:startedByMe()
         and GL.BoostedRolls:consumedOnUse()
         and GL:iEquals(Roll.classification, GL.Settings:get("BoostedRolls.identifier", "BR"))
     ) then
-        GL.BoostedRolls:consumeSoftresBonus(Roll.player, self.CurrentRollOff.itemID);
+        GL.BoostedRolls:consumeSoftresBonus(Roll.player, self.CurrentRollOff.itemID, Roll.min, Roll.max);
     end
 
     if (GL:playerNamesMatch(Roll.player, GL.User.fqn)
@@ -1209,10 +1245,11 @@ end
 ---@param numberOfTimesRolledByPlayer int
 ---@return string
 function RollOff:formatRollerName(playerName, numberOfTimesRolledByPlayer)
-    -- If this isn't the player's first roll for the current item then
-    -- we add a number behind the players name like so: PlayerName [#]
+    -- If this isn't the player's first roll for the current item then we prefix
+    -- the players name with the roll number like so: [#] PlayerName
+    -- Prefixed so that long names being truncated can't hide the number
     if (numberOfTimesRolledByPlayer > 1) then
-        playerName = ("%s [%s]"):format(playerName, numberOfTimesRolledByPlayer);
+        playerName = ("[%s] %s"):format(numberOfTimesRolledByPlayer, playerName);
     end
 
     return playerName;
