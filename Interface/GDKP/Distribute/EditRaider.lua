@@ -3,121 +3,103 @@
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-local AceGUI = GL.AceGUI;
+local UI = GL.UI; ---@type UI
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
+local GDKPPot = GL.GDKP.Pot; ---@type GDKPPot
 
----@type GDKPPot
-local GDKPPot = GL.GDKP.Pot;
-
----@type GDKPDistribute
-local Overview = GL.Interface.GDKP.Distribute.Overview;
-
----@type Interface
-local Interface = GL.Interface;
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPEditRaider_Window";
 
 ---@class EditRaider
-GL.Interface.GDKP.Distribute.EditRaider = {
+---@field Window table|nil
+---@field sessionID string|nil
+---@field player string|nil The GUID of the player being renamed
+local EditRaider = {
     isVisible = false,
-    player = nil,
+    Window = nil,
     sessionID = nil,
+    player = nil,
 };
 
----@type EditRaider
-local EditRaider = GL.Interface.GDKP.Distribute.EditRaider;
+GL.Interface.GDKP.Distribute.EditRaider = EditRaider; ---@type EditRaider
 
----@return Frame
-function EditRaider:build()
-    local Window = AceGUI:Create("InlineGroup");
-    Window:SetLayout("Flow");
-    Window:SetWidth(200);
-    Window:SetHeight(280);
-    Window.frame:SetFrameStrata("HIGH");
-    Window.frame:Show();
-    Interface:set(self, "Window", Window);
+--- The window is built once and reused
+---
+---@return table
+function EditRaider:window()
+    if (self.Window) then
+        return self.Window;
+    end
 
-    local Name = GL.AceGUI:Create("EditBox");
-    Name:DisableButton(true);
-    Name:SetHeight(20);
-    Name:SetFullWidth(true);
-    Name:SetLabel(L["Name"]);
-    Window:AddChild(Name);
-    Interface:set(self, "Name", Name);
+    local Window = GL.Interface.GDKP.Distribute.CreateMutator:panel("GDKPEditRaider", GLOBAL_NAME, function ()
+        self.isVisible = false;
+        self.sessionID = nil;
+        self.player = nil;
+    end):title(L["Edit Raider"]);
+    self.Window = Window;
 
-    local Save = AceGUI:Create("Button");
-    Save:SetText(L["Ok"]);
-    Save:SetFullWidth(true);
-    Save:SetCallback("OnClick", function ()
-        local name = strtrim(Name:GetText());
-        if (GL:empty(name)) then
-            GL:warning(L["Invalid data supplied"]);
-            return;
-        end
+    local Body = Window.Body;
+    local save = function ()
+        self:save();
+    end;
 
-        if (GDKPPot:renamePlayer(self.sessionID, self.player, name)) then
-            self:close();
-            Overview:refresh();
-            Name:SetText();
-        end
-    end);
-    Window:AddChild(Save);
+    local Fields = UI.Stack(Body):gap("xs");
+    GL.Interface.GDKP.Overview:fieldLabel(Fields, L["Name"]);
+    self.Name = UI.Input(Fields):onSubmit(save);
 
-    local Cancel = AceGUI:Create("Button");
-    Cancel:SetText(L["Cancel"]);
-    Cancel:SetFullWidth(true);
-    Cancel:SetCallback("OnClick", function ()
+    local Footer = UI.Row(Body):gap("sm");
+    UI.Button(Footer):text(L["Cancel"]):grow(true, 0):onClick(function ()
         self:close();
     end);
-    Window:AddChild(Cancel);
+    UI.Button(Footer):text(L["Save"]):variant("primary"):grow(true, 0):onClick(save);
 
     return Window;
 end
 
----@return Frame
-function EditRaider:window()
-    local Window = Interface:get(self, "Window");
-
-    if (not Window) then
-        Window = self:build();
-    end
-
-    return Window;
-end
-
---- Toggle the create session window that's anchored to the right side of the GDKP overview window
----
 ---@return nil
-function EditRaider:toggle()
-    if (self.isVisible) then
-        return self:close();
-    end
+function EditRaider:save()
+    local name = strtrim(self.Name:getText());
 
-    self:open();
-end
-
----@return nil
-function EditRaider:open(sessionID, player)
-    -- It seems our GDKP overview window is not opened
-    if (not Overview.isVisible) then
+    if (GL:empty(name) or not GDKPPot:renamePlayer(self.sessionID, self.player, name)) then
+        GL:warning(L["Invalid data supplied"]);
         return;
     end
 
-    self.sessionID = sessionID;
-    self.player = player;
+    self:close();
+    GL.Interface.GDKP.Distribute.Overview:refresh();
+end
+
+---@return nil
+function EditRaider:toggle()
+    if (self.isVisible) then
+        self:close();
+    end
+end
+
+---@param sessionID string
+---@param player string The player's GUID
+---@return nil
+function EditRaider:open(sessionID, player)
+    if (not GL.Interface.GDKP.Distribute.Overview.isVisible or not GDKPSession:byID(sessionID)) then
+        return;
+    end
+
     local Window = self:window();
 
-    Interface:get(self, "EditBox.Name"):SetText(player);
-
+    self.Name:text(GL:disambiguateName(player));
+    self.sessionID = sessionID;
+    self.player = player;
     self.isVisible = true;
-    Window.frame:SetPoint("TOPLEFT", Interface:get(Overview, "GDKPDistribute").frame, "TOPRIGHT", 2, 16);
-    Window.frame:Show();
+    Window:Show();
+    UI:flush();
+    self.Name:focus();
 end
 
 ---@return nil
 function EditRaider:close()
-    local Window = self:window();
-
-    if (self.isVisible) then
-        Window.frame:Hide();
-        self.isVisible = false;
+    if (self.Window) then
+        self.Window:Hide();
     end
+
+    self.isVisible = false;
 end

@@ -3,161 +3,125 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-local AceGUI = GL.AceGUI;
+local UI = GL.UI; ---@type UI
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
+local GDKPPot = GL.GDKP.Pot; ---@type GDKPPot
 
----@type GDKPOverview
-local Overview = GL.Interface.GDKP.Distribute.Overview;
-
----@type Interface
-local Interface = GL.Interface;
-
----@type GDKPSession
-local GDKPSession = GL.GDKP.Session;
-
----@type GDKPSession
-local GDKPPot = GL.GDKP.Pot;
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPCutsImport_Window";
+local EXAMPLE = "Player,Gold\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998";
 
 GL.Interface.GDKP.Distribute = GL.Interface.GDKP.Distribute or {};
+
 ---@class Import
-GL.Interface.GDKP.Distribute.Import = {
+---@field Window table|nil
+---@field sessionID string|nil
+local Import = {
     isVisible = false,
+    Window = nil,
     sessionID = nil,
 };
 
----@type Import
-local Import = GL.Interface.GDKP.Distribute.Import;
+GL.Interface.GDKP.Distribute.Import = Import; ---@type Import
 
----@return Frame
-function Import:build()
-    local Window = AceGUI:Create("InlineGroup");
-    Window:SetLayout("Flow");
-    Window:SetWidth(200);
-    Window:SetHeight(280);
-    Window.frame:SetFrameStrata("HIGH");
-    Window.frame:Show();
-    Interface:set(self, "Window", Window);
-
-    ---@type AceGUILabel
-    local Info = AceGUI:Create("Label");
-    Info:SetText(L["\nYou can import player cuts from your own calculations like a google sheet. softres GDKP etc.\n\nThe format is as follows (|c00BE3333INCLUDE THE HEADER!!):\n\n|c00BE3333Player,Gold|c00967FD2\nPlayer1,4000\nPlayer2,4125\nPlayer3,3998\n\n\n"]);
-    Info:SetFullWidth(true);
-    Window:AddChild(Info);
-
-    ---@type AceGUIMultiLineEditBox
-    local ImportBox = AceGUI:Create("MultiLineEditBox");
-    ImportBox:SetText("");
-    ImportBox:SetFullWidth(true);
-    ImportBox:DisableButton(true);
-    ImportBox:SetLabel(("|c00FFF569%s|r"):format(L["Import"]));
-    ImportBox:SetNumLines(21);
-    ImportBox:SetMaxLetters(0);
-    Window:AddChild(ImportBox);
-
-    local Confirm = AceGUI:Create("Button");
-    Confirm:SetText(L["Import"]);
-    Confirm:SetFullWidth(true);
-    Confirm:SetCallback("OnClick", function ()
-        GL.Interface.Dialogs.PopupDialog:open({
-            question = L["This will override any changes you've made to the cut window, are you sure?"],
-            OnYes = function ()
-                local data = ImportBox:GetText();
-
-                -- If the user copy/pasted from google sheets there will be additional quotes that need to be removed
-                data = data:gsub("\"", "");
-
-                local Cuts, includedRealms = GDKPPot:csvToCuts(data);
-
-                -- This is a connected realm but the user didn't include realm names in his import
-                if (not includedRealms
-                    and GL:isCrossRealm()
-                    and not GL:empty(Cuts)
-                ) then
-                    GL.Interface.Dialogs.PopupDialog:open({
-                        question = (L["\n|c00BE3333!! WARNING !!|r\n\nYou're on a connected realm and are importing player names without\na realm suffix, '%s' for example. This can cause you to send\ncuts and cut mails to the wrong player.\n\nWhen on a connected realm always try to include the realm name of players!\n\nContinue importing?\n"]):format(GL:formatPlayerName(GL.User.name, { includeRealm = "always", colorize = true, })),
-                        OnYes = function ()
-                            if (GDKPPot:importCuts(self.sessionID, Cuts)) then
-                                ImportBox:SetText("");
-                                self:close();
-                            end
-                        end,
-                    });
-
-                    return;
-                end
-
-                if (GDKPPot:importCuts(self.sessionID, Cuts)) then
-                    ImportBox:SetText("");
-                    self:close();
-                end
-            end,
-        });
-    end);
-    Window:AddChild(Confirm);
-
-    local Cancel = AceGUI:Create("Button");
-    Cancel:SetText(L["Cancel"]);
-    Cancel:SetFullWidth(true);
-    Cancel:SetCallback("OnClick", function ()
-        self:close();
-    end);
-    Window:AddChild(Cancel);
-
-    return Window;
-end
-
----@return Frame
+--- The window is built once and reused
+---
+---@return table
 function Import:window()
-    local Window = Interface:get(self, "Window");
-
-    if (not Window) then
-        Window = self:build();
+    if (self.Window) then
+        return self.Window;
     end
 
+    local Window = GL.Interface.GDKP.Distribute.CreateMutator:panel("GDKPCutsImport", GLOBAL_NAME, function ()
+        self.isVisible = false;
+        self.sessionID = nil;
+    end):title(L["Import"]);
+    self.Window = Window;
+
+    local Body = Window.Body;
+
+    self.Intro = UI.Text(Body):color("muted"):fitHeight(true):text(L["Paste the cuts from your own calculations, a spreadsheet for example. Start with the header line (Player,Gold), it's case-sensitive:"]);
+    UI.Text(Body):font("bold"):text("Player,Gold");
+
+    self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(UI:theme().GDKP.cutsImportHeight):placeholder(EXAMPLE);
+    self.Input.EditBox:SetMaxLetters(0);
+
+    local Footer = UI.Row(Body):gap("sm");
+    UI.Button(Footer):text(L["Cancel"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+    UI.Button(Footer):text(L["Import"]):variant("primary"):grow(true, 0):onClick(function ()
+        self:confirm();
+    end);
+
     return Window;
 end
 
---- Toggle the create session window that's anchored to the right side of the GDKP overview window
----
+---@param Cuts table
+---@return nil
+function Import:import(Cuts)
+    if (GDKPPot:importCuts(self.sessionID, Cuts)) then
+        self.Input:text("");
+        self:close();
+    end
+end
+
+---@return nil
+function Import:confirm()
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = L["This will override any changes you've made to the cut window, are you sure?"],
+        OnYes = function ()
+            -- Copied from a spreadsheet the values come with quotes
+            local data = self.Input:getText():gsub("\"", "");
+            local Cuts, includedRealms = GDKPPot:csvToCuts(data);
+
+            -- Names without a realm can end up with the wrong player on connected realms
+            if (not includedRealms and GL:isCrossRealm() and not GL:empty(Cuts)) then
+                GL.Interface.Dialogs.PopupDialog:open({
+                    question = (L["\n|c00BE3333!! WARNING !!|r\n\nYou're on a connected realm and are importing player names without\na realm suffix, '%s' for example. This can cause you to send\ncuts and cut mails to the wrong player.\n\nWhen on a connected realm always try to include the realm name of players!\n\nContinue importing?\n"]):format(GL:formatPlayerName(GL.User.name, { includeRealm = "always", colorize = true, })),
+                    OnYes = function ()
+                        self:import(Cuts);
+                    end,
+                });
+
+                return;
+            end
+
+            self:import(Cuts);
+        end,
+    });
+end
+
 ---@return nil
 function Import:toggle()
     if (self.isVisible) then
         return self:close();
     end
 
-    self:open();
+    self:open(GL.Interface.GDKP.Distribute.Overview.sessionID);
 end
 
+---@param sessionID string
 ---@return nil
 function Import:open(sessionID)
-    local Session = GDKPSession:byID(sessionID);
-
-    if (not Session) then
+    if (not GL.Interface.GDKP.Distribute.Overview.isVisible or not GDKPSession:byID(sessionID)) then
         return;
     end
 
-    -- It seems our distribution window is not opened
-    if (not Overview.isVisible) then
-        return;
-    end
+    local Window = self:window();
 
     self.sessionID = sessionID;
     self.isVisible = true;
-
-    local Window = self:window();
-    local DistributionWindow = Interface:get(Overview, "GDKPDistribute");
-
-    Window.frame:SetPoint("TOPLEFT", DistributionWindow.frame, "TOPRIGHT", 2, 16);
-    Window.frame:SetPoint("BOTTOMLEFT", DistributionWindow.frame, "BOTTOMLEFT", 2);
-    Window.frame:Show();
+    Window:Show();
+    UI:remeasureWhenShown(Window, self.Intro);
+    self.Input:focus();
 end
 
 ---@return nil
 function Import:close()
-    local Window = self:window();
-
-    if (self.isVisible) then
-        Window.frame:Hide();
-        self.isVisible = false;
+    if (self.Window) then
+        self.Window:Hide();
     end
+
+    self.isVisible = false;
 end

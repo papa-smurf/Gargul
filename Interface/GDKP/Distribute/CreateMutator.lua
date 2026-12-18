@@ -3,236 +3,198 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-local AceGUI = GL.AceGUI;
+local UI = GL.UI; ---@type UI
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
+local GDKPPot = GL.GDKP.Pot; ---@type GDKPPot
 
----@type Events
-local Events = GL.Events;
-
----@type GDKPSession
-local GDKPSession = GL.GDKP.Session;
-
----@type GDKPPot
-local GDKPPot = GL.GDKP.Pot;
-
----@type GDKPOverview
-local Overview = GL.Interface.GDKP.Distribute.Overview;
-
----@type Interface
-local Interface = GL.Interface;
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPCreateMutator_Window";
 
 ---@class CreateMutator
-GL.Interface.GDKP.Distribute.CreateMutator = {
+---@field Window table|nil
+---@field sessionID string|nil
+local CreateMutator = {
     isVisible = false,
-    session = nil,
+    Window = nil,
+    sessionID = nil,
 };
 
----@type CreateMutator
-local CreateMutator = GL.Interface.GDKP.Distribute.CreateMutator;
+GL.Interface.GDKP.Distribute.CreateMutator = CreateMutator; ---@type CreateMutator
 
----@return Frame
-function CreateMutator:build()
-    local Window = AceGUI:Create("InlineGroup");
-    Window:SetLayout("Flow");
-    Window:SetWidth(200);
-    Window:SetHeight(280);
-    Window.frame:SetFrameStrata("HIGH");
-    Window.frame:Show();
-    Interface:set(self, "Window", Window);
+--- A docked panel next to the cuts window, shared by the create and edit mutator panels
+---
+---@param identifier string
+---@param globalName string
+---@param onHide function
+---@return table
+function CreateMutator:panel(identifier, globalName, onHide)
+    return GL.Interface.GDKP.Overview:panel(identifier, globalName, onHide, GL.Interface.GDKP.Distribute.Overview.Window);
+end
 
-    local Label = GL.AceGUI:Create("Label");
-    Label:SetHeight(20);
-    Label:SetFullWidth(true);
-    Label:SetText(L["Create a new GDKP mutator"]);
-    Window:AddChild(Label);
+--- The mutator fields, shared by the create and edit mutator panels
+---
+---@param Parent table
+---@param save function Called when enter is pressed in any of the fields
+---@return table { Name, Percentage, Flat, AutoApplyTo }
+function CreateMutator:buildFields(Parent, save)
+    local Overview = GL.Interface.GDKP.Overview;
+    local Fields = UI.Stack(Parent):gap("xs");
+    local Inputs = {};
 
-    local StorePermanently = AceGUI:Create("CheckBox");
-    StorePermanently:SetValue(false);
-    StorePermanently:SetLabel(L["Store for future sessions"]);
-    StorePermanently:SetFullWidth(true);
-    StorePermanently.text:SetTextColor(.99, .85, .06);
-    StorePermanently.text:SetFontObject(_G.GameFontHighlightSmall);
-    Interface:set(self, "StorePermanently", StorePermanently);
-    Window:AddChild(StorePermanently);
+    Overview:fieldLabel(Fields, L["Name [example: Tanks]"]);
+    Inputs.Name = UI.Input(Fields):onSubmit(save);
 
-    local Name = GL.AceGUI:Create("EditBox");
-    Name:DisableButton(true);
-    Name:SetHeight(20);
-    Name:SetFullWidth(true);
-    Name:SetLabel(L["Name [example: Tanks]"]);
-    Interface:set(self, "Name", Name);
-    Window:AddChild(Name);
+    Overview:fieldLabel(Fields, L["Percentage [example: 10]"]);
+    Inputs.Percentage = UI.Input(Fields):onSubmit(save);
 
-    local Percentage = GL.AceGUI:Create("EditBox");
-    Percentage:DisableButton(true);
-    Percentage:SetHeight(20);
-    Percentage:SetFullWidth(true);
-    Percentage:SetLabel(L["Percentage [example: 10]"]);
-    Interface:set(self, "Percentage", Percentage);
-    Window:AddChild(Percentage);
+    Overview:fieldLabel(Fields, L["Flat gold rate [example: 250]"]);
+    Inputs.Flat = UI.Input(Fields):onSubmit(save);
 
-    local Flat = GL.AceGUI:Create("EditBox");
-    Flat:DisableButton(true);
-    Flat:SetHeight(20);
-    Flat:SetFullWidth(true);
-    Flat:SetLabel(L["Flat gold rate [example: 250]"]);
-    Interface:set(self, "Flat", Flat);
-    Window:AddChild(Flat);
+    Overview:fieldLabel(Fields, L["Auto apply to"], function (Owner)
+        local color = UI:hex(UI:color("accent"));
 
-    local AutoApplyTo = GL.AceGUI:Create("EditBox");
-    AutoApplyTo:DisableButton(true);
-    AutoApplyTo:SetHeight(20);
-    AutoApplyTo:SetFullWidth(true);
-    AutoApplyTo:SetLabel("     " .. L["Auto apply to"]);
-    Interface:set(self, "AutoApplyTo", AutoApplyTo);
-    Window:AddChild(AutoApplyTo);
+        GameTooltip:SetOwner(Owner, "ANCHOR_RIGHT");
+        GameTooltip:SetText(L["You can automatically apply this mutator to raiders using keywords:"], 1, 1, 1, 1, true);
 
-    local HelpIcon = AceGUI:Create("Icon");
-    HelpIcon:SetWidth(12);
-    HelpIcon:SetHeight(12);
-    HelpIcon:SetImageSize(12, 12);
-    HelpIcon:SetImage("interface/friendsframe/informationicon");
-    HelpIcon.frame:SetParent(AutoApplyTo.frame);
-    HelpIcon.frame:SetPoint("BOTTOMLEFT", AutoApplyTo.frame, "BOTTOMLEFT", 2, 22);
-    HelpIcon.frame:Show();
-
-    HelpIcon:SetCallback("OnEnter", function ()
-        GameTooltip:SetOwner(HelpIcon.frame, "ANCHOR_RIGHT");
-        GameTooltip:AddLine(" \n" .. L["You can automatically apply this mutator to raiders using keywords:"] .. "\n ");
-
-        for _, placeholder in pairs (GDKPPot.ValidAutoApplyPlaceholders) do
-            GameTooltip:AddLine(("|c00967FD2%s|r"):format(placeholder));
+        for _, placeholder in pairs(GDKPPot.ValidAutoApplyPlaceholders) do
+            GameTooltip:AddLine(("|c%s%s|r"):format(color, placeholder));
         end
 
-        GameTooltip:AddLine(" \n" .. L["\nExample:\n|c00967FD2SELF,RL,HEALER"] .. "\n ");
+        local example = (L["\nExample:\n|c00967FD2SELF,RL,HEALER"]):gsub("|c%x%x%x%x%x%x%x%x", "|c" .. color);
+        GameTooltip:AddLine(" ");
+        GameTooltip:AddLine(strtrim(example), 1, 1, 1);
         GameTooltip:Show();
     end);
+    Inputs.AutoApplyTo = UI.Input(Fields):onSubmit(save);
 
-    HelpIcon:SetCallback("OnLeave", function ()
-        GameTooltip:Hide();
-    end);
-
-    local Save = AceGUI:Create("Button");
-    Save:SetText(L["Ok"]);
-    Save:SetFullWidth(true);
-    Save:SetCallback("OnClick", function ()
-        local name = strtrim(Name:GetText());
-        if (GL:empty(name)) then
-            GL:warning(L["Invalid data supplied"]);
-            return;
-        end
-
-        if (name:match("%.")) then
-            GL:warning(L["Mutator names can not contains dots (.)"]);
-            return;
-        end
-
-        local percentage = strtrim(Percentage:GetText());
-        if (not GL:empty(percentage)
-            and GL:empty(tonumber(percentage))
-        ) then
-            GL:warning(L["The percentage needs to be a number"]);
-            return;
-        end
-
-        local flat = strtrim(Flat:GetText());
-        if (not GL:empty(flat)
-                and GL:empty(tonumber(flat))
-        ) then
-            GL:warning(L["The flat rate needs to be a number"]);
-            return;
-        end
-
-        local autoApplyTo = strtrim(AutoApplyTo:GetText());
-        local Session = GDKPSession:byID(self.sessionID);
-
-        if (not Session) then
-            GL:warning(L["Something went wrong!"]);
-            return;
-        end
-
-        local MutatorObj = {
-            autoApplyTo = autoApplyTo,
-            flat = flat,
-            name = name, -- We want name to be unique
-            percentage = percentage,
-        };
-
-        local mutatorAdded = GDKPPot:addMutator(self.sessionID, MutatorObj);
-
-        -- Something went wrong, no need to close the window
-        if (not mutatorAdded) then
-            GL:error(L["Something went wrong!"]);
-            return;
-        end
-
-        -- Store the mutator permanently so that we can use it in future sessions
-        if (StorePermanently:GetValue()) then
-            GL.Settings:set("GDKP.Mutators." .. name, MutatorObj);
-        end
-
-        Events:fire("GL.GDKP_MUTATOR_CREATED", MutatorObj);
-
-        self:close();
-    end);
-    Window:AddChild(Save);
-
-    local Cancel = AceGUI:Create("Button");
-    Cancel:SetText(L["Cancel"]);
-    Cancel:SetFullWidth(true);
-    Cancel:SetCallback("OnClick", function ()
-        self:close();
-    end);
-    Window:AddChild(Cancel);
-
-    return Window;
+    return Inputs;
 end
 
----@return Frame
-function CreateMutator:window()
-    local Window = Interface:get(self, "Window");
+--- Validate the fields, warns and returns nil when something's off
+---
+---@param Inputs table
+---@return table|nil
+function CreateMutator:read(Inputs)
+    local name = strtrim(Inputs.Name:getText());
 
-    if (not Window) then
-        Window = self:build();
+    if (GL:empty(name)) then
+        GL:warning(L["Invalid data supplied"]);
+        return;
     end
 
+    if (name:match("%.")) then
+        GL:warning(L["Mutator names can not contains dots (.)"]);
+        return;
+    end
+
+    local percentage = strtrim(Inputs.Percentage:getText());
+    if (not GL:empty(percentage) and GL:empty(tonumber(percentage))) then
+        GL:warning(L["The percentage needs to be a number"]);
+        return;
+    end
+
+    local flat = strtrim(Inputs.Flat:getText());
+    if (not GL:empty(flat) and GL:empty(tonumber(flat))) then
+        GL:warning(L["The flat rate needs to be a number"]);
+        return;
+    end
+
+    return {
+        autoApplyTo = strtrim(Inputs.AutoApplyTo:getText()),
+        flat = flat,
+        name = name,
+        percentage = percentage,
+    };
+end
+
+--- The window is built once and reused
+---
+---@return table
+function CreateMutator:window()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Window = self:panel("GDKPCreateMutator", GLOBAL_NAME, function ()
+        self.isVisible = false;
+        self.sessionID = nil;
+    end):title(L["Create a new GDKP mutator"]);
+    self.Window = Window;
+
+    local Body = Window.Body;
+    local save = function ()
+        self:save();
+    end;
+
+    self.Fields = self:buildFields(Body, save);
+    self.StorePermanently = UI.Checkbox(Body):text(L["Store for future sessions"]);
+
+    local Footer = UI.Row(Body):gap("sm");
+    UI.Button(Footer):text(L["Cancel"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+    UI.Button(Footer):text(L["Save"]):variant("primary"):grow(true, 0):onClick(save);
+
     return Window;
 end
 
---- Toggle the create session window that's anchored to the right side of the GDKP overview window
----
+---@return nil
+function CreateMutator:save()
+    local Mutator = self:read(self.Fields);
+
+    if (not Mutator) then
+        return;
+    end
+
+    if (not GDKPSession:byID(self.sessionID) or not GDKPPot:addMutator(self.sessionID, Mutator)) then
+        GL:error(L["Something went wrong!"]);
+        return;
+    end
+
+    -- Store the mutator so it's added to future sessions as well
+    if (self.StorePermanently:isChecked()) then
+        GL.Settings:set("GDKP.Mutators." .. Mutator.name, Mutator);
+    end
+
+    GL.Events:fire("GL.GDKP_MUTATOR_CREATED", Mutator);
+    self:close();
+end
+
 ---@return nil
 function CreateMutator:toggle()
     if (self.isVisible) then
         return self:close();
     end
 
-    self:open();
+    self:open(GL.Interface.GDKP.Distribute.Overview.sessionID);
 end
 
+---@param sessionID string
 ---@return nil
 function CreateMutator:open(sessionID)
-    -- It seems our GDKP overview window is not opened
-    if (not Overview.isVisible) then
+    if (not GL.Interface.GDKP.Distribute.Overview.isVisible or not GDKPSession:byID(sessionID)) then
         return;
     end
 
-    self.sessionID = sessionID;
-
     local Window = self:window();
 
+    for _, Input in pairs(self.Fields) do
+        Input:text("");
+    end
+    self.StorePermanently:checked(false);
+
+    self.sessionID = sessionID;
     self.isVisible = true;
-    Interface:get(self, "CheckBox.StorePermanently"):SetValue(false);
-    Window.frame:SetPoint("TOPLEFT", Interface:get(Overview, "GDKPDistribute").frame, "TOPRIGHT", 2, 16);
-    Window.frame:Show();
+    Window:Show();
+    UI:flush();
+    self.Fields.Name:focus();
 end
 
 ---@return nil
 function CreateMutator:close()
-    local Window = self:window();
-
-    if (self.isVisible) then
-        Window.frame:Hide();
-        self.isVisible = false;
+    if (self.Window) then
+        self.Window:Hide();
     end
+
+    self.isVisible = false;
 end

@@ -3,122 +3,100 @@
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-local AceGUI = GL.AceGUI;
+local UI = GL.UI; ---@type UI
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
+local GDKPPot = GL.GDKP.Pot; ---@type GDKPPot
 
----@type GDKPPot
-local GDKPPot = GL.GDKP.Pot;
-
----@type GDKPDistribute
-local Overview = GL.Interface.GDKP.Distribute.Overview;
-
----@type Interface
-local Interface = GL.Interface;
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPAddRaider_Window";
 
 ---@class AddRaider
-GL.Interface.GDKP.Distribute.AddRaider = {
+---@field Window table|nil
+---@field sessionID string|nil
+local AddRaider = {
     isVisible = false,
+    Window = nil,
     sessionID = nil,
 };
 
----@type AddRaider
-local AddRaider = GL.Interface.GDKP.Distribute.AddRaider;
+GL.Interface.GDKP.Distribute.AddRaider = AddRaider; ---@type AddRaider
 
----@return Frame
-function AddRaider:build()
-    local Window = AceGUI:Create("InlineGroup");
-    Window:SetLayout("Flow");
-    Window:SetWidth(200);
-    Window:SetHeight(280);
-    Window.frame:SetFrameStrata("HIGH");
-    Window.frame:Show();
-    Interface:set(self, "Window", Window);
-
-    local Label = GL.AceGUI:Create("Label");
-    Label:SetHeight(20);
-    Label:SetFullWidth(true);
-    Label:SetText(L["Add a raider to this session"]);
-    Window:AddChild(Label);
-
-    local Name = GL.AceGUI:Create("EditBox");
-    Name:DisableButton(true);
-    Name:SetHeight(20);
-    Name:SetFullWidth(true);
-    Name:SetLabel(L["Name"]);
-    Window:AddChild(Name);
-
-    local Save = AceGUI:Create("Button");
-    Save:SetText(L["Ok"]);
-    Save:SetFullWidth(true);
-    Save:SetCallback("OnClick", function ()
-        local name = strtrim(Name:GetText());
-        if (GL:empty(name)) then
-            GL:warning(L["Invalid data supplied"]);
-            return;
-        end
-
-        if (GDKPPot:addPlayer(self.sessionID, name)) then
-            self:close();
-            Overview:refresh();
-            Name:SetText();
-        end
-    end);
-    Window:AddChild(Save);
-
-    local Cancel = AceGUI:Create("Button");
-    Cancel:SetText(L["Cancel"]);
-    Cancel:SetFullWidth(true);
-    Cancel:SetCallback("OnClick", function ()
-        self:close();
-    end);
-    Window:AddChild(Cancel);
-
-    return Window;
-end
-
----@return Frame
+--- The window is built once and reused
+---
+---@return table
 function AddRaider:window()
-    local Window = Interface:get(self, "Window");
-
-    if (not Window) then
-        Window = self:build();
+    if (self.Window) then
+        return self.Window;
     end
 
+    local Window = GL.Interface.GDKP.Distribute.CreateMutator:panel("GDKPAddRaider", GLOBAL_NAME, function ()
+        self.isVisible = false;
+        self.sessionID = nil;
+    end):title(L["Add a raider to this session"]);
+    self.Window = Window;
+
+    local Body = Window.Body;
+    local save = function ()
+        self:save();
+    end;
+
+    local Fields = UI.Stack(Body):gap("xs");
+    GL.Interface.GDKP.Overview:fieldLabel(Fields, L["Name"]);
+    self.Name = UI.Input(Fields):onSubmit(save);
+
+    local Footer = UI.Row(Body):gap("sm");
+    UI.Button(Footer):text(L["Cancel"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+    UI.Button(Footer):text(L["Save"]):variant("primary"):grow(true, 0):onClick(save);
+
     return Window;
 end
 
---- Toggle the create session window that's anchored to the right side of the GDKP overview window
----
+---@return nil
+function AddRaider:save()
+    local name = strtrim(self.Name:getText());
+
+    if (GL:empty(name) or not GDKPPot:addPlayer(self.sessionID, name)) then
+        GL:warning(L["Invalid data supplied"]);
+        return;
+    end
+
+    self:close();
+    GL.Interface.GDKP.Distribute.Overview:refresh();
+end
+
 ---@return nil
 function AddRaider:toggle()
     if (self.isVisible) then
         return self:close();
     end
 
-    self:open();
+    self:open(GL.Interface.GDKP.Distribute.Overview.sessionID);
 end
 
+---@param sessionID string
 ---@return nil
 function AddRaider:open(sessionID)
-    -- It seems our GDKP overview window is not opened
-    if (not Overview.isVisible) then
+    if (not GL.Interface.GDKP.Distribute.Overview.isVisible or not GDKPSession:byID(sessionID)) then
         return;
     end
 
-    self.sessionID = sessionID;
     local Window = self:window();
 
+    self.Name:text("");
+    self.sessionID = sessionID;
     self.isVisible = true;
-    Window.frame:SetPoint("TOPLEFT", Interface:get(Overview, "GDKPDistribute").frame, "TOPRIGHT", 2, 16);
-    Window.frame:Show();
+    Window:Show();
+    UI:flush();
+    self.Name:focus();
 end
 
 ---@return nil
 function AddRaider:close()
-    local Window = self:window();
-
-    if (self.isVisible) then
-        Window.frame:Hide();
-        self.isVisible = false;
+    if (self.Window) then
+        self.Window:Hide();
     end
+
+    self.isVisible = false;
 end

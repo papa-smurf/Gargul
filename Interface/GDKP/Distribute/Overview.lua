@@ -3,830 +3,973 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-local AceGUI = LibStub("AceGUI-3.0");
+local UI = GL.UI; ---@type UI
+local Settings = GL.Settings; ---@type Settings
+local GDKPPot = GL.GDKP.Pot; ---@type GDKPPot
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
 
----@type Interface
-local Interface = GL.Interface;
-
----@type Settings
-local Settings = GL.Settings;
-
----@type Data
-local Constants = GL.Data.Constants;
-
----@type Player
-local Player = GL.Player;
-
----@type Events
-local Events = GL.Events;
-
----@type GDKPSession
-local GDKPSession = GL.GDKP.Session;
-
----@type GDKPPot
-local GDKPPot = GL.GDKP.Pot;
-
-Interface.GDKP.Distribute = Interface.GDKP.Distribute or {};
-
----@class GDKPDistribute
-Interface.GDKP.Distribute.Overview = {
-    isVisible = false,
-    refreshing = false,
-    openedViaOverview = false,
-    sessionID = nil,
-
-    MutatorActionButtons = {},
-    RaiderActionButtons = {},
-    CutHolders = {}, -- The labels that hold the actula cut values
-    MutationFrame = nil,
-    PotDistributionDetails = {},
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPCuts_Window";
+local ACTIONS_SIZE = 22;
+local ACTIONS_INSET = 6;
+local REFRESH_EVENTS = {
+    { "GDKPCutsMutatorCreatedListener", "GL.GDKP_MUTATOR_CREATED", },
+    { "GDKPCutsMutatorChangedListener", "GL.GDKP_MUTATOR_CHANGED", },
+    { "GDKPCutsImportedListener", "GL.GDKP_CUTS_IMPORTED", },
+    { "GDKPCutsSessionLockedListener", "GL.GDKP_SESSION_LOCKED", },
+    { "GDKPCutsSessionUnlockedListener", "GL.GDKP_SESSION_UNLOCKED", },
+    { "GDKPCutsSessionChangedListener", "GL.GDKP_SESSION_CHANGED", },
+    { "GDKPCutsAuctionChangedListener", "GL.GDKP_AUCTION_CHANGED", },
+    { "GDKPCutsGoldTradedListener", "GL.GDKP_GOLD_TRADED", },
+    { "GDKPCutsGoldMailedListener", "GL.GDKP_GOLD_MAILED", },
+    { "GDKPCutsGoldTradeCreatedListener", "GL.GDKP_GOLD_TRADE_CREATED", },
+    { "GDKPCutsGoldTradeDeletedListener", "GL.GDKP_GOLD_TRADE_DELETED", },
+    { "GDKPCutsGoldTradeRestoredListener", "GL.GDKP_GOLD_TRADE_RESTORED", },
+    { "GDKPCutsCutMailedListener", "GL.GDKP_CUT_MAILED", },
 };
 
----@type GDKPDistribute
-local Overview = Interface.GDKP.Distribute.Overview;
+GL.Interface.GDKP.Distribute = GL.Interface.GDKP.Distribute or {};
 
----@return nil
-function Overview:open(sessionID, openedViaOverview)
-    local Session = GDKPSession:byID(sessionID);
-    if (not Session) then
-        return;
-    end
+---@class GDKPDistribute
+---@field Window table|nil
+---@field sessionID string|nil
+---@field Mutators table[] The mutators of the session, in column order
+local Overview = {
+    isVisible = false,
+    openedViaOverview = false,
+    sessionID = nil,
+    Window = nil,
+    Mutators = {},
+    MutatorCards = {},
+};
 
-    self.openedViaOverview = openedViaOverview;
+GL.Interface.GDKP.Distribute.Overview = Overview; ---@type GDKPDistribute
 
-    local Window = Interface:get(self, "GDKPDistribute");
-    if (not Window) then
-        Window = self:build();
-    end
+--[[ HELPERS ]]
 
-    if (self.isVisible) then
-        return;
-    end
-
-    self.sessionID = sessionID;
-    self:refresh();
-    self.isVisible = true;
-    Window:Show();
+---@return GDKPOverview
+local function GDKPOverview()
+    return GL.Interface.GDKP.Overview;
 end
 
----@return nil
-function Overview:build()
-    ---@type AceGUIFrame
-    local Window = Interface:get(self, "GDKPDistribute");
+---@return table
+local function identifiers()
+    return GL.Data.Constants.GDKP;
+end
 
-    -- Looks like we already created the overview before
-    if (Window) then
-        return;
+---@param Region Region
+---@param Parent Frame
+---@param right number Distance from the right edge of Parent to the right edge of the column
+---@param width number
+---@return nil
+local function placeInColumn(Region, Parent, right, width)
+    Region:ClearAllPoints();
+    Region:SetPoint("RIGHT", Parent, "RIGHT", -(right + math.floor((width - Region:GetWidth()) / 2)), 0);
+end
+
+--- A muted column title above the raider rows, the tooltip explains the column
+---
+---@param Parent Frame
+---@param text string
+---@param justify? string
+---@return table
+local function columnLabel(Parent, text, justify)
+    local Column = CreateFrame("Frame", nil, Parent);
+    UI:adopt(Column, Parent);
+
+    Column.Label = UI.Text(Column):size("sm"):color("muted"):justify(justify or "CENTER");
+    Column.Label:SetAllPoints();
+    Column.Label:text(text);
+
+    return Column;
+end
+
+---@param Column table
+---@param tooltip string|table|function
+---@return nil
+local function columnTooltip(Column, tooltip)
+    Column:EnableMouse(true);
+    Column:tooltip(tooltip);
+end
+
+--- Players can only be renamed or removed when they're not in the group and the session isn't locked
+---
+---@param Entry table|nil
+---@return boolean
+function Overview:canEditRaider(Entry)
+    local Session = GDKPSession:byID(self.sessionID);
+
+    return Entry ~= nil
+        and Session ~= nil
+        and not Session.lockedAt
+        and (not GL.User.isInGroup or not Entry.inRaid);
+end
+
+--[[ WINDOW ]]
+
+--- Build the window once, it's hidden and shown from then on
+---
+---@return table
+function Overview:window()
+    if (self.Window) then
+        return self.Window;
     end
 
-    Events:register({
-        "GL.GDKP_MUTATOR_CREATED",
-        "GL.GDKP_MUTATOR_CHANGED",
-        "GL.GDKP_CUTS_IMPORTED",
-        "GL.GDKP_SESSION_LOCKED",
-        "GL.GDKP_SESSION_UNLOCKED",
-        "GL.GDKP_GOLD_TRADED",
-        "GL.GDKP_GOLD_TRADE_CREATED",
-        "GL.GDKP_GOLD_TRADE_DELETED",
-        "GL.GDKP_GOLD_TRADE_RESTORED",
-        "GL.GDKP_CUT_MAILED",
-    }, function ()
-        self:throttledRefresh();
+    local Style = UI:theme().GDKP;
+    local Window = UI.Window("GDKPDistribute", GLOBAL_NAME):title(L["Cuts"]):width(Style.cutsWidth);
+    Window.ownedByGargul = true;
+    Window:SetScale(tonumber(Settings:get("GDKP.overviewScale")) or 1);
+    self.Window = Window;
+
+    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:HookScript("OnHide", function ()
+        self:handleHide();
     end);
 
-    ---@type AceGUIFrame
-    Window = AceGUI:Create("Frame");
-    Interface:AceGUIDefaults(self, Window, "GDKPDistribute", 700, 550);
-    Interface:resizeBounds(Window, 700, 550);
+    self:buildMenu(Window);
+    self:buildRaiderMenu();
+    self:buildMutatorMenu();
 
-    ---@type AceGUIInlineGroup
-    local MutatorsHeader = AceGUI:Create("InlineGroup");
-    MutatorsHeader:SetFullWidth(true);
-    Window:AddChild(MutatorsHeader);
+    local Body = Window.Body;
 
-    ---@type AceGUILabel
-    local MutatorsLabel = AceGUI:Create("Label");
-    MutatorsLabel:SetText("    " .. L["Mutators"]);
-    MutatorsLabel:SetWidth(150);
-    MutatorsHeader:AddChild(MutatorsLabel);
+    --[[
+        HEADER: THE SESSION AND ITS POT
+    ]]
+    local Header = UI.Card(Body):padding("md", "lg"):gap("lg");
 
-    local MutatorHelpIcon = AceGUI:Create("Icon");
-    MutatorHelpIcon:SetWidth(12);
-    MutatorHelpIcon:SetHeight(12);
-    MutatorHelpIcon:SetImageSize(12, 12);
-    MutatorHelpIcon:SetImage("interface/friendsframe/informationicon");
-    MutatorHelpIcon.frame:SetParent(MutatorsLabel.frame);
-    MutatorHelpIcon.frame:SetPoint("BOTTOMLEFT", MutatorsHeader.frame, "BOTTOMLEFT", 7, 8);
-    MutatorHelpIcon.frame:Show();
+    local Info = UI.Stack(Header):gap("xs"):grow();
+    local TitleRow = UI.Row(Info):gap("sm");
+    self.Title = UI.Text(TitleRow):font("bold"):size("xl");
+    self.LockedChip = UI.Chip(TitleRow):variant("prio"):text(L["Locked"]);
+    self.Meta = UI.Text(Info):size("sm"):color("muted");
 
-    GL.Interface:addTooltip(MutatorHelpIcon, L["\n\nWith mutators you can give more or less gold to players\nExample: giving 2% extra to tanks is what mutators are for!\n\nNote: Editing or deleting mutators here only changes them for this session\n\n"], "RIGHT");
+    local Stats = UI.Row(Header):gap("lg");
+    self.PotStat = self:stat(Stats, L["Pot"]);
+    self.ManagementStat = self:stat(Stats, "");
+    self.DistributeStat = self:stat(Stats, L["To distribute"]);
+    self.PayoutStat = self:stat(Stats, L["Total payout"]);
+    self.PayoutStat.Value:color("accent");
+    self.PayoutStat:EnableMouse(true);
+    self.PayoutStat:tooltip(L["The total payout can differ slightly from the pot because of rounding"]);
 
-    ---@type AceGUISimpleGroup
-    local Mutators = AceGUI:Create("SimpleGroup");
-    Mutators:SetFullWidth(true);
-    Mutators:SetLayout("List");
-    Mutators:SetHeight(150);
-    Window:AddChild(Mutators);
-    Interface:set(self, "Mutators", Mutators);
-
-    ---@type AceGUIInlineGroup
-    local RaidersHeader = AceGUI:Create("InlineGroup");
-    RaidersHeader:SetFullWidth(true);
-    RaidersHeader:SetHeight(50);
-    Window:AddChild(RaidersHeader);
-
-    ---@type AceGUILabel
-    local RaidersLabel = AceGUI:Create("Label");
-    RaidersLabel:SetText(L["Raiders"]);
-    RaidersLabel:SetWidth(400);
-    RaidersHeader:AddChild(RaidersLabel);
-    Interface:set(self, "RaidersHeaderLabel", RaidersLabel);
-
-    local PotHelpIcon = AceGUI:Create("Icon");
-    PotHelpIcon:SetWidth(12);
-    PotHelpIcon:SetHeight(12);
-    PotHelpIcon:SetImageSize(12, 12);
-    PotHelpIcon:SetImage("interface/friendsframe/informationicon");
-    PotHelpIcon.frame:SetParent(RaidersLabel.frame);
-    PotHelpIcon.frame:SetPoint("BOTTOMLEFT", RaidersHeader.frame, "BOTTOMLEFT", 7, 8);
-    PotHelpIcon.frame:Show();
-
-    GL.Interface:addTooltip(PotHelpIcon, L["\n\nThe total payout can differ slightly from the pot due to rounding differences!\nPlayers currently in the raid can not be edited or removed!\n\nColor explanation:\n|c00F7922E(2000g) Means you owe this person 2000g\n|c00BE3333(3000g) Means this person owes you 3000g\n|c0092FF00(0) Means that you're square\n\nAdjuster explanation:\nWith adjust [g] you can add/deduct gold to a player (use -50 to deduct 50 gold from a player's cut)\nWith adjust [%] you can add/deduct a percentage to a player (use -50 to give players a half cut)\n"], "RIGHT");
-
-    ---@type AceGUISimpleGroup
-    local RaidersTableHeader = AceGUI:Create("SimpleGroup");
-    RaidersTableHeader:SetLayout("FLOW");
-    RaidersTableHeader:SetFullWidth(true);
-    Window:AddChild(RaidersTableHeader);
-    Interface:set(self, "RaidersTableHeader", RaidersTableHeader);
-
-    ---@type AceGUISimpleGroup
-    local ScrollFrameHolder = AceGUI:Create("SimpleGroup");
-    ScrollFrameHolder:SetLayout("FILL")
-    ScrollFrameHolder:SetFullWidth(true);
-    Window:AddChild(ScrollFrameHolder);
-    Interface:set(self, "ScrollFrameHolder", ScrollFrameHolder);
-    ScrollFrameHolder.frame:SetPoint("BOTTOMRIGHT", Window.frame, "BOTTOMRIGHT", -20, 20);
-
-    ---@type AceGUIScrollFrame
-    local ScrollFrame = AceGUI:Create("ScrollFrame");
-    ScrollFrame:SetLayout("Flow");
-    ScrollFrameHolder:AddChild(ScrollFrame);
-    Interface:set(self, "Raiders", ScrollFrame);
-
-    ---@type AceGUISimpleGroup
-    local RaidersHolder = AceGUI:Create("SimpleGroup");
-    RaidersHolder:SetFullWidth(true);
-    RaidersHolder:SetLayout("Flow");
-    ScrollFrame:AddChild(RaidersHolder);
-    Interface:set(self, "Raiders", RaidersHolder);
-
-    ---@type AceGUISimpleGroup
-    local Footer = AceGUI:Create("SimpleGroup");
-    Footer:SetFullWidth(true);
-    Footer:SetLayout("FLOW");
-    Footer:SetFullWidth(true);
-    Window:AddChild(Footer);
-
-    local AddRaider = AceGUI:Create("Button");
-    AddRaider:SetText(L["Add Raider"]);
-    AddRaider:SetWidth(110); ---@TODO: TOO SHORT IN FR
-    AddRaider:SetHeight(20);
-    AddRaider:SetCallback("OnClick", function ()
+    --[[
+        MUTATORS: EXTRA (OR LESS) GOLD FOR SOME PLAYERS
+    ]]
+    local MutatorSection = UI.Stack(Body):gap("sm");
+    local MutatorHeader = UI.Row(MutatorSection):gap("sm");
+    UI.Text(MutatorHeader):text(L["Mutators"]):font("bold");
+    UI.Help(MutatorHeader):tooltip(strtrim(L["\n\nWith mutators you can give more or less gold to players\nExample: giving 2% extra to tanks is what mutators are for!\n\nNote: Editing or deleting mutators here only changes them for this session\n\n"]));
+    UI.Spacer(MutatorHeader);
+    self.AddMutatorButton = UI.Button(MutatorHeader):text(L["Add Mutator"]):onClick(function ()
         self:closeSubWindows();
-        Interface.GDKP.Distribute.AddRaider:open(self.sessionID);
+        GL.Interface.GDKP.Distribute.CreateMutator:open(self.sessionID);
     end);
-    Interface:set(self, "AddRaider", AddRaider);
 
-    local Import = AceGUI:Create("Button");
-    Import:SetText(L["Import"]);
-    Import:SetWidth(90);
-    Import:SetHeight(20);
-    Import:SetCallback("OnClick", function ()
+    self.MutatorRow = UI.Row(MutatorSection):gap("sm"):wrap();
+    self.MutatorsEmpty = UI.Text(MutatorSection):size("sm"):color("muted"):text(L["No mutators in this session"]);
+
+    --[[
+        RAIDERS: A ROW PER PLAYER, A COLUMN PER MUTATOR
+    ]]
+    local RaiderSection = UI.Stack(Body):gap("xs");
+    local RaiderHeader = UI.Row(RaiderSection):gap("sm");
+    UI.Text(RaiderHeader):text(L["Raiders"]):font("bold");
+    self.RaidersMeta = UI.Text(RaiderHeader):size("sm"):color("muted");
+    UI.Spacer(RaiderHeader);
+    self.AddRaiderButton = UI.Button(RaiderHeader):text(L["Add Raider"]):onClick(function ()
         self:closeSubWindows();
-        Interface.GDKP.Distribute.Import:open(self.sessionID);
+        GL.Interface.GDKP.Distribute.AddRaider:open(self.sessionID);
     end);
-    Interface:set(self, "Import", Import);
 
-    local Clear = AceGUI:Create("Button");
-    Clear:SetText(L["Clear"]);
-    Clear:SetWidth(90);
-    Clear:SetHeight(20);
-    Clear:SetCallback("OnClick", function ()
-        Interface.Dialogs.PopupDialog:open({
+    local Columns = CreateFrame("Frame", nil, RaiderSection);
+    UI:adopt(Columns, RaiderSection):height(Style.cutsHeaderHeight);
+    Columns.MutatorLabels = {};
+    Columns.Base = columnLabel(Columns, L["Base"]);
+    Columns.AdjustGold = columnLabel(Columns, L["adjust [g]"]);
+    columnTooltip(Columns.AdjustGold, L["Add or remove gold, -50 takes 50 gold off this player's cut"]);
+    Columns.AdjustPercentage = columnLabel(Columns, L["adjust [%]"]);
+    columnTooltip(Columns.AdjustPercentage, L["Add or remove a share of the base cut, -50 gives half a cut"]);
+    Columns.Cut = columnLabel(Columns, L["Cut"], "RIGHT");
+
+    -- Column sizes come from the theme
+    Columns.applyStyle = function ()
+        if (Overview.isVisible) then
+            Overview:applyColumns();
+        end
+    end;
+    self.Columns = Columns;
+
+    self.RaiderList = UI.List(RaiderSection)
+        :rowHeight(Style.cutsRowHeight)
+        :maxRows(Style.cutsRows)
+        :rowBuilder(function (Row)
+            self:buildRaiderRow(Row);
+        end)
+        :rowFiller(function (Row, Entry)
+            self:fillRaiderRow(Row, Entry);
+        end)
+        :onRowClick(function (Row, _, mouseButton)
+            if (mouseButton == "RightButton") then
+                self:openRaiderActions(Row);
+            end
+        end);
+
+    --[[
+        FOOTER: SESSION ACTIONS
+    ]]
+    local Footer = UI.Row(Body):gap("sm");
+
+    self.ImportButton = UI.Button(Footer):text(L["Import"]):grow(true, 0):onClick(function ()
+        self:closeSubWindows();
+        GL.Interface.GDKP.Distribute.Import:open(self.sessionID);
+    end);
+
+    self.ClearButton = UI.Button(Footer):text(L["Clear"]):grow(true, 0):onClick(function ()
+        GL.Interface.Dialogs.PopupDialog:open({
             question = L["Are you sure you want to reset all players and calculations? Note: all players no longer in the raid will be removed from the list!"],
             OnYes = function ()
                 GDKPPot:resetCuts(self.sessionID);
-                self:throttledRefresh();
+                self:refresh();
             end,
         });
     end);
-    Interface:set(self, "Clear", Clear);
 
-    local LockToggler = AceGUI:Create("Button");
-    LockToggler:SetText(L["Lock and Pay"]);
-    LockToggler:SetWidth(120);
-    LockToggler:SetHeight(20);
-    Interface:set(self, "LockToggler", LockToggler);
-
-    local Announce = AceGUI:Create("Button");
-    Announce:SetText(L["Announce"]);
-    Announce:SetWidth(100);
-    Announce:SetHeight(20);
-    Announce:SetCallback("OnClick", function ()
+    UI.Button(Footer):text(L["Announce"]):grow(true, 0):tooltip(L["Announce the base cut in group chat"]):onClick(function ()
         GDKPPot:announce(self.sessionID);
     end);
 
-    GL.Interface:addTooltip(Announce, L["Announce the base cut in group chat"], "TOP");
-
-    local Export = AceGUI:Create("Button");
-    Export:SetText(L["Export"]);
-    Export:SetWidth(100);
-    Export:SetHeight(20);
-    Export:SetCallback("OnClick", function ()
-        Interface.GDKP.Distribute.Export:open(self.sessionID);
+    UI.Button(Footer):text(L["Export"]):grow(true, 0):onClick(function ()
+        GL.Interface.GDKP.Distribute.Export:open(self.sessionID);
     end);
 
-    Footer:AddChildren(AddRaider, Import, Clear, LockToggler, Announce, Export);
-
-    Window.OnHeightSet = function (...)
-        self:resizeFrames();
-    end
+    self.LockButton = UI.Button(Footer):variant("primary"):grow(true, 0):onClick(function ()
+        self:toggleLock();
+    end);
 
     return Window;
 end
 
----@return nil
-function Overview:close()
-    self.isVisible = false;
+--- A figure in the header: a bold value above a muted label
+---
+---@param Parent table
+---@param label string
+---@return table
+function Overview:stat(Parent, label)
+    local Stat = UI.Stack(Parent):gap("xxs"):align("end");
 
-    self:closeSubWindows();
-    if (self.openedViaOverview) then
-        GL.Interface.GDKP.Overview:open();
-    end
+    Stat.Value = UI.Text(Stat):font("bold"):size(UI:theme().GDKP.statSize):justify("RIGHT");
+    Stat.Label = UI.Text(Stat):text(label):size("sm"):color("muted"):justify("RIGHT");
+
+    return Stat;
 end
 
+--- The "..." menu in the title bar
+---
+---@param Window table
 ---@return nil
-function Overview:closeSubWindows()
-    Interface.GDKP.Distribute.CreateMutator:close();
-    Interface.GDKP.Distribute.EditMutator:close();
-    Interface.GDKP.Distribute.AddRaider:close();
-    Interface.GDKP.Distribute.EditRaider:close();
-    Interface.GDKP.Distribute.Import:close();
-end
+function Overview:buildMenu(Window)
+    local Menu = UI.Menu();
+    self.Menu = Menu;
 
----@return nil
-function Overview:throttledRefresh()
-    GL:cancelTimer(self.RefreshTimer);
+    Menu:item(L["Settings"], function ()
+        local sessionID = self.sessionID;
 
-    self.RefreshTimer = GL:after(.2, nil, function ()
-        self:refresh();
-    end);
-end
-
----@return nil
-function Overview:refresh()
-    -- Make sure we try to prevent race-conditions as much as possible
-    if (self.refreshing) then
-        return self:throttledRefresh();
-    end
-
-    self.refreshing = true;
-
-    local MutatorsFrame = Interface:get(self, "Frame.Mutators");
-    local RaidersFrame = Interface:get(self, "Frame.Raiders");
-    local RaidersTableHeader = Interface:get(self, "Frame.RaidersTableHeader");
-    local Window = Interface:get(self, "GDKPDistribute");
-    local AddRaiderButton = Interface:get(self, "Button.AddRaider");
-    local ImportButton = Interface:get(self, "Button.Import");
-    local ClearButton = Interface:get(self, "Button.Clear");
-
-    if (not Window
-        or not MutatorsFrame
-        or not RaidersFrame
-    ) then
-        self.refreshing = false;
-        return;
-    end
-
-    self:calculateCuts();
-
-    local Session = GDKPSession:byID(self.sessionID);
-    if (type(Session) ~= "table") then
-        self.refreshing = false;
-        return;
-    end
-
-    if (AddRaiderButton and AddRaiderButton.SetDisabled) then
-        AddRaiderButton:SetDisabled(Session.lockedAt);
-    end
-
-    if (ImportButton and ImportButton.SetDisabled) then
-        ImportButton:SetDisabled(Session.lockedAt);
-    end
-
-    if (ClearButton and ClearButton.SetDisabled) then
-        ClearButton:SetDisabled(Session.lockedAt);
-    end
-
-    self.CutHolders = {};
-    self:releaseActionButtons();
-    Interface:releaseChildren(MutatorsFrame);
-    Interface:releaseChildren(RaidersFrame);
-    Interface:releaseChildren(RaidersTableHeader);
-
-    local question;
-    local LockToggler = Interface:get(self, "Button.LockToggler");
-    if (Session.lockedAt) then
-        LockToggler:SetText(L["Unlock"]);
-        question = L["Unlocking and changing the pot or cuts can get really messy, especially if you've already done payouts. Are you sure?"];
-    else
-        LockToggler:SetText(L["Lock and Pay"]);
-        question = L["Locking a session means you can't auction items or otherwise change anything until you unlock it, are you sure?"];
-    end
-    LockToggler:SetCallback("OnClick", function ()
-        Interface.Dialogs.PopupDialog:open({
-            question = question,
-            OnYes = function ()
-                GDKPSession:toggleLock(self.sessionID);
-            end,
-        });
-    end);
-
-    local Mutators = GL:tableValues(GL:tableGet(Session, "Pot.Mutators", {}));
-
-    local totalPot = GDKPPot:total(self.sessionID);
-    local managementCutPercentage = tonumber(Session.managementCut) or 0;
-    local managementCut = GL:floor(totalPot * (0 + managementCutPercentage / 100), Settings:get("GDKP.precision"))
-    Window:SetStatusText((L["Total pot: %sg | Management cut: %sg (%s%%) | To distribute: %sg"]):format(
-        totalPot,
-        managementCut,
-        managementCutPercentage,
-        GL:floor(totalPot - managementCut, Settings:get("GDKP.precision"))
-    ));
-
-    -- [[ SHOW MUTATORS ]]
-
-    local mutatorHeight = 210;
-
-    -- Sort mutators by name alphabetically
-    table.sort(Mutators, function (a, b)
-        if (a.name and b.name) then
-            return a.name < b.name;
-        end
-
-        return false;
-    end);
-
-    for _, Mutator in pairs(Mutators or {}) do
-        ---@type AceGUISimpleGroup
-        local MutatorHolder = AceGUI:Create("SimpleGroup");
-        MutatorHolder:SetLayout("FLOW");
-        MutatorHolder:SetFullWidth(true);
-        MutatorsFrame:AddChild(MutatorHolder);
-
-        ---@type AceGUILabel
-        local mutatorName = GL:capitalize(strsub(Mutator.name, 1,20));
-        local MutatorTitleLabel = AceGUI:Create("Label");
-        MutatorTitleLabel:SetText("    |c00967FD2" .. mutatorName .. "|r");
-        MutatorTitleLabel:SetWidth(100);
-        MutatorHolder:AddChild(MutatorTitleLabel);
-
-        local MutatorPercentageLabel = AceGUI:Create("Label");
-        MutatorPercentageLabel:SetText(L["%"]);
-        MutatorPercentageLabel:SetWidth(20);
-        MutatorHolder:AddChild(MutatorPercentageLabel);
-
-        ---@type AceGUIEditBox
-        local MutatorPercentageBox = AceGUI:Create("EditBox");
-        MutatorPercentageBox:SetText(Mutator.percentage);
-        MutatorPercentageBox:SetDisabled(true);
-        MutatorPercentageBox:SetWidth(50);
-        MutatorHolder:AddChild(MutatorPercentageBox);
-
-        ---@type AceGUILabel
-        local MutatorFlatLabel = AceGUI:Create("Label");
-        MutatorFlatLabel:SetText("             " .. L["g"]);
-        MutatorFlatLabel:SetWidth(60);
-        MutatorHolder:AddChild(MutatorFlatLabel);
-
-        ---@type AceGUIEditBox
-        local MutatorFlatBox = AceGUI:Create("EditBox");
-        MutatorFlatBox:SetText(Mutator.flat);
-        MutatorFlatBox:SetDisabled(true);
-        MutatorFlatBox:DisableButton(true);
-        MutatorFlatBox:SetWidth(80);
-        MutatorHolder:AddChild(MutatorFlatBox);
-
-        if (not Session.lockedAt) then
-            --[[ EDIT BUTTON ]]
-            local Edit = Interface:createButton(MutatorHolder, {
-                onClick = function ()
-                    self:closeSubWindows();
-                    Interface.GDKP.Distribute.EditMutator:open(self.sessionID, Mutator.name);
-                end,
-                tooltip = L["Edit mutator"],
-                normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/edit",
-            });
-            Edit:SetPoint("TOPLEFT", MutatorFlatBox.frame, "TOPRIGHT", 20, 0);
-            tinsert(self.MutatorActionButtons, Edit);
-
-            --[[ DELETE BUTTON ]]
-            local Delete = Interface:createButton(MutatorHolder, {
-                onClick = function ()
-                    local deleteMutator = function ()
-                        if (GDKPPot:removeMutator(Mutator.name, self.sessionID)) then
-                            self:refresh();
-                        else
-                            GL:error(L["Something went wrong!"]);
-                        end
-                    end
-
-                    -- Shift button was held, skip reason
-                    if (IsShiftKeyDown()) then
-                        deleteMutator();
-                        return;
-                    end
-
-                    Interface.Dialogs.PopupDialog:open({
-                        question = L["Are you sure?"],
-                        OnYes = function () deleteMutator(); end,
-                    });
-                end,
-                tooltip = L["Delete. Hold shift to bypass confirmation"],
-                normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/delete",
-            });
-            Delete:SetPoint("TOPLEFT", Edit, "TOPRIGHT", 2);
-            tinsert(self.MutatorActionButtons, Delete);
-        end
-
-        mutatorHeight = mutatorHeight + MutatorHolder.frame:GetHeight();
-    end
-
-    ---@type AceGUILabel
-    local Filler = AceGUI:Create("Label");
-    Filler:SetText(" ");
-    Filler:SetFullWidth(true);
-    MutatorsFrame:AddChild(Filler);
-
-    local AddMutator = AceGUI:Create("Button");
-    AddMutator:SetText(L["Add Mutator"]);
-    AddMutator:SetWidth(110); ---@TODO: TOO SHORT FOR FR
-    AddMutator:SetHeight(20);
-    AddMutator:SetCallback("OnClick", function ()
-        self:closeSubWindows();
-        Interface.GDKP.Distribute.CreateMutator:open(self.sessionID);
-    end);
-    AddMutator:SetDisabled(Session.lockedAt);
-    MutatorsFrame:AddChild(AddMutator);
-
-    --[[ SHOW RAIDERS ]]
-
-    -- [[ HEADER ]]
-
-    ---@type AceGUILabel
-    local HeaderLabel = AceGUI:Create("Label");
-    HeaderLabel:SetText("");
-    HeaderLabel:SetWidth(150);
-    HeaderLabel:SetJustifyH("CENTER");
-    RaidersTableHeader:AddChild(HeaderLabel);
-
-    ---@type AceGUILabel
-    HeaderLabel = AceGUI:Create("Label");
-    HeaderLabel:SetText(L["Base"]);
-    HeaderLabel:SetWidth(50);
-    RaidersTableHeader:AddChild(HeaderLabel);
-
-    for _, Mutator in pairs(Mutators or {}) do
-        ---@type AceGUILabel
-        HeaderLabel = AceGUI:Create("Label");
-        HeaderLabel:SetText(Mutator.name);
-        HeaderLabel:SetWidth(50);
-        RaidersTableHeader:AddChild(HeaderLabel);
-    end
-
-    ---@type AceGUILabel
-    HeaderLabel = AceGUI:Create("Label");
-    HeaderLabel:SetText(L["adjust [g]"]);
-    HeaderLabel:SetWidth(60);
-    RaidersTableHeader:AddChild(HeaderLabel);
-
-    ---@type AceGUILabel
-    HeaderLabel = AceGUI:Create("Label");
-    HeaderLabel:SetText(L["adjust [%]"]);
-    HeaderLabel:SetWidth(70);
-    RaidersTableHeader:AddChild(HeaderLabel);
-
-    ---@type AceGUILabel
-    HeaderLabel = AceGUI:Create("Label");
-    HeaderLabel:SetText(L["Balance"]);
-    HeaderLabel:SetWidth(50);
-    RaidersTableHeader:AddChild(HeaderLabel);
-
-    local PlayersInRaid = {};
-    local PlayersNotInRaid = {};
-
-    -- Split players into in raid and not in raid
-    for player in pairs(Session.Pot.DistributionDetails or {}) do
-        if (GL.User:unitInGroup(player)) then
-            tinsert(PlayersInRaid, player);
-        else
-            tinsert(PlayersNotInRaid, player);
-        end
-    end
-
-    -- Sort names (asc)
-    table.sort(PlayersInRaid, function (a, b)
-        if (a and b) then
-            return a < b;
-        end
-
-        return false;
-    end);
-
-    table.sort(PlayersNotInRaid, function (a, b)
-        if (a and b) then
-            return a < b;
-        end
-
-        return false;
-    end);
-
-    ---@type AceGUISimpleGroup
-    local RaiderHolder;
-
-    ---@type AceGUILabel
-    local FillerLabel = AceGUI:Create("Label");
-
-    local function addPlayer(player, playerIsInMyGroup)
-        local PlayerPotDetails = Session.Pot.DistributionDetails[player];
-        local classColor = Constants.disabledTextColor;
-
-        if (playerIsInMyGroup) then
-            classColor = Constants.ClassHexColors[Player:classByName(player)];
-        end
-
-        RaiderHolder = AceGUI:Create("SimpleGroup");
-        RaiderHolder:SetLayout("FLOW");
-        RaiderHolder:SetFullWidth(true);
-        RaidersFrame:AddChild(RaiderHolder);
-
-        --[[ GOLD TRADE ADJUSTMENT ]]
-        local AdjustGoldTradesButton = Interface:createButton(RaiderHolder, {
-            width = 18,
-            height = 18,
-            onClick = function ()
-                GL.Interface.GDKP.GoldTrades.Overview:open(Session.ID, player);
-            end,
-            tooltip = L["Manage gold trades"],
-            normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/bag",
-        });
-        AdjustGoldTradesButton:SetPoint("CENTER", RaiderHolder.frame, "CENTER");
-        AdjustGoldTradesButton:SetPoint("LEFT", RaiderHolder.frame, "LEFT", -2, -1);
-
-        local nameText;
-        local nameFormatted = GL:disambiguateName(player);
-        if (not Session.lockedAt) then
-            nameText = ("    |c00%s%s|r"):format(classColor, nameFormatted);
-        else
-            local copperToGive = GDKPSession:copperOwedToPlayer(player, Session.ID);
-
-            if (copperToGive > 0) then
-                nameText = ("    |c00F7922E(%s%s)|r |c00%s%s|r"):format(copperToGive / 10000, L["g"], classColor, nameFormatted);
-            elseif (copperToGive < 0) then
-                nameText = ("    |c00BE3333(%s%s)|r |c00%s%s|r"):format((copperToGive * -1) / 10000, L["g"], classColor, nameFormatted);
-            else
-                nameText = ("    |c0092FF00(%s)|r |c00%s%s|r"):format(L["0"], classColor, nameFormatted);
-            end
-        end
-
-        ---@type AceGUILabel
-        local RaiderNameLabel = AceGUI:Create("Label");
-        RaiderNameLabel:SetText("   " .. nameText);
-        RaiderNameLabel:SetWidth(150);
-        RaiderHolder:AddChild(RaiderNameLabel);
-
-        local Checkbox = AceGUI:Create("CheckBox");
-        Checkbox:SetValue(PlayerPotDetails[Constants.GDKP.baseMutatorIdentifier]);
-        Checkbox:SetWidth(43);
-        Checkbox:SetLabel("");
-        Checkbox:SetDescription("");
-        Checkbox:SetDisabled(Session.lockedAt);
-        Checkbox:SetCallback("OnValueChanged", function (El)
-            GDKPPot:setPlayerMutatorValue(
-                self.sessionID,
-                player,
-                Constants.GDKP.baseMutatorIdentifier,
-                GL:toboolean(El:GetValue())
-            );
-            self:calculateCuts();
+        self:close();
+        GL.Settings:draw("GDKP", function ()
+            self:open(sessionID);
         end);
-        RaiderHolder:AddChild(Checkbox);
+    end);
 
-        for _, Mutator in pairs(Mutators or {}) do
-            if (PlayerPotDetails[Mutator.name] == nil) then
-                PlayerPotDetails[Mutator.name] = false;
-            end
+    Menu:divider();
 
-            Checkbox = AceGUI:Create("CheckBox");
-            Checkbox:SetValue(PlayerPotDetails[Mutator.name]);
-            Checkbox:SetWidth(50);
-            Checkbox:SetLabel("");
-            Checkbox:SetDescription("");
-            Checkbox:SetDisabled(Session.lockedAt);
-            Checkbox:SetCallback("OnValueChanged", function (El)
-                GDKPPot:setPlayerMutatorValue(
-                    self.sessionID,
-                    player,
-                    Mutator.name,
-                    GL:toboolean(El:GetValue())
-                );
-                self:calculateCuts();
-            end);
-            RaiderHolder:AddChild(Checkbox);
+    -- Shared with the GDKP overview, the cuts window takes its place
+    Menu:scale(L["Window Scale"], function ()
+        return Settings:get("GDKP.overviewScale");
+    end, function (scale)
+        Settings:set("GDKP.overviewScale", scale);
+        self.Window:rescale(scale);
+
+        if (GDKPOverview().Window) then
+            GDKPOverview().Window:rescale(scale);
         end
+    end);
 
-        ---@type AceGUIEditBox
-        local AdjustGoldBox = AceGUI:Create("EditBox");
-        AdjustGoldBox:SetText();
-        AdjustGoldBox:DisableButton(true);
-        AdjustGoldBox:SetWidth(62);
-        AdjustGoldBox:SetHeight(18);
-        AdjustGoldBox:SetText(PlayerPotDetails[Constants.GDKP.adjustMutatorIdentifier]);
-        AdjustGoldBox:SetDisabled(Session.lockedAt);
-        AdjustGoldBox:SetCallback("OnTextChanged", function (El)
-            GDKPPot:setPlayerMutatorValue(
-                self.sessionID,
-                player,
-                Constants.GDKP.adjustMutatorIdentifier,
-                El:GetText()
-            );
-            self:calculateCuts();
-        end);
-        RaiderHolder:AddChild(AdjustGoldBox);
-
-        ---@type AceGUIEditBox
-        local AdjustPercentageBox = AceGUI:Create("EditBox");
-        AdjustPercentageBox:SetText();
-        AdjustPercentageBox:DisableButton(true);
-        AdjustPercentageBox:SetWidth(64);
-        AdjustPercentageBox:SetHeight(18);
-        AdjustPercentageBox:SetText(PlayerPotDetails[Constants.GDKP.adjustPercentageMutatorIdentifier]);
-        AdjustPercentageBox:SetDisabled(Session.lockedAt);
-        AdjustPercentageBox:SetCallback("OnTextChanged", function (El)
-            GDKPPot:setPlayerMutatorValue(
-                self.sessionID,
-                player,
-                Constants.GDKP.adjustPercentageMutatorIdentifier,
-                El:GetText()
-            );
-            self:calculateCuts();
-        end);
-        RaiderHolder:AddChild(AdjustPercentageBox);
-
-        ---@type AceGUILabel
-        FillerLabel = AceGUI:Create("Label");
-        FillerLabel:SetText(" ");
-        FillerLabel:SetWidth(10);
-        RaiderHolder:AddChild(FillerLabel);
-
-        local CutLabel = AceGUI:Create("Label");
-        CutLabel:SetText(" ");
-        CutLabel:SetWidth(180);
-        RaiderHolder:AddChild(CutLabel);
-        self.CutHolders[player] = CutLabel;
-
-        -- Show a edit and delete button when
-        --   The current user is not in a group or the raider is not in our group
-        --   And the session is not currently locked
-        if ((not GL.User.isInGroup or not playerIsInMyGroup) and not Session.lockedAt) then
-            --[[ EDIT BUTTON ]]
-            local Edit = Interface:createButton(RaiderHolder, {
-                onClick = function ()
-                    self:closeSubWindows();
-                    Interface.GDKP.Distribute.EditRaider:open(self.sessionID, player);
-                end,
-                tooltip = L["Edit Raider"],
-                normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/edit",
-            });
-            Edit:SetPoint("TOPLEFT", CutLabel.frame, "TOPRIGHT", 20, 10);
-            tinsert(self.RaiderActionButtons, Edit);
-
-            --[[ DELETE BUTTON ]]
-            local Delete = Interface:createButton(RaiderHolder, {
-                onClick = function ()
-                    GDKPPot:deletePlayer(self.sessionID, player);
-                    self:throttledRefresh();
-                end,
-                tooltip = L["Delete Raider"],
-                normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/delete",
-            });
-            Delete:SetPoint("TOPLEFT", Edit, "TOPRIGHT", 2);
-            tinsert(self.RaiderActionButtons, Delete);
-        end
-    end;
-
-    -- [[ RAIDERS ]]
-
-    --- In raid
-    for _, player in pairs(PlayersInRaid) do
-        addPlayer(player, true);
-    end
-
-    if (not GL:empty(PlayersNotInRaid)) then
-        FillerLabel = AceGUI:Create("Label");
-        FillerLabel:SetText(" ");
-        FillerLabel:SetFullWidth(true);
-        RaidersFrame:AddChild(FillerLabel);
-
-        local Heading = GL.AceGUI:Create("Heading");
-        Heading:SetFullWidth(true);
-        Heading:SetText(("|c00FFFFFF%s|r"):format(L["Not in the raid"]));
-        RaidersFrame:AddChild(Heading);
-
-        --- Not in raid
-        for _, player in pairs(PlayersNotInRaid) do
-            addPlayer(player, false);
-        end
-    end
-
-    self.mutatorHeight = mutatorHeight;
-    self:resizeFrames();
-    self:calculateCuts();
-
-    self.refreshing = false;
+    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
+    MenuButton:onClick(function ()
+        Menu:toggle(MenuButton);
+    end);
+    Window.Actions:add(MenuButton, 1);
 end
 
---- Do some resizing magic when the user resizes the distribution window
+--- The menu behind every raider row's "..." button (or a right click on the row)
 ---
 ---@return nil
-function Overview:resizeFrames()
-    local MutatorsFrame = Interface:get(self, "Frame.Mutators");
-    local RaidersFrame = Interface:get(self, "Frame.Raiders");
-    local RaidersScrollFrame = Interface:get(self, "ScrollFrame.Raiders");
-    local Window = Interface:get(self, "GDKPDistribute");
+function Overview:buildRaiderMenu()
+    local Menu = UI.Menu();
+    self.RaiderMenu = Menu;
 
-    local height = Window.frame:GetHeight() - (self.mutatorHeight or 0) - 56;
+    Menu:item(L["Manage gold trades"], function ()
+        local Entry = self.RaiderMenuEntry;
 
-    Interface:get(self, "Frame.ScrollFrameHolder"):SetHeight(height);
-    MutatorsFrame:DoLayout();
-    RaidersFrame:DoLayout();
-    RaidersScrollFrame:DoLayout();
-    Window:DoLayout();
+        if (Entry) then
+            GL.Interface.GDKP.GoldTrades.Overview:open(self.sessionID, Entry.player);
+        end
+    end);
+
+    local Edit = Menu:item(L["Edit Raider"], function ()
+        local Entry = self.RaiderMenuEntry;
+
+        if (self:canEditRaider(Entry)) then
+            self:closeSubWindows();
+            GL.Interface.GDKP.Distribute.EditRaider:open(self.sessionID, Entry.player);
+        end
+    end);
+
+    local Delete = Menu:item(L["Delete Raider"], function ()
+        local Entry = self.RaiderMenuEntry;
+
+        if (self:canEditRaider(Entry)) then
+            GDKPPot:deletePlayer(self.sessionID, Entry.player);
+            self:refresh();
+        end
+    end);
+
+    Menu:onOpen(function ()
+        local editable = self:canEditRaider(self.RaiderMenuEntry);
+
+        Edit:shown(editable);
+        Delete:shown(editable);
+    end);
 end
 
+--- The menu behind every mutator's "..." button
+---
 ---@return nil
-function Overview:calculateCuts()
+function Overview:buildMutatorMenu()
+    local Menu = UI.Menu();
+    self.MutatorMenu = Menu;
+
+    Menu:item(L["Edit mutator"], function ()
+        local Mutator = self.MutatorMenuEntry;
+
+        if (Mutator) then
+            self:closeSubWindows();
+            GL.Interface.GDKP.Distribute.EditMutator:open(self.sessionID, Mutator.name);
+        end
+    end);
+
+    Menu:item(L["Delete"], function ()
+        local Mutator = self.MutatorMenuEntry;
+
+        if (not Mutator) then
+            return;
+        end
+
+        local function delete()
+            if (GDKPPot:removeMutator(Mutator.name, self.sessionID)) then
+                self:refresh();
+            else
+                GL:error(L["Something went wrong!"]);
+            end
+        end
+
+        -- Shift skips the confirmation
+        if (IsShiftKeyDown()) then
+            delete();
+            return;
+        end
+
+        GL.Interface.Dialogs.PopupDialog:open({
+            question = L["Are you sure?"],
+            OnYes = delete,
+        });
+    end):tooltip(L["Delete. Hold shift to bypass confirmation"]);
+end
+
+--[[ MUTATORS ]]
+
+---@param Mutator table
+---@return string
+local function describeMutator(Mutator)
+    local Parts = {};
+
+    if (tonumber(Mutator.percentage)) then
+        table.insert(Parts, ("%s%%"):format(Mutator.percentage));
+    end
+
+    if (tonumber(Mutator.flat)) then
+        table.insert(Parts, GL:goldToMoney(tonumber(Mutator.flat)));
+    end
+
+    return #Parts > 0 and table.concat(Parts, "  ·  ") or "-";
+end
+
+---@return table
+function Overview:buildMutatorCard()
+    local Card = UI.Card(self.MutatorRow):padding("xs", "sm"):gap("sm");
+
+    Card.Name = UI.Text(Card):font("bold");
+    Card.Detail = UI.Text(Card):size("sm"):color("muted");
+    Card.Actions = UI.Button(Card):variant("ghost"):glyph("menu"):size(20, 20);
+    Card.Actions:onClick(function ()
+        if (self.MutatorMenu:IsShown() and self.MutatorMenuEntry == Card.Mutator) then
+            self.MutatorMenu:Hide();
+            return;
+        end
+
+        self.MutatorMenuEntry = Card.Mutator;
+        self.MutatorMenu:open(Card.Actions);
+    end);
+
+    Card:EnableMouse(true);
+    Card:tooltip(function (Owner)
+        local Mutator = Card.Mutator;
+
+        if (not Mutator) then
+            return;
+        end
+
+        GameTooltip:SetOwner(Owner, "ANCHOR_TOP");
+        GameTooltip:SetText(Mutator.name);
+        GameTooltip:AddLine(describeMutator(Mutator), 1, 1, 1);
+
+        if (not GL:empty(Mutator.autoApplyTo)) then
+            GameTooltip:AddLine(("%s: %s"):format(L["Auto apply to"], Mutator.autoApplyTo), 1, 1, 1, true);
+        end
+
+        GameTooltip:Show();
+    end);
+
+    return Card;
+end
+
+---@param Session table
+---@return nil
+function Overview:refreshMutators(Session)
+    local locked = Session.lockedAt ~= nil;
+
+    self.AddMutatorButton:enabled(not locked);
+
+    for index, Mutator in ipairs(self.Mutators) do
+        local Card = self.MutatorCards[index] or self:buildMutatorCard();
+        self.MutatorCards[index] = Card;
+
+        Card.Mutator = Mutator;
+        Card.Name:text(GL:capitalize(Mutator.name));
+        Card.Detail:text(describeMutator(Mutator));
+        Card.Actions:shown(not locked);
+        Card:shown(true);
+    end
+
+    for index = #self.Mutators + 1, #self.MutatorCards do
+        self.MutatorCards[index].Mutator = nil;
+        self.MutatorCards[index]:shown(false);
+    end
+
+    self.MutatorRow:shown(#self.Mutators > 0);
+    self.MutatorsEmpty:shown(#self.Mutators == 0);
+end
+
+--[[ RAIDERS ]]
+
+--- Where every column sits, measured from the right edge of a raider row
+---
+---@return table
+function Overview:columnLayout()
+    local Style = UI:theme().GDKP;
+    local gap = UI:space("sm");
+    local Layout = { Mutators = {}, };
+    local right = ACTIONS_INSET + ACTIONS_SIZE + gap;
+
+    Layout.cut = right;
+    right = right + Style.cutsCutWidth + gap;
+
+    Layout.adjustPercentage = right;
+    right = right + Style.cutsInputWidth + gap;
+
+    Layout.adjustGold = right;
+    right = right + Style.cutsInputWidth + gap;
+
+    for index = #self.Mutators, 1, -1 do
+        Layout.Mutators[index] = right;
+        right = right + Style.cutsCheckColumn;
+    end
+
+    Layout.base = right;
+    Layout.name = right + Style.cutsCheckColumn + gap;
+
+    return Layout;
+end
+
+--- Size the window to the number of mutators and line the column titles up with the rows
+---
+---@return nil
+function Overview:applyColumns()
+    local Style = UI:theme().GDKP;
+    local Columns = self.Columns;
+    local Layout = self:columnLayout();
+    local inset = self.RaiderList:rowInset();
+    local height = Style.cutsHeaderHeight;
+
+    self.Layout = Layout;
+    self.Window:width(Style.cutsWidth + math.max(0, #self.Mutators - 2) * Style.cutsCheckColumn);
+
+    local function place(Column, right, width)
+        Column:SetSize(width, height);
+        Column:ClearAllPoints();
+        Column:SetPoint("RIGHT", Columns, "RIGHT", -(inset + right), 0);
+        Column:Show();
+    end
+
+    place(Columns.Cut, Layout.cut, Style.cutsCutWidth);
+    place(Columns.AdjustPercentage, Layout.adjustPercentage, Style.cutsInputWidth);
+    place(Columns.AdjustGold, Layout.adjustGold, Style.cutsInputWidth);
+    place(Columns.Base, Layout.base, Style.cutsCheckColumn);
+
+    for index, Mutator in ipairs(self.Mutators) do
+        local Column = Columns.MutatorLabels[index] or columnLabel(Columns, "");
+        Columns.MutatorLabels[index] = Column;
+
+        Column.Label:text(GL:capitalize(Mutator.name));
+        columnTooltip(Column, Mutator.name);
+        place(Column, Layout.Mutators[index], Style.cutsCheckColumn);
+    end
+
+    for index = #self.Mutators + 1, #Columns.MutatorLabels do
+        Columns.MutatorLabels[index]:Hide();
+    end
+end
+
+---@param Row table
+---@param key string The mutator (or adjustment) this checkbox toggles
+---@return table
+function Overview:mutatorCheckbox(Row, key)
+    local Checkbox = UI.Checkbox(Row);
+
+    Checkbox.mutator = key;
+    Checkbox:onChange(function (_, checked)
+        if (Row.Item) then
+            GDKPPot:setPlayerMutatorValue(self.sessionID, Row.Item.player, Checkbox.mutator, checked);
+            self:updateCuts();
+        end
+    end);
+
+    return Checkbox;
+end
+
+---@param Row table
+---@param key string
+---@return table
+function Overview:adjustInput(Row, key)
+    local Input = UI.Input(Row);
+
+    Input.EditBox:HookScript("OnTextChanged", function (_, userInput)
+        if (userInput and Row.Item) then
+            GDKPPot:setPlayerMutatorValue(self.sessionID, Row.Item.player, key, strtrim(Input:getText()));
+            self:updateCuts();
+        end
+    end);
+    Input:onSubmit(function ()
+        Input:clearFocus();
+    end);
+
+    return Input;
+end
+
+---@param Row table
+---@return nil
+function Overview:buildRaiderRow(Row)
+    local Constants = identifiers();
+
+    Row:RegisterForClicks("LeftButtonUp", "RightButtonUp");
+
+    Row.Actions = UI.Button(Row):variant("ghost"):glyph("menu"):size(ACTIONS_SIZE, ACTIONS_SIZE);
+    Row.Actions:SetPoint("RIGHT", Row, "RIGHT", -ACTIONS_INSET, 0);
+    Row.Actions:onClick(function ()
+        self:openRaiderActions(Row);
+    end);
+
+    Row.Cut = UI.Text(Row):font("bold"):color("accent"):justify("RIGHT");
+    Row.Share = UI.Text(Row):size("sm"):color("muted"):justify("RIGHT");
+
+    Row.AdjustGold = self:adjustInput(Row, Constants.adjustMutatorIdentifier);
+    Row.AdjustPercentage = self:adjustInput(Row, Constants.adjustPercentageMutatorIdentifier);
+    Row.Base = self:mutatorCheckbox(Row, Constants.baseMutatorIdentifier);
+    Row.MutatorChecks = {};
+
+    Row.Name = UI.Text(Row);
+    Row.Sub = UI.Text(Row):size("sm");
+end
+
+--- A name with a line below it (or not), centered on the row between the left edge and a column
+---
+---@param Row table
+---@param Name table
+---@param Sub table
+---@param right number
+---@param hasSub boolean
+---@param justify? string
+---@param left? number
+---@return nil
+local function placeLines(Row, Name, Sub, right, hasSub, justify, left)
+    local shift = hasSub and 7 or 0;
+
+    for _, Line in ipairs({ { Name, shift, }, { Sub, -shift, }, }) do
+        local Text, y = Line[1], Line[2];
+
+        Text:ClearAllPoints();
+        Text:SetPoint("RIGHT", Row, "RIGHT", -right, y);
+
+        if (left) then
+            Text:SetPoint("LEFT", Row, "LEFT", left, y);
+        end
+
+        Text:justify(justify or "LEFT");
+    end
+
+    Sub:SetShown(hasSub);
+end
+
+---@param Row table
+---@param Entry table
+---@return nil
+function Overview:fillRaiderRow(Row, Entry)
+    local Session = GDKPSession:byID(self.sessionID);
+
+    if (not Session) then
+        return;
+    end
+
+    local Style = UI:theme().GDKP;
+    local Constants = identifiers();
+    local Layout = self.Layout or self:columnLayout();
+    local Details = GL:tableGet(Session, "Pot.DistributionDetails", {})[Entry.player] or {};
+    local locked = Session.lockedAt ~= nil;
+    local inputHeight = UI:theme().Input.height;
+
+    -- The name, with the balance once locked or why the name is dimmed
+    local sub, subColor;
+    if (locked) then
+        local copper = GDKPSession:copperOwedToPlayer(Entry.player, Session.ID) or 0;
+
+        if (copper > 0) then
+            sub, subColor = (L["You owe %s"]):format(GL:copperToMoney(copper)), Style.owed;
+        elseif (copper < 0) then
+            sub, subColor = (L["Owes you %s"]):format(GL:copperToMoney(-copper)), Style.owes;
+        else
+            sub, subColor = L["Settled"], Style.settled;
+        end
+    elseif (not Entry.inRaid) then
+        sub, subColor = L["Not in the raid"], "muted";
+    end
+
+    Row.Name:text(Entry.name);
+    Row.Name:SetAlpha(Entry.inRaid and 1 or Style.deletedAlpha);
+    Row.Sub:text(sub or ""):color(subColor or "muted");
+    placeLines(Row, Row.Name, Row.Sub, Layout.name, sub ~= nil, "LEFT", 12);
+
+    -- Who gets the base cut and which mutators
+    Row.Base:checked(Details[Constants.baseMutatorIdentifier] and true or false):enabled(not locked);
+    placeInColumn(Row.Base, Row, Layout.base, Style.cutsCheckColumn);
+
+    for index, Mutator in ipairs(self.Mutators) do
+        local Checkbox = Row.MutatorChecks[index] or self:mutatorCheckbox(Row, Mutator.name);
+        Row.MutatorChecks[index] = Checkbox;
+
+        Checkbox.mutator = Mutator.name;
+        Checkbox:checked(Details[Mutator.name] and true or false):enabled(not locked);
+        Checkbox:Show();
+        placeInColumn(Checkbox, Row, Layout.Mutators[index], Style.cutsCheckColumn);
+    end
+
+    for index = #self.Mutators + 1, #Row.MutatorChecks do
+        Row.MutatorChecks[index]:Hide();
+    end
+
+    -- Manual adjustments, a scrolled row now shows another player so drop the focus
+    for _, Adjustment in ipairs({
+        { Row.AdjustGold, Constants.adjustMutatorIdentifier, Layout.adjustGold, },
+        { Row.AdjustPercentage, Constants.adjustPercentageMutatorIdentifier, Layout.adjustPercentage, },
+    }) do
+        local Input, key, right = Adjustment[1], Adjustment[2], Adjustment[3];
+
+        Input:clearFocus();
+        Input:text(Details[key] or ""):enabled(not locked);
+        Input:size(Style.cutsInputWidth, inputHeight);
+        Input:ClearAllPoints();
+        Input:SetPoint("RIGHT", Row, "RIGHT", -right, 0);
+    end
+
+    Row.Cut:width(Style.cutsCutWidth);
+    Row.Share:width(Style.cutsCutWidth);
+    self:fillCut(Row);
+end
+
+--- Show the row's cut and its share of the gold to distribute
+---
+---@param Row table
+---@return nil
+function Overview:fillCut(Row)
+    local Entry = Row.Item;
+
+    if (not Entry or not self.Cuts) then
+        return;
+    end
+
+    local Layout = self.Layout or self:columnLayout();
+    local cut = tonumber(self.Cuts[Entry.player]) or 0;
+    local share = self.totalToDistribute > 0 and cut / self.totalToDistribute * 100 or 0;
+
+    Row.Cut:text(GL:goldToMoney(cut));
+    Row.Share:text(("%s%%"):format(GL:round(share, 2)));
+    placeLines(Row, Row.Cut, Row.Share, Layout.cut, true, "RIGHT");
+end
+
+--- Every player with cut details: the group first, then everyone else, by name
+---
+---@param Session table
+---@return table[]
+function Overview:raiderEntries(Session)
+    local Members = {};
+    for _, Player in pairs(GL.User:groupMembers() or {}) do
+        if (Player.fqn) then
+            Members[strlower(Player.fqn)] = Player;
+        end
+    end
+
+    local Entries = {};
+    for player in pairs(GL:tableGet(Session, "Pot.DistributionDetails", {})) do
+        local Member = Members[player];
+        local class = Member and (Member.classFile or Member.class) or GL.Player:classByName(player, false);
+
+        table.insert(Entries, {
+            player = player,
+            inRaid = Member ~= nil,
+            name = GDKPOverview():playerName(player, class),
+        });
+    end
+
+    table.sort(Entries, function (a, b)
+        if (a.inRaid ~= b.inRaid) then
+            return a.inRaid;
+        end
+
+        return a.player < b.player;
+    end);
+
+    return Entries;
+end
+
+---@param Row table
+---@return nil
+function Overview:openRaiderActions(Row)
+    if (self.RaiderMenu:IsShown() and self.RaiderMenuEntry == Row.Item) then
+        self.RaiderMenu:Hide();
+        return;
+    end
+
+    self.RaiderMenuEntry = Row.Item;
+    self.RaiderMenu:open(Row.Actions);
+end
+
+--- Recalculate the cuts and show them, without refilling the rows (that would reset the inputs while typing)
+---
+---@return nil
+function Overview:updateCuts()
     local Session, totalToDistribute, totalDistributed = GDKPPot:calculateCuts(self.sessionID);
 
     if (type(Session) ~= "table") then
         return;
     end
 
-    local Cuts = GL:tableGet(Session, "Pot.Cuts", {});
+    self.Cuts = GL:tableGet(Session, "Pot.Cuts", {});
+    self.totalToDistribute = tonumber(totalToDistribute) or 0;
 
-    local numberOfRaiders = 0;
-    local numberOfRaidersWithCut = 0;
-    for player, cut in pairs(Cuts or {}) do
-        local CutHolder = self.CutHolders[player];
-
-        if (CutHolder and CutHolder.SetText) then
-            numberOfRaiders = numberOfRaiders + 1;
-            local cutAsPartOfTotalToDistribute = ( cut > 0 and totalToDistribute > 0 ) and totalToDistribute / cut or 0;
-            local cutPercentage = cutAsPartOfTotalToDistribute > 0 and 100 / cutAsPartOfTotalToDistribute or 0;
-
-            if (cutPercentage < 1) then
-                cutPercentage = 0;
-            end
-
-            if (cut > 0) then
-                numberOfRaidersWithCut = numberOfRaidersWithCut + 1;
-            end
-
-            CutHolder:SetText(("|c00FFF569%s|r (%s%%)"):format(GL:goldToMoneyTexture(cut), GL:round(cutPercentage, 2)));
+    for _, Row in ipairs(self.RaiderList.Rows) do
+        if (Row:IsShown() and Row.Item) then
+            self:fillCut(Row);
         end
     end
 
-    if (totalDistributed < 1) then
-        totalDistributed = 0;
+    local raiders, withCut = 0, 0;
+    for _, cut in pairs(self.Cuts) do
+        raiders = raiders + 1;
+
+        if ((tonumber(cut) or 0) > 0) then
+            withCut = withCut + 1;
+        end
     end
 
-    Interface:get(self, "Label.RaidersHeaderLabel"):SetText(
-        ("    " .. L["%s Raiders | %s With cut | Total payout: %s"]):format(numberOfRaiders, numberOfRaidersWithCut, GL:goldToMoneyTexture(totalDistributed))
-    );
+    self.RaidersMeta:text((L["%s raiders, %s with a cut"]):format(raiders, withCut));
+    self.PayoutStat.Value:text(GL:goldToMoney(math.max(0, tonumber(totalDistributed) or 0)));
+end
+
+--[[ HEADER AND FOOTER ]]
+
+---@param Session table
+---@return nil
+function Overview:refreshHeader(Session)
+    local CreatedBy = Session.CreatedBy or {};
+    local precision = Settings:get("GDKP.precision");
+    local pot = GDKPPot:total(Session.ID);
+    local managementCutPercentage = tonumber(Session.managementCut) or 0;
+    local managementCut = GL:floor(pot * managementCutPercentage / 100, precision);
+
+    self.Title:text(Session.title or "");
+    self.LockedChip:shown(Session.lockedAt ~= nil);
+    self.Meta:text((L["By %s on %s"]):format(
+        GDKPOverview():playerName(CreatedBy.name, CreatedBy.class),
+        date(L["%Y-%m-%d"], tonumber(Session.createdAt) or 0)
+    ));
+
+    self.PotStat.Value:text(GL:goldToMoney(pot));
+    self.ManagementStat.Value:text(GL:goldToMoney(managementCut));
+    self.ManagementStat.Label:text((L["Management cut (%s%%)"]):format(managementCutPercentage));
+    self.ManagementStat:shown(managementCutPercentage > 0);
+    self.DistributeStat.Value:text(GL:goldToMoney(GL:floor(pot - managementCut, precision)));
+end
+
+---@param Session table
+---@return nil
+function Overview:refreshFooter(Session)
+    local locked = Session.lockedAt ~= nil;
+
+    self.AddRaiderButton:enabled(not locked);
+    self.ImportButton:enabled(not locked);
+    self.ClearButton:enabled(not locked);
+    self.LockButton:text(locked and L["Unlock"] or L["Lock and Pay"]);
+end
+
+--[[ ACTIONS ]]
+
+---@return nil
+function Overview:toggleLock()
+    local Session = GDKPSession:byID(self.sessionID);
+
+    if (not Session) then
+        return;
+    end
+
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = Session.lockedAt
+            and L["Unlocking and changing the pot or cuts can get really messy, especially if you've already done payouts. Are you sure?"]
+            or L["Locking a session means you can't auction items or otherwise change anything until you unlock it, are you sure?"],
+        OnYes = function ()
+            GDKPSession:toggleLock(Session.ID);
+        end,
+    });
 end
 
 ---@return nil
-function Overview:releaseActionButtons()
-    -- Release all of the action buttons into our pool so that we can reuse them later
-    for _, Button in pairs(self.MutatorActionButtons or {}) do
-        Interface:releaseButton(Button);
+function Overview:closeSubWindows()
+    local Distribute = GL.Interface.GDKP.Distribute;
+
+    Distribute.CreateMutator:close();
+    Distribute.EditMutator:close();
+    Distribute.AddRaider:close();
+    Distribute.EditRaider:close();
+    Distribute.Import:close();
+end
+
+--[[ PUBLIC ]]
+
+---@return nil
+function Overview:queueRefresh()
+    GL:after(.1, "GDKPCutsRefresh", function ()
+        self:refresh();
+    end);
+end
+
+--- Kept for older callers
+---
+---@return nil
+function Overview:throttledRefresh()
+    self:queueRefresh();
+end
+
+---@return nil
+function Overview:refresh()
+    if (not self.Window or not self.isVisible) then
+        return;
     end
 
-    for _, Button in pairs(self.RaiderActionButtons or {}) do
-        Interface:releaseButton(Button);
+    local Session = GDKPSession:byID(self.sessionID);
+
+    if (not Session) then
+        self:close();
+        return;
     end
 
-    self.MutatorActionButtons = {};
-    self.RaiderActionButtons = {};
+    local Mutators = GL:tableValues(GL:tableGet(Session, "Pot.Mutators", {}));
+    table.sort(Mutators, function (a, b)
+        return tostring(a.name) < tostring(b.name);
+    end);
+    self.Mutators = Mutators;
+
+    self:refreshHeader(Session);
+    self:refreshMutators(Session);
+    self:refreshFooter(Session);
+    self.Layout = self:columnLayout();
+
+    -- Also adds group members who don't have cut details yet
+    self:updateCuts();
+    self.RaiderList:items(self:raiderEntries(Session));
+    self:applyColumns();
+    UI:flush();
+end
+
+---@param sessionID string
+---@param openedViaOverview? boolean Go back to the GDKP overview when closed
+---@return nil
+function Overview:open(sessionID, openedViaOverview)
+    if (not GDKPSession:byID(sessionID)) then
+        return;
+    end
+
+    local Window = self:window();
+
+    self.sessionID = sessionID;
+    self.openedViaOverview = openedViaOverview and true or false;
+
+    if (not Window:IsShown()) then
+        self.isVisible = true;
+
+        GL.Events:register(REFRESH_EVENTS, function ()
+            self:queueRefresh();
+        end);
+
+        Window:Show();
+    end
+
+    self:refresh();
+end
+
+---@return nil
+function Overview:handleHide()
+    self.isVisible = false;
+
+    for _, Event in ipairs(REFRESH_EVENTS) do
+        GL.Events:unregister(Event[1]);
+    end
+
+    GL:cancelTimer("GDKPCutsRefresh");
+    self.Menu:Hide();
+    self.RaiderMenu:Hide();
+    self.MutatorMenu:Hide();
+    self:closeSubWindows();
+    UI:hideTooltip();
+
+    if (self.openedViaOverview) then
+        self.openedViaOverview = false;
+        GDKPOverview():open();
+    end
+end
+
+---@return nil
+function Overview:close()
+    if (self.Window) then
+        self.Window:Hide();
+    end
+
+    self.isVisible = false;
 end

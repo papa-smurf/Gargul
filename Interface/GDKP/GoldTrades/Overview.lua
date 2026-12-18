@@ -3,328 +3,289 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
----@type Interface
-local Interface = GL.Interface;
-
----@type Constants
-local Constants = GL.Data.Constants;
-
----@type GDKPSession
-local GDKPSession = GL.GDKP.Session;
-
----@class GDKPGoldTradesOverviewInterface
-GL:tableSet(GL, "Interface.GDKP.GoldTrades.Overview", {
-    playerGUID = nil,
-    sessionID = nil,
-    windowName = "Gargul.Interface.GDKP.GoldTrades.Overview.Window",
-
-    TradeRows = {},
-});
-
----@type GDKPGoldTradesOverviewInterface
-local Overview = GL.Interface.GDKP.GoldTrades.Overview;
+local UI = GL.UI; ---@type UI
+local Constants = GL.Data.Constants; ---@type Constants
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
 
 --[[ CONSTANTS ]]
-local DEFAULT_WINDOW_WIDTH = 390;
-local DEFAULT_WINDOW_HEIGHT = 200;
-local TRADE_ENTRY_HEIGHT = 30;
-local FONT;
+local GLOBAL_NAME = "GargulUI_GDKPGoldTrades_Window";
+local REFRESH_EVENTS = {
+    { "GDKPGoldTradesCreatedListener", "GL.GDKP_GOLD_TRADE_CREATED", },
+    { "GDKPGoldTradesDeletedListener", "GL.GDKP_GOLD_TRADE_DELETED", },
+    { "GDKPGoldTradesRestoredListener", "GL.GDKP_GOLD_TRADE_RESTORED", },
+    { "GDKPGoldTradesTradedListener", "GL.GDKP_GOLD_TRADED", },
+    { "GDKPGoldTradesMailedListener", "GL.GDKP_GOLD_MAILED", },
+    { "GDKPGoldTradesCutMailedListener", "GL.GDKP_CUT_MAILED", },
+    { "GDKPGoldTradesLockedListener", "GL.GDKP_SESSION_LOCKED", },
+    { "GDKPGoldTradesUnlockedListener", "GL.GDKP_SESSION_UNLOCKED", },
+    { "GDKPGoldTradesChangedListener", "GL.GDKP_SESSION_CHANGED", },
+};
 
----@return Frame|nil
-function Overview:open(sessionID, playerGUID)
-    self.isVisible = true;
-    FONT = GL.FONT;
-    self.sessionID = sessionID;
-    self.playerGUID = playerGUID;
+GL.Interface.GDKP.GoldTrades = GL.Interface.GDKP.GoldTrades or {};
 
-    local Window = _G[self.windowName] or self:build();
+---@class GDKPGoldTradesOverviewInterface
+---@field Window table|nil
+---@field sessionID string|nil
+---@field playerGUID string|nil
+local Overview = {
+    isVisible = false,
+    Window = nil,
+    sessionID = nil,
+    playerGUID = nil,
+};
 
-    self:refresh();
-    Window:Show();
+GL.Interface.GDKP.GoldTrades.Overview = Overview; ---@type GDKPGoldTradesOverviewInterface
+
+--- The window is built once and reused
+---
+---@return table
+function Overview:window()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Style = UI:theme().GDKP;
+    local Window = UI.Window("GDKPGoldTrades", GLOBAL_NAME):title(L["Gold Trades"]):width(Style.tradesWidth);
+    Window.ownedByGargul = true;
+    self.Window = Window;
+
+    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:HookScript("OnHide", function ()
+        self.isVisible = false;
+
+        for _, Event in ipairs(REFRESH_EVENTS) do
+            GL.Events:unregister(Event[1]);
+        end
+
+        GL:cancelTimer("GDKPGoldTradesRefresh");
+    end);
+
+    local Body = Window.Body;
+
+    --[[
+        HEADER: THE PLAYER AND THE BALANCE
+    ]]
+    local Header = UI.Card(Body):padding("md", "lg");
+    local Info = UI.Stack(Header):gap("xs"):grow();
+    self.Player = UI.Text(Info):font("bold"):size("lg");
+    self.Balance = UI.Text(Info):size("sm");
+
+    --[[
+        TRADES: NEWEST FIRST
+    ]]
+    self.TradeList = UI.List(Body)
+        :rowHeight(Style.tradeRowHeight)
+        :maxRows(Style.tradesRows)
+        :rowBuilder(function (Row)
+            self:buildTradeRow(Row);
+        end)
+        :rowFiller(function (Row, Trade)
+            self:fillTradeRow(Row, Trade);
+        end);
+
+    self.TradesEmpty = UI.Text(self.TradeList):color("muted"):justify("CENTER"):wrap(true);
+    self.TradesEmpty:SetPoint("LEFT", self.TradeList, "LEFT", 12, 0);
+    self.TradesEmpty:SetPoint("RIGHT", self.TradeList, "RIGHT", -12, 0);
+
+    --[[
+        ADD A TRADE THAT GARGUL DIDN'T SEE (OR GOT WRONG)
+    ]]
+    local Form = UI.Row(Body):gap("sm"):align("end");
+    local add = function ()
+        self:addTrade();
+    end;
+
+    local Given = UI.Stack(Form):gap("xs"):grow(true, 0);
+    GL.Interface.GDKP.Overview:fieldLabel(Given, L["Gold you gave"]);
+    self.Given = UI.Input(Given):onSubmit(add);
+
+    local Received = UI.Stack(Form):gap("xs"):grow(true, 0);
+    GL.Interface.GDKP.Overview:fieldLabel(Received, L["Gold you received"]);
+    self.Received = UI.Input(Received):onSubmit(add);
+
+    self.AddButton = UI.Button(Form):text(L["Add trade"]):variant("primary"):onClick(add);
+
+    local Footer = UI.Row(Body):gap("sm");
+    UI.Button(Footer):text(L["Close"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+
     return Window;
 end
 
----@return Frame
-function Overview:build()
-    if (_G[self.windowName]) then
-        return _G[self.windowName];
+---@param Row table
+---@return nil
+function Overview:buildTradeRow(Row)
+    Row.Action = UI.Button(Row):variant("link");
+    Row.Action:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
+    Row.Action:onClick(function ()
+        local Trade = Row.Item;
+
+        if (not Trade) then
+            return;
+        end
+
+        if (Trade.deletedAt) then
+            GDKPSession:restoreGoldTrade(self.sessionID, self.playerGUID, Trade.checksum);
+        else
+            GDKPSession:deleteGoldTrade(self.sessionID, self.playerGUID, Trade.checksum);
+        end
+
+        self:refresh();
+    end);
+
+    Row.Chips = UI.Row(Row):gap("xs");
+    Row.Chips:SetPoint("RIGHT", Row.Action, "LEFT", -8, 0);
+    Row.Manual = UI.Chip(Row.Chips):variant("sr"):text(L["Manual"]);
+    Row.Deleted = UI.Chip(Row.Chips):variant("danger"):text(L["Deleted"]);
+
+    Row.Name = UI.Text(Row);
+    Row.Name:SetPoint("LEFT", Row, "LEFT", 12, 7);
+    Row.Name:SetPoint("RIGHT", Row.Chips, "LEFT", -8, 7);
+
+    Row.Sub = UI.Text(Row):size("sm"):color("muted");
+    Row.Sub:SetPoint("LEFT", Row, "LEFT", 12, -7);
+    Row.Sub:SetPoint("RIGHT", Row.Chips, "LEFT", -8, -7);
+end
+
+---@param Row table
+---@param Trade table
+---@return nil
+function Overview:fillTradeRow(Row, Trade)
+    local given = tonumber(Trade.given) or 0;
+    local received = tonumber(Trade.received) or 0;
+    local description;
+
+    if (given > 0) then
+        description = (Trade.type == Constants.GDKP.mailIdentifier and L["Mailed %s"] or L["Traded %s"]):format(GL:copperToMoney(given));
+    else
+        description = (L["Received %s"]):format(GL:copperToMoney(received));
     end
 
-    local TradesHolder, ScrollFrame;
-    ---@type Frame
-    local Window = Interface:createWindow({
-        name = self.windowName,
-        width = DEFAULT_WINDOW_WIDTH,
-        height = DEFAULT_WINDOW_HEIGHT,
-        minWidth = DEFAULT_WINDOW_WIDTH,
-        minHeight = DEFAULT_WINDOW_HEIGHT,
-        maxWidth = 500,
-        maxHeight = 700,
-        hideMinimizeButton = true,
-    });
+    local createdAt = tonumber(Trade.createdAt) or 0;
+    local isToday = date("%Y-%m-%d", createdAt) == date("%Y-%m-%d");
 
-    Window:SetScript("OnHide", function ()
-        self.isVisible = false;
-    end);
+    Row.Name:text(description);
+    Row.Name:SetAlpha(Trade.deletedAt and UI:theme().GDKP.deletedAlpha or 1);
+    Row.Sub:text(isToday and date(L["%H:%M"], createdAt) or date(L["%Y-%m-%d %H:%M"], createdAt));
+    Row.Manual:shown(Trade.type == Constants.GDKP.mutationIdentifier);
+    Row.Deleted:shown(Trade.deletedAt ~= nil);
+    Row.Action:text(Trade.deletedAt and L["Restore"] or L["Delete"]);
+end
 
-    Window:HookScript("OnSizeChanged", function ()
-        TradesHolder:SetSize(ScrollFrame:GetWidth(), ( ScrollFrame:GetHeight() * 2 ));
-    end);
+---@return nil
+function Overview:addTrade()
+    local given = tonumber(strtrim(self.Given:getText())) or 0;
+    local received = tonumber(strtrim(self.Received:getText())) or 0;
 
-    --[[ THE SETTINGS MENU IN THE TOP LEFT OF THE WINDOW ]]
-    Interface:addWindowOptions(Window, {
-        { text = L["Adjust Scale"], notCheckable = true, func = function ()
-            Interface:openScaler(Window);
-            CloseMenus();
-        end }
-    }, 100);
-
-    --[[ CURRENT BALANCE ]]
-    ---@type FontString
-    local Balance = Interface:createFontString(Window, "");
-    Balance:SetFont(1.25, "OUTLINE");
-    Balance:SetPoint("TOPLEFT", Window, "TOPLEFT", 20, -30);
-    Window.Balance = Balance;
-
-    --[[ SCROLLFRAME BOILERPLATE ]]
-    ---@type ScrollFrame
-    ScrollFrame = CreateFrame("ScrollFrame", nil, Window, "UIPanelScrollFrameTemplate")
-    ScrollFrame:SetPoint("TOPLEFT", Window, "TOPLEFT", 10, -60);
-    ScrollFrame:SetPoint("BOTTOMRIGHT", Window, "BOTTOMRIGHT", -44, 58);
-
-    ---@type Frame
-    TradesHolder = CreateFrame("Frame");
-    ScrollFrame:SetScrollChild(TradesHolder);
-    TradesHolder:SetSize(ScrollFrame:GetWidth(), ( ScrollFrame:GetHeight() * 2 ));
-    TradesHolder:SetPoint("TOPLEFT", ScrollFrame, "TOPLEFT");
-    TradesHolder:SetPoint("BOTTOMRIGHT", ScrollFrame, "BOTTOMRIGHT");
-
-    ---@type Frame
-    local Trades = CreateFrame("Frame", nil, TradesHolder);
-    Trades:SetAllPoints(TradesHolder);
-
-    ---@type Frame
-    local ActionButtons;
-
-    do -- [[ ACTION BUTTONS ]]
-        ---@type Frame
-        ActionButtons = CreateFrame("Frame", nil, TradesHolder);
-        ActionButtons:SetSize(38, 18);
-        ActionButtons:Hide();
-
-        local NormalTexture, HighlightTexture;
-
-        --[[ DELETE BUTTON ]]
-        ---@type Button
-        ActionButtons.DeleteButton = CreateFrame("Button", nil, ActionButtons, "UIPanelButtonTemplate");
-        ActionButtons.DeleteButton:SetSize(18, 18);
-        ActionButtons.DeleteButton:SetPoint("TOPLEFT", ActionButtons, "TOPLEFT");
-
-        ---@type Texture
-        NormalTexture = ActionButtons.DeleteButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/delete");
-        NormalTexture:SetAllPoints(ActionButtons.DeleteButton);
-        ActionButtons.DeleteButton:SetNormalTexture(NormalTexture);
-
-        ---@type Texture
-        HighlightTexture = ActionButtons.DeleteButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/delete");
-        NormalTexture:SetAllPoints(ActionButtons.DeleteButton);
-        ActionButtons.DeleteButton:SetHighlightTexture(HighlightTexture);
-
-        Interface:addTooltip(ActionButtons.DeleteButton, L["Delete"]);
-
-        --[[ RESTORE BUTTON ]]
-        ---@type Button
-        ActionButtons.RestoreButton = CreateFrame("Button", nil, ActionButtons, "UIPanelButtonTemplate");
-        ActionButtons.RestoreButton:SetSize(18, 18);
-        ActionButtons.RestoreButton:SetPoint("TOPLEFT", ActionButtons, "TOPLEFT");
-
-        ---@type Texture
-        NormalTexture = ActionButtons.RestoreButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/restore");
-        NormalTexture:SetAllPoints(ActionButtons.RestoreButton);
-        ActionButtons.RestoreButton:SetNormalTexture(NormalTexture);
-
-        ---@type Texture
-        HighlightTexture = ActionButtons.RestoreButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/restore");
-        NormalTexture:SetAllPoints(ActionButtons.RestoreButton);
-        ActionButtons.RestoreButton:SetHighlightTexture(HighlightTexture);
-
-        Interface:addTooltip(ActionButtons.RestoreButton, L["Restore"]);
+    if (given > 0 and received > 0) then
+        GL:error(L["You can't give AND receive gold from the same player at the same time"]);
+        return;
     end
 
-    --[[ ADD TRADE BUTTON ]]
-    ---@type Button
-    local AddTrade = Interface:dynamicPanelButton(Window, "Add Trade");
-    AddTrade:SetPoint("BOTTOMLEFT", Window, "BOTTOMLEFT", 20, 32);
-    AddTrade:SetPoint("RIGHT", Window, "RIGHT", -20, 0);
-    AddTrade:SetScript("OnClick", function ()
-        GL.Interface.GDKP.GoldTrades.Create:open(self.sessionID, self.playerGUID);
-    end);
+    if (given <= 0 and received <= 0) then
+        GL:error(L["Invalid data supplied"]);
+        return;
+    end
 
-    Window.TradesHolder = TradesHolder;
-    Window.ActionButtons = ActionButtons;
+    if (not GDKPSession:addGoldTrade(self.sessionID, self.playerGUID, GL:goldToCopper(given), GL:goldToCopper(received))) then
+        GL:error(L["Something went wrong!"]);
+        return;
+    end
 
-    _G[self.windowName] = Window;
-    return Window;
+    self.Given:text("");
+    self.Received:text("");
+    self.Given:clearFocus();
+    self.Received:clearFocus();
+    self:refresh();
 end
 
 ---@return nil
 function Overview:refresh()
-    local sessionID = self.sessionID;
-    local playerGUID = self.playerGUID;
-
-    local Instance = GDKPSession:byID(sessionID);
-    if (not Instance) then
+    if (not self.Window or not self.isVisible) then
         return;
     end
 
-    for _, Row in pairs(self.TradeRows or {}) do
-        Interface:release(Row);
+    local Session = GDKPSession:byID(self.sessionID);
+
+    if (not Session or GL:empty(self.playerGUID)) then
+        self:close();
+        return;
     end
 
-    ---@type Frame
-    local Window = _G[self.windowName] or self:build();
-    Window.Balance:SetText("");
-    Window.ActionButtons:Hide();
+    local Style = UI:theme().GDKP;
+    local playerName = GL:disambiguateName(self.playerGUID, { colorize = true, });
+    local copper = GDKPSession:copperOwedToPlayer(self.playerGUID, Session.ID) or 0;
 
-    ---@type Frame
-    local TradesHolder = Window.TradesHolder;
+    self.Player:text(playerName);
 
-    ---@type Frame
-    local ActionButtons = Window.ActionButtons;
-
-    --[[ SHOW THE PLAYER BALANCE ]]
-    local balance = "";
-    local playerName = GL:disambiguateName(playerGUID, { colorize = true, });
-    local copperOwedToPLayer = GDKPSession:copperOwedToPlayer(playerGUID, sessionID);
-    if (copperOwedToPLayer == 0) then
-        balance = playerName;
-    elseif (copperOwedToPLayer > 0) then
-        balance = ("You owe %s %s"):format(playerName, GL:copperToMoney(copperOwedToPLayer));
+    if (copper > 0) then
+        self.Balance:text((L["You owe %s %s"]):format(playerName, GL:copperToMoney(copper))):color(Style.owed);
+    elseif (copper < 0) then
+        self.Balance:text((L["%s owes you %s"]):format(playerName, GL:copperToMoney(-copper))):color(Style.owes);
     else
-        balance = ("%s owes you %s"):format(playerName, GL:copperToMoney(copperOwedToPLayer * -1));
+        self.Balance:text(L["Settled"]):color(Style.settled);
     end
-    Window.Balance:SetText(balance);
 
-    -- Sort from newest to oldest
     local Trades = {};
-    for _, Trade in pairs(GL:tableGet(Instance, "GoldLedger." .. playerGUID, {})) do
-        tinsert(Trades, Trade);
+    for _, Trade in pairs(GL:tableGet(Session, "GoldLedger", {})[self.playerGUID] or {}) do
+        if (type(Trade) == "table") then
+            tinsert(Trades, Trade);
+        end
     end
 
     table.sort(Trades, function (a, b)
-        if (a.createdAt and b.createdAt) then
-            return a.createdAt > b.createdAt;
-        end
-
-        return false;
+        return (tonumber(a.createdAt) or 0) > (tonumber(b.createdAt) or 0);
     end);
 
-    local today = date("%d-%m-%Y");
-    local tradesAdded = false;
-    local i = 1;
-    for _, Trade in pairs(Trades or {}) do
-        Trade.given = tonumber(Trade.given) or 0;
-        Trade.received = tonumber(Trade.received) or 0;
+    self.TradeList:minHeight(#Trades == 0 and Style.tradeRowHeight * 2 + UI:theme().List.padding * 2 or 0);
+    self.TradeList:items(Trades);
+    self.TradesEmpty:text(#Trades == 0 and L["No gold trades with this player yet"] or "");
+    UI:flush();
+end
 
-        ---@type Frame
-        local TradeRow = CreateFrame("Frame", nil, TradesHolder);
-        TradeRow:SetHeight(TRADE_ENTRY_HEIGHT);
+---@param sessionID string
+---@param playerGUID string
+---@return nil
+function Overview:open(sessionID, playerGUID)
+    if (not GDKPSession:byID(sessionID) or GL:empty(playerGUID)) then
+        return;
+    end
 
-        TradeRow:SetPoint("TOPLEFT", TradesHolder, "TOPLEFT", 0, ((i - 1) * TRADE_ENTRY_HEIGHT) * -1);
-        TradeRow:SetPoint("TOPRIGHT", TradesHolder, "TOPRIGHT", not GL.elvUILoaded and 0 or -4, 0);
+    local Window = self:window();
 
-        --[[ TOGGLE DELETE ON HOVER ]]
-        TradeRow:SetScript("OnEnter", function ()
-            ActionButtons:ClearAllPoints();
-            ActionButtons:SetPoint("CENTER", TradeRow, "CENTER");
-            ActionButtons:SetPoint("RIGHT", TradeRow, "RIGHT", 18, 0);
-            ActionButtons:SetFrameLevel(TradeRow:GetFrameLevel() + 1);
+    self.sessionID = sessionID;
+    self.playerGUID = playerGUID;
+    self.Given:text("");
+    self.Received:text("");
 
-            if (Trade.deletedAt) then
-                ActionButtons.DeleteButton:Hide();
-                ActionButtons.RestoreButton:Show();
-            else
-                ActionButtons.DeleteButton:Show();
-                ActionButtons.RestoreButton:Hide();
-            end
-            ActionButtons:Show();
+    if (not Window:IsShown()) then
+        self.isVisible = true;
 
-            ActionButtons.DeleteButton:SetScript("OnClick", function ()
-                GDKPSession:deleteGoldTrade(sessionID, playerGUID, Trade.checksum);
-                self:refresh(sessionID, playerGUID);
-            end);
-
-            ActionButtons.RestoreButton:SetScript("OnClick", function ()
-                GDKPSession:restoreGoldTrade(sessionID, playerGUID, Trade.checksum);
-                self:refresh(sessionID, playerGUID);
+        GL.Events:register(REFRESH_EVENTS, function ()
+            GL:after(.1, "GDKPGoldTradesRefresh", function ()
+                self:refresh();
             end);
         end);
 
-        TradeRow:SetScript("OnLeave", function ()
-            if (not Interface:mouseIsOnFrame(ActionButtons)) then
-                ActionButtons:Hide();
-            end
-        end);
-
-        local description = "";
-        if (Trade.given > 0) then
-            if (Trade.type == Constants.GDKP.tradeIdentifier) then
-                description = ("Traded %s to %s"):format(GL:copperToMoney(Trade.given), playerName);
-            elseif (Trade.type == Constants.GDKP.mailIdentifier) then
-                description = ("Mailed %s to %s"):format(GL:copperToMoney(Trade.given), playerName);
-            elseif (Trade.type == Constants.GDKP.mutationIdentifier) then
-                description = ("Traded %s to %s"):format(GL:copperToMoney(Trade.given), playerName);
-            end
-        else
-            description = ("Received %s from %s"):format(GL:copperToMoney(Trade.received), playerName);
-        end
-
-        if (Trade.type == Constants.GDKP.mutationIdentifier) then
-            description = ("|c00FFF569[%s]|r  %s"):format("Manual", description);
-        end
-
-        if (Trade.deletedAt) then
-            description = ("|c00BE3333[%s]|r  %s"):format("Deleted", description);
-        end
-
-        ---@type FontString
-        local isToday = date("%d-%m-%Y", Trade.createdAt) == today;
-        local timeString = isToday
-            and ("|c00967FD2[%s]|r"):format(date(L["%H:%M"], Trade.createdAt))
-            or ("|c00967FD2[%s]|r"):format(date("%d-%m at %H:%M", Trade.createdAt))
-        local Time = Interface:createFontString(TradeRow, timeString);
-        Time:SetPoint("CENTER", TradeRow);
-        Time:SetPoint("LEFT", TradeRow, "LEFT", 10, 0);
-        Time:SetHeight(TRADE_ENTRY_HEIGHT);
-
-        ---@type FontString
-        local Name = Interface:createFontString(TradeRow, description);
-        Name:SetFont(1, "OUTLINE");
-        Name:SetPoint("CENTER", TradeRow);
-        Name:SetPoint("LEFT", Time, "RIGHT", 4, 0);
-        Name:SetHeight(TRADE_ENTRY_HEIGHT);
-
-        tinsert(self.TradeRows, TradeRow);
-        tradesAdded = true;
-        i = i + 1;
+        Window:Show();
     end
 
-    if (not tradesAdded) then
-        self:close();
-    end
+    self:refresh();
 end
 
 ---@return nil
 function Overview:close()
+    if (self.Window) then
+        self.Window:Hide();
+    end
+
     self.isVisible = false;
-    return _G[self.windowName] and _G[self.windowName]:Hide();
 end
 
----@return Frame
+--- Kept for older callers
+---
+---@return table|nil
 function Overview:getWindow()
-    return _G[self.windowName];
+    return self.Window;
 end

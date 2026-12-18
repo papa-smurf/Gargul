@@ -3,300 +3,210 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-local AceGUI = LibStub("AceGUI-3.0");
+local UI = GL.UI; ---@type UI
+local Settings = GL.Settings; ---@type Settings
+local Constants = GL.Data.Constants; ---@type Constants
+local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
 
----@type Interface
-local Interface = GL.Interface;
-
----@type Constants
-local Constants = GL.Data.Constants;
-
----@type GDKPSession
-local GDKPSession = GL.GDKP.Session;
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPCutsExport_Window";
 
 ---@class GDKPDistributeExport
-GL.Interface.GDKP.Distribute.Export = {
+---@field Window table|nil
+---@field sessionID string|nil
+local Export = {
     isVisible = false,
     sessionID = nil,
+    Window = nil,
 };
 
----@type GDKPExport
-local Export = GL.Interface.GDKP.Distribute.Export;
+GL.Interface.GDKP.Distribute.Export = Export; ---@type GDKPDistributeExport
 
--- [[ CONSTANTS ]]
-local CUSTOM_FORMAT = 1;
-local SOFTRES_FORMAT = 2;
-
+---@param sessionID string
 ---@return nil
 function Export:open(sessionID)
-    local Window = Interface:get(self, "GDKPPotExport");
-
-    if (not Window) then
-        Window = self:build();
-    end
-
-    if (self.isVisible) then
-        self.sessionID = sessionID;
-        self:refresh();
-
-        return;
-    end
+    local Window = self:window();
 
     self.sessionID = sessionID;
     self.isVisible = true;
-
+    self.Header:text(Settings:get("GDKP.customPotExportHeader"));
+    self.Entry:text(Settings:get("GDKP.customPotExportFormat"));
     self:refresh();
     Window:Show();
+    UI:flush();
 end
 
 ---@return nil
-function Export:build()
-    ---@type AceGUIFrame
-    local Window = Interface:get(self, "GDKPPotExport");
-
-    -- Looks like we already created the overview before
-    if (Window) then
-        return;
+function Export:close()
+    if (self.Window) then
+        self.Window:Hide();
     end
 
-    Window = AceGUI:Create("Frame");
-    Interface:AceGUIDefaults(self, Window, "GDKPPotExport", 500, 600);
-    Interface:resizeBounds(Window, 300, 300);
+    self.isVisible = false;
+end
 
-    local FixedHeightContentWrapper = GL.AceGUI:Create("SimpleGroup");
-    FixedHeightContentWrapper:SetFullWidth(true);
-    Window:AddChild(FixedHeightContentWrapper);
-
-    ---@type AceGUILabel
-    local Title = AceGUI:Create("Label");
-    Title:SetFontObject(GameFontNormalLarge);
-    Title:SetText(L["Title"]);
-    Title:SetFullWidth(true);
-    Interface:set(self, "Title", Title);
-    FixedHeightContentWrapper:AddChild(Title);
-
-    local DropDownItems = {
-        [CUSTOM_FORMAT] = ("|c00FFF569%s|r"):format(L["Custom (create your own format)"]),
-    };
-
-    ---@type AceGUIEditBox
-    local CustomExportFormat;
-
-    ---@type AceGUIDropdown
-    local ExportFormat = GL.AceGUI:Create("Dropdown");
-    ExportFormat:SetValue(1);
-    ExportFormat:SetList(DropDownItems);
-    ExportFormat:SetText(DropDownItems[1]);
-    ExportFormat:SetFullWidth(true);
-    ExportFormat:SetCallback("OnValueChanged", function ()
-        GL.Settings:set("GDKP.potExportFormat", ExportFormat:GetValue());
-        self:refresh();
-    end);
-    FixedHeightContentWrapper:AddChild(ExportFormat);
-
-    ---@type AceGUIEditBox
-    local CustomExportHeader = GL.AceGUI:Create("EditBox");
-    CustomExportHeader:SetHeight(20);
-    CustomExportHeader:SetFullWidth(true);
-    CustomExportHeader:SetText(GL.Settings:get("GDKP.customPotExportHeader"));
-    CustomExportHeader:SetLabel(("|c00FFF569%s|r"):format(L["Header"]));
-    CustomExportHeader:DisableButton(true);
-    CustomExportHeader:SetCallback("OnTextChanged", function ()
-        local value = CustomExportHeader:GetText();
-
-        GL.Settings:set("GDKP.customPotExportHeader", value);
-        self:refresh();
-    end);
-    CustomExportHeader:SetDisabled(ExportFormat:GetValue() ~= 1);
-    FixedHeightContentWrapper:AddChild(CustomExportHeader);
-
-    ---@type AceGUIEditBox
-    CustomExportFormat = GL.AceGUI:Create("EditBox");
-    CustomExportFormat:SetHeight(20);
-    CustomExportFormat:SetFullWidth(true);
-    CustomExportFormat:SetText(GL.Settings:get("GDKP.customPotExportFormat"));
-    CustomExportFormat:SetLabel(("|c00FFF569      %s|r"):format(L["Format"]));
-    CustomExportFormat:DisableButton(true);
-    CustomExportFormat:SetCallback("OnTextChanged", function ()
-        local value = CustomExportFormat:GetText();
-
-        if (type(value) ~= "string"
-            or GL:empty(value)
-        ) then
-            return;
+--- Refresh the export a moment after the last keystroke
+---
+---@return nil
+function Export:queueRefresh()
+    GL:after(.25, "GDKPCutsExportRefresh", function ()
+        if (self.isVisible) then
+            self:refresh();
         end
-
-        GL.Settings:set("GDKP.customPotExportFormat", value);
-        self:refresh();
     end);
-    CustomExportFormat:SetDisabled(ExportFormat:GetValue() ~= 1);
-    FixedHeightContentWrapper:AddChild(CustomExportFormat);
+end
 
-    ---@type AceGUIIcon
-    local HelpIcon = AceGUI:Create("Icon");
+---@return table
+function Export:customFormatHelp()
+    return {
+        L["Available values:"],
+        "@PLAYER",
+        "@REALM",
+        "@CUT",
+        "@ADJUSTGOLD",
+        "@ADJUSTPERCENTAGE",
+        "@MUTATORS",
+        "@SPENT",
+        "@BID",
+        "@RECEIVED - " .. L["total gold received from the player"],
+        "@GIVEN - " .. L["total gold given to the player"],
+        "@TRADED - " .. L["gold traded to the player"],
+        "@MAILED - " .. L["gold mailed to the player"],
+        "@START - " .. L["date/time at which the first item was awarded"],
+        "@END - " .. L["date/time at which the session was locked"],
+        " ",
+        L["\\t is replaced by a tab"],
+    };
+end
 
-    ---@type Frame
-    local HelpIconFrame = HelpIcon.frame;
-    HelpIcon:SetWidth(24);
-    HelpIcon:SetHeight(24);
-    HelpIcon:SetImageSize(12, 12);
-    HelpIcon:SetImage("interface/friendsframe/informationicon");
-    HelpIconFrame:SetParent(CustomExportFormat.frame);
-    HelpIconFrame:ClearAllPoints();
-    HelpIconFrame:SetPoint("BOTTOMRIGHT", CustomExportFormat.frame, "BOTTOMLEFT", 20, 22);
-    HelpIconFrame:Show();
+--- The window is built once and reused
+---
+---@return table
+function Export:window()
+    if (self.Window) then
+        return self.Window;
+    end
 
-    local showCustomFormatHelpTooltip = function ()
-        GameTooltip:SetOwner(HelpIconFrame, "ANCHOR_RIGHT");
-        GameTooltip:SetText(L["Available values:"] .. "\n\n" .. table.concat({
-            "@PLAYER",
-            "@REALM",
-            "@CUT",
-            "@ADJUSTGOLD",
-            "@ADJUSTPERCENTAGE",
-            "@MUTATORS",
-            "@SPENT",
-            "@BID",
-            "@RECEIVED - " .. L["total gold received from the player"],
-            "@GIVEN - " .. L["total gold given to the player"],
-            "@TRADED - " .. L["gold traded to the player"],
-            "@MAILED - " .. L["gold mailed to the player"],
-            "@START - " .. L["date/time at which the first item was awarded"],
-            "@END - " .. L["date/time at which the session was locked"],
-            "",
-            L["\\t is replaced by a tab"],
-        }, "\n"));
-        GameTooltip:Show();
-    end;
-    HelpIcon:SetCallback("OnEnter", function () showCustomFormatHelpTooltip() end);
-    HelpIcon:SetCallback("OnLeave", function () GameTooltip:Hide(); end);
+    local Overview = GL.Interface.GDKP.Overview;
+    local Window = UI.Window("GDKPPotExport", GLOBAL_NAME):title(L["Export"]):width(UI:theme().GDKP.cutsExportWidth);
+    Window.ownedByGargul = true;
+    self.Window = Window;
 
-    ---@type AceGUIMultiLineEditBox
-    local ExportBox = AceGUI:Create("MultiLineEditBox");
-    ExportBox:SetText("");
-    ExportBox:SetFullWidth(true);
-    ExportBox:DisableButton(true);
-    ExportBox:SetLabel(("|c00FFF569%s|r"):format(L["Export"]));
-    ExportBox:SetNumLines(1);
-    ExportBox:SetMaxLetters(0);
-    GL.Interface:set(self, "Export", ExportBox);
+    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:HookScript("OnHide", function ()
+        self.isVisible = false;
+        GL:cancelTimer("GDKPCutsExportRefresh");
+    end);
 
-    Window:AddChild(ExportBox);
-    Window:PauseLayout();
-    ExportBox.frame:SetPoint("BOTTOMRIGHT", Window.frame, "BOTTOMRIGHT", -20, 40);
+    local Body = Window.Body;
+
+    self.Title = UI.Text(Body):font("bold"):size("lg");
+
+    local Fields = UI.Stack(Body):gap("xs");
+    Overview:fieldLabel(Fields, L["Header"]);
+    self.Header = UI.Input(Fields);
+    self.Header.EditBox:SetMaxLetters(0);
+    self.Header.EditBox:HookScript("OnTextChanged", function (_, userInput)
+        if (userInput) then
+            Settings:set("GDKP.customPotExportHeader", self.Header:getText());
+            self:queueRefresh();
+        end
+    end);
+
+    Overview:fieldLabel(Fields, L["Format"], self:customFormatHelp());
+    self.Entry = UI.Input(Fields);
+    self.Entry.EditBox:SetMaxLetters(0);
+    self.Entry.EditBox:HookScript("OnTextChanged", function (_, userInput)
+        local value = self.Entry:getText();
+
+        if (userInput and not GL:empty(value)) then
+            Settings:set("GDKP.customPotExportFormat", value);
+            self:queueRefresh();
+        end
+    end);
+
+    self.Output = UI.TextArea(Body):height(UI:theme().GDKP.cutsExportHeight);
+
+    local Footer = UI.Row(Body):gap("sm");
+    UI.Button(Footer):text(L["Close"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
 
     return Window;
 end
 
 ---@return nil
-function Export:close()
-    self.isVisible = false;
-end
-
 function Export:refresh()
+    if (not self.Window) then
+        return;
+    end
+
     local Session = GDKPSession:byID(self.sessionID);
 
     if (type(Session) ~= "table") then
         return;
     end
 
-    Interface:get(self, "Label.Title"):SetText(("|c00FFF569%s|r"):format(tostring(Session.title)));
+    self.Title:text(tostring(Session.title));
 
-    -- We can't work with this session since there are no auction attached
     local Cuts = GL:tableGet(Session, "Pot.Cuts", {});
     if (type(Cuts) ~= "table") then
         return;
     end
 
-    local exportFormat = GL.Settings:get("GDKP.potExportFormat");
-
-    local PlayerNames = {};
+    local Players = {};
     for player in pairs(Cuts) do
-        tinsert(PlayerNames, player);
+        tinsert(Players, player);
     end
+    table.sort(Players);
 
-    table.sort(PlayerNames, function (a, b)
-        if (a and b) then
-            return a < b;
-        end
-
-        return false;
-    end);
-
-    local SortedCuts = {};
-    for _, player in pairs(PlayerNames or {}) do
-        tinsert(SortedCuts, {
-            player = player,
-            cut = Cuts[player],
-        });
-    end
-
-    if (exportFormat == CUSTOM_FORMAT) then
-        self:exportPotToCustomFormat(Session, SortedCuts);
-
-    elseif (exportFormat == SOFTRES_FORMAT) then
-
-    end
-end
-
----@param Cuts table
----@return string
-function Export:transformAuctionsToSoftResFormat(Cuts)
-    return GL.JSON:encode("");
+    self.Output:text(self:customFormat(Session, Players, Cuts));
+    self.Output.Scroll:SetVerticalScroll(0);
 end
 
 ---@param Session table
+---@param Players string[] Sorted player GUIDs
 ---@param Cuts table
 ---@return string
-function Export:exportPotToCustomFormat(Session, Cuts)
-    local exportString = GL.Settings:get("GDKP.customPotExportHeader");
-    local customExportFormat = GL.Settings:get("GDKP.customPotExportFormat");
+function Export:customFormat(Session, Players, Cuts)
+    local exportString = Settings:get("GDKP.customPotExportHeader") or "";
+    local customExportFormat = Settings:get("GDKP.customPotExportFormat") or "";
     local endedAt = Session.lockedAt and date(L["%Y-%m-%d %H:%M"], Session.lockedAt) or "";
+    local DistributionDetails = GL:tableGet(Session, "Pot.DistributionDetails", {});
+    local Identifiers = {
+        [Constants.GDKP.adjustMutatorIdentifier] = true,
+        [Constants.GDKP.adjustPercentageMutatorIdentifier] = true,
+        [Constants.GDKP.baseMutatorIdentifier] = true,
+    };
 
-    -- Determine the start of the raid, determined by the item that was awarded first
+    -- The raid started when the first item was awarded
     local timestamps = {};
-    for _, Details in pairs(Session.Auctions or {}) do
-        tinsert(timestamps, Details.createdAt);
+    for _, Auction in pairs(Session.Auctions or {}) do
+        tinsert(timestamps, Auction.createdAt);
     end
     table.sort(timestamps);
     local startedAt = timestamps[1] and date(L["%Y-%m-%d %H:%M"], timestamps[1]) or "";
 
-    -- Make sure that all relevant item data is cached
-    for _, Details in pairs(Cuts) do
-        (function ()
-            local player, cut = Details.player, Details.cut;
-            if (not Session.Pot.DistributionDetails[player]) then
-                return;
-            end
+    for _, player in ipairs(Players) do
+        local Details = DistributionDetails[player];
 
-            local exportEntry = customExportFormat;
-            local adjustGold = tonumber(Session.Pot.DistributionDetails[player][Constants.GDKP.adjustMutatorIdentifier] or 0) or 0;
-            local adjustPercentage = tonumber(Session.Pot.DistributionDetails[player][Constants.GDKP.adjustPercentageMutatorIdentifier] or 0) or 0;
-            local copperGiven, copperReceived, copperTraded, copperMailed = GDKPSession:goldTradedWithPlayer(Details.player, Session.ID);
+        if (Details) then
+            local copperGiven, copperReceived, copperTraded, copperMailed = GDKPSession:goldTradedWithPlayer(player, Session.ID);
 
             local Mutators = {};
-            for mutator, value in pairs(Session.Pot.DistributionDetails[player]) do
-                (function ()
-                    if (not value or
-                        GL:inTable({
-                            Constants.GDKP.adjustMutatorIdentifier,
-                            Constants.GDKP.adjustPercentageMutatorIdentifier,
-                            Constants.GDKP.baseMutatorIdentifier
-                        }, mutator)
-                    ) then
-                        return;
-                    end
-
+            for mutator, value in pairs(Details) do
+                if (value and not Identifiers[mutator]) then
                     tinsert(Mutators, mutator);
-                end)();
+                end
             end
+            table.sort(Mutators);
 
             local Values = {
                 ["@PLAYER"] = GL:formatPlayerName(player, { includeRealm = "never", }),
                 ["@REALM"] = GL:getRealmFromName(player),
-                ["@CUT"] = cut,
-                ["@ADJUSTGOLD"] = adjustGold,
-                ["@ADJUSTPERCENTAGE"] = adjustPercentage,
+                ["@CUT"] = Cuts[player],
+                ["@ADJUSTGOLD"] = tonumber(Details[Constants.GDKP.adjustMutatorIdentifier] or 0) or 0,
+                ["@ADJUSTPERCENTAGE"] = tonumber(Details[Constants.GDKP.adjustPercentageMutatorIdentifier] or 0) or 0,
                 ["@SPENT"] = GDKPSession:goldSpentByPlayer(player, Session.ID),
                 ["@BID"] = GDKPSession:goldBidByPlayer(player, Session.ID),
                 ["@MUTATORS"] = GL:implode(Mutators, "|"),
@@ -309,13 +219,15 @@ function Export:exportPotToCustomFormat(Session, Cuts)
                 ["\\t"] = "\t",
             };
 
+            local exportEntry = customExportFormat;
             for find, replace in pairs(Values) do
-                exportEntry = exportEntry:gsub(find, replace);
+                local escaped = tostring(replace or ""):gsub("%%", "%%%%");
+                exportEntry = exportEntry:gsub(find, escaped);
             end
 
-            exportString = exportString .. "\n" .. exportEntry;
-        end)();
+            exportString = GL:empty(exportString) and exportEntry or exportString .. "\n" .. exportEntry;
+        end
     end
 
-    GL.Interface:get(self, "MultiLineEditBox.Export"):SetText(strtrim(exportString));
+    return strtrim(exportString);
 end

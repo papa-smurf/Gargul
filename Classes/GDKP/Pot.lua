@@ -237,9 +237,11 @@ function Pot:editMutator(originalName, Data, sessionID)
 
         local DistributionDetails = Session.Pot.DistributionDetails or {};
         for player, Mutators in pairs(DistributionDetails or {}) do
-            if (Mutators.originalName) then
+            local value = Mutators[originalName];
+
+            if (value ~= nil) then
                 DistributionDetails[player][originalName] = nil;
-                DistributionDetails[player][Data.name] = Data;
+                DistributionDetails[player][Data.name] = value;
 
                 ValidMutators = {};
                 for mutatorName, value in pairs(Mutators or {}) do

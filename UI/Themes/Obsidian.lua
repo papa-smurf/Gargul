@@ -196,10 +196,12 @@ UI:registerTheme("Obsidian", {
                 paddingX = 10,
                 size = "md",
                 text = C.text,
+                disabledText = C.disabled,
                 placeholder = C.dim,
                 normal = { fill = C.well, ring = UI:fade(white, .10), },
                 hover = { fill = C.well, ring = UI:fade(white, .20), },
                 focus = { fill = C.well, ring = C.accent, },
+                disabled = { fill = C.well, ring = UI:fade(white, .05), },
             },
 
             Select = {
@@ -438,6 +440,30 @@ UI:registerTheme("Obsidian", {
                 panelIconSize = 40,
                 bidRows = 8,
                 bidRowHeight = 24,
+
+                -- The cuts window: a row per raider with a column per mutator. Wide enough for two mutators,
+                -- every extra mutator adds a column
+                cutsWidth = 660,
+                cutsRows = 12,
+                cutsRowHeight = 36,
+                cutsHeaderHeight = 18,
+                cutsCheckColumn = 56,
+                cutsInputWidth = 64,
+                cutsCutWidth = 110,
+                cutsImportHeight = 220,
+                cutsExportHeight = 260,
+                cutsExportWidth = 420,
+                statSize = "lg",
+
+                -- Balances once a session is locked: you owe the player, the player owes you, nothing left
+                owed = C.barWarn,
+                owes = C.danger,
+                settled = C.success,
+
+                -- The gold trades window
+                tradesWidth = 400,
+                tradesRows = 8,
+                tradeRowHeight = 36,
             },
 
             TradeTimers = {

@@ -41,6 +41,19 @@ function Input:onSubmit(handler)
     return self;
 end
 
+---@param enabled boolean
+---@return table
+function Input:enabled(enabled)
+    if (enabled ~= false) then
+        self.EditBox:Enable();
+    else
+        self.EditBox:ClearFocus();
+        self.EditBox:Disable();
+    end
+
+    return self:restyle();
+end
+
 ---@return table
 function Input:focus()
     self.EditBox:SetFocus();
@@ -62,6 +75,10 @@ end
 
 ---@return string
 function Input:state()
+    if (not self.EditBox:IsEnabled()) then
+        return "disabled";
+    end
+
     if (self.hasFocus) then
         return "focus";
     end
@@ -88,7 +105,7 @@ function Input:applyStyle(Theme)
     end
 
     self.Surface:colors(State.fill, State.ring);
-    self.EditBox:SetTextColor(unpack(Style.text));
+    self.EditBox:SetTextColor(unpack(self.EditBox:IsEnabled() and Style.text or Style.disabledText));
     self.Placeholder:SetTextColor(unpack(Style.placeholder));
 end
 

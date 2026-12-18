@@ -233,6 +233,13 @@ function List:maxOffset()
     return math.max(0, #self.Items - self.pinnedCount - self.maxRowsValue);
 end
 
+--- How far the scrolling rows stay from the right edge (more while the scrollbar shows), to line up a column header
+---
+---@return number
+function List:rowInset()
+    return self.rowRightInset or 1;
+end
+
 ---@return number
 function List:currentRowHeight()
     return self.rowHeightValue or UI:theme().List.rowHeight;
@@ -254,6 +261,7 @@ function List:refresh()
     local rightInset = hasScrollbar and Style.scrollWidth + 6 or 1;
     local visible, LastRow = 0, nil;
 
+    self.rowRightInset = rightInset;
     self.offset = math.min(self.offset, self:maxOffset());
 
     for slot = 1, self.pinnedCount + self.maxRowsValue do

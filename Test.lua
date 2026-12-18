@@ -3235,13 +3235,17 @@ Opens the real GDKP overview (Interface/GDKP/Overview.lua) with fake sessions: a
 sales, pot adjustments and deleted entries, a locked session from another player, a deleted session and an empty one.
 Your own sessions are hidden and left alone, chat announcements are dropped. Closing (or logging out) removes every
 session made while the harness was open, including the ones you create yourself, and puts your active session back.
+The fake sessions come with mutators and cut details for the cuts window, the locked one with gold trades as well.
 
 /run Gargul.Test:themeGDKP()
 /run Gargul.Test:themeGDKPClose()
+/run Gargul.Test:themeGDKPCuts()
+/run Gargul.Test:themeGDKPCutsClose()
 ]]
 do
     local UI = GL.UI; ---@type UI
     local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
+    local GDKPPot = GL.GDKP.Pot; ---@type GDKPPot
     local Overview = GL.Interface.GDKP.Overview; ---@type GDKPOverview
 
     local ITEM_IDS = { 19019, 19364, 17076, 18814, 19137, 16922, 19347, 21126, 18832, 19348, 19375, 19406, };
@@ -3333,6 +3337,7 @@ do
     ---@param Extra? table
     ---@return table
     local function buildSession(ID, title, createdAt, CreatedBy, Extra)
+        local Constants = GL.Data.Constants.GDKP;
         local Session = {
             ID = ID,
             title = title,
@@ -3341,7 +3346,29 @@ do
             type = "multi",
             Auctions = {},
             CreatedBy = CreatedBy,
-            Pot = { Mutators = GL:cloneTable(GL.Settings:get("GDKP.Mutators", {})), },
+            Pot = {
+                Mutators = {
+                    Tanks = { name = "Tanks", percentage = "2", flat = "", autoApplyTo = "TANK", },
+                    Healers = { name = "Healers", percentage = "1", flat = "", autoApplyTo = "HEALER", },
+                    ["Raid lead"] = { name = "Raid lead", percentage = "", flat = "500", autoApplyTo = "SELF", },
+                },
+                DistributionDetails = {},
+            },
+        };
+
+        -- Everyone gets a base cut, with some mutators and adjustments for the cuts window
+        for index, Winner in ipairs(WINNERS) do
+            Session.Pot.DistributionDetails[player(Winner[1], Winner[2]).guid] = {
+                [Constants.baseMutatorIdentifier] = index ~= #WINNERS,
+                Tanks = index == 1 or index == 7,
+                Healers = index == 2 or index == 6,
+                [Constants.adjustMutatorIdentifier] = index == 3 and "-50" or nil,
+                [Constants.adjustPercentageMutatorIdentifier] = index == 5 and "-50" or nil,
+            };
+        end
+        Session.Pot.DistributionDetails[player(GL.User.name, GL.User.class).guid] = {
+            [Constants.baseMutatorIdentifier] = true,
+            ["Raid lead"] = true,
         };
 
         for key, value in pairs(Extra or {}) do
@@ -3349,6 +3376,38 @@ do
         end
 
         return Session;
+    end
+
+    --- Trades, a mail and a deleted manual entry for the gold trades window
+    ---
+    ---@param Session table
+    ---@return nil
+    local function addGoldLedger(Session)
+        local Constants = GL.Data.Constants.GDKP;
+        local Entries = {
+            { WINNERS[1], Constants.tradeIdentifier, 2500000, 0, },
+            { WINNERS[1], Constants.tradeIdentifier, 0, 7500000, },
+            { WINNERS[2], Constants.mailIdentifier, 1500000, 0, },
+            { WINNERS[3], Constants.mutationIdentifier, 1000000, 0, true, },
+            { WINNERS[3], Constants.tradeIdentifier, 0, 3000000, },
+        };
+
+        Session.GoldLedger = {};
+        for index, Entry in ipairs(Entries) do
+            local guid = player(Entry[1][1], Entry[1][2]).guid;
+            local checksum = ("GargulTestTrade%d"):format(index);
+
+            Session.GoldLedger[guid] = Session.GoldLedger[guid] or {};
+            Session.GoldLedger[guid][checksum] = {
+                createdAt = (Session.lockedAt or Session.createdAt) + index * 60,
+                type = Entry[2],
+                given = Entry[3],
+                received = Entry[4],
+                createdBy = GL.User.fqn,
+                checksum = checksum,
+                deletedAt = Entry[5] and (Session.lockedAt or Session.createdAt) + 3600 or nil,
+            };
+        end
     end
 
     ---@param Session table
@@ -3450,6 +3509,7 @@ do
         local Locked = buildSession("GargulTestLocked", "Blackwing Lair GDKP", now - 86400 * 3, player("Lunaria", "PRIEST"), { lockedAt = now - 86400 * 2, managementCut = 5, type = "single", });
         Locked.CreatedBy.guild = "Gold Diggers";
         fillSession(Locked, 9);
+        addGoldLedger(Locked);
         Ledger[Locked.ID] = Locked;
 
         local Deleted = buildSession("GargulTestDeleted", "Onyxia GDKP", now - 86400 * 5, Me, { deletedAt = now - 3600, managementCut = 0, });
@@ -3458,7 +3518,18 @@ do
     end
 
     ---@return nil
-    local function showOverview()
+    local function closeCuts()
+        local Distribute = GL.Interface.GDKP.Distribute;
+
+        Distribute.Overview.openedViaOverview = false;
+        Distribute.Overview:close();
+        Distribute.Export:close();
+        GL.Interface.GDKP.GoldTrades.Overview:close();
+    end
+
+    ---@param onShown? function Called once the overview is open
+    ---@return nil
+    local function showOverview(onShown)
         local ItemIDs = { GL.Data.Constants.GDKP.potIncreaseItemID, };
         for _, itemID in ipairs(ITEM_IDS) do
             table.insert(ItemIDs, itemID);
@@ -3469,6 +3540,7 @@ do
                 return;
             end
 
+            closeCuts();
             applyData();
             GL.Events:fire("GL.GDKP_ACTIVE_SESSION_CHANGED");
             Overview.selectedSession = nil;
@@ -3479,7 +3551,30 @@ do
             if (Harness and Overview.Window) then
                 Test:linkHarness(Harness, Overview.Window);
             end
+
+            if (onShown) then
+                onShown();
+            end
         end);
+    end
+
+    --- Open the cuts of a fake session the way the overview's Cuts button does
+    ---
+    ---@param sessionID string
+    ---@return nil
+    local function openCuts(sessionID)
+        if (not GL.DB.GDKP.Ledger[sessionID]) then
+            return;
+        end
+
+        closeCuts();
+        Overview:select(sessionID);
+        Overview:openCuts();
+
+        local Cuts = GL.Interface.GDKP.Distribute.Overview;
+        if (Harness and Cuts.Window) then
+            Test:linkHarness(Harness, Cuts.Window);
+        end
     end
 
     ---@return nil
@@ -3530,6 +3625,7 @@ do
         button("Simulate a group of 25", function ()
             Test:simulateGroup(25);
             Overview:refresh();
+            GL.Interface.GDKP.Distribute.Overview:refresh();
         end);
 
         -- The first sale of the active session has a long bid history
@@ -3560,6 +3656,29 @@ do
             end
         end);
 
+        button("Open cuts", function ()
+            openCuts("GargulTestActive");
+        end);
+
+        button("Open cuts of locked session", function ()
+            openCuts("GargulTestLocked");
+        end);
+
+        button("Gold trades", function ()
+            if (GL.DB.GDKP.Ledger.GargulTestLocked) then
+                GL.Interface.GDKP.GoldTrades.Overview:open("GargulTestLocked", player(WINNERS[1][1], WINNERS[1][2]).guid);
+            end
+        end);
+
+        button("Export cuts", function ()
+            local sessionID = GL.Interface.GDKP.Distribute.Overview.sessionID or "GargulTestActive";
+
+            if (GL.DB.GDKP.Ledger[sessionID]) then
+                GDKPPot:calculateCuts(sessionID);
+                GL.Interface.GDKP.Distribute.Export:open(sessionID);
+            end
+        end);
+
         function Window:refreshLabels()
             Scenario:text(SCENARIOS[State.scenarioIndex]);
         end
@@ -3570,8 +3689,9 @@ do
     --- Open the real overview with fake sessions (re-run to start over)
     ---
     ---@test /run Gargul.Test:themeGDKP()
+    ---@param onShown? function Called once the overview is open
     ---@return nil
-    function Test:themeGDKP()
+    function Test:themeGDKP(onShown)
         self:themeGDKPClose();
 
         GL.DB.GDKP.Ledger = GL.DB.GDKP.Ledger or {};
@@ -3602,8 +3722,24 @@ do
         Harness = Harness or buildHarness();
         Harness:refreshLabels();
         Harness:Show();
-        showOverview();
+        showOverview(onShown);
         UI:flush();
+    end
+
+    --- The GDKP harness, opened on the cuts of the active fake session
+    ---
+    ---@test /run Gargul.Test:themeGDKPCuts()
+    ---@return nil
+    function Test:themeGDKPCuts()
+        self:themeGDKP(function ()
+            openCuts("GargulTestActive");
+        end);
+    end
+
+    ---@test /run Gargul.Test:themeGDKPCutsClose()
+    ---@return nil
+    function Test:themeGDKPCutsClose()
+        self:themeGDKPClose();
     end
 
     ---@test /run Gargul.Test:themeGDKPClose()
@@ -3617,6 +3753,7 @@ do
         local Saved = State;
         State = nil;
 
+        closeCuts();
         Overview:close();
         GL.Interface.GDKP.Import:close();
         GL.Interface.GDKP.Export:close();
@@ -4329,6 +4466,7 @@ Test.Harnesses = {
     { label = "Award", description = "The award window and dialog with a simulated group, nothing is really awarded", open = function () Test:themeAward(); end, close = function () Test:themeAwardClose(); end, },
     { label = "Soft-reserves", description = "The soft-reserve overview, importer and name fix dialog with fake reserves, nothing is saved", open = function () Test:themeSoftRes(); end, close = function () Test:themeSoftResClose(); end, },
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
+    { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },
     { label = "Theme tuner", description = "Tweak theme tokens live on a preview of every widget", open = function () Test:themeTuner(); end, close = function () Test:themeTunerClose(); end, },
 };

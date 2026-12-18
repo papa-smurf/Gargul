@@ -945,17 +945,20 @@ end
 ---
 ---@param Frame Frame
 ---@param stretch? boolean Also line up the bottom edges
+---@param Host? Frame Dock to this window instead of the overview
 ---@return nil
-function Overview:anchor(Frame, stretch)
-    if (not self.Window) then
+function Overview:anchor(Frame, stretch, Host)
+    Host = Host or self.Window;
+
+    if (not Host) then
         return;
     end
 
     Frame:ClearAllPoints();
-    Frame:SetPoint("TOPLEFT", self.Window, "TOPRIGHT", UI:space("xs"), 0);
+    Frame:SetPoint("TOPLEFT", Host, "TOPRIGHT", UI:space("xs"), 0);
 
     if (stretch) then
-        Frame:SetPoint("BOTTOMLEFT", self.Window, "BOTTOMRIGHT", UI:space("xs"), 0);
+        Frame:SetPoint("BOTTOMLEFT", Host, "BOTTOMRIGHT", UI:space("xs"), 0);
     end
 end
 
@@ -963,32 +966,38 @@ end
 --- drags the overview along
 ---
 ---@param Panel table A UI.Window
+---@param Host? Frame Dock to this window instead of the overview
 ---@return nil
-function Overview:dock(Panel)
+function Overview:dock(Panel, Host)
     local fitToBody = Panel.fitToBody;
+    local function host()
+        return Host or self.Window;
+    end
 
     Panel.fitToBody = function (Target, bodyHeight)
         fitToBody(Target, bodyHeight);
-        self:anchor(Target);
+        self:anchor(Target, false, host());
     end;
 
     Panel:HookScript("OnShow", function ()
-        if (self.Window) then
-            Panel:SetScale(self.Window:GetScale());
+        if (host()) then
+            Panel:SetScale(host():GetScale());
         end
 
-        self:anchor(Panel);
+        self:anchor(Panel, false, host());
     end);
 
     Panel:SetScript("OnDragStart", function ()
-        if (self.Window) then
-            self.Window:StartMoving();
+        if (host()) then
+            host():StartMoving();
         end
     end);
     Panel:SetScript("OnDragStop", function ()
-        if (self.Window) then
-            self.Window:StopMovingOrSizing();
-            UI:savePosition(self.Window, self.Window.identifier);
+        local Window = host();
+
+        if (Window) then
+            Window:StopMovingOrSizing();
+            UI:savePosition(Window, Window.identifier);
         end
     end);
 end
@@ -998,13 +1007,14 @@ end
 ---@param identifier string
 ---@param globalName string
 ---@param onHide? function Called however the window got hidden
+---@param Host? Frame Dock to this window instead of the overview
 ---@return table
-function Overview:panel(identifier, globalName, onHide)
+function Overview:panel(identifier, globalName, onHide, Host)
     local Panel = UI.Window(identifier, globalName):width(UI:theme().GDKP.panelWidth);
     Panel.ownedByGargul = true;
 
     tinsert(UISpecialFrames, globalName);
-    self:dock(Panel);
+    self:dock(Panel, Host);
 
     if (onHide) then
         Panel:HookScript("OnHide", onHide);
