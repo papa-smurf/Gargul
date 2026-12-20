@@ -1043,12 +1043,13 @@ end
 ---
 ---@param Proposals table Soft-reserve name -> group member name
 ---@param callback function Called exactly once with the proposals to apply
+---@param Reservations? table Defaults to the soft-reserves, SR+ passes its own list
 ---@return nil
-function SoftRes:confirmNameFixes(Proposals, callback)
+function SoftRes:confirmNameFixes(Proposals, callback, Reservations)
     -- The soft-reserve side isn't in our group, so its class can only come from
     -- the imported data. MaterializedData isn't built yet at this point
     local ClassBySoftResName = {};
-    for _, Reservation in pairs(DB.SoftRes.SoftReserves or {}) do
+    for _, Reservation in pairs(Reservations or DB.SoftRes.SoftReserves or {}) do
         ClassBySoftResName[Reservation.name] = Reservation.class;
     end
 
@@ -1469,9 +1470,11 @@ end
 --- that merely look a bit alike (Trym vs Hulf) are never linked, and a tie between
 --- two equally likely candidates is reported instead of guessed at.
 ---
+---@param Reservations? table Defaults to the soft-reserves, SR+ passes its own list
 ---@return table Proposals Soft-reserve name -> group member name
 ---@return table Ambiguous Human readable description of the ties we refused to resolve
-function SoftRes:proposeNameFixes()
+function SoftRes:proposeNameFixes(Reservations)
+    Reservations = Reservations or DB.SoftRes.SoftReserves or {};
     local GroupMemberNames = {};
     local MemberByName = {};
     local MemberByFoldedName = {};
@@ -1502,7 +1505,7 @@ function SoftRes:proposeNameFixes()
     -- their player before the accent and spacing variants get a go
     local Variants = {};
     local VariantsByFold = {};
-    for _, Reservation in pairs(DB.SoftRes.SoftReserves or {}) do
+    for _, Reservation in pairs(Reservations) do
         local member = MemberByName[GL:playerNameKey(Reservation.name)];
 
         if (member) then
@@ -1667,15 +1670,16 @@ end
 --- Point the given soft-reserves at their corrected player names
 ---
 ---@param Proposals table Soft-reserve name -> group member name
+---@param Reservations? table Defaults to the soft-reserves, SR+ passes its own list
 ---@return table Applied
-function SoftRes:applyNameFixes(Proposals)
+function SoftRes:applyNameFixes(Proposals, Reservations)
     local Applied = {};
 
     if (GL:empty(Proposals)) then
         return Applied;
     end
 
-    for _, Reservation in pairs(DB.SoftRes.SoftReserves or {}) do
+    for _, Reservation in pairs(Reservations or DB.SoftRes.SoftReserves or {}) do
         local correctedName = Proposals[Reservation.name];
 
         if (correctedName) then
