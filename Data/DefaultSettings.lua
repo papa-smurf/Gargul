@@ -202,6 +202,14 @@ GL.Data.DefaultSettings = {
         fixPlayerNames = true,
         hideInfoOfPeopleNotInGroup = true,
     },
+    SRPlus = {
+        announceInfoInChat = true,
+        announceInfoWhenRolling = true,
+        enableTooltips = true,
+        enableWhisperCommand = true,
+        fixPlayerNames = true,
+        hideInfoOfPeopleNotInGroup = true,
+    },
     BoostedRolls = {
         automaticallyAcceptDataFrom = "",
         automaticallyShareData = true,

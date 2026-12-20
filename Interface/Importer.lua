@@ -42,11 +42,11 @@ function Importer:build()
     local Window = Interface:createWindow({
         name = self.windowName,
         width = 300,
-        height = 200,
+        height = 226,
         minWidth = 220,
-        minHeight = 190,
+        minHeight = 216,
         maxWidth = 500,
-        maxHeight = 200,
+        maxHeight = 226,
         hideMinimizeButton = true,
     });
 
@@ -74,9 +74,17 @@ function Importer:build()
     end);
 
     ---@type Button
+    local ImportSRPlus = Interface:dynamicPanelButton(Window, L["SR+"]);
+    ImportSRPlus:SetPoint("TOPLEFT", ImportSoftRes, "TOPLEFT", 0, -26);
+    ImportSRPlus:SetPoint("TOPRIGHT", ImportSoftRes, "TOPRIGHT", 0, 0);
+    ImportSRPlus:SetScript("OnClick", function ()
+        GL.Commands:call("srplus");
+    end);
+
+    ---@type Button
     local ImportTMB = Interface:dynamicPanelButton(Window, L["TMB, DFT or PRIO3"]);
-    ImportTMB:SetPoint("TOPLEFT", ImportSoftRes, "TOPLEFT", 0, -26);
-    ImportTMB:SetPoint("TOPRIGHT", ImportSoftRes, "TOPRIGHT", 0, 0);
+    ImportTMB:SetPoint("TOPLEFT", ImportSRPlus, "TOPLEFT", 0, -26);
+    ImportTMB:SetPoint("TOPRIGHT", ImportSRPlus, "TOPRIGHT", 0, 0);
     ImportTMB:SetScript("OnClick", function ()
         GL.Commands:call("tmb");
     end);

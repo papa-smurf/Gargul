@@ -4,6 +4,10 @@ local L = Gargul_L;
 L.CHAT = {
     --[[ deDE ]]
     deDE = {
+        --[[ SR+ ]]
+        ["%s (roll %d-%d)"] = "%s (Wurf %d-%d)",
+        ["I just imported SR+ reserves into Gargul. Whisper !sr+ to double-check your reserves and roll ranges!"] = "Ich habe gerade SR+-Reserves in Gargul importiert. Flüstere !sr+, um deine Reserves und Wurfbereiche zu prüfen!",
+
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Plündermeister: %s geht an %s, zufällig aus %d Spielern gewählt",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Plündermeister: %s wurde nicht rechtzeitig zugewiesen, %s behält ihn",
         ["Pass"] = "Passt",
@@ -131,6 +135,10 @@ L.CHAT = {
         - Takaqiao
     ]]
     zhCN = {
+        --[[ SR+ ]]
+        ["%s (roll %d-%d)"] = "%s (Roll点 %d-%d)",
+        ["I just imported SR+ reserves into Gargul. Whisper !sr+ to double-check your reserves and roll ranges!"] = "我刚刚将 SR+ 预定导入了 Gargul。密语 !sr+ 来核对你的预定和Roll点范围！",
+
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul 拾取分配：%s 分给 %s，从 %d 名玩家中随机选出",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul 拾取分配：%s 未及时分配，由 %s 获得",
         ["Pass"] = "放弃",
@@ -254,6 +262,10 @@ L.CHAT = {
 
     --[[ esES ]]
     esES = {
+        --[[ SR+ ]]
+        ["%s (roll %d-%d)"] = "%s (tirada %d-%d)",
+        ["I just imported SR+ reserves into Gargul. Whisper !sr+ to double-check your reserves and roll ranges!"] = "Acabo de importar las reservas de SR+ en Gargul. ¡Susurra !sr+ para comprobar tus reservas y rangos de tirada!",
+
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Maestro despojador: %s es para %s, elegido al azar entre %d jugadores",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Maestro despojador: %s no se asignó a tiempo, %s se lo queda",
         ["Pass"] = "Pasar",
@@ -380,6 +392,10 @@ L.CHAT = {
         - Bhahlou
     ]]
     frFR = {
+        --[[ SR+ ]]
+        ["%s (roll %d-%d)"] = "%s (roll %d-%d)",
+        ["I just imported SR+ reserves into Gargul. Whisper !sr+ to double-check your reserves and roll ranges!"] = "Je viens d'importer les réserves SR+ dans Gargul. Chuchote !sr+ pour vérifier tes réserves et tes plages de roll !",
+
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot : %s va à %s, tiré au hasard parmi %d joueurs",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot : %s n'a pas été attribué à temps, %s le garde",
         ["Pass"] = "Passer",
@@ -503,6 +519,10 @@ L.CHAT = {
 
     --[[ itIT ]]
     itIT = {
+        --[[ SR+ ]]
+        ["%s (roll %d-%d)"] = "%s (tiro %d-%d)",
+        ["I just imported SR+ reserves into Gargul. Whisper !sr+ to double-check your reserves and roll ranges!"] = "Ho appena importato le riserve SR+ in Gargul. Sussurra !sr+ per controllare le tue riserve e gli intervalli di tiro!",
+
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot: %s va a %s, scelto a caso tra %d giocatori",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s non è stato assegnato in tempo, lo tiene %s",
         ["Pass"] = "Passo",
@@ -626,6 +646,10 @@ L.CHAT = {
 
     --[[ koKR ]]
     koKR = {
+        --[[ SR+ ]]
+        ["%s (roll %d-%d)"] = "%s (주사위 %d-%d)",
+        ["I just imported SR+ reserves into Gargul. Whisper !sr+ to double-check your reserves and roll ranges!"] = "방금 SR+ 리저브를 Gargul에 가져왔습니다. !sr+ 를 귓속말해 리저브와 주사위 범위를 확인하세요!",
+
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul 전리품 담당자: %s → %s님 (%d명 중 무작위 선택)",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul 전리품 담당자: %s 아이템이 시간 안에 배정되지 않아 %s님이 갖습니다",
         ["Pass"] = "포기",
@@ -749,6 +773,10 @@ L.CHAT = {
 
     --[[ ptBR ]]
     ptBR = {
+        --[[ SR+ ]]
+        ["%s (roll %d-%d)"] = "%s (rolagem %d-%d)",
+        ["I just imported SR+ reserves into Gargul. Whisper !sr+ to double-check your reserves and roll ranges!"] = "Acabei de importar as reservas de SR+ no Gargul. Sussurre !sr+ para conferir suas reservas e faixas de rolagem!",
+
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot: %s vai para %s, sorteado entre %d jogadores",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s não foi atribuído a tempo, %s fica com ele",
         ["Pass"] = "Passar",
@@ -875,6 +903,10 @@ L.CHAT = {
         - KartonArmadon
     ]]
     ruRU = {
+        --[[ SR+ ]]
+        ["%s (roll %d-%d)"] = "%s (ролл %d-%d)",
+        ["I just imported SR+ reserves into Gargul. Whisper !sr+ to double-check your reserves and roll ranges!"] = "Я только что импортировал резервы SR+ в Gargul. Напиши !sr+, чтобы проверить свои резервы и диапазоны роллов!",
+
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot: %s достаётся игроку %s, случайный выбор из %d игроков",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s не назначен вовремя, его забирает %s",
         ["Pass"] = "Пас",
@@ -998,6 +1030,10 @@ L.CHAT = {
 
     --[[ zhTW ]]
     zhTW = {
+        --[[ SR+ ]]
+        ["%s (roll %d-%d)"] = "%s (擲骰 %d-%d)",
+        ["I just imported SR+ reserves into Gargul. Whisper !sr+ to double-check your reserves and roll ranges!"] = "我剛剛將 SR+ 預留匯入了 Gargul。密語 !sr+ 來核對你的預留和擲骰範圍！",
+
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul 主拾取：%s 分給 %s，從 %d 名玩家中隨機選出",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul 主拾取：%s 未及時分配，由 %s 取得",
         ["Pass"] = "放棄",

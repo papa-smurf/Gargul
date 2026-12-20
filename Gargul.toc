@@ -102,6 +102,7 @@ Classes/Settings.lua
 Classes/Profiles.lua
 Classes/Profiler.lua
 Classes/SoftRes.lua
+Classes/SRPlus.lua
 Classes/GDKP/GDKP.lua
 Classes/GDKP/Session.lua
 Classes/GDKP/Auction.lua
@@ -176,6 +177,7 @@ Interface/Settings/Rolling.lua
 Interface/Settings/AutoRollRules.lua
 Interface/Settings/RollTracking.lua
 Interface/Settings/SoftRes.lua
+Interface/Settings/SRPlus.lua
 Interface/Settings/BoostedRolls.lua
 Interface/Settings/PlusOnes.lua
 Interface/Settings/Welcome.lua
@@ -193,6 +195,8 @@ Interface/Settings/MasterLooting.lua
 Interface/Settings/SlashCommands.lua
 Interface/SoftRes/Importer.lua
 Interface/SoftRes/Overview.lua
+Interface/SRPlus/Importer.lua
+Interface/SRPlus/Overview.lua
 Interface/GDKP/Auctioneer.lua
 Interface/GDKP/Bidder.lua
 Interface/GDKP/BidderQueue.lua

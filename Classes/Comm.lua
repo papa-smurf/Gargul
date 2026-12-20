@@ -79,6 +79,12 @@ Comm.Actions = {
     [Actions.requestSoftResData] = function (Message)
         GL.SoftRes:replyToDataRequest(Message);
     end,
+    [Actions.broadcastSRPlus] = function (Message)
+        GL.SRPlus:receiveBroadcast(Message);
+    end,
+    [Actions.requestSRPlusData] = function (Message)
+        GL.SRPlus:replyToDataRequest(Message);
+    end,
     [Actions.requestTMBData] = function (Message)
         GL.TMB:replyToDataRequest(Message);
     end,

@@ -170,6 +170,31 @@ function MasterLooterDialog:draw()
         SoftResButton:SetText(L["Clear Softres"]);
     end);
 
+    -- SR+
+    local SRPlusButtonText = L["Clear SR+"];
+    if (not GL.SRPlus:available()) then
+        SRPlusButtonText = L["Import SR+"];
+    end
+
+    local SRPlusButton = AceGUI:Create("Button");
+    SRPlusButton:SetText(SRPlusButtonText);
+    SRPlusButton:SetHeight(20);
+    SRPlusButton:SetWidth(124);
+    SRPlusButton:SetCallback("OnClick", function ()
+        if (GL.SRPlus:available()) then
+            GL.SRPlus:clear();
+            SRPlusButton:SetText(L["Import SR+"]);
+            return;
+        end
+
+        GL.SRPlus:draw();
+    end);
+    Window:AddChild(SRPlusButton);
+
+    GL.Events:register("MasterLooterSRPlusImportedListener", "GL.SRPLUS_IMPORTED", function ()
+        SRPlusButton:SetText(L["Clear SR+"]);
+    end);
+
     local VerticalSpacer = AceGUI:Create("SimpleGroup");
     VerticalSpacer:SetLayout("FILL");
     VerticalSpacer:SetWidth(12);
