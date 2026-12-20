@@ -236,6 +236,10 @@ function GL:hookTooltipSetItemEvents()
                 tinsert(Lines, line);
             end
 
+            for _, line in pairs(GL.SRPlus:tooltipLines(itemLink) or {}) do
+                tinsert(Lines, line);
+            end
+
             for _, line in pairs(GL.TMB:tooltipLines(itemLink) or {}) do
                 tinsert(Lines, line);
             end

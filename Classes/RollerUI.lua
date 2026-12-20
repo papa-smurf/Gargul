@@ -155,8 +155,9 @@ function RollerUI:draw(time, itemLink, itemIcon, note, SupportedRolls, userCanUs
 
         local boostedRollDescription = boostedRollIdentifier and BoostedRollDescriptions[identifier];
         local isBoostedRollButton = boostedRollIdentifier and (GL:iEquals(identifier, boostedRollIdentifier) or boostedRollDescription);
+        local isSRPlusButton = identifier == GL.SRPlus.identifier;
 
-        if (isBoostedRollButton) then
+        if (isBoostedRollButton or isSRPlusButton) then
             local existingOnEnter = Button:GetScript("OnEnter");
             local existingOnLeave = Button:GetScript("OnLeave");
 
@@ -170,6 +171,10 @@ function RollerUI:draw(time, itemLink, itemIcon, note, SupportedRolls, userCanUs
 
                 if (boostedRollDescription) then
                     GameTooltip:AddLine(boostedRollDescription, 1, 1, 1, true);
+                end
+
+                if (isSRPlusButton) then
+                    GameTooltip:AddLine(L["Your plus on this item lifts your whole roll"], 1, 1, 1, true);
                 end
 
                 GameTooltip:Show();

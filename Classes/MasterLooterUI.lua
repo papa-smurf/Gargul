@@ -478,6 +478,11 @@ function MasterLooterUI:draw(itemLink)
                         };
                     end
 
+                    -- SR+ ranges differ per player and item
+                    if (selected.cols[4].value == GL.SRPlus.identifier) then
+                        return GL.SRPlus:rollBracketFor(selectedPlayer, GL.RollOff.CurrentRollOff.itemID) or {};
+                    end
+
                     for _, Bracket in pairs(GL.Settings:get("RollTracking.Brackets", {})) do
                         if (Bracket[1] == selected.cols[4].value) then
                             return Bracket;

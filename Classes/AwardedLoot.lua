@@ -562,7 +562,10 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
 
     local realmLessName = strlower(GL:stripRealm(winner));
     local isPrioritized, isWishlisted = false, false;
-    local isReserved = not isDisenchanted and GL.SoftRes:itemIDIsReservedByPlayer(itemID, realmLessName) or false;
+    local isReserved = not isDisenchanted and (
+        GL.SoftRes:itemIDIsReservedByPlayer(itemID, realmLessName)
+        or GL.SRPlus:itemIDIsReservedByPlayer(itemID, realmLessName)
+    ) or false;
 
     if (not isDisenchanted) then
         for _, Entry in pairs(GL.TMB:byItemIDAndPlayer(itemID, realmLessName) or {}) do
@@ -620,6 +623,7 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
         awardedBy = GL.User.fqn,
         timestamp = timestamp,
         softresID = GL.DB:get("SoftRes.MetaData.id"),
+        srplusID = GL.DB:get("SRPlus.MetaData.id"),
         received = automaticallyAwarded or GL:playerNamesMatch(winner, GL.User.name) or GL:playerNamesMatch(winner, GL.User.fqn),
         winnerClass = Constants.UnitClasses[class],
         BRCost = tonumber(BRCost),
@@ -1197,6 +1201,7 @@ function AwardedLoot:awardEntryForComm(AwardEntry)
         awardedTo = AwardEntry.awardedTo,
         timestamp = AwardEntry.timestamp,
         softresID = AwardEntry.softresID,
+        srplusID = AwardEntry.srplusID,
         winnerClass = AwardEntry.winnerClass,
         BRCost = AwardEntry.BRCost,
         GDKPCost = AwardEntry.GDKPCost,
@@ -1250,6 +1255,7 @@ function AwardedLoot:awardEntryFromComm(Award, Sender)
         awardedBy = Sender.fqn,
         timestamp = Award.timestamp,
         softresID = Award.softresID,
+        srplusID = Award.srplusID,
         received = true,
         winnerClass = Award.winnerClass,
         BRCost = Award.BRCost,
