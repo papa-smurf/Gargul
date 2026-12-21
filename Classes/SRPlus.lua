@@ -1053,7 +1053,7 @@ function SRPlus:importGargulData(data)
         or GL:empty(data.raid.id)
         or type(data.reserves) ~= "table"
     ) then
-        self:setImportStatus(L["Invalid data provided. Make sure to click the 'Gargul export' button on your sr.plus raid and paste the full contents here"]);
+        self:setImportStatus(L["Invalid data provided. Make sure to click the 'SR+ export' button on your sr.plus raid and paste the full contents here"]);
         return false;
     end
 

@@ -50,7 +50,7 @@ function Importer:draw()
     local Description = AceGUI:Create("Label");
     Description:SetFontObject(_G.GameFontNormal);
     Description:SetFullWidth(true);
-    Description:SetText(L["Create your raid on sr.plus and open it on the night. Click 'Gargul export', copy the data and paste it in the form below."]);
+    Description:SetText(L["Create your raid on sr.plus and open it on the night. Click 'SR+ export', copy the data and paste it in the form below."]);
     Window:AddChild(Description);
 
     local boxContent = "";
