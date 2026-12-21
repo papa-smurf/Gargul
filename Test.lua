@@ -2304,6 +2304,650 @@ do
     end
 end
 
+--[[ AUCTIONEER TEST HARNESS
+
+Opens the real GDKP auctioneer (Interface/GDKP/Auctioneer.lua) with an item and a queue of items from your bags,
+next to a panel that adds bids, triggers anti snipe and fills the queue. Start, Stop, +10, -10 and Final Call run
+a local auction: nothing is sent to chat or the group, nothing is awarded or disenchanted and the auction details
+aren't stored. Closing restores your real queue and auction.
+
+/run Gargul.Test:themeAuctioneer()
+/run Gargul.Test:themeAuctioneerClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local ITEM_IDS = { 19364, 19019, 17076, 18814, 19137, 16922, 19347, };
+    local FAKE_BIDDERS = {
+        { "Brakkus", "WARRIOR", }, { "Velyssa", "PRIEST", }, { "Kaelith", "MAGE", }, { "Thornax", "ROGUE", },
+        { "Mirelle", "DRUID", }, { "Zulmara", "SHAMAN", }, { "Dreadmaw", "WARLOCK", }, { "Ironvow", "PALADIN", },
+    };
+    local AUCTION_FIELDS = { "Current", "inProgress", "Queue", "timerID", "waitingForStart", "waitingForReschedule", "lastBidReceivedAt", };
+    local LOGOUT_LISTENER = "GDKPAuctioneerHarnessLogoutListener";
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    --- Replace a method until the harness closes
+    ---
+    ---@param Owner table
+    ---@param key string
+    ---@param replacement function
+    ---@return nil
+    local function stub(Owner, key, replacement)
+        table.insert(State.Stubs, { Owner = Owner, key = key, original = rawget(Owner, key), });
+        Owner[key] = replacement;
+    end
+
+    ---@param message string
+    ---@return nil
+    local function preview(message, ...)
+        GL:success(("Auctioneer preview: " .. message):format(...));
+    end
+
+    ---@return nil
+    local function stopFakeAuction()
+        local Auction = GL.GDKP.Auction;
+
+        GL:cancelTimer(Auction.timerID);
+        Auction.timerID = nil;
+        Auction.waitingForReschedule = false;
+
+        if (not Auction.inProgress) then
+            return;
+        end
+
+        Auction.inProgress = false;
+        GL.Events:fire("GL.GDKP_AUCTION_STOPPED");
+    end
+
+    ---@param seconds number
+    ---@return nil
+    local function scheduleFakeEnd(seconds)
+        local Auction = GL.GDKP.Auction;
+
+        GL:cancelTimer(Auction.timerID);
+        Auction.timerID = GL:after(seconds + GL.Settings:get("GDKP.auctionEndLeeway", 2), nil, function ()
+            stopFakeAuction();
+            preview("time's up, bids would be closed in chat");
+        end);
+    end
+
+    ---@return nil
+    local function addFakeBid()
+        local Auction = GL.GDKP.Auction;
+        local AuctioneerUI = GL.Interface.GDKP.Auctioneer;
+        local Current = Auction.Current;
+        local Player = FAKE_BIDDERS[math.random(1, #FAKE_BIDDERS)];
+
+        local top = tonumber(GL:tableGet(Current, "TopBid.bid")) or 0;
+        local minimum = tonumber(Current.minimumBid) or AuctioneerUI.minimumBid or 100;
+        local increment = tonumber(Current.minimumIncrement) or AuctioneerUI.increment or 10;
+
+        local Entry = {
+            Bidder = { class = Player[2], name = Player[1], realm = GL.User.realm, uuid = "Preview-" .. Player[1], },
+            bid = top > 0 and top + increment or minimum,
+            bidder = GL.GDKP:playerGUID(Player[1]),
+            createdAt = GetServerTime(),
+        };
+
+        Current.Bids = Current.Bids or {};
+        table.insert(Current.Bids, Entry);
+        Current.TopBid = Entry;
+        Auction.lastBidReceivedAt = GetTime();
+
+        local antiSnipe = tonumber(Current.antiSnipe) or 0;
+        local remaining = Auction:timeRemaining();
+        if (Auction.inProgress and antiSnipe > 0 and remaining and remaining < antiSnipe) then
+            Auction:announceReschedule(antiSnipe);
+        end
+
+        GL.GDKP.Auctioneer:announceBid(Entry);
+        AuctioneerUI:refreshBids();
+    end
+
+    ---@return nil
+    local function installStubs()
+        local Auction = GL.GDKP.Auction;
+        local Auctioneer = GL.GDKP.Auctioneer;
+        local AuctioneerUI = GL.Interface.GDKP.Auctioneer;
+
+        stub(Auction, "announceStart", function (Self, itemLink, minimumBid, minimumIncrement, duration, antiSnipe)
+            duration = math.floor(tonumber(duration) or 0);
+
+            if (Self.inProgress or type(itemLink) ~= "string" or duration < 1) then
+                return false;
+            end
+
+            local sameItem = itemLink == Self.Current.itemLink;
+            Self.Current = {
+                antiSnipe = math.floor(tonumber(antiSnipe) or 0),
+                duration = duration,
+                initiatorID = GL.User.id,
+                initiatorName = GL.User.name,
+                itemID = GL:getItemIDFromLink(itemLink),
+                itemLink = itemLink,
+                minimumBid = tonumber(minimumBid) or 0,
+                minimumIncrement = tonumber(minimumIncrement) or 0,
+                precision = 0,
+                Bids = sameItem and Self.Current.Bids or {},
+                TopBid = sameItem and Self.Current.TopBid or {},
+                Settings = {},
+            };
+            Self.inProgress = true;
+            scheduleFakeEnd(duration);
+            preview("a %ss auction for %s would start", duration, itemLink);
+
+            GL.Events:fire("GL.GDKP_AUCTION_STARTED");
+
+            -- Not storing the details for future auctions
+            return false;
+        end);
+        stub(Auction, "announceStop", function ()
+            stopFakeAuction();
+            preview("the auction would stop");
+        end);
+        stub(Auction, "announceReschedule", function (Self, time)
+            time = math.max(tonumber(time) or 0, 5);
+
+            if (not Self.inProgress) then
+                return false;
+            end
+
+            Self.Current.duration = time;
+            Self.waitingForReschedule = false;
+            scheduleFakeEnd(time);
+            preview("the auction would end in %ss", time);
+
+            return true;
+        end);
+        stub(Auction, "broadcastQueue", function (Self)
+            Self:sanitizeQueue();
+        end);
+        stub(Auctioneer, "storeDetailsForFutureAuctions", function () end);
+        stub(Auctioneer, "announceBid", function (_, Bid)
+            preview("%s's bid of %s would be announced", Bid.Bidder.name, GL:goldToMoney(Bid.bid));
+        end);
+        stub(Auctioneer, "finalCall", function ()
+            preview("a final call would be posted");
+
+            return Auction:announceReschedule(GL.Settings:get("GDKP.finalCallTime"));
+        end);
+        stub(Auctioneer, "award", function (Self)
+            local Selected = AuctioneerUI:selectedBid();
+
+            if (Selected) then
+                preview("%s would go to %s for %s", tostring(AuctioneerUI.itemLink), GL:formatPlayerName(Selected.bidder), GL:goldToMoney(Selected.bid));
+            else
+                preview("the award window would open for %s", tostring(AuctioneerUI.itemLink));
+            end
+
+            local continues = Self:queueContinues();
+
+            Self:clear();
+            Self:start();
+            Self:afterItemHandled(continues);
+        end);
+        stub(Auctioneer, "disenchant", function (Self, itemLink)
+            preview("%s would be disenchanted", tostring(itemLink));
+
+            local continues = Self:queueContinues();
+
+            Self:clear();
+            Self:start();
+            Self:afterItemHandled(continues);
+        end);
+    end
+
+    ---@return nil
+    local function fillQueue()
+        for index = 2, #State.Links do
+            GL.GDKP.Auctioneer:addToQueue(State.Links[index], nil, false);
+        end
+    end
+
+    ---@return nil
+    local function restart()
+        local Auction = GL.GDKP.Auction;
+        local AuctioneerUI = GL.Interface.GDKP.Auctioneer;
+
+        stopFakeAuction();
+        Auction.Current = { itemLink = "", Bids = {}, TopBid = {}, Settings = {}, };
+        Auction.Queue = {};
+
+        if (not AuctioneerUI:open()) then
+            return;
+        end
+
+        AuctioneerUI:clearItem();
+        AuctioneerUI:setItemByLink(State.Links[1]);
+        fillQueue();
+
+        for _ = 1, 3 do
+            addFakeBid();
+        end
+
+        AuctioneerUI:refresh();
+    end
+
+    --[[ CONTROLS ]]
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("AuctioneerTestHarness"):title("Auctioneer test"):width(200);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeAuctioneerClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(function ()
+                onClick();
+                Window:refreshLabels();
+            end);
+        end
+
+        button("Add a bid", addFakeBid);
+        button("Add 8 bids (scroll)", function ()
+            for _ = 1, 8 do
+                addFakeBid();
+            end
+        end);
+        button("Clear bids", function ()
+            local Current = GL.GDKP.Auction.Current;
+
+            Current.Bids, Current.TopBid = {}, {};
+            GL.Interface.GDKP.Auctioneer:refreshBids();
+        end);
+        button("Anti snipe", function ()
+            local Auction = GL.GDKP.Auction;
+
+            if (not Auction.inProgress) then
+                GL:warning("Start the auction first");
+                return;
+            end
+
+            Auction:announceReschedule(tonumber(Auction.Current.antiSnipe) or 10);
+        end);
+        button("Fill the queue", fillQueue);
+        button("Clear the queue", function ()
+            GL.GDKP.Auction:clearQueue();
+            GL.Interface.GDKP.Auctioneer:refreshQueue();
+        end);
+        local Compact = button("", function ()
+            local Window = GL.Interface.GDKP.Auctioneer.Window;
+
+            if (Window and Window:IsShown()) then
+                Window:compact(not Window.isCompact);
+            end
+        end);
+        button("Close window (reopen button)", function ()
+            GL.Interface.GDKP.Auctioneer:close();
+        end);
+        button("Restart", restart);
+
+        function Window:refreshLabels()
+            local AuctioneerWindow = GL.Interface.GDKP.Auctioneer.Window;
+
+            Compact:text(("Compact: %s"):format(AuctioneerWindow and AuctioneerWindow.isCompact and "on" or "off"));
+        end
+
+        return Window;
+    end
+
+    --- Open the real auctioneer with a fake auction and queue (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeAuctioneer()
+    ---@return nil
+    function Test:themeAuctioneer()
+        self:themeAuctioneerClose();
+
+        local Auction = GL.GDKP.Auction;
+        if (Auction.inProgress) then
+            GL:warning("An auction is in progress, try again once it's done");
+            return;
+        end
+
+        State = { Stubs = {}, Auction = {}, Links = {}, };
+
+        for _, field in ipairs(AUCTION_FIELDS) do
+            State.Auction[field] = Auction[field];
+        end
+
+        GL.Events:register(LOGOUT_LISTENER, "PLAYER_LOGOUT", function ()
+            if (not State) then
+                return;
+            end
+
+            Test:themeAuctioneerClose();
+
+            -- The queue may have been stored before the real one was put back
+            if (not GL.GDKP.Session:activeSessionID()) then
+                GL.GDKP.Auction.Queue = {};
+            end
+            GL.DB:set("GDKP.Queue", GL.GDKP.Auction.Queue or {});
+        end);
+
+        local ItemIDs = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+        local loaded = 0;
+
+        for index, itemID in ipairs(ItemIDs) do
+            GL:onItemLoadDo(itemID, function (Details)
+                if (not State) then
+                    return;
+                end
+
+                State.Links[index] = Details and Details.link or false;
+                loaded = loaded + 1;
+
+                if (loaded < #ItemIDs) then
+                    return;
+                end
+
+                local Links = {};
+                for i = 1, #ItemIDs do
+                    if (State.Links[i]) then
+                        table.insert(Links, State.Links[i]);
+                    end
+                end
+                State.Links = Links;
+
+                if (not Links[1]) then
+                    GL:warning("No items found to auction");
+                    Test:themeAuctioneerClose();
+                    return;
+                end
+
+                installStubs();
+                restart();
+
+                Harness = Harness or buildHarness();
+                Harness:refreshLabels();
+                Harness:Show();
+                Test:linkHarness(Harness, GL.Interface.GDKP.Auctioneer.Window);
+                UI:flush();
+            end);
+        end
+    end
+
+    ---@test /run Gargul.Test:themeAuctioneerClose()
+    ---@return nil
+    function Test:themeAuctioneerClose()
+        if (not State) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = State;
+        State = nil;
+
+        GL.Events:unregister(LOGOUT_LISTENER);
+
+        local Auction = GL.GDKP.Auction;
+        local AuctioneerUI = GL.Interface.GDKP.Auctioneer;
+
+        -- Not running anymore before the window closes, otherwise closing it shows the reopen button
+        GL:cancelTimer(Auction.timerID);
+        Auction.inProgress = false;
+        AuctioneerUI:auctionStopped();
+        AuctioneerUI:close();
+        AuctioneerUI:closeAuctioneerShortcut();
+
+        for index = #Saved.Stubs, 1, -1 do
+            local Stub = Saved.Stubs[index];
+            Stub.Owner[Stub.key] = Stub.original;
+        end
+
+        for _, field in ipairs(AUCTION_FIELDS) do
+            Auction[field] = Saved.Auction[field];
+        end
+
+        AuctioneerUI:clearItem();
+        AuctioneerUI:refreshBids();
+        AuctioneerUI:refreshQueue();
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
+--[[ RAIDER QUEUE TEST HARNESS
+
+Opens the real queue every raider sees (Interface/GDKP/BidderQueue.lua) with items from your bags, next to a panel
+that adds items, prebids and resets hidden items. Prebids and hidden items are kept locally and nothing is sent.
+Closing restores your real queue and prebids.
+
+/run Gargul.Test:themeBidderQueue()
+/run Gargul.Test:themeBidderQueueClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local ITEM_IDS = { 19364, 19019, 17076, 18814, 19137, 16922, 19347, 21126, 18832, };
+    local LOGOUT_LISTENER = "GDKPBidderQueueHarnessLogoutListener";
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    ---@param itemLink string
+    ---@return nil
+    local function queueItem(itemLink)
+        local Auction = GL.GDKP.Auction;
+
+        State.counter = State.counter + 1;
+        local identifier = "Preview-" .. State.counter;
+
+        Auction.Queue[identifier] = {
+            identifier = identifier,
+            increment = 100,
+            itemID = GL:getItemIDFromLink(itemLink),
+            itemLink = itemLink,
+            minimumBid = 500,
+            order = GL:count(Auction.Queue) + 1,
+        };
+    end
+
+    ---@return nil
+    local function refresh()
+        local BidderQueue = GL.Interface.GDKP.BidderQueue;
+
+        if (not BidderQueue:open()) then
+            BidderQueue:close();
+        end
+    end
+
+    ---@return nil
+    local function restart()
+        local Auction = GL.GDKP.Auction;
+
+        Auction.Queue = {};
+        Auction.QueuedItemAutoBids = {};
+        GL.Interface.GDKP.BidderQueue.deletedIdentifiers = {};
+
+        for index = 1, math.min(5, #State.Links) do
+            queueItem(State.Links[index]);
+        end
+
+        refresh();
+    end
+
+    --[[ CONTROLS ]]
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("BidderQueueTestHarness"):title("Raider queue test"):width(200);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeBidderQueueClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(function ()
+                onClick();
+                Window:refreshLabels();
+            end);
+        end
+
+        button("Add an item", function ()
+            queueItem(State.Links[math.random(1, #State.Links)]);
+            refresh();
+        end);
+        button("Add 8 items (scroll)", function ()
+            for _ = 1, 8 do
+                queueItem(State.Links[math.random(1, #State.Links)]);
+            end
+            refresh();
+        end);
+        button("Prebid on the first item", function ()
+            local Items = GL.Interface.GDKP.BidderQueue:visibleItems();
+
+            if (Items[1]) then
+                GL.GDKP.Auction:setAutoBid(math.random(6, 30) * 100, Items[1].identifier);
+                refresh();
+            end
+        end);
+        button("Show hidden items", function ()
+            GL.Interface.GDKP.BidderQueue.deletedIdentifiers = {};
+            refresh();
+        end);
+        button("Empty the queue (closes)", function ()
+            GL.GDKP.Auction.Queue = {};
+            refresh();
+        end);
+        local Compact = button("", function ()
+            local Window = GL.Interface.GDKP.BidderQueue.Window;
+
+            if (Window and Window:IsShown()) then
+                Window:compact(not Window.isCompact);
+            end
+        end);
+        button("Restart", restart);
+
+        function Window:refreshLabels()
+            local QueueWindow = GL.Interface.GDKP.BidderQueue.Window;
+
+            Compact:text(("Compact: %s"):format(QueueWindow and QueueWindow.isCompact and "on" or "off"));
+        end
+
+        return Window;
+    end
+
+    --- Open the real raider queue with items from your bags (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeBidderQueue()
+    ---@return nil
+    function Test:themeBidderQueue()
+        self:themeBidderQueueClose();
+
+        if (not GL.Settings:get("GDKP.enableBidderQueue")) then
+            GL:warning("Enable 'Show upcoming items' in the GDKP settings first");
+            return;
+        end
+
+        local Auction = GL.GDKP.Auction;
+        local BidderQueue = GL.Interface.GDKP.BidderQueue;
+
+        State = {
+            counter = 0,
+            Links = {},
+            Queue = Auction.Queue,
+            QueuedItemAutoBids = Auction.QueuedItemAutoBids,
+            deletedIdentifiers = BidderQueue.deletedIdentifiers,
+        };
+
+        GL.Events:register(LOGOUT_LISTENER, "PLAYER_LOGOUT", function ()
+            if (not State) then
+                return;
+            end
+
+            Test:themeBidderQueueClose();
+
+            -- The queue may have been stored before the real one was put back
+            if (not GL.GDKP.Session:activeSessionID()) then
+                GL.GDKP.Auction.Queue = {};
+            end
+            GL.DB:set("GDKP.Queue", GL.GDKP.Auction.Queue or {});
+        end);
+
+        local ItemIDs = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+        local loaded = 0;
+
+        for index, itemID in ipairs(ItemIDs) do
+            GL:onItemLoadDo(itemID, function (Details)
+                if (not State) then
+                    return;
+                end
+
+                State.Links[index] = Details and Details.link or false;
+                loaded = loaded + 1;
+
+                if (loaded < #ItemIDs) then
+                    return;
+                end
+
+                local Links = {};
+                for i = 1, #ItemIDs do
+                    if (State.Links[i]) then
+                        table.insert(Links, State.Links[i]);
+                    end
+                end
+                State.Links = Links;
+
+                if (not Links[1]) then
+                    GL:warning("No items found to queue");
+                    Test:themeBidderQueueClose();
+                    return;
+                end
+
+                restart();
+
+                Harness = Harness or buildHarness();
+                Harness:refreshLabels();
+                Harness:Show();
+                Test:linkHarness(Harness, BidderQueue.Window);
+                UI:flush();
+            end);
+        end
+    end
+
+    ---@test /run Gargul.Test:themeBidderQueueClose()
+    ---@return nil
+    function Test:themeBidderQueueClose()
+        if (not State) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = State;
+        State = nil;
+
+        GL.Events:unregister(LOGOUT_LISTENER);
+
+        local Auction = GL.GDKP.Auction;
+        local BidderQueue = GL.Interface.GDKP.BidderQueue;
+
+        BidderQueue:close();
+        Auction.Queue = Saved.Queue;
+        Auction.QueuedItemAutoBids = Saved.QueuedItemAutoBids;
+        BidderQueue.deletedIdentifiers = Saved.deletedIdentifiers;
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
 --[[ TRADE TIMERS TEST HARNESS
 
 Opens the real loot trade timers window (Interface/TradeTime/Overview.lua) with fake items in every state:
@@ -4819,6 +5463,8 @@ Test.Harnesses = {
     { label = "Dialogs", description = "Every popup dialog with fake data, nothing is applied when you answer", open = function () Test:themeDialogs(); end, close = function () Test:themeDialogsClose(); end, },
     { label = "Roll window", description = "The roll window with fake rolls, loot council votes and roll buttons", open = function () Test:themeRoller(); end, close = function () Test:themeRollerClose(); end, },
     { label = "Bid window", description = "The GDKP bid window with a fake auction, nothing is sent to chat", open = function () Test:themeBidder(); end, close = function () Test:themeBidderClose(); end, },
+    { label = "Auctioneer", description = "The GDKP auctioneer and its queue with items from your bags and fake bids. Auctions run locally: nothing is sent to chat, awarded or stored, your queue comes back on close", open = function () Test:themeAuctioneer(); end, close = function () Test:themeAuctioneerClose(); end, },
+    { label = "Raider queue", description = "The GDKP queue raiders see, with items from your bags. Prebids and hidden items stay local, your queue comes back on close", open = function () Test:themeBidderQueue(); end, close = function () Test:themeBidderQueueClose(); end, },
     { label = "Trade timers", description = "The trade timers window with fake items in every state (reserved, awarded, almost expired)", open = function () Test:themeTradeTimers(); end, close = function () Test:themeTradeTimersClose(); end, },
     { label = "Award", description = "The award window and dialog with a simulated group, nothing is really awarded", open = function () Test:themeAward(); end, close = function () Test:themeAwardClose(); end, },
     { label = "Roll off", description = "The /gl ro window with an item from your bags and fake rolls, votes and gear. Nothing is announced, awarded or shared", open = function () Test:themeRollOff(); end, close = function () Test:themeRollOffClose(); end, },

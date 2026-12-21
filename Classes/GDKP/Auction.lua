@@ -881,8 +881,10 @@ function Auction:move(auctionID, fromSessionID, toSessionID)
 end
 
 ---@param itemLink string
+---@param identifier string|number
+---@param callback? function Called once the item is queued
 ---@return nil
-function Auction:addToQueue(itemLink, identifier)
+function Auction:addToQueue(itemLink, identifier, callback)
     GL:onItemLoadDo(itemLink, function (Details)
         if (not Details) then
             return;
@@ -899,6 +901,10 @@ function Auction:addToQueue(itemLink, identifier)
         };
 
         self:broadcastQueue();
+
+        if (type(callback) == "function") then
+            callback();
+        end
     end);
 end
 

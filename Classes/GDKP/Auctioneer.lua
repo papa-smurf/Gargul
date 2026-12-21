@@ -77,39 +77,19 @@ function Auctioneer:_init()
         self:refreshBidsTable();
     end);
 
-    -- Close the auctioneer window on auction start
+    -- Show the countdown (and minimize the auctioneer when the player wants that) on auction start
     Events:register("AuctioneerAuctionStarted", "GL.GDKP_AUCTION_STARTED", function ()
         if (not Auction:startedByMe()) then
             return;
         end
 
         AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
-        local Window = AuctioneerUI:getWindow();
-
-        if (Window) then
-            Window:start();
-        end
-
-        -- Make sure the reopen shortcut button is drawn
-        if (not AuctioneerUI.isVisible) then
-            AuctioneerUI:openAuctioneerShortcut();
-        end
-
-        if (Settings:get("GDKP.minimizeAuctioneerOnStart")) then
-            Window.Minimize.MinimizeButton:Click();
-        end
+        AuctioneerUI:auctionStarted();
     end);
 
-    -- Auction stopped, update the minimized auctioneer frame
     Events:register("AuctioneerAuctionStopped", "GL.GDKP_AUCTION_STOPPED", function ()
         AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
-        local Window = AuctioneerUI:getWindow();
-
-        if (Window) then
-            Window:stop();
-            Window.Minimized.StopButton:Hide();
-            Window.Minimized.OpenButton:Show();
-        end
+        AuctioneerUI:auctionStopped();
     end);
 
     -- Hide the auctioneer window when the session is disabled or when we lose master loot
@@ -122,12 +102,7 @@ function Auctioneer:_init()
         end
 
         AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
-        local Window = AuctioneerUI:getWindow();
-
-        if (Window) then
-            Window.Minimized:Hide();
-            Window:Hide();
-        end
+        AuctioneerUI:close();
     end);
 
     -- An item dropped, add it to the queue. Can test this using:
@@ -166,11 +141,7 @@ function Auctioneer:_init()
             -- Make sure the minimized auctioneer window shows the first time a drop is added to the queue
             if (firstItem) then
                 AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
-                local Window = AuctioneerUI:getWindow();
-
-                if (Window) then
-                    Window.Minimize.MinimizeButton:Click();
-                end
+                AuctioneerUI:minimize();
             end
         end
 
@@ -249,12 +220,11 @@ function Auctioneer:addToQueue(itemLink, identifier, open)
     end
 
     AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
-
-    local Queue = AuctioneerUI:getQueueWindow(true);
     identifier = identifier or tonumber(GL:stringHash(GetTime() .. itemLink) .. math.random(1, 1000));
 
-    Auction:addToQueue(itemLink, identifier);
-    Queue:addItemByLink(itemLink, identifier);
+    Auction:addToQueue(itemLink, identifier, function ()
+        AuctioneerUI:refreshQueue();
+    end);
 
     if (open) then
         AuctioneerUI:open();
@@ -296,53 +266,70 @@ function Auctioneer:setItemByLink(itemLink, fromQueue, minimum, increment)
         return GL:warning(L["You need to be the master looter or have an assist / lead role!"]);
     end
 
+    AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
+
     if (Auction.inProgress
         or not GL:empty(Auction.Current.Bids)
     ) then
-        return AuctioneerUI:open();
+        AuctioneerUI:open();
+        return;
     end
 
-    AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
-
-    if (fromQueue) then
-        AuctioneerUI:build():setItemByLink(itemLink, minimum, increment);
-    else
-        AuctioneerUI:open():setItemByLink(itemLink, minimum, increment);
+    if (not fromQueue and not AuctioneerUI:open()) then
+        return;
     end
+
+    AuctioneerUI:setItemByLink(itemLink, minimum, increment);
 end
 
 ---@return nil
 function Auctioneer:clear()
     AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
-    local Window = AuctioneerUI:getWindow();
-    local BidsTable = AuctioneerUI:getBidsTable();
 
     -- Nothing is built yet, so there's nothing to remove
-    if (not Window) then
+    if (not AuctioneerUI:getWindow()) then
         return;
     end
 
-    Window:clearItem();
-    BidsTable:SetData({}, true);
+    AuctioneerUI:clearItem();
     Auction:reset();
+    AuctioneerUI:refreshBids();
+end
+
+--- Whether a queued auction follows once the current item is awarded or disenchanted
+---
+---@return boolean
+function Auctioneer:queueContinues()
+    return not Settings:get("GDKP.disableQueues")
+        and not Settings:get("GDKP.queueIsHalted")
+        and GL:count(Auction.Queue or {}) > 0;
+end
+
+--- The item is gone: show the next queued auction, or close the auctioneer when there's nothing left to auction
+---
+---@param continues boolean Result of queueContinues, taken before the item was cleared
+---@return nil
+function Auctioneer:afterItemHandled(continues)
+    AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
+
+    if (not continues) then
+        AuctioneerUI:close();
+        return;
+    end
+
+    if (Settings:get("GDKP.minimizeAuctioneerOnAward")) then
+        AuctioneerUI:minimize();
+    end
 end
 
 ---@return nil
 function Auctioneer:disenchant(itemLink)
     GL.PackMule:disenchant(itemLink, true, function ()
-        if (Settings:get("GDKP.minimizeAuctioneerOnAward")) then
-            AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
-            local Window = AuctioneerUI:getWindow();
-
-            if (not Window) then
-                return;
-            end
-
-            Window.Minimize.MinimizeButton:Click();
-        end
+        local continues = self:queueContinues();
 
         self:clear();
-        Auctioneer:start();
+        self:start();
+        self:afterItemHandled(continues);
     end);
 end
 
@@ -366,26 +353,13 @@ function Auctioneer:popFromQueue(force)
     end);
 
     for _, QueuedItem in pairs(SortedQueue or {}) do
-        local Row = AuctioneerUI.ItemRows[QueuedItem.identifier];
-
-        if (Row and Row._identifier and Row._itemLink) then
-            local minimum, increment = false, false;
-
-            if (Row.MinInput and Row.MinInput.GetText) then
-                minimum = tonumber(Row.MinInput:GetText());
-            end
-
-            if (Row.IncInput and Row.IncInput.GetText) then
-                increment = tonumber(Row.IncInput:GetText());
-            end
-
-            self:setItemByLink(Row._itemLink, true, minimum, increment);
+        if (type(QueuedItem.itemLink) == "string") then
+            -- The queue panel stores edited minimums and increments on the queued item
+            self:setItemByLink(QueuedItem.itemLink, true, QueuedItem.minimumBid, QueuedItem.increment);
 
             Auction:removeFromQueue(QueuedItem.identifier);
-            AuctioneerUI:deleteRowFromQueue(Row);
+            AuctioneerUI:refreshQueue();
             break;
-        else
-            AuctioneerUI.ItemRows[QueuedItem.identifier] = nil;
         end
     end
 end
@@ -477,9 +451,15 @@ function Auctioneer:timeRanOut()
                     return;
                 end
 
+                local continues = self:queueContinues();
+
                 self:clear();
                 Auction:reset(); -- Reset the actual auction object
                 AuctioneerUI:closeAuctioneerShortcut();
+
+                if (not continues) then
+                    AuctioneerUI:close();
+                end
 
                 GL:cancelTimer(self.PopTimer);
                 if (delayBetweenQueuedAuctions > 0) then
@@ -543,9 +523,15 @@ function Auctioneer:timeRanOut()
         return;
     end
 
+    local continues = self:queueContinues();
+
     self:clear();
     Auction:reset(); -- Reset the actual auction object
     AuctioneerUI:closeAuctioneerShortcut();
+
+    if (not continues) then
+        AuctioneerUI:close();
+    end
 
     GL:cancelTimer(self.PopTimer);
     if (delayBetweenQueuedAuctions > 0) then
@@ -616,58 +602,7 @@ end
 ---@return nil
 function Auctioneer:refreshBidsTable()
     AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
-    local BidsTable = AuctioneerUI:getBidsTable();
-
-    -- Nothing is built yet, so there's nothing to refresh
-    if (not BidsTable) then
-        return;
-    end
-
-    local BidTableData = {};
-    local Bids = GDKP.Auction.Current.Bids;
-
-    local row = 0;
-    for _, Entry in pairs(Bids) do
-        row = row + 1;
-        local bidder = Entry.bidder;
-        local class = Entry.Bidder.class;
-
-        local Row = {
-            cols = {
-                {
-                    value = GL:formatPlayerName(bidder),
-                    color = GL:classRGBAColor(class),
-                },
-                {
-                    value = Entry.bid,
-                    color = GL:classRGBAColor(class),
-                },
-                {
-                    value = "Interface/AddOns/Gargul/Assets/Buttons/delete", _OnClick = function ()
-                        if (not Auction.inProgress) then
-                            self:removePlayerBid(bidder, Entry.bid);
-                        else
-                            GL.Interface.Alerts:fire("GargulNotification", {
-                                message = "|c00BE3333" .. L["Stop the auction first!"] .. "|r",
-                            });
-                        end
-                    end,
-                    _tooltip = L["Delete bid. Auction must be stopped first!"],
-                },
-                {
-                    value = Entry.bidder,
-                },
-            },
-        };
-        tinsert(BidTableData, Row);
-    end
-
-    BidsTable:SetData(BidTableData);
-    BidsTable:SortData();
-
-    if (row > 0) then
-        BidsTable:SetSelection(row);
-    end
+    AuctioneerUI:refreshBids();
 end
 
 ---@param bidder string
@@ -739,28 +674,19 @@ function Auctioneer:award()
         return;
     end
 
-    local BidsTable = AuctioneerUI:getBidsTable();
-    local selected = BidsTable:GetRow(BidsTable:GetSelection());
+    local Selected = AuctioneerUI:selectedBid();
 
     -- No bid is selected, open the direct award window
-    if (not selected
-        or not type(selected) == "table"
-    ) then
+    if (not Selected) then
         return GL.Interface.Award.Award:draw(AuctioneerUI.itemLink, function ()
             if (Settings:get("GDKP.minimizeAuctioneerOnAward")) then
-                local Window = AuctioneerUI:getWindow();
-
-                if (not Window) then
-                    return;
-                end
-
-                Window.Minimize.MinimizeButton:Click();
+                AuctioneerUI:minimize();
             end
         end);
     end
 
-    local winner = selected.cols[4].value;
-    local bid = selected.cols[2].value;
+    local winner = Selected.bidder;
+    local bid = Selected.bid;
 
     GL.Interface.Dialogs.PopupDialog:open({
         question = (L["Award %s to %s for %s?"]):format(
@@ -781,21 +707,14 @@ function Auctioneer:award()
                 return;
             end
 
+            local continues = self:queueContinues();
+
             Auction:reset(); -- Reset the actual auction object
             AuctioneerUI:closeAuctioneerShortcut();
 
             self:clear();
             self:start();
-
-            if (Settings:get("GDKP.minimizeAuctioneerOnAward")) then
-                local Window = AuctioneerUI:getWindow();
-
-                if (not Window) then
-                    return;
-                end
-
-                Window.Minimize.MinimizeButton:Click();
-            end
+            self:afterItemHandled(continues);
         end,
     });
 end

@@ -285,7 +285,7 @@ function E2E:step6_OpenAuctioneerViaItem()
 
         GL.GDKP.Auctioneer:addItemLink(itemLink);
 
-        local window = _G["Gargul.Interface.GDKP.Auctioneer.Window"];
+        local window = GL.Interface.GDKP.Auctioneer.Window;
         if (window and window:IsShown()) then
             self.retryCount = 0;
             self:success("Single Auctioneer opened");
@@ -305,21 +305,21 @@ function E2E:step7_SetAuctionFields()
 
     self:log("Step 7: Setting Min 500, Inc 100, Time 10, Anti Snipe 5...");
 
-    local Window = _G["Gargul.Interface.GDKP.Auctioneer.Window"];
-    if (not Window or not Window:IsShown()) then
+    local Auctioneer = GL.Interface.GDKP.Auctioneer;
+    if (not Auctioneer.Window or not Auctioneer.Window:IsShown()) then
         self:error("Auctioneer window not found");
         return;
     end
 
-    if (not Window.MinInput or not Window.IncInput or not Window.TimeInput or not Window.SnipeInput) then
+    if (not Auctioneer.MinInput or not Auctioneer.IncInput or not Auctioneer.TimeInput or not Auctioneer.SnipeInput) then
         self:error("Auctioneer input ref missing (MinInput/IncInput/TimeInput/SnipeInput)");
         return;
     end
 
-    Window.MinInput:SetText("500");
-    Window.IncInput:SetText("100");
-    Window.TimeInput:SetText("10");
-    Window.SnipeInput:SetText("5");
+    Auctioneer.MinInput:text("500");
+    Auctioneer.IncInput:text("100");
+    Auctioneer.TimeInput:text("10");
+    Auctioneer.SnipeInput:text("5");
 
     self:success("Min 500, Inc 100, Time 10, Anti Snipe 5 set");
     self:next();
@@ -332,28 +332,16 @@ function E2E:step8_ClickStart()
 
     self:log("Step 8: Clicking Start button...");
 
-    local Window = _G["Gargul.Interface.GDKP.Auctioneer.Window"];
-    if (not Window) then
+    local Auctioneer = GL.Interface.GDKP.Auctioneer;
+    if (not Auctioneer.Window) then
         self:error("Auctioneer window not found");
         return;
     end
 
-    local startButton = Window.StartButton or (function ()
-        for i = 1, Window:GetNumChildren() do
-            local child = select(i, Window:GetChildren());
-            if (child and child.GetNumChildren) then
-                for j = 1, child:GetNumChildren() do
-                    local sub = select(j, child:GetChildren());
-                    if (sub and sub.GetText and sub:GetText() == L["Start"]) then
-                        return sub;
-                    end
-                end
-            end
-        end
-        return nil;
-    end)();
+    -- The Start button stays disabled until the item finished loading
+    local startButton = Auctioneer.StartButton;
 
-    if (startButton) then
+    if (startButton and startButton:IsShown() and startButton:IsEnabled()) then
         self.retryCount = 0;
         startButton:Click();
         self:success("Clicked Start button");

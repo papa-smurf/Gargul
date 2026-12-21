@@ -1,6 +1,6 @@
 ﻿# GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
 ## Files and load order
 
@@ -184,6 +184,24 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 - `Bidder.Window` (set while shown, nil after `hide`), its scale comes from `GDKP.bidderScale`.
 - Public methods called by `Classes/GDKP/Auction.lua`: `show(time, itemLink)`, `hide`, `refresh` (top bid line), `changeDuration` (anti snipe), `autoBidChanged`.
 - Test harness: `Test:themeBidder()` / `Test:themeBidderClose()` in `Test.lua` fakes an auction (our bids never reach chat) and drives the real window.
+
+## Auctioneer window contracts
+
+Other code and the E2E tests rely on these in `Interface/GDKP/Auctioneer.lua`:
+- `Auctioneer.Window` (built once, then hidden and shown) and the fields `MinInput`, `IncInput`, `TimeInput`, `SnipeInput` (`UI.Input`, filled by `Tests/E2E/GDKPAuction.lua`) and `StartButton`. Globals `GargulUI_GDKPAuctioneer_Window`, `_Item`, `_Start`, `_Stop`, `_Award`, the queue panel `GargulUI_GDKPAuctioneerQueue_Window` and the reopen button `GargulUI_GDKPAuctioneer_Reopen`.
+- `isVisible`, `itemLink`, `minimumBid`, `increment`, `time` and `antiSnipe`: `Classes/GDKP/Auctioneer.lua` starts auctions with these.
+- Public methods called by `Classes/GDKP/Auctioneer.lua`: `open` (nil when not allowed), `close`, `build`, `getWindow`, `minimize` (compact view), `setItemByLink(itemLink, minimum, increment)`, `clearItem`, `refreshBids`, `selectedBid` (the bid Award uses, the top bid unless another is picked), `refreshQueue`, `refreshIconGlows`, `auctionStarted`, `auctionStopped`, `openAuctioneerShortcut`, `closeAuctioneerShortcut`.
+- The queue panel renders `GDKP.Auction.Queue` directly. Edited minimums and increments are stored on the queued items, so `popFromQueue` reads them from there.
+- Window positions keep the old identifiers (`Gargul.Interface.GDKP.Auctioneer.Window` and `.Shortcut`), the scale is `GDKP.auctioneerScale`.
+- Test harness: `Test:themeAuctioneer()` / `Test:themeAuctioneerClose()` runs auctions locally (start, stop, +10, -10 and final call never reach chat or the group) with fake bids and a queue of items from your bags. Award and Disenchant only print.
+
+## Raider queue contracts
+
+`Interface/GDKP/BidderQueue.lua` is the master looter's queue as every raider sees it, always on screen, so keep it small:
+- Global `GargulUI_BidderQueue_Window`, `BidderQueue.Window` (built once). The position keeps the old identifier `Gargul.BidderQueue.Window`, the scale is `GDKP.bidderQueueScale`, the compact view is remembered in `GDKP.minimizeBidderQueue`. The bottom grip sets the visible rows (`GDKP.bidderQueueRows`); until then the list only takes the room its items need.
+- Public methods called by the GDKP settings pages and `GL.GDKP_QUEUE_UPDATED`: `open` (nil when disabled or empty), `close`, `refreshTable` (closes the window once nothing is left), `getWindow`.
+- `deletedIdentifiers` (items hidden until reload) and `Usable` (by item link, filled async) drive `visibleItems`.
+- Test harness: `Test:themeBidderQueue()` / `Test:themeBidderQueueClose()` swaps in a queue of items from your bags.
 
 ## Award window contracts
 

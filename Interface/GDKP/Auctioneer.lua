@@ -1,23 +1,18 @@
 local L = Gargul_L;
-local LCG = LibStub("LibCustomGlowGargul-1.0");
 
 ---@type GL
 local _, GL = ...;
+
+local UI = GL.UI; ---@type UI
+
+---@type Settings
+local Settings = GL.Settings;
 
 ---@type GDKP
 local GDKP = GL.GDKP;
 
 ---@type GDKPPot
-local Pot = GL.GDKP.Pot;
-
----@type Settings
-local Settings = GL.Settings;
-
----@type Constants
-local Constants = GL.Data.Constants;
-
----@type Interface
-local Interface = GL.Interface;
+local Pot = GDKP.Pot;
 
 ---@type GDKPAuction
 local Auction = GDKP.Auction;
@@ -25,1310 +20,1353 @@ local Auction = GDKP.Auction;
 ---@type GDKPAuctioneer
 local Auctioneer = GDKP.Auctioneer;
 
----@type GDKPSession
-local Session = GDKP.Session;
+GL.Interface.GDKP = GL.Interface.GDKP or {};
 
-GL.ScrollingTable = GL.ScrollingTable or LibStub("ScrollingTable");
-Interface.GDKP = Interface.GDKP or {};
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPAuctioneer_Window";
+local QUEUE_GLOBAL_NAME = "GargulUI_GDKPAuctioneerQueue_Window";
+local REOPEN_GLOBAL_NAME = "GargulUI_GDKPAuctioneer_Reopen";
+
+-- The old windows' names, so players keep their positions
+local IDENTIFIER = "Gargul.Interface.GDKP.Auctioneer.Window";
+local REOPEN_POSITION = "Gargul.Interface.GDKP.Auctioneer.Shortcut";
+
+local DEFAULT_ICON = "Interface/Icons/INV_Misc_QuestionMark";
+local BUTTON_ASSETS = "Interface/AddOns/Gargul/Assets/Buttons/";
+local BUTTON_COOLDOWN = 2;
+local WON_ITEMS_WINDOW = 8 * 60 * 60;
+
+-- Queue rows from the right edge: delete button, increment, minimum
+local QUEUE_DELETE_SIZE = 20;
+local QUEUE_EDGE = 6;
+local QUEUE_GAP = 6;
 
 ---@class GDKPAuctioneerInterface
-Interface.GDKP.Auctioneer = {
+---@field Window table|nil Built once, hidden and shown from then on
+---@field Queue table|nil The queue panel docked to the right of the window
+---@field ReopenButton table|nil
+local AuctioneerUI = {
     isVisible = false,
 
-    --[[ INPUT VALUES ]]
+    --[[ INPUT VALUES, GDKP.Auctioneer starts auctions with these ]]
     antiSnipe = nil,
     increment = nil,
     itemLink = nil,
     minimumBid = nil,
     time = nil,
 
-    reorderItems = nil, -- Overwritten later
-    queueWindowName = "Gargul.Interface.GDKP.Auctioneer.Queue",
-    multiAuctionWindowName = "Gargul.Interface.GDKP.Auctioneer.MultiAuction",
-    windowName = "Gargul.Interface.GDKP.Auctioneer.Window",
-    auctioneerShortcutName = "Gargul.Interface.GDKP.Auctioneer.Shortcut",
-
-    BidsTable = nil,
-    ItemRows = {};
-    CountdownTimer = nil,
+    ---@type string|nil bidder:bid of the selected bid
+    selectedBidKey = nil,
 };
 
----@type GDKPAuctioneerInterface
-local AuctioneerUI = Interface.GDKP.Auctioneer;
+GL.Interface.GDKP.Auctioneer = AuctioneerUI; ---@type GDKPAuctioneerInterface
 
---[[ CONSTANTS ]]
-local DEFAULT_WINDOW_HEIGHT = 281;
-local DEFAULT_WINDOW_WIDTH = 350;
-local DEFAULT_PLAYER_COLUMN_WIDTH = 150;
-local DEFAULT_TABLE_ROWS = 6;
-local FONT;
-local HEIGHT_PER_TABLE_ROW = 18;
-local QUESTION_MARK_TEXTURE = "Interface/Icons/INV_Misc_QuestionMark";
+-- Shift-click an item into the item box while it has focus. Must stay a post-hook: replacing the global
+-- taints every secure path that calls it (e.g. bag item clicks)
+hooksecurefunc("HandleModifiedItemClick", function (link)
+    if (not AuctioneerUI.isVisible
+        or not AuctioneerUI.ItemBox
+        or not IsModifiedClick("CHATLINK")
+        or type(link) ~= "string"
+        or link == ""
+    ) then
+        return;
+    end
 
-local BIDS_TABLE_COLUMNS = {
-    { --[[ Player ]]
-        width = DEFAULT_PLAYER_COLUMN_WIDTH,
-        color = { r = .5, g = .5, b = 1.0, a = 1.0 },
-    },
-    { --[[ Bid ]]
-        width = 108,
-        color = { r = .5, g = .5, b = 1.0, a = 1.0 },
-        sort = GL.Data.Constants.ScrollingTable.descending,
-    },
-    { --[[ Delete ]]
-        width = 18,
-        align = "RIGHT",
-        DoCellUpdate = GL.LibStImageButtonCellUpdate,
-    },
-    { --[[ BIDDER FQN ]]
-        width = 0,
-    },
-};
+    if (GetCurrentKeyBoardFocus() == AuctioneerUI.ItemBox.EditBox) then
+        AuctioneerUI:passItemLink(link);
+    end
+end);
 
----@return table|nil
+---@param Entry table A bid from Auction.Current.Bids
+---@return string
+local function bidKey(Entry)
+    return ("%s:%s"):format(tostring(Entry.bidder), tostring(Entry.bid));
+end
+
+---@return boolean
+local function runningByMe()
+    return Auction.inProgress and Auction:startedByMe() and true or false;
+end
+
+---@return boolean
+local function queuesEnabled()
+    return not Settings:get("GDKP.disableQueues");
+end
+
+--- The queued items in auction order
+---
+---@return table
+local function sortedQueue()
+    local Queue = {};
+
+    for _, Entry in pairs(Auction.Queue or {}) do
+        if (type(Entry) == "table" and type(Entry.itemLink) == "string") then
+            table.insert(Queue, Entry);
+        end
+    end
+
+    table.sort(Queue, function (a, b)
+        return (a.order or 0) < (b.order or 0);
+    end);
+
+    return Queue;
+end
+
+--[[ PUBLIC API ]]
+
+---@return table|nil The window, nil when the player isn't allowed to auction
 function AuctioneerUI:open()
     if (GL.User.isInGroup
         and not GL.User.isMasterLooter
         and not GL.User.hasAssist
     ) then
-        return GL:warning(L["You need to be the master looter or have an assist / lead role!"]);
+        GL:warning(L["You need to be the master looter or have an assist / lead role!"]);
+        return;
     end
 
-    self.isVisible = true;
-    FONT = GL.FONT;
+    local Window = self:build();
 
-    local Window = _G[self.windowName] or self:build();
-
+    Window:compact(false);
     Window:Show();
+    Window:Raise();
+    self:refresh();
+    UI:flush();
+
     return Window;
 end
 
 ---@return nil
 function AuctioneerUI:close()
+    if (self.Window) then
+        self.Window:Hide();
+    end
+
     self.isVisible = false;
-    return _G[self.windowName] and _G[self.windowName]:Hide();
 end
 
---- Build the auctioneer UI. We only do this once per runtime
+---@return table|nil
+function AuctioneerUI:getWindow()
+    return self.Window;
+end
+
+--- Switch to the compact view, e.g. when an auction starts
 ---
----@return Frame
-function AuctioneerUI:build()
-    if (_G[self.windowName]) then
-        return _G[self.windowName];
+---@return nil
+function AuctioneerUI:minimize()
+    if (self.Window and self.Window:IsShown()) then
+        self.Window:compact(true);
     end
+end
 
-    --[[ THE MAIN AUCTIONEER WINDOW ]]
-    ---@type Frame
-    local Window = Interface:createWindow({
-        name = self.windowName,
-        width = DEFAULT_WINDOW_WIDTH,
-        height = DEFAULT_WINDOW_HEIGHT,
-        minWidth = 350,
-        minHeight = 239,
-        maxWidth = 500,
-        maxHeight = 700,
-    });
-    Window:Hide();
+--- Make an item the one to auction, without the per item minimum and increment it uses the stored ones
+---
+---@param itemLink string
+---@param minimum? number
+---@param increment? number
+---@return nil
+function AuctioneerUI:setItemByLink(itemLink, minimum, increment)
+    self:build();
 
-    Window:HookScript("OnShow", function ()
-        self:closeAuctioneerShortcut();
-    end);
-
-    --[[ ADD THE SETTINGS MENU IN THE TOP LEFT OF THE WINDOW ]]
-    Interface:addWindowOptions(Window, {
-        { text = L["Tutorial"], notCheckable = true, func = function ()
-            GL:popupMessage((L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to the auction queue.\nWant to directly sell an item without bidding? Use |c00A79EFF%s\n\nYou can open the %s window directly by typing |c00A79EFF/gl auction\n\nGargul tracks |c00FF0000ALL gold traded. Don't want a trade to be a part of this GDKP session? Check the \"Exclude from GDKP\" checkbox when trading!\n\n|c00FFF569Did you know?\nAwarded items will automatically be added to the trade window\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"]):format(
-                GL.Settings:get("ShortcutKeys.rollOffOrAuction"),
-                GL.Settings:get("ShortcutKeys.award"),
-                L["Auction"]
-            ));
-            CloseMenus();
-        end },
-        {
-            text = function ()
-                return ("%s (|cFF%s%s%s|r)"):format(
-                    L["GDKP Session"],
-                    Interface.Colors.ROGUE,
-                    Pot:total(),
-                    L["g"]
-                );
-            end,
-            notCheckable = true,
-            func = function ()
-                Interface.GDKP.Overview:open();
-                CloseMenus();
-            end
-        },
-        "divider",
-        {text = L["Auctions"], isTitle = true, notCheckable = true },
-        {text = L["Auto award"], setting = "GDKP.autoAwardViaAuctioneer"},
-        {text = L["When no one bids do:"], notCheckable = true, SubMenu = {
-            {
-                text = L["Nothing"],
-                hideOnClick = true,
-                isRadio = true,
-                checked = function ()
-                    return Settings:get("GDKP.queuedAuctionNoBidsAction") == "NOTHING";
-                end,
-                func = function (Entry)
-                    Entry.checked = true;
-                    Settings:set("GDKP.queuedAuctionNoBidsAction", "NOTHING");
-                end,
-            },
-            {
-                text = L["Skip"],
-                hideOnClick = true,
-                isRadio = true,
-                checked = function ()
-                    return Settings:get("GDKP.queuedAuctionNoBidsAction") == "SKIP";
-                end,
-                func = function (Entry)
-                    Entry.checked = true;
-                    Settings:set("GDKP.queuedAuctionNoBidsAction", "SKIP");
-                end,
-            },
-            {
-                text = L["Disenchant"],
-                hideOnClick = true,
-                isRadio = true,
-                checked = function ()
-                    return Settings:get("GDKP.queuedAuctionNoBidsAction") == "DISENCHANT";
-                end,
-                func = function (Entry)
-                    Entry.checked = true;
-                    Settings:set("GDKP.queuedAuctionNoBidsAction", "DISENCHANT");
-                end,
-            },
-        }},
-        {text = L["Auto trade"], notCheckable = true, SubMenu = {
-            {
-                text = L["Enable"],
-                checked = function ()
-                    return Settings:get("AwardingLoot.autoTradeAfterAwardingAnItem");
-                end,
-                func = function (Entry)
-                    Settings:set("AwardingLoot.autoTradeAfterAwardingAnItem", Entry.checked);
-                end,
-            },
-            {
-                text = L["Disable for disenchanted"],
-                checked = function ()
-                    return not Settings:get("AwardingLoot.autoTradeDisenchanter");
-                end,
-                func = function (Entry)
-                    Settings:set("AwardingLoot.autoTradeDisenchanter", not Entry.checked);
-                end,
-            },
-            {
-                text = L["Disable in combat"],
-                checked = function ()
-                    return not Settings:get("AwardingLoot.autoTradeInCombat");
-                end,
-                func = function (Entry)
-                    Settings:set("AwardingLoot.autoTradeInCombat", not Entry.checked);
-                end,
-            },
-        }},
-        {text = L["Communication"], notCheckable = true, SubMenu = {
-            {
-                text = L["Announce auction start"],
-                checked = function ()
-                    return Settings:get("GDKP.announceAuctionStart");
-                end,
-                func = function (Entry)
-                    Settings:set("GDKP.announceAuctionStart", Entry.checked);
-                end,
-            },
-            {
-                text = L["Announce pot after awarding item"],
-                checked = function ()
-                    return Settings:get("GDKP.announcePotAfterAuction");
-                end,
-                func = function (Entry)
-                    Settings:set("GDKP.announcePotAfterAuction", Entry.checked);
-                end,
-            },
-            {
-                text = L["Whisper bidder if bid is too low"],
-                checked = function ()
-                    return Settings:get("GDKP.notifyIfBidTooLow");
-                end,
-                func = function (Entry)
-                    Settings:set("GDKP.notifyIfBidTooLow", Entry.checked);
-                end,
-            },
-            {
-                text = L["Announce countdown in raid warning"],
-                checked = function ()
-                    return Settings:get("GDKP.announceCountdownInRW");
-                end,
-                func = function (Entry)
-                    Settings:set("GDKP.announceCountdownInRW", Entry.checked);
-                end,
-            },
-            {
-                text = L["Announce incoming bids"],
-                checked = function ()
-                    return Settings:get("GDKP.announceNewBid");
-                end,
-                func = function (Entry)
-                    Settings:set("GDKP.announceNewBid", Entry.checked);
-                end,
-            },
-            {
-                text = L["Announce incoming bids in raid warning"],
-                checked = function ()
-                    return Settings:get("GDKP.announceNewBidInRW");
-                end,
-                func = function (Entry)
-                    Settings:set("GDKP.announceNewBidInRW", Entry.checked);
-                end,
-            },
-        }},
-        "divider",
-        {text = L["Queue"], isTitle = true, notCheckable = true },
-        {text = L["Add dropped loot to queue"], setting = "GDKP.addDropsToQueue", func = function (Entry, _, _, checked)
-            Settings:set("GDKP.addDropsToQueue", checked);
-            Entry.checked = checked;
-        end},
-        {text = L["Include BOEs"], setting = "GDKP.addBOEDropsToQueue", func = function (Entry, _, _, checked)
-            Settings:set("GDKP.addBOEDropsToQueue", checked);
-            Entry.checked = checked;
-        end},
-        "divider",
-        {text = L["Window"], isTitle = true, notCheckable = true },
-        {text = L["Adjust Scale"], notCheckable = true, func = function ()
-            Interface:openScaler(Window);
-            CloseMenus();
-        end},
-        {text = L["Minimize on start"], setting = "GDKP.minimizeAuctioneerOnStart"},
-        {text = L["Minimize on award"], setting = "GDKP.minimizeAuctioneerOnAward"},
-        "divider",
-        {text = L["All Settings"], notCheckable = true, func = function ()
-            Settings:draw("GDKP");
-            CloseMenus();
-        end },
-    });
-
-    --[[ PREPARE THE MINIMIZED VERSION OF THE WINDOW ]]
-    Window.Minimized:SetHeight(70);
-    Window.Minimized:SetWidth(150);
-
-    ---@type Button
-    local StopButton;
-
-    ---@type FontString
-    local CurrentPotLabel = Interface:createFontString(Window.Minimized, {
-        text = function (self)
-            self:SetText(("%s: |cFF%s%s%s|r"):format(
-                L["Pot"],
-                Interface.Colors.ROGUE,
-                Pot:total(),
-                L["g"]
-            ));
-        end,
-        updateOn = { "GL.GDKP_AUCTION_CHANGED", "GL.GDKP_SESSION_CHANGED" },
-    });
-    CurrentPotLabel:SetFont(1, "OUTLINE");
-    CurrentPotLabel:SetPoint("TOPLEFT", Window.Minimized, "TOPLEFT", 24, -18);
-
-    ---@type Button
-    local MinimizedStopButton = Interface:dynamicPanelButton(Window.Minimized, L["Stop"]);
-    MinimizedStopButton:SetPoint("TOPLEFT", Window.Minimized, "TOPLEFT", 20, -34);
-    MinimizedStopButton:SetPoint("TOPRIGHT", Window.Minimized, "TOPRIGHT", -20, 0);
-    MinimizedStopButton:SetScript("OnClick", function ()
-        StopButton:Click();
-    end);
-    MinimizedStopButton:Hide();
-    Window.Minimized.StopButton = MinimizedStopButton;
-
-    ---@type Button
-    local MinimizedOpenButton = Interface:dynamicPanelButton(Window.Minimized, L["Open Auctioneer"]);
-    MinimizedOpenButton:SetPoint("TOPLEFT", Window.Minimized, "TOPLEFT", 20, -34);
-    MinimizedOpenButton:SetPoint("TOPRIGHT", Window.Minimized, "TOPRIGHT", -20, 0);
-    MinimizedOpenButton:SetScript("OnClick", function ()
-        self:open();
-    end);
-    Window.Minimized.OpenButton = MinimizedOpenButton;
-
-    ---@type EditBox
-    local ItemInput;
-
-    ---@type Texture
-    local ItemImage;
-
-    do --[[ ITEM ICON / INPUT ]]
-        ---@type Frame
-        local Icon = CreateFrame("Frame",nil, Window);
-        Icon:SetSize(40, 40);
-        Icon:SetPoint("TOPLEFT", Window, "TOPLEFT", 28, -28);
-
-        Interface:addTooltip(Icon, self.itemLink, "RIGHT");
-
-        Icon:SetScript("OnMouseUp", function (_, mouseButtonPressed)
-            HandleModifiedItemClick(self.itemLink, mouseButtonPressed);
-        end);
-
-        ItemImage = Icon:CreateTexture(nil, "BACKGROUND")
-        ItemImage:SetWidth(40)
-        ItemImage:SetHeight(40)
-        ItemImage:SetPoint("TOP", 0, 0);
-        ItemImage:SetTexture(QUESTION_MARK_TEXTURE);
-
-        ItemInput = Interface:inputBox(Window);
-        ItemInput:SetPoint("TOPLEFT", Icon, "TOPRIGHT", 18, -18);
-        ItemInput:SetPoint("RIGHT", Window, "RIGHT", -24, 0);
-    end
-
-    do --[[ CURRENT POT ]]
-        --[[ ICON ]]
-        ---@type Frame
-        local Icon = CreateFrame("Frame",nil, Window);
-        Icon:SetSize(12, 12);
-        Icon:SetPoint("BOTTOMLEFT", ItemInput, "TOPLEFT", -4, 4);
-
-        local PotImage = Icon:CreateTexture(nil, "BACKGROUND")
-        PotImage:SetWidth(12)
-        PotImage:SetHeight(12)
-        PotImage:SetPoint("TOP", 0, 0);
-        PotImage:SetTexture("Interface/AddOns/Gargul/Assets/Icons/achievement_guildperk_cashflow");
-
-        --[[ TEXT ]]
-        ---@type FontString
-        local CurrentPotLabel = Interface:createFontString(Window, {
-            text = function (self)
-                self:SetText(("%s: |cFF%s%s%s|r"):format(
-                    L["Pot"],
-                    Interface.Colors.ROGUE,
-                    Pot:total(),
-                    L["g"]
-                ));
-            end,
-            updateOn = { "GL.GDKP_AUCTION_CHANGED", "GL.GDKP_SESSION_CHANGED" },
-        });
-        CurrentPotLabel:SetPoint("TOPLEFT", Icon, "TOPRIGHT", 4, 0);
-    end
-
-    --[[ MINIMUM BID ]]
-    ---@type FontString
-    local MinLabel = Interface:createFontString(Window, L["Min"]);
-    MinLabel:SetPoint("TOPLEFT", Window, "TOPLEFT", 26, -82);
-
-    ---@type EditBox
-    local MinInput = Interface:numericInputBox(Window, nil, nil, Settings:get("GDKP.precision"));
-    MinInput:SetWidth(42);
-    MinInput:SetPoint("TOPLEFT", MinLabel, "TOPRIGHT", 8, 6);
-    MinInput:HookScript("OnTextChanged", function ()
-        self.minimumBid = tonumber(MinInput:GetText());
-    end);
-    Window.MinInput = MinInput;
-
-    --[[ INCREMENT ]]
-    ---@type FontString
-    local IncLabel = Interface:createFontString(Window, L["Inc"]);
-    IncLabel:SetPoint("TOPLEFT", MinLabel, "TOPRIGHT", MinInput:GetWidth() + 12, 0);
-
-    ---@type EditBox
-    local IncInput = Interface:numericInputBox(Window, nil, nil, Settings:get("GDKP.precision"));
-    IncInput:SetWidth(36);
-    IncInput:SetPoint("TOPLEFT", IncLabel, "TOPRIGHT", 8, 6);
-    IncInput:HookScript("OnTextChanged", function ()
-        self.increment = tonumber(IncInput:GetText());
-    end);
-    Window.IncInput = IncInput;
-
-    --[[ TIME ]]
-    ---@type FontString
-    local TimeLabel = Interface:createFontString(Window, L["Time"]);
-    TimeLabel:SetPoint("TOPLEFT", IncLabel, "TOPRIGHT", IncInput:GetWidth() + 12, 0);
-
-    ---@type EditBox
-    local TimeInput = Interface:numericInputBox(Window);
-    TimeInput:SetText(Settings:get("GDKP.time"));
-    TimeInput:SetWidth(20);
-    TimeInput:SetPoint("TOPLEFT", TimeLabel, "TOPRIGHT", 8, 6);
-    TimeInput:HookScript("OnTextChanged", function ()
-        self.time = tonumber(TimeInput:GetText());
-    end);
-    Window.TimeInput = TimeInput;
-
-    --[[ ANTI SNIPE ]]
-    ---@type FontString
-    local SnipeLabel = Interface:createFontString(Window, L["Anti Snipe"]);
-    SnipeLabel:SetPoint("TOPLEFT", TimeLabel, "TOPRIGHT", TimeInput:GetWidth() + 12, 0);
-
-    ---@type EditBox
-    local SnipeInput = Interface:numericInputBox(Window);
-    SnipeInput:SetText(Settings:get("GDKP.antiSnipe"));
-    SnipeInput:SetWidth(20);
-    SnipeInput:SetPoint("TOPLEFT", SnipeLabel, "TOPRIGHT", 8, 6);
-    SnipeInput:HookScript("OnTextChanged", function ()
-        self.antiSnipe = tonumber(SnipeInput:GetText());
-    end);
-    Window.SnipeInput = SnipeInput;
-
-    do --[[ HELP ICON ]]
-        local texturePath = "interface/friendsframe/informationicon";
-
-        ---@type Frame
-        local Icon = CreateFrame("Button","Gargul.Interface.GDKP.Auctioneer.HelpIcon", Window);
-        Icon:SetSize(12, 12);
-        Icon:SetPoint("TOPLEFT", SnipeInput, "TOPRIGHT", 4, -4);
-
-        ---@type Texture
-        local image = Icon:CreateTexture(nil, "BACKGROUND")
-        image:SetWidth(12)
-        image:SetHeight(12)
-        image:SetAllPoints(Icon)
-        image:SetTexture(texturePath);
-
-        ---@type Texture
-        local highlight = Icon:CreateTexture(nil, "HIGHLIGHT")
-        highlight:SetAllPoints(Icon);
-        highlight:SetTexture("Interface/PaperDollInfoFrame/UI-Character-Tab-Highlight")
-        highlight:SetTexCoord(0, 1, 0.23, 0.77);
-        highlight:SetBlendMode("ADD");
-
-        Interface:addTooltip(Icon, L["\n\nAn Anti Snipe value of 10 means that any bid that comes in with\nless than 10 seconds left will reset the timer back to 10 seconds\n\nYou can leave this empty or set to 0 to disable Anti Snipe completely.\nAnti Snipe values less than 5 are not supported\n\n"]);
-    end
-
-    ---@type Frame
-    local StoppedButtonFrame;
-
-    do --[[ BUTTONS WHEN AUCTION STOPPED ]]
-        StoppedButtonFrame = CreateFrame("Frame", nil, Window);
-        StoppedButtonFrame:SetHeight(20);
-        StoppedButtonFrame:SetPoint("TOPLEFT", Window, "TOPLEFT", 0, -108);
-        StoppedButtonFrame:SetPoint("TOPRIGHT", Window, "TOPRIGHT", 0, -108);
-
-        --[[ START ]]
-        ---@type Button
-        local StartButton = Interface:dynamicPanelButton(StoppedButtonFrame, L["Start"]);
-        StartButton:SetPoint("TOPLEFT", StoppedButtonFrame, "TOPLEFT", 26, 0);
-        StartButton:SetScript("OnClick", function ()
-            Auctioneer:start(true);
-        end);
-        Window.StartButton = StartButton;
-
-        --[[ DISENCHANT ]]
-        ---@type Button
-        local DisenchantButton = Interface:dynamicPanelButton(StoppedButtonFrame, L["Disenchant"]);
-        DisenchantButton:SetPoint("TOPLEFT", StartButton, "TOPRIGHT", 1, 0);
-        DisenchantButton:SetScript("OnClick", function ()
-            Auctioneer:disenchant(self.itemLink);
-        end);
-
-        --[[ CLEAR ]]
-        ---@type Button
-        local ClearButton = Interface:dynamicPanelButton(StoppedButtonFrame, L["Clear"]);
-        ClearButton:SetPoint("TOPLEFT", DisenchantButton, "TOPRIGHT", 1, 0);
-        ClearButton:SetScript("OnClick", function ()
-            Auctioneer:clear();
-        end);
-
-        --[[ NEXT ]]
-        ---@type Button
-        local NextButton = Interface:dynamicPanelButton(StoppedButtonFrame, L["Next"]);
-        NextButton:SetPoint("TOPLEFT", ClearButton, "TOPRIGHT", 1, 0);
-        NextButton:SetScript("OnClick", function ()
-            Auctioneer:popFromQueue(true);
-        end);
-
-        --[[ AWARD ]]
-        ---@type Button
-        local AwardButton = Interface:dynamicPanelButton(StoppedButtonFrame, L["Award"]);
-        AwardButton:SetPoint("TOPLEFT", NextButton, "TOPRIGHT", 1, 0);
-        AwardButton:SetScript("OnClick", function ()
-            Auctioneer:award();
-        end);
-    end
-
-    ---@type Frame
-    local StartedButtonFrame;
-
-    do --[[ BUTTONS WHEN AUCTION STARTED ]]
-        StartedButtonFrame = CreateFrame("Frame", nil, Window);
-        StartedButtonFrame:SetHeight(StoppedButtonFrame:GetHeight());
-        StartedButtonFrame:SetPoint("TOPLEFT", StoppedButtonFrame);
-        StartedButtonFrame:SetPoint("TOPRIGHT", StoppedButtonFrame);
-        StartedButtonFrame:Hide();
-
-        --[[ START ]]
-        ---@type Button
-        StopButton = Interface:dynamicPanelButton(StartedButtonFrame, L["Stop"]);
-        StopButton:SetPoint("TOPLEFT", StartedButtonFrame, "TOPLEFT", 26, 0);
-        StopButton:SetScript("OnClick", function ()
-            Auctioneer:stop();
-        end);
-
-        --[[ +10 ]]
-        ---@type Button
-        local ExtendButton = Interface:dynamicPanelButton(StartedButtonFrame, L["+1"]);
-        ExtendButton:SetPoint("TOPLEFT", StopButton, "TOPRIGHT", 1, 0);
-        ExtendButton:SetScript("OnClick", function ()
-            if (Auctioneer:extend()) then
-                ExtendButton:SetEnabled(false);
-
-                GL:after(2, nil, function ()
-                    ExtendButton:SetEnabled(true);
-                end);
-            end
-        end);
-
-        --[[ -10 ]]
-        ---@type Button
-        local ShortenButton = Interface:dynamicPanelButton(StartedButtonFrame, L["-10"]);
-        ShortenButton:SetPoint("TOPLEFT", ExtendButton, "TOPRIGHT", 1, 0);
-        ShortenButton:SetScript("OnClick", function ()
-            if (Auctioneer:shorten()) then
-                ShortenButton:SetEnabled(false);
-
-                GL:after(2, nil, function ()
-                    ShortenButton:SetEnabled(true);
-                end);
-            end
-        end);
-
-        --[[ FINAL CALL ]]
-        ---@type Button
-        local FinalCallButton = Interface:dynamicPanelButton(StartedButtonFrame, L["Final Call"]);
-        FinalCallButton:SetPoint("TOPLEFT", ShortenButton, "TOPRIGHT", 1, 0);
-        FinalCallButton:SetScript("OnClick", function ()
-            if (Auctioneer:finalCall()) then
-                FinalCallButton:SetEnabled(false);
-
-                GL:after(2, nil, function ()
-                    FinalCallButton:SetEnabled(true);
-                end);
-            end
-        end);
-    end
-
-    --[[ BIDS TABLE ]]
-    local Table = self:buildBidsTable(Window);
-    Table.frame:SetPoint("TOPLEFT", StoppedButtonFrame, "BOTTOMLEFT", 20, -10);
-    self.BidsTable = Table;
-
-    --[[ QUEUE (RIGHT SIDE) WINDOW ]]
-    ---@type Frame
-    local Queue = self:buildQueue(Window);
-
-    do --[[ QUEUE TOGGLER BUTTON ]]
-        local closedCoords = { 0.03125, 0.46875, 0.0078125, 0.9921875 };
-        local openedCoords = { 0.53125, 0.96875, 0.0078125, 0.9921875 };
-
-        ---@type Button
-        local ToggleQueue = CreateFrame("Button", "Gargul.Interface.GDKP.Auctioneer.ToggleQueue", Window);
-        ToggleQueue:SetSize(14,66);
-        ToggleQueue:SetPoint("CENTER", Queue);
-        ToggleQueue:SetScript("OnClick", function ()
-            if (Settings:get("GDKP.disableQueues")) then
-                GL:warning(L["You disabled GDKP queues"]);
-                return;
-            end
-
-            if (Queue:IsVisible()) then
-                Queue:Hide();
-                ToggleQueue.texture:SetTexCoord(unpack(closedCoords));
-                Settings:set("GDKP.showQueueWindow", false);
-            else
-                Queue:Show();
-                ToggleQueue.texture:SetTexCoord(unpack(openedCoords));
-                Settings:set("GDKP.showQueueWindow", true);
-            end
-
-            ToggleQueue:SetPoint("RIGHT", Queue:IsShown() and Queue or Window, "RIGHT", -10, 0);
-        end);
-
-        ToggleQueue.texture = ToggleQueue:CreateTexture();
-        ToggleQueue.texture:SetAllPoints(ToggleQueue)
-        ToggleQueue.texture:SetTexture("interface/raidframe/raidpanel-toggle");
-        ToggleQueue.texture:SetTexCoord(unpack(closedCoords));
-        ToggleQueue:SetPoint("RIGHT", Queue:IsShown() and Queue or Window, "RIGHT", -10, 0);
-
-        if (Queue:IsShown()) then
-            ToggleQueue.texture:SetTexCoord(unpack(openedCoords));
+    GL:onItemLoadDo(itemLink, function (Details)
+        if (not Details) then
+            return;
         end
 
-        ToggleQueue.highlightTexture = ToggleQueue:CreateTexture(nil, "HIGHLIGHT");
-        ToggleQueue.highlightTexture:SetPoint("TOPLEFT", ToggleQueue, "TOPLEFT", 3, -10);
-        ToggleQueue.highlightTexture:SetPoint("BOTTOMRIGHT", ToggleQueue, "BOTTOMRIGHT", 2, 10);
-        ToggleQueue.highlightTexture:SetTexture("Interface/PaperDollInfoFrame/UI-Character-Tab-Highlight");
-        ToggleQueue.highlightTexture:SetTexCoord(0, 1, 0.23, 0.77);
-        ToggleQueue.highlightTexture:SetBlendMode("ADD");
-        ToggleQueue:SetHighlightTexture(ToggleQueue.highlightTexture);
+        minimum = tonumber(minimum);
+        increment = tonumber(increment);
 
-        Interface:addTooltip(ToggleQueue, L["Show/Hide Queue"], "BOTTOMRIGHT");
-    end
-
-    --[[ MULTI AUCTION INTRODUCTION WINDOW ]]
-    do
-        ---@type Frame
-        local MultiAuctionWindow = Interface:createWindow({
-            name = self.multiAuctionWindowName,
-            height = 50,
-            hideAllButtons = true,
-            hideWatermark = true,
-            template = false,
-            Parent = Window,
-        });
-        Window.MultiAuctionWindow = MultiAuctionWindow;
-        MultiAuctionWindow:SetPoint("TOPLEFT", Window, "BOTTOMLEFT", 2, -4);
-        MultiAuctionWindow:SetPoint("RIGHT", Window, "RIGHT", -2, 0);
-
-        GL:stopHighlight(MultiAuctionWindow);
-        LCG.PixelGlow_Start(MultiAuctionWindow, { .59, .5, .82, 1, }, Window:GetWidth() / 4, .02, 5, 2);
-
-        local Texture = MultiAuctionWindow:CreateTexture(nil,"BACKGROUND");
-        Texture:SetColorTexture(0, 0, 0, .6);
-        Texture:SetAllPoints(MultiAuctionWindow)
-
-        ---@type Button
-        local MultiAuctionButton = Interface:dynamicPanelButton(MultiAuctionWindow);
-        MultiAuctionButton:SetPoint("CENTER", MultiAuctionWindow, "CENTER");
-        MultiAuctionButton:SetText(L["Check out Multi Auctions!"]);
-        MultiAuctionButton:SetScript("OnClick", function ()
-            GL.Commands:call("multiauction");
-            self:close();
-        end);
-
-        Interface:addTooltip(MultiAuctionWindow, L["\n\nWith multi auctions (or batch auctions) you can auction off as many items as you want at once!\nThis speeds up your raid nights immensely and makes for a seamless experience for your raiders\n\nAll tradable items still in your inventory can automatically be auctioned with 'Fill from inventory'\nGive it a shot!\n\n|c00808080There is but one con: in order for people to partake in a batch auction raiders will need Gargul!\n\n"]);
-        Interface:addTooltip(MultiAuctionButton, L["\n\nWith multi auctions (or batch auctions) you can auction off as many items as you want at once!\nThis speeds up your raid nights immensely and makes for a seamless experience for your raiders\n\nAll tradable items still in your inventory can automatically be auctioned with 'Fill from inventory'\nGive it a shot!\n\n|c00808080There is but one con: in order for people to partake in a batch auction raiders will need Gargul!\n\n"]);
-    end
-
-    --[[ ADJUST TABLE ROWS AFTER WINDOW RESIZE ]]
-    Window:HookScript("OnSizeChanged", function (...)
-        local extraVerticalRoomForTable = Window:GetHeight() - DEFAULT_WINDOW_HEIGHT;
-        local extraHorizontalRoomForTable = Window:GetWidth() - DEFAULT_WINDOW_WIDTH;
-        local additionalRows = math.floor(extraVerticalRoomForTable / HEIGHT_PER_TABLE_ROW);
-
-        --[[ ADJUST ROWS ]]
-        Table:SetDisplayRows(additionalRows + DEFAULT_TABLE_ROWS, HEIGHT_PER_TABLE_ROW);
-
-        --[[ ADJUST COLUMN WIDTH ]]
-        local newPlayerColumnWidth = math.floor(extraHorizontalRoomForTable + DEFAULT_PLAYER_COLUMN_WIDTH);
-        BIDS_TABLE_COLUMNS[1].width = newPlayerColumnWidth
-        Table:SetDisplayCols(BIDS_TABLE_COLUMNS);
-
-        --[[ ADJUST MULTI AUCTION WINDOW GLOW ]]
-        if (Window.MultiAuctionWindow) then
-            -- We use a timer to not call this too often
-            GL:after(1, "GDKP.Auctioneer.MultiAuctionWindow.Glow", function ()
-                GL:stopHighlight(Window.MultiAuctionWindow);
-                LCG.PixelGlow_Start(Window.MultiAuctionWindow, { .59, .5, .82, 1, }, Window:GetWidth() / 4, .02, 5, 2);
-            end);
-        end
-    end);
-    Window:GetScript("OnSizeChanged")();
-
-    --[[ CHANGE THE CURRENTLY ACTIVE ITEM ]]
-
-    ---@param _
-    ---@param itemLink string
-    ---@param minimum number
-    ---@param increment number
-    ---@return nil
-    Window.setItemByLink = function (_, itemLink, minimum, increment)
-        GL:onItemLoadDo(itemLink, function (Details)
-            if (not Details) then
-                return;
-            end
-
-            minimum = tonumber(minimum);
-            increment = tonumber(increment);
-
-            local PerItemSettings;
-            if (not minimum or not increment) then
-                PerItemSettings = GDKP:settingsForItemID(Details.id);
-            end
+        if (not minimum or not increment) then
+            local PerItemSettings = GDKP:settingsForItemID(Details.id) or {};
 
             minimum = minimum or PerItemSettings.minimum;
             increment = increment or PerItemSettings.increment;
-
-            ---@type table
-            MinInput:SetText(minimum);
-            IncInput:SetText(increment);
-
-            self.itemLink = itemLink;
-            self.minimumBid = minimum;
-            self.increment = increment;
-            ItemImage:SetTexture(Details.icon);
-            ItemInput:SetText(Details.link);
-        end);
-    end;
-
-    --[[ SHOW THE AUCTIONEER SHORTCUT WHEN CLOSING THE WINDOW DURING AN AUCTION ]]
-    Window:SetScript("OnHide", function ()
-        self.isVisible = false;
-
-        if (Auction.inProgress and Auction:startedByMe()) then
-            self:openAuctioneerShortcut();
         end
-    end);
 
-    --[[ CLEAR THE CURRENTLY ACTIVE ITEM ]]
-    Window.clearItem = function ()
-        self.itemLink = nil;
-        MinInput:SetText("");
-        IncInput:SetText("");
-        ItemImage:SetTexture(QUESTION_MARK_TEXTURE);
-        ItemInput:SetText("");
+        self.itemLink = itemLink;
+        self.selectedBidKey = nil;
+        self.MinInput:text(minimum);
+        self.IncInput:text(increment);
+        self.minimumBid = tonumber(minimum);
+        self.increment = tonumber(increment);
+        self.ItemIcon:item(Details.link);
+        self.CompactIcon:item(Details.link);
+        self.ItemBox:text(Details.link);
+        self.CompactName:text(Details.link);
+
+        self:refreshCompactInfo();
+        self:updateWidgets();
+    end);
+end
+
+---@return nil
+function AuctioneerUI:clearItem()
+    if (not self.Window) then
+        return;
     end
 
-    --[[ SWITCH BETWEEN STOP / START BUTTONS ]]
-    Window.stop = function ()
-        StoppedButtonFrame:Show();
-        StartedButtonFrame:Hide();
-    end;
+    self.itemLink = nil;
+    self.selectedBidKey = nil;
+    self.MinInput:text("");
+    self.IncInput:text("");
+    self.ItemIcon:texture(DEFAULT_ICON);
+    self.CompactIcon:texture(DEFAULT_ICON);
+    self.ItemBox:text("");
+    self.CompactName:text(L["Auctioneer"]);
 
-    Window.start = function ()
-        StoppedButtonFrame:Hide();
-        StartedButtonFrame:Show();
+    self:refreshCompactInfo();
+    self:updateWidgets();
+end
 
-        --[[ SHOW TIME REMAINING ON STOP BUTTON ]]
-        GL:cancelTimer(self.CountdownTimer);
-        self.CountdownTimer = GL:interval(.2, "GDKP.Auctioneer.CountdownTimer", function ()
-            local secondsRemaining = Auction:timeRemaining();
+--- Accept a typed, dropped or shift-clicked item (link or ID)
+---
+---@param itemLink string|number
+---@return nil
+function AuctioneerUI:passItemLink(itemLink)
+    local itemID = tonumber(strtrim(tostring(itemLink)));
 
-            if (not secondsRemaining
-                or not Auction.inProgress
-            ) then
-                GL:cancelTimer(self.CountdownTimer);
-                StopButton:SetText(L["Stop"]);
-                return;
+    if (itemID) then
+        GL:onItemLoadDo(itemID, function (Details)
+            if (Details and Details.link) then
+                self:passItemLink(Details.link);
             end
-
-            secondsRemaining = math.max(secondsRemaining, 0);
-            StopButton:SetText(GL:strPadRight(("%s %s%s"):format(L["Stop"], secondsRemaining, L["s"]), " ", strlen(L["Stop"]) + 5));
-            MinimizedStopButton:SetText(("%s %s%s"):format(L["Stop"], secondsRemaining, L["s"]));
-            MinimizedOpenButton:Hide();
-            MinimizedStopButton:Show();
         end);
-    end;
 
-    _G[self.windowName] = Window;
+        return;
+    end
+
+    if (itemLink == self.itemLink) then
+        return;
+    end
+
+    Auctioneer:setItemByLink(itemLink);
+end
+
+--- Refresh everything that's shown
+---
+---@return nil
+function AuctioneerUI:refresh()
+    if (not self.Window) then
+        return;
+    end
+
+    self:refreshPot();
+    self:refreshBids();
+    self:refreshQueue();
+    self:updateWidgets();
+end
+
+---@return nil
+function AuctioneerUI:refreshPot()
+    if (not self.Window) then
+        return;
+    end
+
+    self.PotText:text(("%s: |c%s%s%s|r"):format(L["Pot"], UI:hex(UI:color("accent")), Pot:total(), L["g"]));
+    self:refreshCompactInfo();
+end
+
+--- The bid that gets awarded, the top bid unless the player picked another one
+---
+---@return table|nil An entry of Auction.Current.Bids
+function AuctioneerUI:selectedBid()
+    if (not self.selectedBidKey) then
+        return;
+    end
+
+    for _, Entry in pairs(GL:tableGet(Auction, "Current.Bids", {})) do
+        if (type(Entry) == "table" and bidKey(Entry) == self.selectedBidKey) then
+            return Entry;
+        end
+    end
+end
+
+---@return nil
+function AuctioneerUI:refreshBids()
+    if (not self.Window) then
+        return;
+    end
+
+    local Bids = {};
+    for _, Entry in pairs(GL:tableGet(Auction, "Current.Bids", {})) do
+        if (type(Entry) == "table" and tonumber(Entry.bid)) then
+            table.insert(Bids, Entry);
+        end
+    end
+
+    table.sort(Bids, function (a, b)
+        return tonumber(a.bid) > tonumber(b.bid);
+    end);
+
+    -- While bids come in the selection follows the top bid, a manual pick sticks once the auction stops
+    if (Bids[1] and (Auction.inProgress or not self:selectedBid())) then
+        self.selectedBidKey = bidKey(Bids[1]);
+    elseif (not Bids[1]) then
+        self.selectedBidKey = nil;
+    end
+
+    self.BidList:items(Bids);
+    self.NoBids:shown(#Bids == 0);
+    self.BidCount:text(#Bids > 0 and #Bids or "");
+
+    self:refreshCompactInfo();
+    self:updateWidgets();
+end
+
+--- Called when an auction we started begins
+---
+---@return nil
+function AuctioneerUI:auctionStarted()
+    if (not self.Window) then
+        return;
+    end
+
+    local remaining = Auction:timeRemaining() or tonumber(Auction.Current.duration) or 0;
+    self.Bar:start(math.max(tonumber(Auction.Current.duration) or 0, remaining), remaining);
+
+    GL:cancelTimer(self.CountdownTimer);
+    self.CountdownTimer = GL:interval(.2, "GDKP.Auctioneer.CountdownTimer", function ()
+        self:tick();
+    end);
+
+    self:refreshBids();
+
+    if (not self.isVisible) then
+        self:openAuctioneerShortcut();
+    elseif (Settings:get("GDKP.minimizeAuctioneerOnStart")) then
+        self:minimize();
+    end
+end
+
+---@return nil
+function AuctioneerUI:auctionStopped()
+    GL:cancelTimer(self.CountdownTimer);
+
+    if (not self.Window) then
+        return;
+    end
+
+    self.Bar:pause();
+    self:updateWidgets();
+    self:refreshReopenButton();
+end
+
+--- Follow the auction's timer, anti snipe and the +10/-10 buttons move it
+---
+---@return nil
+function AuctioneerUI:tick()
+    local remaining = Auction:timeRemaining();
+
+    if (not remaining or not Auction.inProgress) then
+        GL:cancelTimer(self.CountdownTimer);
+        self:updateWidgets();
+        return;
+    end
+
+    remaining = math.max(remaining, 0);
+
+    if (math.abs(self.Bar:remaining() - remaining) > 1.5) then
+        self.Bar:start(math.max(self.Bar.duration or 0, remaining), remaining);
+    end
+
+    self:refreshReopenButton();
+end
+
+--- Enable, disable, show and hide everything based on the auction state
+---
+---@return nil
+function AuctioneerUI:updateWidgets()
+    if (not self.Window) then
+        return;
+    end
+
+    local running = runningByMe();
+    local busy = Auction.inProgress and true or false;
+    local hasItem = self.itemLink ~= nil;
+    local queued = queuesEnabled() and GL:count(Auction.Queue or {}) > 0;
+    local compact = self.Window.isCompact;
+
+    self.StartButton:shown(not running):enabled(not busy and (hasItem or queued));
+    self.StopButton:shown(running);
+    self.CompactStop:shown(running);
+    self.ItemBox:enabled(not busy);
+    self.MinInput:enabled(not busy);
+    self.IncInput:enabled(not busy);
+    self.TimeInput:enabled(not busy);
+    self.SnipeInput:enabled(not busy);
+
+    self.Countdown:shown(running);
+    self.CountdownActions:shown(running and not compact);
+
+    self.AwardButton:enabled(hasItem and not busy);
+    self.DisenchantButton:enabled(hasItem and not busy);
+    self.ClearButton:enabled(not busy);
+    self.NextButton:enabled(queued and not busy);
+
+    self.QueueButton:shown(queuesEnabled());
+    self.QueueButton:text(("%s (%d)"):format(L["Queue"], GL:count(Auction.Queue or {})));
+
+    -- The delete buttons follow the auction state
+    self.BidList:refresh();
+end
+
+--[[ ACTIONS ]]
+
+--- Lock a button for a moment after it's used, so spam clicks don't send the same announcement twice
+---
+---@param Button table
+---@param action function Returns true when it did something
+---@return nil
+local function throttled(Button, action)
+    if (not action()) then
+        return;
+    end
+
+    Button:enabled(false);
+    GL:after(BUTTON_COOLDOWN, nil, function ()
+        Button:enabled(true);
+    end);
+end
+
+---@param Entry table
+---@return nil
+function AuctioneerUI:deleteBid(Entry)
+    if (not Entry) then
+        return;
+    end
+
+    if (Auction.inProgress) then
+        GL.Interface.Alerts:fire("GargulNotification", {
+            message = ("|c%s%s|r"):format(UI:hex(UI:color("danger")), L["Stop the auction first!"]),
+        });
+
+        return;
+    end
+
+    Auctioneer:removePlayerBid(Entry.bidder, Entry.bid);
+end
+
+--- Open a settings section, the window comes back when the settings close
+---
+---@param section string
+---@return nil
+function AuctioneerUI:openSettings(section)
+    self:close();
+
+    Settings:draw(section, function ()
+        self:open();
+    end);
+end
+
+--[[ BIDS ]]
+
+---@param Row table
+---@return nil
+function AuctioneerUI:buildBidRow(Row)
+    Row.Delete = UI.Button(Row):variant("ghost"):glyph("close"):size(20, 20)
+        :point("RIGHT", Row, "RIGHT", -6, 0)
+        :tooltip(L["Delete bid. Auction must be stopped first!"])
+        :onClick(function ()
+            self:deleteBid(Row.Item);
+        end);
+
+    Row.BidText = UI.Text(Row):font("bold"):color("accent"):justify("RIGHT"):width(110)
+        :point("RIGHT", Row.Delete, "LEFT", -8, 0);
+
+    Row.NameText = UI.Text(Row);
+    Row.NameText:SetPoint("LEFT", Row, "LEFT", 12, 0);
+    Row.NameText:SetPoint("RIGHT", Row.BidText, "LEFT", -8, 0);
+
+    Row:HookScript("OnEnter", function ()
+        self:bidTooltip(Row);
+    end);
+    Row:HookScript("OnLeave", function ()
+        UI:hideTooltip(Row);
+    end);
+end
+
+---@param Row table
+---@param Entry table
+---@return nil
+function AuctioneerUI:fillBidRow(Row, Entry)
+    Row.selected = bidKey(Entry) == self.selectedBidKey;
+    Row.NameText:text(GL:formatPlayerName(Entry.bidder)):color(UI:classColor(GL:tableGet(Entry, "Bidder.class")));
+    Row.BidText:text(GL:goldToMoney(Entry.bid));
+    Row.Delete:enabled(not Auction.inProgress);
+end
+
+--- The items the bidder won in the last 8 hours
+---
+---@param Row table
+---@return nil
+function AuctioneerUI:bidTooltip(Row)
+    local Entry = Row.Item;
+
+    if (not Entry or not Entry.bidder) then
+        return;
+    end
+
+    local ItemsWon = GL.AwardedLoot:byWinner(Entry.bidder, GetServerTime() - WON_ITEMS_WINDOW);
+
+    if (GL:empty(ItemsWon)) then
+        return;
+    end
+
+    local Lines = { (L["Items won by %s:"]):format(GL:formatPlayerName(Entry.bidder)), " ", };
+    for _, Award in pairs(ItemsWon) do
+        table.insert(Lines, Award.itemLink);
+    end
+
+    Row.tooltipAnchor = "ANCHOR_RIGHT";
+    UI:showTooltip(Row, Lines);
+end
+
+--[[ COMPACT VIEW ]]
+
+--- The top bid, or the pot while nobody bid
+---
+---@return nil
+function AuctioneerUI:refreshCompactInfo()
+    if (not self.CompactInfo) then
+        return;
+    end
+
+    local TopBid = GL:tableGet(Auction, "Current.TopBid", {});
+
+    if (Auction.inProgress and TopBid.bid) then
+        local Bidder = TopBid.Bidder or {};
+        local name = ("|c%s%s|r"):format(UI:hex(UI:classColor(Bidder.class)), GL:formatPlayerName(Bidder.name or "?"));
+
+        self.CompactInfo:text((L["Top bid: %s by %s"]):format(GL:goldToMoney(TopBid.bid), name));
+        return;
+    end
+
+    self.CompactInfo:text(self.PotText:getText());
+end
+
+---@param compact boolean
+---@return nil
+function AuctioneerUI:applyCompact(compact)
+    self.CompactHeader:shown(compact);
+
+    for _, Section in ipairs(self.FullSections) do
+        Section:shown(not compact);
+    end
+
+    if (compact and self.Menu) then
+        self.Menu:Hide();
+    end
+
+    self:showQueue(not compact and Settings:get("GDKP.showQueueWindow"));
+    self:updateWidgets();
+end
+
+--[[ MENU ]]
+
+---@return table
+function AuctioneerUI:menu()
+    if (self.Menu) then
+        return self.Menu;
+    end
+
+    local Menu = UI.Menu();
+    self.Menu = Menu;
+
+    local function toggle(setting)
+        return function ()
+            return Settings:get(setting) and true or false;
+        end, function (checked)
+            Settings:set(setting, checked);
+        end;
+    end
+
+    Menu:item(L["Open GDKP"], function ()
+        GL.Interface.GDKP.Overview:open();
+    end);
+    Menu:divider();
+    Menu:label(L["Settings"]);
+    Menu:check(L["Auto award"], toggle("GDKP.autoAwardViaAuctioneer"));
+    Menu:check(L["Announce incoming bids"], toggle("GDKP.announceNewBid"));
+    Menu:check(L["Add dropped loot to queue"], toggle("GDKP.addDropsToQueue"));
+    Menu:check(L["Minimize on start"], toggle("GDKP.minimizeAuctioneerOnStart"));
+    Menu:check(L["Minimize on award"], toggle("GDKP.minimizeAuctioneerOnAward"));
+    Menu:divider();
+    Menu:scale(L["Window Scale"], function ()
+        return Settings:get("GDKP.auctioneerScale");
+    end, function (scale)
+        Settings:set("GDKP.auctioneerScale", scale);
+        self.Window:rescale(scale);
+
+        if (self.Queue) then
+            self.Queue:SetScale(scale);
+            GL.Interface.GDKP.Overview:anchor(self.Queue, false, self.Window);
+        end
+    end);
+    Menu:divider();
+    Menu:item(L["All Settings"], function ()
+        self:openSettings("GDKP");
+    end);
+
+    return Menu;
+end
+
+--[[ CONSTRUCTION ]]
+
+---@return nil
+function AuctioneerUI:handleShow()
+    self.isVisible = true;
+    self:closeAuctioneerShortcut();
+    self:showQueue(not self.Window.isCompact and Settings:get("GDKP.showQueueWindow"));
+end
+
+--- Close the menu and queue along with the window, and offer a way back while our auction runs
+---
+---@return nil
+function AuctioneerUI:handleHide()
+    self.isVisible = false;
+
+    if (self.Menu) then
+        self.Menu:Hide();
+    end
+
+    if (self.Queue) then
+        self.Queue:Hide();
+    end
+
+    if (runningByMe()) then
+        self:openAuctioneerShortcut();
+    end
+end
+
+--- Minimum, increment, time and anti snipe: a labeled input each, equally wide
+---
+---@param Parent table
+---@param label string
+---@param help? string
+---@return table
+local function field(Parent, label, help)
+    local Column = UI.Stack(Parent):gap("xs"):grow(true, 0);
+    GL.Interface.GDKP.Overview:fieldLabel(Column, label, help);
+
+    return UI.Input(Column);
+end
+
+--- Build the window once, it's hidden and shown from then on
+---
+---@return table
+function AuctioneerUI:build()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Style = UI:theme().GDKP;
+
+    local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
+        :title(L["Auctioneer"])
+        :width(Style.auctioneerWidth, Style.auctioneerCompactWidth)
+        :minimizable(true)
+        :onCompact(function (_, compact)
+            self:applyCompact(compact);
+        end);
+    Window.Minimize:tooltip(L["Minimize"]);
+    Window.Restore:tooltip(L["Restore"]);
+    Window.ownedByGargul = true;
+    Window:SetScale(tonumber(Settings:get("GDKP.auctioneerScale")) or 1);
+    self.Window = Window;
+
+    table.insert(UISpecialFrames, GLOBAL_NAME);
+    Window:HookScript("OnShow", function ()
+        self:handleShow();
+    end);
+    Window:HookScript("OnHide", function ()
+        self:handleHide();
+    end);
+
+    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
+    MenuButton:onClick(function ()
+        self:menu():toggle(MenuButton);
+    end);
+    Window.Actions:add(MenuButton, 1);
+
+    local Help = UI.Help(Window.Actions):tooltip({
+        L["Tutorial"],
+        strtrim((L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to the auction queue.\nWant to directly sell an item without bidding? Use |c00A79EFF%s\n\nYou can open the %s window directly by typing |c00A79EFF/gl auction\n\nGargul tracks |c00FF0000ALL gold traded. Don't want a trade to be a part of this GDKP session? Check the \"Exclude from GDKP\" checkbox when trading!\n\n|c00FFF569Did you know?\nAwarded items will automatically be added to the trade window\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"]):format(
+            Settings:get("ShortcutKeys.rollOffOrAuction"),
+            Settings:get("ShortcutKeys.award"),
+            L["Auction"]
+        )),
+    });
+    Window.Actions:add(Help, 1);
+
+    local Body = Window.Body;
+
+    --[[
+        COMPACT HEADER: item, top bid or pot, stop and the restore/close buttons
+    ]]
+    self.CompactHeader = UI.Row(Body):gap("sm"):shown(false);
+    self.CompactIcon = UI.ItemIcon(self.CompactHeader):size(28, 28):texture(DEFAULT_ICON):interactive();
+    local CompactText = UI.Stack(self.CompactHeader):gap("xxs"):grow();
+    self.CompactName = UI.Text(CompactText):font("bold"):text(L["Auctioneer"]);
+    self.CompactInfo = UI.Text(CompactText):size("sm"):color("muted");
+    self.CompactStop = UI.Button(self.CompactHeader):text(L["Stop"]):onClick(function ()
+        Auctioneer:stop();
+    end);
+    self.CompactHeader:add(Window.CompactActions);
+    Window:dragHandle(self.CompactHeader);
+
+    --[[
+        ITEM, START AND STOP
+    ]]
+    local ItemRow = UI.Row(Body):gap("sm");
+
+    self.ItemIcon = UI.ItemIcon(ItemRow):size(Style.auctioneerIconSize, Style.auctioneerIconSize):texture(DEFAULT_ICON):interactive():tooltip(function (Owner)
+        if (self.itemLink) then
+            UI:itemTooltip(Owner, self.itemLink);
+            return;
+        end
+
+        UI:showTooltip(Owner, L["Drag and drop or shift+click an item in the box on the right"]);
+    end);
+
+    self.ItemBox = UI.Input(ItemRow, "GargulUI_GDKPAuctioneer_Item"):placeholder(L["Item"]):grow();
+    self.ItemBox.EditBox:SetMaxLetters(0); -- Item links are long
+    self.ItemBox.EditBox:HookScript("OnTextChanged", function (_, userInput)
+        local text = strtrim(self.ItemBox:getText());
+
+        if (userInput and GL:getItemIDFromLink(text)) then
+            self:passItemLink(text);
+        end
+    end);
+    self.ItemBox:onSubmit(function (Input, text)
+        text = strtrim(text);
+
+        if (text ~= "") then
+            self:passItemLink(text);
+        end
+
+        Input:clearFocus();
+    end);
+
+    local onDrop = function (itemID, itemLink)
+        self:passItemLink(itemLink or itemID);
+    end;
+    GL.Interface.ItemPicker.acceptDrops(self.ItemBox.EditBox, onDrop);
+    GL.Interface.ItemPicker.acceptDrops(self.ItemIcon, onDrop);
+
+    self.StartButton = UI.Button(ItemRow, "GargulUI_GDKPAuctioneer_Start"):text(L["Start"]):variant("primary"):onClick(function ()
+        Auctioneer:start(true);
+    end);
+    self.StopButton = UI.Button(ItemRow, "GargulUI_GDKPAuctioneer_Stop"):text(L["Stop"]):variant("primary"):shown(false):onClick(function ()
+        Auctioneer:stop();
+    end);
+
+    --[[
+        MINIMUM, INCREMENT, TIME AND ANTI SNIPE
+    ]]
+    local Fields = UI.Row(Body):gap("sm"):align("start");
+    local precision = Settings:get("GDKP.precision");
+
+    self.MinInput = field(Fields, L["Minimum"]);
+    self.MinInput.EditBox:HookScript("OnTextChanged", function ()
+        self.minimumBid = tonumber(self.MinInput:getText());
+    end);
+    self.IncInput = field(Fields, L["Increment"]);
+    self.IncInput.EditBox:HookScript("OnTextChanged", function ()
+        self.increment = tonumber(self.IncInput:getText());
+    end);
+
+    -- Gold without decimals is a whole number
+    if (not GL:higherThanZero(precision)) then
+        self.MinInput.EditBox:SetNumeric(true);
+        self.IncInput.EditBox:SetNumeric(true);
+    end
+
+    self.TimeInput = field(Fields, L["Time"]);
+    self.TimeInput.EditBox:SetNumeric(true);
+    self.TimeInput.EditBox:HookScript("OnTextChanged", function ()
+        self.time = tonumber(self.TimeInput:getText());
+    end);
+    self.TimeInput:text(Settings:get("GDKP.time"));
+
+    self.SnipeInput = field(Fields, L["Anti Snipe"], strtrim(L["\n\nAn Anti Snipe value of 10 means that any bid that comes in with\nless than 10 seconds left will reset the timer back to 10 seconds\n\nYou can leave this empty or set to 0 to disable Anti Snipe completely.\nAnti Snipe values less than 5 are not supported\n\n"]));
+    self.SnipeInput.EditBox:SetNumeric(true);
+    self.SnipeInput.EditBox:HookScript("OnTextChanged", function ()
+        self.antiSnipe = tonumber(self.SnipeInput:getText());
+    end);
+    self.SnipeInput:text(Settings:get("GDKP.antiSnipe"));
+
+    --[[
+        COUNTDOWN, shown while our auction runs
+    ]]
+    self.Countdown = UI.Row(Body):gap("sm"):shown(false);
+    self.Bar = UI.ProgressBar(self.Countdown):grow():onTick(function (Bar, remaining)
+        self.TimeText:text(("%d%s"):format(math.ceil(remaining), L["s"])):color(Bar.currentColor);
+    end);
+    self.TimeText = UI.Text(self.Countdown):font("bold"):color("accent"):justify("RIGHT"):width(36);
+
+    self.CountdownActions = UI.Row(self.Countdown):gap("xs");
+    local Extend = UI.Button(self.CountdownActions):text(L["+10"]);
+    Extend:onClick(function ()
+        throttled(Extend, function ()
+            return Auctioneer:extend();
+        end);
+    end);
+    local Shorten = UI.Button(self.CountdownActions):text(L["-10"]);
+    Shorten:onClick(function ()
+        throttled(Shorten, function ()
+            return Auctioneer:shorten();
+        end);
+    end);
+    local FinalCall = UI.Button(self.CountdownActions):text(L["Final Call"]);
+    FinalCall:onClick(function ()
+        throttled(FinalCall, function ()
+            return Auctioneer:finalCall();
+        end);
+    end);
+
+    --[[
+        BIDS
+    ]]
+    local BidSection = UI.Stack(Body):gap("xs");
+
+    local BidHeader = UI.Row(BidSection):gap("xs");
+    UI.Text(BidHeader):text(L["Bids"]):size("sm"):color("muted");
+    self.BidCount = UI.Text(BidHeader):size("sm"):color("dim");
+    UI.Spacer(BidHeader);
+    self.PotText = UI.Text(BidHeader):size("sm"):color("muted");
+
+    self.BidList = UI.List(BidSection)
+        :maxRows(Style.auctioneerBidRows)
+        :rowBuilder(function (Row)
+            self:buildBidRow(Row);
+        end)
+        :rowFiller(function (Row, Entry)
+            self:fillBidRow(Row, Entry);
+        end)
+        :onRowClick(function (Row)
+            if (Row.Item) then
+                self.selectedBidKey = bidKey(Row.Item);
+                self.BidList:refresh();
+            end
+        end);
+    self.BidList:items({});
+
+    self.NoBids = UI.Text(self.BidList):text(L["No bids"]):color("muted");
+    self.NoBids:SetPoint("CENTER");
+
+    -- Room for every visible row, so the window doesn't jump when bids come in
+    BidHeader.applyStyle = function (_, Theme)
+        self.BidList:minHeight(Theme.List.padding * 2 + Theme.GDKP.auctioneerBidRows * Theme.List.rowHeight);
+    end;
+    BidHeader:restyle();
+
+    --[[
+        AWARDING
+    ]]
+    local Actions = UI.Row(Body):gap("sm");
+
+    self.AwardButton = UI.Button(Actions, "GargulUI_GDKPAuctioneer_Award"):text(L["Award"]):variant("primary"):grow(true, 0):onClick(function ()
+        Auctioneer:award();
+    end);
+    self.DisenchantButton = UI.Button(Actions):text(L["Disenchant"]):grow(true, 0):onClick(function ()
+        Auctioneer:disenchant(self.itemLink);
+    end);
+    self.ClearButton = UI.Button(Actions):text(L["Clear"]):grow(true, 0):onClick(function ()
+        Auctioneer:clear();
+    end);
+    self.NextButton = UI.Button(Actions):text(L["Next"]):grow(true, 0):onClick(function ()
+        Auctioneer:popFromQueue(true);
+    end);
+
+    --[[
+        MULTI AUCTIONS AND THE QUEUE
+    ]]
+    local Footer = UI.Row(Body):gap("sm");
+
+    UI.Button(Footer):variant("link"):text(L["Check out Multi Auctions!"])
+        :tooltip(strtrim(L["\n\nWith multi auctions (or batch auctions) you can auction off as many items as you want at once!\nThis speeds up your raid nights immensely and makes for a seamless experience for your raiders\n\nAll tradable items still in your inventory can automatically be auctioned with 'Fill from inventory'\nGive it a shot!\n\n|c00808080There is but one con: in order for people to partake in a batch auction raiders will need Gargul!\n\n"]))
+        :onClick(function ()
+            self:close();
+            GL.Commands:call("multiauction");
+        end);
+    UI.Spacer(Footer);
+    self.QueueButton = UI.Button(Footer):tooltip(L["Show/Hide Queue"]):onClick(function ()
+        self:toggleQueue();
+    end);
+
+    self.FullSections = { ItemRow, Fields, BidSection, Actions, Footer, };
+
+    self:registerEvents();
+    self:clearItem();
+    self:applyCompact(false);
+
     return Window;
 end
 
----@param Window Frame
----@return Frame
-function AuctioneerUI:buildQueue(Window)
-    if (_G[self.queueWindowName]) then
-        return _G[self.queueWindowName];
-    end
-
-    --[[ QUEUE WINDOW ]]
-    ---@type Frame
-    local Queue;
-
-    do
-        ---@type Frame
-        local ItemHolder
-
-        ---@type ScrollFrame
-        local ScrollFrame;
-
-        Queue = CreateFrame("Frame", self.queueWindowName, Window, "BackdropTemplate");
-        Queue:SetPoint("TOPLEFT", Window, "TOPRIGHT", -2, 0);
-        Queue:SetPoint("BOTTOMLEFT", Window, "BOTTOMRIGHT", -2, 0);
-        Queue:SetResizable(true);
-        Queue:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
-        Interface:restoreDimensions(Queue, nil, 300);
-        Interface:resizeBounds(Queue, 240, 1);
-        Interface:addResizer(Queue);
-        Queue:Show();
-
-        Queue:SetScript("OnSizeChanged", function ()
-            Queue:SetWidth(math.min(600, Queue:GetWidth()));
-            Queue:ClearAllPoints();
-            Queue:SetPoint("TOPLEFT", Window, "TOPRIGHT", -2, 0);
-            Queue:SetPoint("BOTTOMLEFT", Window, "BOTTOMRIGHT", -2, 0);
-            Interface:storeDimensions(Queue);
-            ItemHolder:SetSize(ScrollFrame:GetWidth(), ( ScrollFrame:GetHeight() * 2 ));
+---@return nil
+function AuctioneerUI:registerEvents()
+    GL.Events:register({
+        { "GDKPAuctioneerUIAuctionChanged", "GL.GDKP_AUCTION_CHANGED", },
+        { "GDKPAuctioneerUISessionChanged", "GL.GDKP_SESSION_CHANGED", },
+        { "GDKPAuctioneerUIActiveSessionChanged", "GL.GDKP_ACTIVE_SESSION_CHANGED", },
+    }, function ()
+        GL:after(.1, "GDKPAuctioneerUIPotRefresh", function ()
+            self:refreshPot();
         end);
+    end);
 
-        if (Settings:get("GDKP.disableQueues")
-            or not Settings:get("GDKP.showQueueWindow")
-        ) then
-            Queue:Hide();
-        end
+    GL.Events:register("GDKPAuctioneerUIQueueUpdated", "GL.GDKP_QUEUE_UPDATED", function ()
+        self:refreshQueue();
+    end);
 
-        do --[[ HELP FRAME ]]
-            ---@type Frame
-            local HelpFrame = CreateFrame("Frame", nil, Queue);
-            HelpFrame:SetSize(50, 20);
-            HelpFrame:SetPoint("TOPLEFT", Queue, "TOPLEFT", 16, -16);
-
-            ---@type Texture
-            local highlight = HelpFrame:CreateTexture(nil, "HIGHLIGHT")
-            highlight:SetAllPoints(HelpFrame);
-            highlight:SetTexture("Interface/PaperDollInfoFrame/UI-Character-Tab-Highlight")
-            highlight:SetBlendMode("ADD");
-
-            Interface:addTooltip(HelpFrame, { L["Queue"] .. " " .. L["Info"], (L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to this auction queue.\nItems in the queue will automatically be auctioned off once your current auction is done. Click the '%s' button to prevent this.\n\nWant Gargul to automatically award or disenchant auctions for you? Open the settings wheel on the left side!\n\n|c00FFF569Did you know?\nYou can move items around with drag and drop\nItems will be remembered, even when you |c00A79EFF/reload\nQueued items are automatically shown to raiders who have Gargul so they can prebid\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"]):format(
-                GL.Settings:get("ShortcutKeys.rollOffOrAuction"),
-                L["Halt"]
-            ), }, "CURSOR");
-
-            --[[ ICON ]]
-            local texturePath = "interface/friendsframe/informationicon";
-
-            ---@type Button
-            local Icon = CreateFrame("Button",nil, Queue);
-            Icon:SetSize(12, 12);
-            Icon:SetPoint("TOPLEFT", HelpFrame, "TOPLEFT");
-
-            ---@type Texture
-            local image = Icon:CreateTexture(nil, "BACKGROUND")
-            image:SetWidth(12)
-            image:SetHeight(12)
-            image:SetAllPoints(Icon)
-            image:SetTexture(texturePath);
-
-            --[[ INFO ]]
-            ---@type FontString
-            local InfoLabel = Interface:createFontString(HelpFrame, L["Info"]);
-            InfoLabel:SetPoint("TOPLEFT", HelpFrame, "TOPLEFT", 13, -1);
-        end
-
-        --[[ MINIMUM BID ]]
-        ---@type FontString
-        local MinLabel = Interface:createFontString(Queue, L["Minimum"]);
-        MinLabel:SetPoint("TOPRIGHT", Queue, "TOPRIGHT", -118, -18);
-
-        --[[ INCREMENT ]]
-        ---@type FontString
-        local IncLabel = Interface:createFontString(Queue, L["Increment"]);
-        IncLabel:SetPoint("TOPLEFT", MinLabel, "TOPRIGHT", 6, 0);
-
-        --[[ SCROLLFRAME BOILERPLATE ]]
-        ScrollFrame = CreateFrame("ScrollFrame", nil, Queue, "UIPanelScrollFrameTemplate")
-        ScrollFrame:SetPoint("TOPLEFT", Queue, "TOPLEFT", 16, -32);
-        ScrollFrame:SetPoint("BOTTOMRIGHT", Queue, "BOTTOMRIGHT", -44, 44);
-
-        ItemHolder = CreateFrame("Frame");
-        ScrollFrame:SetScrollChild(ItemHolder);
-        ItemHolder:SetSize(ScrollFrame:GetWidth(), ( ScrollFrame:GetHeight() * 2 ));
-        ItemHolder:SetPoint("TOPLEFT", ScrollFrame, "TOPLEFT");
-        ItemHolder:SetPoint("BOTTOMRIGHT", ScrollFrame, "BOTTOMRIGHT");
-
-        ---@type Frame
-        local Items = CreateFrame("Frame", nil, ItemHolder);
-        Items:SetAllPoints(ItemHolder);
-
-        ---@type Frame
-        local DeleteButton;
-
-        do --[[ DELETE BUTTON ]]
-            DeleteButton = CreateFrame("Button", nil, ItemHolder, "UIPanelButtonTemplate");
-            DeleteButton:SetSize(18, 18);
-
-            ---@type Texture
-            local NormalTexture = DeleteButton.normalTexture or DeleteButton:CreateTexture();
-            NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/delete");
-            NormalTexture:SetAllPoints(DeleteButton);
-            DeleteButton:SetNormalTexture(NormalTexture);
-
-            ---@type Texture
-            local HighlightTexture = DeleteButton:CreateTexture();
-            HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/delete");
-            NormalTexture:SetAllPoints(DeleteButton);
-            DeleteButton:SetHighlightTexture(HighlightTexture);
-
-            Interface:addTooltip(DeleteButton, L["Delete"]);
-        end
-
-        --[[ REORDER QUEUE ENTRIES ]]
-        self.reorderItems = function ()
-            for key, ItemRow in pairs(self.ItemRows or {}) do
-                if (not ItemRow or not ItemRow._itemLink or not Auction.Queue[ItemRow._identifier]) then
-                    if (ItemRow and ItemRow.GetChildren) then
-                        Interface:release(ItemRow);
-                    end
-
-                    self.ItemRows[key] = nil;
-                end
-            end
-
-            local SortedQueue = GL:tableValues(Auction.Queue);
-            table.sort(SortedQueue, function (a, b)
-                if (a.order and b.order) then
-                    return a.order < b.order;
-                end
-
-                return false;
-            end);
-
-            for _, QueuedItem in pairs(SortedQueue or {}) do
-                local key = QueuedItem.identifier;
-                local ItemRow = self.ItemRows[key];
-
-                if (ItemRow and ItemRow._itemLink) then
-                    ItemRow:ClearAllPoints();
-                    ItemRow:Show();
-                    ItemRow:SetPoint("TOPLEFT", ItemHolder, "TOPLEFT", 0, ((QueuedItem.order - 1) * 20) * -1);
-                    ItemRow:SetPoint("TOPRIGHT", ItemHolder, "TOPRIGHT", not GL.elvUILoaded and 0 or -4, 0);
-                    self.ItemRows[key] = ItemRow;
-                else
-                    self.ItemRows[key] = nil;
-                end
-            end
-        end
-
-        --[[ ADD AN ITEM TO THE QUEUE WINDOW ]]
-        local rowHeight = 20;
-        Queue.addItemByLink = function (_, link, identifier)
-            GL:onItemLoadDo(link, function (Details)
-                if (not Details or self.ItemRows[identifier]) then
-                    return;
-                end
-
-                local bindOnPickup = GL:inTable({ Enum.ItemBind.OnAcquire, Enum.ItemBind.Quest }, Details.bindType);
-
-                ---@type Frame
-                local ItemRow = CreateFrame("Frame", nil, ItemHolder);
-
-                ---@type table
-                local PerItemSettings = GDKP:settingsForItemID(Details.id);
-                ItemRow:SetHeight(rowHeight);
-                ItemRow._itemLink = link;
-                ItemRow._identifier = identifier;
-
-                ItemRow:SetPoint("TOPLEFT", ItemHolder, "TOPLEFT", 0, (GL:count(self.ItemRows) * 20) * -1);
-                ItemRow:SetPoint("TOPRIGHT", ItemHolder, "TOPRIGHT", not GL.elvUILoaded and 0 or -4, 0);
-
-                --[[ TOGGLE DELETE ON HOVER ]]
-                ItemRow:SetScript("OnEnter", function ()
-                    DeleteButton:SetFrameLevel(ItemRow:GetFrameLevel() + 1);
-                    DeleteButton:ClearAllPoints();
-                    DeleteButton:SetPoint("TOPRIGHT", ItemRow, "TOPRIGHT", -2, 0);
-                    DeleteButton:Show();
-
-                    DeleteButton:SetScript("OnClick", function ()
-                        DeleteButton:SetParent(ItemHolder);
-                        DeleteButton:Hide();
-                        Auction:removeFromQueue(ItemRow._identifier);
-                        self:reorderItems();
-                    end);
-                end);
-
-                ItemRow:SetScript("OnLeave", function ()
-                    if (not Interface:mouseIsOnFrame(DeleteButton)) then
-                        DeleteButton:Hide();
-                    end
-                end);
-
-                local uiScale, mouseX, mouseY;
-                ItemRow:SetScript("OnMouseDown", function ()
-                    uiScale, mouseX, mouseY = UIParent:GetEffectiveScale(), GetCursorPosition();
-                end);
-
-                ItemRow:SetMovable(true);
-                ItemRow:EnableMouse(true);
-                ItemRow:RegisterForDrag("LeftButton");
-                local indexWithGlow, RowWithGlow, MoveTimer, newPosition, originalPosition;
-                ItemRow:SetScript("OnDragStart", function ()
-                    local numberOfRows = GL:count(self.ItemRows);
-                    originalPosition = Auction.Queue[ItemRow._identifier].order;
-                    local itemRowHeight = ItemRow:GetHeight();
-                    ItemRow:StartMoving();
-
-                    MoveTimer = GL:interval(.1, "GDKP.Auctioneer.MoveTimer", function ()
-                        local _, newMouseY = GetCursorPosition();
-
-                        newPosition = math.ceil(originalPosition - ((newMouseY - mouseY) / (itemRowHeight * uiScale)));
-                        newPosition = math.max(1, newPosition);
-                        newPosition = math.min(numberOfRows, newPosition);
-                        if (newPosition == indexWithGlow
-                            or newPosition == originalPosition
-                        ) then
-                            return;
-                        end
-
-                        if (RowWithGlow) then
-                            GL:stopHighlight(RowWithGlow);
-                        end
-
-                        RowWithGlow = Auction:QueuedItemByPosition(newPosition);
-                        if (RowWithGlow) then
-                            indexWithGlow = newPosition;
-                            RowWithGlow = self.ItemRows[RowWithGlow.identifier];
-
-                            LCG.PixelGlow_Start(RowWithGlow, { 1, 1, 1, 1, }, 20, .05, 5, 3);
-                        end
-                    end);
-                end);
-                ItemRow:SetScript("OnDragStop", function ()
-                    GL:cancelTimer(MoveTimer);
-                    ItemRow:Hide();
-
-                    if (RowWithGlow) then
-                        GL:stopHighlight(RowWithGlow);
-                    end
-
-                    if (tonumber(newPosition)) then
-                        local MoveTo = Auction:QueuedItemByPosition(newPosition);
-
-                        if (MoveTo) then
-                            Auction:reorderQueueItem(ItemRow._identifier, MoveTo.identifier);
-                        end
-                    end
-
-                    self:reorderItems();
-                end);
-
-                --[[ ITEM ICON ]]
-                ---@type Frame
-                local Icon = CreateFrame("Frame",nil, ItemRow);
-                Icon:SetPoint("TOPLEFT", ItemRow, 0, -2);
-                Icon:SetSize(rowHeight - 4, rowHeight - 4);
-
-                Interface:addTooltip(Icon, Details.link);
-
-                --[[ ICON HIGHLIGHT ]]
-                GL:highlightItem(Icon, Details.link, {
-                    dots = 7,
-                    speed = .2,
-                    width = 1,
-                    length = 5,
-                });
-
-                ItemRow.Icon = Icon;
-
-                ---@type Texture
-                local Image = Icon:CreateTexture(nil, "BACKGROUND")
-                Image:SetAllPoints(Icon);
-                Image:SetTexture(Details.icon);
-
-                --[[ INCREMENT ]]
-                ---@type EditBox
-                local IncInput = Interface:numericInputBox(ItemRow, nil, nil, Settings:get("GDKP.precision"));
-                IncInput:SetText(PerItemSettings.increment);
-                IncInput:SetWidth(36);
-                IncInput:SetPoint("TOPRIGHT", ItemRow, "TOPRIGHT", -24, 0);
-                ItemRow.IncInput = IncInput;
-
-                --[[ MINIMUM ]]
-                ---@type EditBox
-                local MinInput = Interface:numericInputBox(ItemRow, nil, nil, Settings:get("GDKP.precision"));
-                MinInput:SetText(PerItemSettings.minimum);
-                MinInput:SetWidth(42);
-                MinInput:SetPoint("TOPRIGHT", IncInput, "TOPLEFT", -8, 0);
-                ItemRow.MinInput = MinInput;
-
-                --[[ ITEM LINK ]]
-                local BOEString = "";
-                if (not bindOnPickup) then
-                    BOEString = L["BOE"] .. " ";
-                end
-
-                ---@type FontString
-                local Name = Interface:createFontString(ItemRow, BOEString .. Details.link);
-                Name:SetPoint("CENTER", Icon);
-                Name:SetPoint("LEFT", Icon, "RIGHT", 4, 0);
-                Name:SetPoint("RIGHT", MinInput, "LEFT", -6, 0);
-                Name:SetHeight(20);
-
-                ItemRow.order = GL:tableGet(Auction.Queue, identifier .. ".order", GL:count(Auction.Queue) + 1);
-
-                self.ItemRows[identifier] = ItemRow;
-                self:reorderItems();
-            end);
-        end;
-
-        --[[ HALT/RESUME QUEUE BUTTON ]]
-        ---@type Button
-        local EnableQueue = Interface:dynamicPanelButton(Queue, L["Halt"]);
-        EnableQueue:SetPoint("BOTTOMLEFT", Queue, "BOTTOMLEFT", 20, 16);
-        EnableQueue:SetPoint("RIGHT", Queue, "CENTER", -2, 0);
-
-        if (Settings:get("GDKP.queueIsHalted")) then
-            EnableQueue:SetText(L["Resume"]);
-        end
-
-        EnableQueue:SetScript("OnClick", function ()
-            Auctioneer:toggleQueueStatus();
-
-            if (Settings:get("GDKP.queueIsHalted")) then
-                EnableQueue:SetText(L["Resume"]);
-            else
-                EnableQueue:SetText(L["Halt"]);
-            end
-        end);
-
-        --[[ CLEAR QUEUE ]]
-        ---@type Button
-        local ClearQueue = Interface:dynamicPanelButton(Queue, L["Clear"]);
-        ClearQueue:SetPoint("BOTTOMRIGHT", Queue, "BOTTOMRIGHT", -20, 16);
-        ClearQueue:SetPoint("LEFT", Queue, "CENTER", 2, 0);
-        ClearQueue:SetScript("OnClick", function ()
-            Auctioneer:clearQueue();
-
-            for key, ItemRow in pairs(self.ItemRows or {}) do
-                Interface:release(ItemRow);
-                self.ItemRows[key] = nil;
-            end
-
-            self.ItemRows = {};
-        end);
-    end
-
-    return Queue;
+    GL.Events:register({
+        { "GDKPAuctioneerUIQueueHalted", "GL.SETTING_CHANGED.GDKP.queueIsHalted", },
+        { "GDKPAuctioneerUIQueuesDisabled", "GL.SETTING_CHANGED.GDKP.disableQueues", },
+    }, function ()
+        self:refreshQueue();
+        self:applyCompact(self.Window.isCompact);
+    end);
 end
 
----@param Window Frame
+--[[ QUEUE ]]
+
+---@return boolean
+function AuctioneerUI:queueShown()
+    return self.Queue ~= nil and self.Queue:IsShown();
+end
+
+--- Show or hide the queue panel next to the window
+---
+---@param show boolean
+---@return nil
+function AuctioneerUI:showQueue(show)
+    show = show and queuesEnabled() and self.Window and self.Window:IsShown() and not self.Window.isCompact;
+
+    if (not show) then
+        if (self.Queue) then
+            self.Queue:Hide();
+        end
+
+        return;
+    end
+
+    self:buildQueue():Show();
+    self:refreshQueue();
+end
+
+---@return nil
+function AuctioneerUI:toggleQueue()
+    if (not queuesEnabled()) then
+        GL:warning(L["You disabled GDKP queues"]);
+        return;
+    end
+
+    local show = not self:queueShown();
+
+    Settings:set("GDKP.showQueueWindow", show);
+    self:showQueue(show);
+end
+
+---@return nil
+function AuctioneerUI:refreshQueue()
+    if (not self.Window) then
+        return;
+    end
+
+    self:updateWidgets();
+
+    if (not self.Queue) then
+        return;
+    end
+
+    local Items = sortedQueue();
+
+    self.QueueList:items(Items);
+    self.QueueEmpty:shown(#Items == 0);
+    self.HaltButton:text(Settings:get("GDKP.queueIsHalted") and L["Resume"] or L["Halt"]);
+    self.NoBidsAction:value(Settings:get("GDKP.queuedAuctionNoBidsAction"));
+end
+
+--- SoftRes or TMB data changed, the glows on queued items follow it
+---
+---@return nil
+function AuctioneerUI:refreshIconGlows()
+    if (self.QueueList) then
+        self.QueueList:refresh();
+    end
+end
+
+--- Queue rows from right to left: delete, increment, minimum. Returns the right offset of each
+---
+---@return number, number, number
+local function queueColumns()
+    local inputWidth = UI:theme().GDKP.queueInputWidth;
+    local increment = QUEUE_EDGE + QUEUE_DELETE_SIZE + QUEUE_GAP;
+    local minimum = increment + inputWidth + QUEUE_GAP;
+
+    return QUEUE_EDGE, increment, minimum;
+end
+
+--- Where the dragged row would go, from the cursor's height over the list
+---
+---@return number|nil
+function AuctioneerUI:queueDropIndex()
+    local List = self.QueueList;
+    local top = List:GetTop();
+
+    if (not top or #List.Items == 0) then
+        return;
+    end
+
+    local _, y = GetCursorPosition();
+    y = y / List:GetEffectiveScale();
+
+    local slot = math.floor((top - y - UI:theme().List.padding) / List:currentRowHeight()) + 1;
+    slot = math.max(1, math.min(slot, List.maxRowsValue));
+
+    return math.max(1, math.min(slot + List.offset, #List.Items));
+end
+
+---@param Row table
+---@return nil
+function AuctioneerUI:startQueueDrag(Row)
+    if (not Row.Item) then
+        return;
+    end
+
+    self.draggedIdentifier = Row.Item.identifier;
+    self.QueueList:SetScript("OnUpdate", function ()
+        local index = self:queueDropIndex();
+
+        if (index ~= self.dropIndex) then
+            self.dropIndex = index;
+            self.QueueList:refresh();
+        end
+    end);
+end
+
+---@return nil
+function AuctioneerUI:stopQueueDrag()
+    local identifier, index = self.draggedIdentifier, self.dropIndex;
+
+    self.QueueList:SetScript("OnUpdate", nil);
+    self.draggedIdentifier, self.dropIndex = nil, nil;
+
+    local Target = index and self.QueueList.Items[index];
+    if (identifier and Target and Target.identifier ~= identifier) then
+        Auction:reorderQueueItem(identifier, Target.identifier);
+    end
+
+    self:refreshQueue();
+end
+
+--- Store an edited minimum or increment on the queued item, raiders see it when they prebid
+---
+---@param Row table
+---@param key string minimumBid or increment
+---@param text string
+---@return nil
+local function storeQueueValue(Row, key, text)
+    local Entry = Row.Item and Auction.Queue[Row.Item.identifier];
+    local value = tonumber(text);
+
+    if (not Entry or not value) then
+        return;
+    end
+
+    Entry[key] = value;
+    Auction:broadcastQueue();
+end
+
+---@param Row table
+---@return nil
+function AuctioneerUI:buildQueueRow(Row)
+    local Style = UI:theme().GDKP;
+    local deleteRight, incrementRight, minimumRight = queueColumns();
+
+    Row.Icon = UI.ItemIcon(Row):size(Style.queueIconSize, Style.queueIconSize):interactive()
+        :point("LEFT", Row, "LEFT", 8, 0);
+    Row.Boe = UI.Chip(Row):variant("boe"):text(L["BOE"]);
+    Row.Boe:SetSize(Row.Boe:naturalSize());
+
+    Row.Delete = UI.Button(Row):variant("ghost"):glyph("close"):size(QUEUE_DELETE_SIZE, QUEUE_DELETE_SIZE)
+        :point("RIGHT", Row, "RIGHT", -deleteRight, 0)
+        :tooltip(L["Delete"])
+        :onClick(function ()
+            if (Row.Item) then
+                Auction:removeFromQueue(Row.Item.identifier);
+                self:refreshQueue();
+            end
+        end);
+
+    Row.IncInput = UI.Input(Row):size(Style.queueInputWidth, UI:theme().Input.height - 4)
+        :point("RIGHT", Row, "RIGHT", -incrementRight, 0);
+    Row.IncInput.EditBox:HookScript("OnTextChanged", function (_, userInput)
+        if (userInput) then
+            storeQueueValue(Row, "increment", Row.IncInput:getText());
+        end
+    end);
+
+    Row.MinInput = UI.Input(Row):size(Style.queueInputWidth, UI:theme().Input.height - 4)
+        :point("RIGHT", Row, "RIGHT", -minimumRight, 0);
+    Row.MinInput.EditBox:HookScript("OnTextChanged", function (_, userInput)
+        if (userInput) then
+            storeQueueValue(Row, "minimumBid", Row.MinInput:getText());
+        end
+    end);
+
+    Row.Name = UI.Text(Row);
+    Row.Name:SetPoint("RIGHT", Row.MinInput, "LEFT", -QUEUE_GAP, 0);
+
+    Row:RegisterForDrag("LeftButton");
+    Row:SetScript("OnDragStart", function ()
+        self:startQueueDrag(Row);
+    end);
+    Row:SetScript("OnDragStop", function ()
+        self:stopQueueDrag();
+    end);
+end
+
+---@param Row table
+---@param Entry table
+---@param index number
+---@return nil
+function AuctioneerUI:fillQueueRow(Row, Entry, index)
+    local bindType = select(14, GL.GetItemInfo(Entry.itemLink));
+    local isBOE = bindType ~= nil and not GL:inTable({ Enum.ItemBind.OnAcquire, Enum.ItemBind.Quest, }, bindType);
+
+    -- While dragging, the marker shows where the item goes
+    Row.selected = self.dropIndex == index and self.draggedIdentifier ~= nil;
+    Row:SetAlpha(self.draggedIdentifier == Entry.identifier and .5 or 1);
+
+    Row.Icon:item(Entry.itemLink);
+    Row.Boe:SetShown(isBOE);
+    Row.Boe:ClearAllPoints();
+    Row.Boe:SetPoint("LEFT", Row.Icon, "RIGHT", 6, 0);
+    Row.Name:ClearAllPoints();
+    Row.Name:SetPoint("LEFT", isBOE and Row.Boe or Row.Icon, "RIGHT", 6, 0);
+    Row.Name:SetPoint("RIGHT", Row.MinInput, "LEFT", -QUEUE_GAP, 0);
+    Row.Name:text(Entry.itemLink);
+
+    -- Don't overwrite what the player is typing
+    if (not Row.MinInput.hasFocus) then
+        Row.MinInput:text(Entry.minimumBid);
+    end
+
+    if (not Row.IncInput.hasFocus) then
+        Row.IncInput:text(Entry.increment);
+    end
+
+    GL:stopHighlight(Row.Icon);
+    GL:highlightItem(Row.Icon, Entry.itemLink, { dots = 7, speed = .2, width = 1, length = 5, });
+end
+
+--- The queue panel, docked to the right of the window
+---
 ---@return table
-function AuctioneerUI:buildBidsTable(Window)
-    local Table = GL.ScrollingTable:CreateST(BIDS_TABLE_COLUMNS, DEFAULT_TABLE_ROWS, HEIGHT_PER_TABLE_ROW, nil, Window);
-    Table:EnableSelection(true);
-    Table.head:Hide(); -- Remove the table header
+function AuctioneerUI:buildQueue()
+    if (self.Queue) then
+        return self.Queue;
+    end
 
-    Table:RegisterEvents({
-        --[[ RECENTLY WON BY BIDDER TOOLTIP ]]
-        OnEnter = function (rowFrame, _, data, _, _, realrow)
-            -- Make sure something is actually highlighted, better safe than lua error
-            if (not GL:higherThanZero(realrow)
-                or type(data) ~= "table"
-                or not data[realrow]
-                or not data[realrow].cols
-                or not data[realrow].cols[1]
-            ) then
-                return;
-            end
+    local Style = UI:theme().GDKP;
+    local Overview = GL.Interface.GDKP.Overview;
 
-            local bidder = data[realrow].cols[1].value;
-            local ItemsWonByRollerInTheLast8Hours = GL.AwardedLoot:byWinner(bidder, GetServerTime() - (8 * 60 * 60));
+    local Panel = UI.Window("GDKPAuctioneerQueue", QUEUE_GLOBAL_NAME):title(L["Queue"]):width(Style.queueWidth);
+    Panel.ownedByGargul = true;
+    Panel:onClose(function ()
+        Settings:set("GDKP.showQueueWindow", false);
+        Panel:Hide();
+    end);
+    Overview:dock(Panel, self.Window);
+    self.Queue = Panel;
 
-            if (GL:empty(ItemsWonByRollerInTheLast8Hours)) then
-                return;
-            end
+    Panel.Actions:add(UI.Help(Panel.Actions):tooltip({
+        ("%s %s"):format(L["Queue"], L["Info"]),
+        strtrim((L["\n|c00A79EFF%s items in bags, loot windows or even on links in your chat to add them to this auction queue.\nItems in the queue will automatically be auctioned off once your current auction is done. Click the '%s' button to prevent this.\n\nWant Gargul to automatically award or disenchant auctions for you? Open the settings wheel on the left side!\n\n|c00FFF569Did you know?\nYou can move items around with drag and drop\nItems will be remembered, even when you |c00A79EFF/reload\nQueued items are automatically shown to raiders who have Gargul so they can prebid\nGargul can also handle auto looting for you. Check it out with |c00A79EFF/gl pm\n"]):format(
+            Settings:get("ShortcutKeys.rollOffOrAuction"),
+            L["Halt"]
+        )),
+    }), 1);
 
-            Interface:addTooltip(rowFrame, {
-                (L["Items won by %s:"]):format(bidder),
-                " ",
-                ItemsWonByRollerInTheLast8Hours,
-            });
-        end,
-    });
+    local Body = Panel.Body;
+    local Section = UI.Stack(Body):gap("xs");
 
-    return Table;
+    -- Column labels line up with the row inputs, rows sit 1 pixel inside the list's border
+    local Columns = CreateFrame("Frame", nil, Section);
+    UI:adopt(Columns, Section):height(16);
+    local _, incrementRight, minimumRight = queueColumns();
+    UI.Text(Columns):text(L["Item"]):size("sm"):color("muted"):point("LEFT", Columns, "LEFT", 9, 0);
+    self.QueueMinLabel = UI.Text(Columns):text(L["Minimum"]):size("sm"):color("muted"):width(Style.queueInputWidth);
+    self.QueueIncLabel = UI.Text(Columns):text(L["Increment"]):size("sm"):color("muted"):width(Style.queueInputWidth);
+
+    self.QueueList = UI.List(Section)
+        :rowHeight(Style.queueRowHeight)
+        :maxRows(Style.queueRows)
+        :rowBuilder(function (Row)
+            self:buildQueueRow(Row);
+        end)
+        :rowFiller(function (Row, Entry, index)
+            self:fillQueueRow(Row, Entry, index);
+        end);
+    self.QueueList:items({});
+
+    -- The labels follow the scrollbar, it moves the rows' right edge
+    local placeLabels = function ()
+        local inset = self.QueueList:rowInset();
+
+        self.QueueMinLabel:ClearAllPoints();
+        self.QueueMinLabel:SetPoint("RIGHT", Columns, "RIGHT", -(minimumRight + inset), 0);
+        self.QueueIncLabel:ClearAllPoints();
+        self.QueueIncLabel:SetPoint("RIGHT", Columns, "RIGHT", -(incrementRight + inset), 0);
+    end;
+    hooksecurefunc(self.QueueList, "refresh", placeLabels);
+    placeLabels();
+
+    self.QueueEmpty = UI.Text(self.QueueList):text(L["Queue is empty"]):color("muted");
+    self.QueueEmpty:SetPoint("CENTER");
+
+    Columns.applyStyle = function (_, Theme)
+        self.QueueList:minHeight(Theme.List.padding * 2 + 4 * Theme.GDKP.queueRowHeight);
+    end;
+    Columns:restyle();
+
+    local Actions = GL.Data.Constants.GDKP.QueuedAuctionNoBidsActions;
+    local NoBidsRow = UI.Row(Body):gap("sm");
+    UI.Text(NoBidsRow):text(L["When no one bids do:"]):size("sm"):color("muted"):grow();
+    self.NoBidsAction = UI.Select(NoBidsRow):options({
+        { value = Actions.NOTHING, text = L["Nothing"], },
+        { value = Actions.SKIP, text = L["Skip"], },
+        { value = Actions.DISENCHANT, text = L["Disenchant"], },
+    }):onChange(function (_, value)
+        Settings:set("GDKP.queuedAuctionNoBidsAction", value);
+    end);
+
+    local Buttons = UI.Row(Body):gap("sm");
+    self.HaltButton = UI.Button(Buttons):grow(true, 0):onClick(function ()
+        Auctioneer:toggleQueueStatus();
+        self:refreshQueue();
+    end);
+    UI.Button(Buttons):text(L["Clear"]):grow(true, 0):onClick(function ()
+        Auctioneer:clearQueue();
+        self:refreshQueue();
+    end);
+
+    return Panel;
 end
 
----@param buildWhenMissing boolean
+--[[ REOPEN BUTTON ]]
+
+--- Close the button that reopens the auctioneer
+---
 ---@return table|nil
-function AuctioneerUI:getBidsTable(buildWhenMissing)
-    if (not self.BidsTable and buildWhenMissing) then
-        self:build();
+function AuctioneerUI:closeAuctioneerShortcut()
+    if (self.ReopenButton) then
+        self.ReopenButton:Hide();
     end
 
-    return self.BidsTable;
+    return self.ReopenButton;
 end
 
----@return Frame
-function AuctioneerUI:getWindow()
-    return _G[self.windowName];
-end
-
----@param buildWhenMissing boolean
----@return Frame|nil
-function AuctioneerUI:getQueueWindow(buildWhenMissing)
-    local Window = _G[self.queueWindowName];
-
-    if (not Window and buildWhenMissing) then
-        Window = self:build();
-        self:close();
-    end
-
-    return _G[self.queueWindowName];
-end
-
----@return Frame
+--- Offer a way back to the window when it's closed while our auction runs, common in hectic situations
+---
+---@return table|nil
 function AuctioneerUI:openAuctioneerShortcut()
     if (self.isVisible) then
         return;
     end
 
-    local Shortcut = _G[self.auctioneerShortcutName] or self:buildAuctioneerShortcut();
-    Shortcut:SetNormalTexture(Auction.Current.itemIcon);
-    Shortcut:Show();
-
-    return Shortcut;
-end
-
----@return Frame
-function AuctioneerUI:closeAuctioneerShortcut()
-    local Shortcut = _G[self.auctioneerShortcutName];
-
-    if (Shortcut) then
-        Shortcut:Hide();
+    if (not self.ReopenButton) then
+        self:buildReopenButton();
     end
 
-    return Shortcut;
+    self:refreshReopenButton();
+    self.ReopenButton:Show();
+
+    return self.ReopenButton;
 end
 
----@return Frame
-function AuctioneerUI:buildAuctioneerShortcut()
-    if (_G[self.auctioneerShortcutName]) then
-        return _G[self.auctioneerShortcutName];
+---@return nil
+function AuctioneerUI:refreshReopenButton()
+    local Button = self.ReopenButton;
+
+    if (not Button) then
+        return;
     end
 
-    local Button = CreateFrame("Button", self.auctioneerShortcutName, UIParent);
-    Button:SetSize(42, 42);
-    Button:SetNormalTexture(Auction.Current.itemIcon);
-    Button:SetText(" ");
-    Interface:restorePosition(Button);
+    local itemLink = GL:tableGet(Auction, "Current.itemLink");
 
+    if (GL:empty(itemLink)) then
+        Button.Icon:texture(GL:tableGet(Auction, "Current.itemIcon") or DEFAULT_ICON);
+    elseif (Button.Icon.itemLink ~= itemLink) then
+        Button.Icon:item(itemLink);
+    end
+
+    local running = runningByMe();
+    local remaining = running and Auction:timeRemaining();
+
+    Button.Time:text(remaining and ("%d%s"):format(math.max(remaining, 0), L["s"]) or "");
+    Button.Stop:SetShown(running);
+end
+
+---@return nil
+function AuctioneerUI:buildReopenButton()
+    local Button = CreateFrame("Button", REOPEN_GLOBAL_NAME, UIParent);
+
+    Button:Hide();
+    Button:SetSize(40, 40);
     Button:SetMovable(true);
     Button:EnableMouse(true);
     Button:SetClampedToScreen(true);
     Button:SetFrameStrata("FULLSCREEN_DIALOG");
     Button:RegisterForDrag("LeftButton");
-    Button:SetScript("OnDragStart", Button.StartMoving);
+    Button:SetScript("OnDragStart", function ()
+        Button.isDragging = true;
+        Button:StartMoving();
+    end);
     Button:SetScript("OnDragStop", function ()
         Button:StopMovingOrSizing();
+        UI:savePosition(Button, REOPEN_POSITION);
 
-        -- Store the frame's last position for future play sessions
-        Interface:storePosition(Button);
+        -- Cleared a frame later, the mouse up that ends the drag comes in around the same time
+        GL:after(0, nil, function ()
+            Button.isDragging = false;
+        end);
     end);
+    UI:restorePosition(Button, REOPEN_POSITION);
 
-    local ButtonHighlight = Button:CreateTexture(nil, "HIGHLIGHT");
-    ButtonHighlight:SetAllPoints(Button);
-    ButtonHighlight:SetTexture("Interface/PaperDollInfoFrame/UI-Character-Tab-Highlight");
-    ButtonHighlight:SetTexCoord(0, 1, 0.23, 0.77);
-    ButtonHighlight:SetBlendMode("ADD");
-    Button.ButtonHighlight = ButtonHighlight;
+    Button.Icon = UI.ItemIcon(Button);
+    Button.Icon:SetAllPoints();
 
-    Button:SetScript("OnMouseUp", function (_, button)
-        if (button == "LeftButton") then
+    -- The time left sits on top of the icon
+    local Overlay = CreateFrame("Frame", nil, Button);
+    Overlay:SetAllPoints();
+    Overlay:SetFrameLevel(Button.Icon:GetFrameLevel() + 5);
+    Button.Time = UI.Text(Overlay):size("xs"):point("BOTTOMLEFT", Overlay, "BOTTOMLEFT", 4, 4);
+
+    UI:adopt(Button, nil);
+    Button:tooltip(L["Open Auctioneer"]);
+    Button:SetScript("OnMouseUp", function (_, mouseButton)
+        -- Letting go after moving the button shouldn't open the window
+        if (Button.isDragging) then
+            return;
+        end
+
+        if (mouseButton == "LeftButton") then
             self:open();
-            Button:Hide();
         end
     end);
 
-    Interface:addTooltip(Button, "Open auctioneer window");
+    local Stop = CreateFrame("Button", nil, Button);
+    Stop:SetSize(20, 20);
+    Stop:SetPoint("TOPLEFT", Button, "TOPRIGHT", 2, 0);
+    Stop:SetNormalTexture(BUTTON_ASSETS .. "stop");
+    Stop:SetHighlightTexture(BUTTON_ASSETS .. "stop", "ADD");
+    UI:adopt(Stop, nil);
+    Stop:tooltip(L["Stop"]):onClick(function ()
+        Auctioneer:stop();
+    end);
+    Button.Stop = Stop;
 
-    return Button;
-end
-
----@param Row Frame
----@return nil
-function AuctioneerUI:deleteRowFromQueue(Row)
-    GL:stopHighlight(Row);
-    GL:stopHighlight(Row.Icon);
-    Row:Hide();
-    Row._itemLink = nil;
-    Row._identifier = nil;
-    Interface:release(Row);
-    Row = nil;
-
-    self:reorderItems();
-end
-
----@return nil
-function AuctioneerUI:refreshIconGlows()
-    for _, ItemRow in pairs(self.ItemRows or {}) do
-        if (ItemRow and ItemRow._itemLink) then
-            GL:highlightItem(ItemRow, ItemRow._itemLink);
-        end
-    end
+    self.ReopenButton = Button;
 end

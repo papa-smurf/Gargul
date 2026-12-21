@@ -3,33 +3,41 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
+local UI = GL.UI; ---@type UI
+
 ---@type GDKPAuction
 local Auction = GL.GDKP.Auction;
-
----@type Interface
-local Interface = GL.Interface;
 
 ---@type Settings
 local Settings = GL.Settings;
 
 GL.Interface.GDKP = GL.Interface.GDKP or {};
 
----@class GDKPBidderQueueInterface
-GL.Interface.GDKP.BidderQueue = {
-    deletedIdentifiers = {},
-    windowName = "Gargul.BidderQueue.Window",
+--[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_BidderQueue_Window";
 
-    ItemRows = {},
+-- The old window's name, so players keep its position
+local IDENTIFIER = "Gargul.BidderQueue.Window";
+
+local ACTION_SIZE = 18;
+local MIN_ROWS = 2;
+
+--- The master looter's queue as every raider sees it: upcoming items to prebid on or hide
+---
+---@class GDKPBidderQueueInterface
+---@field Window table|nil Built once, hidden and shown from then on
+GL.Interface.GDKP.BidderQueue = {
+    isVisible = false,
+
+    ---@type table<string|number, boolean> Queued items the player hid, until the next reload
+    deletedIdentifiers = {},
+
+    ---@type table<string, boolean> Whether the player can use an item, by item link
+    Usable = {},
 };
 
 ---@type GDKPBidderQueueInterface
 local BidderQueue = GL.Interface.GDKP.BidderQueue;
-
---[[ CONSTANTS ]]
-local DEFAULT_WINDOW_WIDTH = 150;
-local DEFAULT_WINDOW_HEIGHT = 170;
-local QUEUE_ROW_HEIGHT = 20;
-local FONT;
 
 ---@return nil
 function BidderQueue:_init()
@@ -39,399 +47,441 @@ function BidderQueue:_init()
 
     self._initialized = true;
 
-    -- Make sure the queued auction table is updated whenever something changes
+    -- Every queue update from the master looter brings the window back
     GL.Events:register("GDKPBidderQueueGDKPQueueUpdatedListener", "GL.GDKP_QUEUE_UPDATED", function ()
-        BidderQueue:open();
-        self:refreshTable();
+        self:open();
     end);
 end
 
----@return Frame|nil
+--[[ PUBLIC API ]]
+
+---@return table|nil
 function BidderQueue:open()
     if (not Settings:get("GDKP.enableBidderQueue")) then
         return;
     end
 
-    self.isVisible = true;
-    FONT = GL.FONT;
+    local Window = self:build();
 
-    local Window = _G[self.windowName] or self:build();
-
-    self:refreshTable();
-    Window:Show();
-    return Window;
-end
-
----@return Frame
-function BidderQueue:build()
-    if (_G[self.windowName]) then
-        return _G[self.windowName];
-    end
-
-    local ItemHolder, ScrollFrame;
-    ---@type Frame
-    local Window = Interface:createWindow({
-        name = self.windowName,
-        closeWithEscape = false,
-        width = DEFAULT_WINDOW_WIDTH,
-        height = DEFAULT_WINDOW_HEIGHT,
-        minWidth = 150,
-        minHeight = 100,
-        maxWidth = 500,
-        maxHeight = 700,
-    });
-
-    Window:SetScript("OnHide", function ()
-        self.isVisible = false;
-    end);
-
-    Window:HookScript("OnSizeChanged", function ()
-        ItemHolder:SetSize(ScrollFrame:GetWidth(), ( ScrollFrame:GetHeight() * 2 ));
-    end);
-
-    --[[ CUSTOM MINIMIZED FRAME ]]
-    local top, left;
-    local oldOnSizeChanged = Window:GetScript("OnSizeChanged");
-    local oldOnDragStop = Window.MoveButton:GetScript("OnDragStop");
-    Window.Minimize.MinimizeButton:SetScript("OnClick", function ()
-        top, left = Window:GetTop(), Window:GetLeft();
-        Window:SetScript("OnSizeChanged", function () end);
-        Window.MoveButton:SetScript("OnDragStop", function ()
-            Window:StopMovingOrSizing();
-            Window.MoveButton:SetButtonState("NORMAL");
-            top, left = Window:GetTop(), Window:GetLeft();
-        end);
-        Window:SetHeight(70);
-        Window:ClearAllPoints();
-        Window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top);
-        Window.Minimize.MinimizeButton:Hide();
-        Window.Minimize.MaximizeButton:Show();
-        Window.Resize:Hide();
-        Window.OptionsButton:Hide();
-
-        Settings:set("GDKP.minimizeBidderQueue", true);
-    end);
-    Window.Minimize.MaximizeButton:SetScript("OnClick", function ()
-        Window:SetScript("OnSizeChanged", oldOnSizeChanged);
-        Window.MoveButton:SetScript("OnDragStop", oldOnDragStop);
-        Interface:restoreDimensions(Window);
-        Window:ClearAllPoints();
-        Window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top);
-        Window.Minimize.MinimizeButton:Show();
-        Window.Minimize.MaximizeButton:Hide();
-        Window.Resize:Show();
-        Window.OptionsButton:Show();
-
-        Settings:set("GDKP.minimizeBidderQueue", false);
-    end);
-
-    --[[ THE SETTINGS MENU IN THE TOP LEFT OF THE WINDOW ]]
-    Interface:addWindowOptions(Window, {
-        { text = L["Tutorial"], notCheckable = true, func = function ()
-            GL:popupMessage(L["\nThe items you see here are in the master looter's GDKP queue\nYou can remove them, bid on them, and hide unusable items (enable 'Hide unusable items' in the settings in the top-left)\n\nYou can resize the window, move it around, or minimize it. Try it out!\n\nFor loot masters: removing items here will only remove them from your personal queue, not the actual GDKP queue!\n"]);
-            CloseMenus();
-        end },
-        "divider",
-        {text = L["Hide unusable items"], setting = "GDKP.bidderQueueHideUnusable", func = function (Entry, _, _, checked)
-            Settings:set("GDKP.bidderQueueHideUnusable", checked);
-            Entry.checked = checked;
-            self:refreshTable();
-        end},
-        {text = L["Show upcoming items"], setting = "GDKP.enableBidderQueue", func = function (Entry, _, _, checked)
-            if (not checked) then
-                -- Show a confirmation dialog before clearing entries
-                GL.Interface.Dialogs.PopupDialog:open({
-                    question = L["Are you sure? You won't be able to see, or bid on, upcoming items!"],
-                    OnYes = function ()
-                        Settings:set("GDKP.enableBidderQueue", checked);
-                        Entry.checked = checked;
-                        self:close();
-                    end,
-                });
-
-                CloseMenus();
-                return;
-            end
-
-            Settings:set("GDKP.enableBidderQueue", checked);
-            Entry.checked = checked;
-        end},
-        "divider",
-        {text = L["Window"], isTitle = true, notCheckable = true },
-        { text = L["Adjust Scale"], notCheckable = true, func = function ()
-            Interface:openScaler(Window);
-            CloseMenus();
-        end }
-    }, 100);
-
-    --[[ SCROLLFRAME BOILERPLATE ]]
-    ---@type ScrollFrame
-    ScrollFrame = CreateFrame("ScrollFrame", nil, Window, "UIPanelScrollFrameTemplate")
-    ScrollFrame:SetPoint("TOPLEFT", Window, "TOPLEFT", 10, -24);
-    ScrollFrame:SetPoint("BOTTOMRIGHT", Window, "BOTTOMRIGHT", -19, 24);
-
-    ---@type Frame
-    ItemHolder = CreateFrame("Frame");
-    ScrollFrame:SetScrollChild(ItemHolder);
-    ItemHolder:SetSize(ScrollFrame:GetWidth(), ( ScrollFrame:GetHeight() * 2 ));
-    ItemHolder:SetPoint("TOPLEFT", ScrollFrame, "TOPLEFT");
-    ItemHolder:SetPoint("BOTTOMRIGHT", ScrollFrame, "BOTTOMRIGHT");
-
-    ---@type Frame
-    local Items = CreateFrame("Frame", nil, ItemHolder);
-    Items:SetAllPoints(ItemHolder);
-
-    ---@type Frame
-    local ActionButtons;
-
-    do -- [[ ACTION BUTTONS ]]
-        ---@type Frame
-        ActionButtons = CreateFrame("Frame", nil, ItemHolder);
-        ActionButtons:SetSize(38, 18);
-        ActionButtons:Hide();
-
-        --[[ BID BUTTON ]]
-        ---@type Button
-        ActionButtons.BidButton = CreateFrame("Button", nil, ActionButtons, "UIPanelButtonTemplate");
-        ActionButtons.BidButton:SetSize(18, 18);
-        ActionButtons.BidButton:SetPoint("TOPLEFT", ActionButtons, "TOPLEFT");
-
-        ---@type Texture
-        local NormalTexture = ActionButtons.BidButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/bag");
-        NormalTexture:SetAllPoints(ActionButtons.BidButton);
-        ActionButtons.BidButton:SetNormalTexture(NormalTexture);
-
-        ---@type Texture
-        local HighlightTexture = ActionButtons.BidButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/bag");
-        NormalTexture:SetAllPoints(ActionButtons.BidButton);
-        ActionButtons.BidButton:SetHighlightTexture(HighlightTexture);
-
-        Interface:addTooltip(ActionButtons.BidButton, L["Bid"]);
-
-        --[[ REMOVE BID BUTTON ]]
-        ---@type Button
-        ActionButtons.RemoveBidButton = CreateFrame("Button", nil, ActionButtons, "UIPanelButtonTemplate");
-        ActionButtons.RemoveBidButton:SetSize(18, 18);
-        ActionButtons.RemoveBidButton:SetPoint("TOPLEFT", ActionButtons.BidButton, "TOPRIGHT", 2, 0);
-
-        ---@type Texture
-        NormalTexture = ActionButtons.RemoveBidButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/bag");
-        NormalTexture:SetAllPoints(ActionButtons.RemoveBidButton);
-        ActionButtons.RemoveBidButton:SetNormalTexture(NormalTexture);
-
-        ---@type Texture
-        HighlightTexture = ActionButtons.RemoveBidButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/bag");
-        NormalTexture:SetAllPoints(ActionButtons.RemoveBidButton);
-        ActionButtons.RemoveBidButton:SetHighlightTexture(HighlightTexture);
-
-        Interface:addTooltip(ActionButtons.RemoveBidButton, L["Remove bid"]);
-
-        --[[ DELETE BUTTON ]]
-        ---@type Button
-        ActionButtons.DeleteButton = CreateFrame("Button", nil, ActionButtons, "UIPanelButtonTemplate");
-        ActionButtons.DeleteButton:SetSize(18, 18);
-        ActionButtons.DeleteButton:SetPoint("TOPLEFT", ActionButtons.BidButton, "TOPRIGHT", 2, 0);
-
-        ---@type Texture
-        NormalTexture = ActionButtons.DeleteButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/delete");
-        NormalTexture:SetAllPoints(ActionButtons.DeleteButton);
-        ActionButtons.DeleteButton:SetNormalTexture(NormalTexture);
-
-        ---@type Texture
-        HighlightTexture = ActionButtons.DeleteButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/delete");
-        NormalTexture:SetAllPoints(ActionButtons.DeleteButton);
-        ActionButtons.DeleteButton:SetHighlightTexture(HighlightTexture);
-
-        Interface:addTooltip(ActionButtons.DeleteButton, L["Delete"]);
-    end
-
-    Window.ItemHolder = ItemHolder;
-    Window.ActionButtons = ActionButtons;
-
-    if (Settings:get("GDKP.minimizeBidderQueue")) then
-        Window.Minimize.MinimizeButton:Click();
-    end
-
-    _G[self.windowName] = Window;
-    return Window;
-end
-
----@return nil
-function BidderQueue:refreshTable()
-    if (not Settings:get("GDKP.enableBidderQueue")) then
+    if (not self:refreshTable()) then
         return;
     end
 
-    for _, Row in pairs(self.ItemRows or {}) do
-        Interface:release(Row);
-    end
+    Window:Show();
+    UI:flush();
 
-    ---@type Frame
-    local Window = _G[self.windowName] or self:build();
-
-    ---@type Frame
-    local ItemHolder = Window.ItemHolder;
-
-    ---@type Frame
-    local ActionButtons = Window.ActionButtons;
-
-    local SortedQueue = {};
-    for _, Queued in pairs(Auction.Queue or {}) do
-        if (Queued.identifier and not self.deletedIdentifiers[Queued.identifier]) then
-            tinsert(SortedQueue, Queued);
-        end
-    end
-
-    table.sort(SortedQueue, function (a, b)
-        if (a.order and b.order) then
-            return a.order < b.order;
-        end
-
-        return false;
-    end);
-
-    local order = 1;
-    for _, Item in pairs(SortedQueue or {}) do
-        Item.order = order;
-        order = order + 1;
-    end
-
-    local itemsAdded = false;
-    for _, Item in pairs(SortedQueue or {}) do
-        local identifier = Item.identifier;
-        GL:onItemLoadDo(Item.itemLink, function (Details)
-            local canUseItem = true;
-            GL:canUserUseItem(Details.id, function (canUse)
-                canUseItem = canUse;
-            end);
-
-            if (not canUseItem and Settings:get("GDKP.bidderQueueHideUnusable")) then
-                return;
-            end
-
-            local autoBid = tonumber(Auction:getQueuedAutoBid(Details.id));
-
-            ---@type Frame
-            local ItemRow = CreateFrame("Frame", nil, ItemHolder);
-            ItemRow:SetHeight(QUEUE_ROW_HEIGHT);
-            ItemRow._itemLink = Details.link;
-            ItemRow._identifier = identifier;
-
-            ItemRow:SetPoint("TOPLEFT", ItemHolder, "TOPLEFT", 0, ((Item.order - 1) * 20) * -1);
-            ItemRow:SetPoint("TOPRIGHT", ItemHolder, "TOPRIGHT", not GL.elvUILoaded and 0 or -4, 0);
-
-            --[[ TOGGLE DELETE ON HOVER ]]
-            ItemRow:SetScript("OnEnter", function ()
-                ActionButtons:ClearAllPoints();
-                ActionButtons:SetPoint("TOPRIGHT", ItemRow, "TOPRIGHT", 0, 0);
-                ActionButtons:SetFrameLevel(ItemRow:GetFrameLevel() + 1);
-
-                ActionButtons.BidButton:Hide();
-                ActionButtons.RemoveBidButton:Hide();
-                ActionButtons.DeleteButton:Show();
-                if (autoBid > 0) then
-                    ActionButtons.RemoveBidButton:Show();
-                    ActionButtons.DeleteButton:Hide();
-                else
-                    ActionButtons.BidButton:Show();
-                end
-
-                ActionButtons:Show();
-
-                -- Bid on this item
-                ActionButtons.BidButton:SetScript("OnClick", function ()
-                    local QueuedItem = Auction.Queue[ItemRow._identifier];
-                    if (not QueuedItem) then
-                        return;
-                    end
-
-                    GL.Interface.Dialogs.ConfirmWithSingleInputDialog:open({
-                        question = (L["What's your maximum bid? (Minimum %s|c00FFF569g)"]):format(QueuedItem.minimumBid),
-                        OnYes = function (max)
-                            Auction:setAutoBid(max, ItemRow._identifier);
-                            self:refreshTable();
-                        end,
-                        focus = true,
-                    });
-                end);
-
-                -- Remove this items bid
-                ActionButtons.RemoveBidButton:SetScript("OnClick", function ()
-                    Auction:removeAutoBid(ItemRow._identifier);
-                    self:refreshTable();
-                end);
-
-                -- Hide this item from our queue
-                ActionButtons.DeleteButton:SetScript("OnClick", function ()
-                    ActionButtons:SetParent(ItemHolder);
-                    ActionButtons:Hide();
-                    self.deletedIdentifiers[ItemRow._identifier] = true;
-                    self:refreshTable();
-                end);
-            end);
-
-            ItemRow:SetScript("OnLeave", function ()
-                if (not Interface:mouseIsOnFrame(ActionButtons)) then
-                    ActionButtons:Hide();
-                end
-            end);
-
-            ItemRow:SetScript("OnMouseUp", function (_, mouseButtonPressed)
-                HandleModifiedItemClick(Details.link, mouseButtonPressed);
-            end);
-
-            --[[ ITEM ICON ]]
-            ---@type Frame
-            local Icon = CreateFrame("Frame",nil, ItemRow);
-            Icon:SetPoint("TOPLEFT", ItemRow, 2, -2);
-            Icon:SetSize(QUEUE_ROW_HEIGHT - 4, QUEUE_ROW_HEIGHT - 4);
-
-            Interface:addTooltip(Icon, Details.link);
-
-            ---@type Texture
-            local Image = Icon:CreateTexture(nil, "BACKGROUND")
-            Image:SetAllPoints(Icon);
-            Image:SetTexture(Details.icon);
-
-            if (not canUseItem) then
-                Image:SetVertexColor(1, 0, 0, 1);
-            end
-
-            --[[ ITEM LINK ]]
-            ---@type FontString
-            local Name = Interface:createFontString(ItemRow, autoBid <= 0 and Details.link or ("|c00FFF569%s%s|r"):format(
-                autoBid,
-                L["g"]
-            ));
-            Name:SetPoint("CENTER", Icon);
-            Name:SetPoint("LEFT", Image, "RIGHT", 2, 0);
-            Name:SetPoint("RIGHT", ItemRow, "RIGHT", 4, 0);
-            Name:SetHeight(20);
-
-            tinsert(self.ItemRows, ItemRow);
-            itemsAdded = true;
-        end);
-    end
-
-    if (not itemsAdded) then
-        self:close();
-    end
+    return Window;
 end
 
 ---@return nil
 function BidderQueue:close()
+    if (self.Window) then
+        self.Window:Hide();
+    end
+
     self.isVisible = false;
-    return _G[self.windowName] and _G[self.windowName]:Hide();
 end
 
+---@return table|nil
 function BidderQueue:getWindow()
-    return _G[self.windowName];
+    return self.Window;
+end
+
+--- The queued items the player didn't hide, in auction order
+---
+---@return table
+function BidderQueue:visibleItems()
+    local hideUnusable = Settings:get("GDKP.bidderQueueHideUnusable");
+    local Items = {};
+
+    for _, Queued in pairs(Auction.Queue or {}) do
+        if (type(Queued) == "table"
+            and Queued.identifier
+            and type(Queued.itemLink) == "string"
+            and not self.deletedIdentifiers[Queued.identifier]
+            and not (hideUnusable and self.Usable[Queued.itemLink] == false)
+        ) then
+            table.insert(Items, Queued);
+        end
+    end
+
+    table.sort(Items, function (a, b)
+        return (a.order or 0) < (b.order or 0);
+    end);
+
+    return Items;
+end
+
+--- Refresh the rows, the window closes once there's nothing left to show
+---
+---@return boolean Whether there's anything to show
+function BidderQueue:refreshTable()
+    if (not Settings:get("GDKP.enableBidderQueue")) then
+        self:close();
+        return false;
+    end
+
+    if (not self.Window) then
+        return false;
+    end
+
+    -- Whether the player can use an item is only known once it's loaded, refresh when that changes
+    for _, Queued in pairs(Auction.Queue or {}) do
+        local itemLink = type(Queued) == "table" and Queued.itemLink;
+
+        if (type(itemLink) == "string" and self.Usable[itemLink] == nil) then
+            GL:canUserUseItem(itemLink, function (canUse)
+                local changed = self.Usable[itemLink] ~= canUse;
+                self.Usable[itemLink] = canUse and true or false;
+
+                if (changed and self.Window:IsShown()) then
+                    GL:after(.1, "GDKPBidderQueueUsableRefresh", function ()
+                        self:refreshTable();
+                    end);
+                end
+            end);
+        end
+    end
+
+    local Items = self:visibleItems();
+    self.List:items(Items);
+    self.CompactName:text(("%s (%d)"):format(L["Queue"], #Items));
+
+    if (#Items == 0) then
+        self:close();
+        return false;
+    end
+
+    return true;
+end
+
+--[[ ROWS ]]
+
+---@param Row table
+---@param shown boolean
+---@return nil
+local function showActions(Row, shown)
+    shown = shown and Row.Item ~= nil;
+
+    Row.Actions:SetShown(shown);
+    Row.MaxBid:SetShown(not shown and Row.hasAutoBid);
+end
+
+--- Hide the actions once the mouse left the row and its buttons
+---
+---@param Row table
+---@return nil
+local function leaveRow(Row)
+    if (not Row:IsMouseOver()) then
+        showActions(Row, false);
+        UI:hideTooltip(Row);
+    end
+end
+
+---@param Row table
+---@return nil
+function BidderQueue:buildRow(Row)
+    local Style = UI:theme().GDKP;
+
+    Row.Icon = UI.ItemIcon(Row):size(Style.bidderQueueIconSize, Style.bidderQueueIconSize)
+        :point("LEFT", Row, "LEFT", 8, 0);
+
+    Row.MaxBid = UI.Text(Row):size("sm"):color("accent"):justify("RIGHT")
+        :point("RIGHT", Row, "RIGHT", -8, 0);
+
+    -- Revealed on hover, so the list stays a plain column of items
+    Row.Actions = CreateFrame("Frame", nil, Row);
+    Row.Actions:SetAllPoints();
+    Row.Actions:Hide();
+
+    Row.HideButton = UI.Button(Row.Actions):variant("ghost"):glyph("close"):size(ACTION_SIZE, ACTION_SIZE)
+        :point("RIGHT", Row, "RIGHT", -4, 0)
+        :tooltip(L["Hide"])
+        :onClick(function ()
+            if (Row.Item) then
+                self.deletedIdentifiers[Row.Item.identifier] = true;
+                showActions(Row, false);
+                self:refreshTable();
+            end
+        end);
+    Row.Bid = UI.Button(Row.Actions):variant("ghost"):glyph("plus"):size(ACTION_SIZE, ACTION_SIZE)
+        :point("RIGHT", Row.HideButton, "LEFT", -2, 0)
+        :tooltip(L["Bid"])
+        :onClick(function ()
+            self:prebid(Row.Item);
+        end);
+    Row.RemoveBid = UI.Button(Row.Actions):variant("ghost"):glyph("minus"):size(ACTION_SIZE, ACTION_SIZE)
+        :point("RIGHT", Row.HideButton, "LEFT", -2, 0)
+        :tooltip(L["Remove bid"])
+        :onClick(function ()
+            if (Row.Item) then
+                Auction:removeAutoBid(Row.Item.identifier);
+                self:refreshTable();
+            end
+        end);
+
+    for _, Button in ipairs({ Row.Bid, Row.RemoveBid, Row.HideButton, }) do
+        Button:HookScript("OnLeave", function ()
+            leaveRow(Row);
+        end);
+    end
+
+    Row.Name = UI.Text(Row);
+    Row.Name:SetPoint("LEFT", Row.Icon, "RIGHT", 6, 0);
+    Row.Name:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
+
+    Row:HookScript("OnEnter", function ()
+        showActions(Row, true);
+
+        if (Row.Item) then
+            Row.tooltipAnchor = "ANCHOR_LEFT";
+            UI:itemTooltip(Row, Row.Item.itemLink);
+        end
+    end);
+    Row:HookScript("OnLeave", function ()
+        leaveRow(Row);
+    end);
+end
+
+---@param Row table
+---@param Queued table
+---@return nil
+function BidderQueue:fillRow(Row, Queued)
+    local autoBid = tonumber(Auction:getQueuedAutoBid(Queued.itemID)) or 0;
+
+    Row.hasAutoBid = autoBid > 0;
+    Row.Icon:item(Queued.itemLink):dimmed(self.Usable[Queued.itemLink] == false);
+    Row.MaxBid:text(Row.hasAutoBid and (L["(max %sg)"]):format(autoBid) or "");
+
+    Row.Name:ClearAllPoints();
+    Row.Name:SetPoint("LEFT", Row.Icon, "RIGHT", 6, 0);
+    Row.Name:SetPoint("RIGHT", Row.hasAutoBid and Row.MaxBid or Row, Row.hasAutoBid and "LEFT" or "RIGHT", -6, 0);
+    Row.Name:text(Queued.itemLink);
+
+    Row.Bid:shown(not Row.hasAutoBid);
+    Row.RemoveBid:shown(Row.hasAutoBid);
+    showActions(Row, Row:IsMouseOver());
+end
+
+--- Ask for the maximum the player wants to pay, Gargul bids for them once the item comes up
+---
+---@param Queued table|nil
+---@return nil
+function BidderQueue:prebid(Queued)
+    if (not Queued) then
+        return;
+    end
+
+    GL.Interface.Dialogs.ConfirmWithSingleInputDialog:open({
+        question = (L["What's your maximum bid? (Minimum %s|c00FFF569g)"]):format(Queued.minimumBid or 0),
+        OnYes = function (max)
+            max = tonumber(max);
+
+            if (not max or not Auction.Queue[Queued.identifier]) then
+                return;
+            end
+
+            Auction:setAutoBid(max, Queued.identifier);
+            self:refreshTable();
+        end,
+        focus = true,
+    });
+end
+
+--[[ MENU ]]
+
+---@return table
+function BidderQueue:menu()
+    if (self.Menu) then
+        return self.Menu;
+    end
+
+    local Menu = UI.Menu();
+    self.Menu = Menu;
+
+    Menu:check(L["Hide unusable items"], function ()
+        return Settings:get("GDKP.bidderQueueHideUnusable") and true or false;
+    end, function (checked)
+        Settings:set("GDKP.bidderQueueHideUnusable", checked);
+        self:refreshTable();
+    end);
+    Menu:check(L["Show upcoming items"], function ()
+        return Settings:get("GDKP.enableBidderQueue") and true or false;
+    end, function (checked)
+        if (checked) then
+            Settings:set("GDKP.enableBidderQueue", true);
+            return;
+        end
+
+        Menu:Hide();
+        GL.Interface.Dialogs.PopupDialog:open({
+            question = L["Are you sure? You won't be able to see, or bid on, upcoming items!"],
+            OnYes = function ()
+                Settings:set("GDKP.enableBidderQueue", false);
+                self:close();
+            end,
+        });
+    end);
+    Menu:divider();
+    Menu:scale(L["Window Scale"], function ()
+        return Settings:get("GDKP.bidderQueueScale");
+    end, function (scale)
+        Settings:set("GDKP.bidderQueueScale", scale);
+        self.Window:rescale(scale);
+    end);
+
+    return Menu;
+end
+
+--[[ RESIZING ]]
+
+--- The rows the player sized the window to, nil until they resize it
+---
+---@return number|nil
+function BidderQueue:rows()
+    local rows = tonumber(Settings:get("GDKP.bidderQueueRows"));
+
+    return rows and math.max(MIN_ROWS, math.floor(rows)) or nil;
+end
+
+--- Until the player resizes it, the window only takes the room its items need
+---
+---@return nil
+function BidderQueue:applyRows()
+    local rows = self:rows();
+
+    self.List:maxRows(rows or UI:theme().GDKP.bidderQueueRows):minRows(rows);
+end
+
+--- Dragging the bottom edge of the window shows more or fewer items, one row at a time
+---
+---@param delta number How far the cursor moved down since the drag started
+---@param finished boolean
+---@return nil
+function BidderQueue:resize(delta, finished)
+    local List = self.List;
+    local rowHeight = List:currentRowHeight();
+
+    -- Grow until the window would leave the screen
+    if (not self.ResizeStart) then
+        local Window = self.Window;
+        local rows = self:rows() or math.max(MIN_ROWS, math.min(#(List.Items or {}), List.maxRowsValue));
+        local screenHeight = UIParent:GetHeight() * UIParent:GetEffectiveScale() / Window:GetEffectiveScale();
+
+        self.ResizeStart = {
+            rows = rows,
+            max = math.max(MIN_ROWS, rows + math.floor((screenHeight - Window:GetHeight()) / rowHeight)),
+        };
+    end
+
+    local Start = self.ResizeStart;
+    local rows = math.max(MIN_ROWS, math.min(Start.max, Start.rows + math.floor(delta / rowHeight + .5)));
+
+    List:maxRows(rows):minRows(rows);
+
+    if (finished) then
+        self.ResizeStart = nil;
+        Settings:set("GDKP.bidderQueueRows", rows);
+    end
+end
+
+--[[ CONSTRUCTION ]]
+
+---@param compact boolean
+---@return nil
+function BidderQueue:applyCompact(compact)
+    self.CompactHeader:shown(compact);
+    self.List:shown(not compact);
+    self.Window:resizable(not compact);
+
+    if (compact and self.Menu) then
+        self.Menu:Hide();
+    end
+
+    Settings:set("GDKP.minimizeBidderQueue", compact);
+end
+
+--- Built once, hidden and shown from then on
+---
+---@return table
+function BidderQueue:build()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Style = UI:theme().GDKP;
+
+    local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
+        :title(L["Queue"])
+        :width(Style.bidderQueueWidth, Style.bidderQueueCompactWidth)
+        :minimizable(true)
+        :onCompact(function (_, compact)
+            self:applyCompact(compact);
+        end)
+        :onResize(function (_, delta, finished)
+            self:resize(delta, finished);
+        end)
+        :resizable(true);
+    Window.Minimize:tooltip(L["Minimize"]);
+    Window.Restore:tooltip(L["Restore"]);
+    Window.ownedByGargul = true;
+    Window:SetScale(tonumber(Settings:get("GDKP.bidderQueueScale")) or 1);
+    self.Window = Window;
+
+    Window:HookScript("OnShow", function ()
+        self.isVisible = true;
+    end);
+    Window:HookScript("OnHide", function ()
+        self.isVisible = false;
+
+        if (self.Menu) then
+            self.Menu:Hide();
+        end
+    end);
+
+    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
+    MenuButton:onClick(function ()
+        self:menu():toggle(MenuButton);
+    end);
+    Window.Actions:add(MenuButton, 1);
+
+    Window.Actions:add(UI.Help(Window.Actions):tooltip({
+        L["Tutorial"],
+        strtrim(L["\nThe items you see here are in the master looter's GDKP queue\nYou can remove them, bid on them, and hide unusable items (enable 'Hide unusable items' in the settings in the top-right)\n\nYou can resize the window, move it around, or minimize it. Try it out!\n\nFor loot masters: removing items here will only remove them from your personal queue, not the actual GDKP queue!\n"]),
+    }), 1);
+
+    local Body = Window.Body;
+
+    -- Minimized: just the item count and the restore/close buttons
+    self.CompactHeader = UI.Row(Body):gap("sm"):shown(false);
+    self.CompactName = UI.Text(self.CompactHeader):font("bold"):grow();
+    self.CompactHeader:add(Window.CompactActions);
+    Window:dragHandle(self.CompactHeader);
+
+    self.List = UI.List(Body)
+        :rowHeight(Style.bidderQueueRowHeight)
+        :rowBuilder(function (Row)
+            self:buildRow(Row);
+        end)
+        :rowFiller(function (Row, Queued)
+            self:fillRow(Row, Queued);
+        end)
+        :onRowClick(function (Row, Queued, mouseButton)
+            if (Queued and mouseButton ~= "RightButton") then
+                HandleModifiedItemClick(Queued.itemLink);
+            end
+        end);
+    self.List:items({});
+
+    -- The default number of rows comes from the theme
+    self.CompactHeader.applyStyle = function ()
+        self:applyRows();
+    end;
+    self.CompactHeader:restyle();
+
+    Window:compact(Settings:get("GDKP.minimizeBidderQueue"));
+
+    return Window;
 end
 
 GL:registerForInit(BidderQueue);

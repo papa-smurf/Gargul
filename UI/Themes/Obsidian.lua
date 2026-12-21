@@ -466,6 +466,26 @@ UI:registerTheme("Obsidian", {
                 tradesWidth = 400,
                 tradesRows = 8,
                 tradeRowHeight = 36,
+
+                -- The auctioneer (/gl auction), its compact view and the bid list
+                auctioneerWidth = 420,
+                auctioneerCompactWidth = 320,
+                auctioneerIconSize = 32,
+                auctioneerBidRows = 6,
+
+                -- The auction queue docked next to the auctioneer
+                queueWidth = 360,
+                queueRows = 10,
+                queueRowHeight = 30,
+                queueIconSize = 22,
+                queueInputWidth = 60,
+
+                -- The queue every raider sees, it's always on screen so it stays small
+                bidderQueueWidth = 230,
+                bidderQueueCompactWidth = 150,
+                bidderQueueRows = 6,
+                bidderQueueRowHeight = 24,
+                bidderQueueIconSize = 18,
             },
 
             TradeTimers = {
