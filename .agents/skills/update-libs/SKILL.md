@@ -34,7 +34,7 @@ The renames are applied automatically by `transforms`. Never undo them: other ad
 
 Gargul's own edits inside lib files are marked `-- Gargul:`. Keep them when resolving conflicts.
 
-- **LibCandyBar-3.0**: renamed to `LibCandyBarGargul-3.0`. Its update loop only reformats the time text when the shown value changes (trade timer performance). `ClearText`/`ClearScripts` are guarded with fallbacks, and scripts are cleared after `Hide()` so `OnLeave` still hides tooltips. Conflicts are expected. Usually the cleanest fix is to take upstream's file and re-apply the `-- Gargul:` blocks.
+- **LibCandyBar-3.0**: renamed to `LibCandyBarGargul-3.0`. Its update loop only reformats the time text when the shown value changes (trade timer performance). `ClearText`/`ClearScripts` are guarded with fallbacks, `stopBar` hides before wiping bar state, and scripts are cleared after `Hide()` so `OnLeave` still hides tooltips. Conflicts are expected. Usually the cleanest fix is to take upstream's file and re-apply the `-- Gargul:` blocks.
 - **LibCustomGlow-1.0**: renamed to `LibCustomGlowGargul-1.0`, because ElvUI strips the shared glow. There are no other patches.
 - **LibSharedMedia-3.0**: `C_UIFileAsset.IsKnownFile` is guarded.
 

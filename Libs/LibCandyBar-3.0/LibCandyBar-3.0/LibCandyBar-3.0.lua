@@ -453,6 +453,8 @@ end
 do
 	local function stopBar(bar)
 		bar.updater:Stop()
+		-- Gargul: hide before wiping state; OnLeave may still use the bar
+		bar:Hide()
 		bar.data = nil
 		bar.funcs = nil
 		bar.running = nil
@@ -465,7 +467,6 @@ do
 		end
 		bar.timeCallback = nil
 		bar.timeCallbackTrigger = nil
-		bar:Hide()
 		-- Gargul: clear scripts after hiding so OnLeave still hides tooltips. ClearScripts/ClearText may be missing on older Classic clients
 		if bar.ClearScripts then
 			bar:ClearScripts()

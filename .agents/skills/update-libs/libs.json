@@ -70,7 +70,7 @@
       ],
       "vendored": "232",
       "vendoredLabel": "r232",
-      "notes": "FORK. Renamed so other addons' CandyBar can't touch Gargul bars (1384c374). Gargul patches, all marked '-- Gargul:': barUpdate only reformats the time text when the shown value changes (trade timer performance, 5f02d4f2); ClearText/ClearScripts guarded with a fallback for clients that lack them; scripts cleared after Hide so OnLeave still hides tooltips."
+      "notes": "FORK. Renamed so other addons' CandyBar can't touch Gargul bars (1384c374). Gargul patches, all marked '-- Gargul:': barUpdate only reformats the time text when the shown value changes (trade timer performance, 5f02d4f2); ClearText/ClearScripts guarded with a fallback for clients that lack them; stopBar hides before wiping bar state, and scripts are cleared after Hide so OnLeave still hides tooltips."
     },
     {
       "name": "LibCustomGlow-1.0",
