@@ -26,7 +26,7 @@ end
 ---@param GUID string
 ---@return boolean|Player
 function Player.fromID(GUID)
-    if (not GUID or not type(GUID) == "string") then
+    if (not GUID or type(GUID) ~= "string") then
         return false;
     end
 
@@ -46,7 +46,7 @@ function Player.fromID(GUID)
     self.race = strlower(self.race);
 
     -- The GUID turns out to be invalid, destroy the player object
-    if (not self.name or not type(self.name) == "string") then
+    if (not self.name or type(self.name) ~= "string") then
         self = nil;
         return false;
     end
@@ -85,7 +85,7 @@ end
 ---@param name string
 ---@return boolean|Player
 function Player:fromName(name)
-    if (not name or not type(name) == "string") then
+    if (not name or type(name) ~= "string") then
         return false;
     end
 
