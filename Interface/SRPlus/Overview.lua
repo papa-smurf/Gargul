@@ -442,16 +442,18 @@ function Overview:drawCharacterTable(Parent)
         local numberOfReservedItems = 0;
         local numberOfPlusItems = 0;
 
+        -- A plus pick counts in the SR+ column only, so the two columns add up to the import
         for idString, numberOfReserves in pairs(Entry.Items or {}) do
-            numberOfReservedItems = numberOfReservedItems + numberOfReserves;
-
             if ((Entry.Plus or {})[idString] or GL:higherThanZero((Entry.Shifts or {})[idString])) then
                 numberOfPlusItems = numberOfPlusItems + 1;
+                numberOfReservedItems = numberOfReservedItems + numberOfReserves - 1;
+            else
+                numberOfReservedItems = numberOfReservedItems + numberOfReserves;
             end
         end
 
         local ReserveColor = { r = 0, g = 1, b = 0, a = 1, };
-        if (numberOfReservedItems < 1) then
+        if (numberOfReservedItems < 1 and numberOfPlusItems < 1) then
             ReserveColor = { r = 1, g = 0, b = 0, a = 1, };
         end
 
