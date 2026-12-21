@@ -88,6 +88,7 @@ L["%d players:"] = "%d명:";
 L["%d-%m %H:%M"] = "%d-%m %H:%M";
 L["%s (%sx)"] = "%s (%s회)";
 L["%s (+%s)"] = "%s (+%s)";
+L["%s (plus)"] = "%s (플러스)";
 L["%s (roll %s-%s)"] = "%s (주사위 %s-%s)";
 L["%s Prio List"] = "%s 우선순위 목록";
 L["%s Raiders | %s With cut | Total payout: %s"] = "공격대원 %s명 | 몫 있음 %s명 | 총 지급액: %s";

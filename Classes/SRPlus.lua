@@ -349,6 +349,7 @@ function SRPlus:materializeData()
                     class = class,
                     Items = {},
                     Shifts = {},
+                    Plus = {},
                 };
             end
 
@@ -384,6 +385,11 @@ function SRPlus:materializeData()
                     -- One shift per item, the site already summed it
                     if (shift > (Details.Shifts[idString] or 0)) then
                         Details.Shifts[idString] = shift;
+                    end
+
+                    -- A plus pick is flagged even before it carries a shift
+                    if (Item.plus or shift > 0) then
+                        Details.Plus[idString] = true;
                     end
                 end
             end
@@ -613,6 +619,23 @@ function SRPlus:shiftFor(playerName, itemID)
     return shift;
 end
 
+--- Whether the player's reserve on this item is a plus pick, shifted or not
+---
+---@param playerName string
+---@param itemID number
+---@return boolean
+function SRPlus:isPlusPick(playerName, itemID)
+    local Details = self:getDetailsForPlayer(GL:disambiguateName(playerName));
+
+    for _, linkedID in pairs(GL:getLinkedItemsForID(itemID, true) or {}) do
+        if (GL:tableGet(Details, "Plus." .. tostring(linkedID))) then
+            return true;
+        end
+    end
+
+    return false;
+end
+
 --- The roll range a plus holder uses on an item, nil when they roll a plain 1-100
 ---
 ---@param playerName string
@@ -685,6 +708,7 @@ function SRPlus:playerReserveAmountsByItemID(itemID, inRaidOnly, colorize)
             player = playerName,
             reservations = reservations,
             shift = self:shiftFor(playerName, itemID),
+            plus = self:isPlusPick(playerName, itemID),
         });
     end
 
@@ -717,6 +741,8 @@ function SRPlus:playerReserveAmountsByItemID(itemID, inRaidOnly, colorize)
 
         if (Entry.shift > 0) then
             entryString = (L["%s (+%s)"]):format(entryString, Entry.shift);
+        elseif (Entry.plus) then
+            entryString = (L["%s (plus)"]):format(entryString);
         end
 
         tinsert(Entries, entryString);
@@ -887,7 +913,7 @@ function SRPlus:rollNoteFor(playerName, itemID)
         return ("|c00F48CBA" .. L["SR+ %s-%s"] .. "|r"):format(low, high);
     end
 
-    return ("|c00F48CBA%s|r"):format(L["SR"]);
+    return ("|c00F48CBA%s|r"):format(self:isPlusPick(playerName, itemID) and self.identifier or L["SR"]);
 end
 
 --- Import an sr.plus export string
@@ -1082,11 +1108,13 @@ function SRPlus:importGargulData(data)
             for _, Item in pairs(Entry.items) do
                 local itemID = tonumber(type(Item) == "table" and Item.id or Item) or 0;
                 local shift = type(Item) == "table" and tonumber(Item.shift) or 0;
+                local plus = type(Item) == "table" and Item.plus == true;
 
                 if (GL:higherThanZero(itemID)) then
                     tinsert(Items, {
                         id = itemID,
                         shift = math.max(math.floor(shift or 0), 0),
+                        plus = plus or GL:higherThanZero(shift),
                     });
                 end
             end

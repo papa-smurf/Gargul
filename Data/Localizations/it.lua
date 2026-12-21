@@ -88,6 +88,7 @@ L["%d players:"] = "%d giocatori:";
 L["%d-%m %H:%M"] = "%d-%m %H:%M";
 L["%s (%sx)"] = "%s (%sx)";
 L["%s (+%s)"] = "%s (+%s)";
+L["%s (plus)"] = "%s (plus)";
 L["%s (roll %s-%s)"] = "%s (tiro %s-%s)";
 L["%s Prio List"] = "Lista priorità %s";
 L["%s Raiders | %s With cut | Total payout: %s"] = "%s raider | %s con quota | Pagamento totale: %s";

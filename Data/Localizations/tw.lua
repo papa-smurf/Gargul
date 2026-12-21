@@ -91,6 +91,7 @@ L["%d players:"] = "%d 位玩家：";
 L["%d-%m %H:%M"] = "%d-%m %H:%M";
 L["%s (%sx)"] = "%s (%sx)";
 L["%s (+%s)"] = "%s (+%s)";
+L["%s (plus)"] = "%s（加成）";
 L["%s (roll %s-%s)"] = "%s (擲骰 %s-%s)";
 L["%s Prio List"] = "%s 優先清單";
 L["%s Raiders | %s With cut | Total payout: %s"] = "%s 位團員 | %s 位有分成 | 總支出：%s";

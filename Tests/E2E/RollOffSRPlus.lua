@@ -108,7 +108,7 @@ function E2E:buildSeed()
         },
         reserves = {
             { name = GL.User.name, class = "warrior", items = {
-                { id = self:itemID(1), shift = SHIFT, },
+                { id = self:itemID(1), shift = SHIFT, plus = true, },
                 { id = self:itemID(2), },
             }, },
         },
@@ -210,6 +210,11 @@ function E2E:stepAssertData()
 
     if (SRPlus:rangeFor(me, self:itemID(2)) ~= nil) then
         self:error("A plain reserve should not have a range");
+        return;
+    end
+
+    if (not SRPlus:isPlusPick(me, self:itemID(1)) or SRPlus:isPlusPick(me, self:itemID(2))) then
+        self:error("Plus flag doesn't match the seed");
         return;
     end
 

@@ -305,6 +305,8 @@ function Overview:refreshDetailsFrame()
             local low, high = SRPlus:rangeFor(self.selectedCharacter, itemID);
             if (low) then
                 labelString = (L["%s (roll %s-%s)"]):format(labelString, low, high);
+            elseif (SRPlus:isPlusPick(self.selectedCharacter, itemID)) then
+                labelString = (L["%s (plus)"]):format(labelString);
             end
 
             ItemLabel:SetText(labelString);
@@ -443,7 +445,7 @@ function Overview:drawCharacterTable(Parent)
         for idString, numberOfReserves in pairs(Entry.Items or {}) do
             numberOfReservedItems = numberOfReservedItems + numberOfReserves;
 
-            if (GL:higherThanZero((Entry.Shifts or {})[idString])) then
+            if ((Entry.Plus or {})[idString] or GL:higherThanZero((Entry.Shifts or {})[idString])) then
                 numberOfPlusItems = numberOfPlusItems + 1;
             end
         end
