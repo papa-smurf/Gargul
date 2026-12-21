@@ -1,6 +1,6 @@
 ﻿# GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
 ## Files and load order
 
@@ -237,6 +237,15 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Auctioneer.lua`:
 - Data: `SoftRes:decodeGargulData(string)` decodes an export without importing it. `DB.SoftRes.MetaData` also holds `instances`, `lockedAt` and `note`, reservations hold `ItemNotes` (item ID string > note), and `DetailsByPlayerName[name]` has `ItemOrder` (item ID strings in reserve order) and `ItemNotes`.
 - Test harness: `Test:themeSoftRes()` / `Test:themeSoftResClose()` in `Test.lua` fakes soft-reserves for a simulated group (full raid, nothing reserved, no hard-reserves), opens the importer with a fake or broken export and the name fix dialog. Nothing is saved, announced or broadcast.
 
+## TMB window contracts
+
+`Interface/TMB/` (opened by `/gl tmb`, `/gl dft`, `/gl cpr` and `/gl rrobin` through `TMB:draw(source?)`, which shows the importer while there's no data):
+- `Overview` (`GL.Interface.TMB.Overview`, global `GargulUI_TMBOverview_Window`, position identifier `TMBOverview`): `draw` (opens or refreshes), `refresh`, `close`, `isVisible`, `updateShareButton`, `setBroadcastProgress(text)` (`TMB:broadcast` reports through it). A player `UI.List` on the left (class colored, prio and wish counts, group members without entries show a dash), the selected player's entries or every item on the right. Scale `TMB.scale` (menu). Style: `Theme.TMB`.
+- `Importer` (`GL.Interface.TMB.Importer`, global `GargulUI_TMBImporter_Window`, identifier `TMBImport`): `draw(source?)` (`dft` and `cpr` change the title and text), `close`, `update(text)`, `setStatus(message, color?)` (safe while the window doesn't exist, `TMB:import` reports errors through it), `Input` (an editable `UI.TextArea`).
+- `GL.Interface.Importer` (`/gl import`, global `GargulUI_Importer_Window`): `open`, `close`, `isVisible`. A button per importer, the window closes before the importer opens.
+- `GL.Interface.LootPriority.Editor` (`/gl lootpriority`, `LootPriority:drawImporter()` opens it, global `GargulUI_LootPriority_Window`): `draw`, `close`, `setBroadcastProgress(text)`, `Input` (the CSV).
+- Data: `DB.TMB.Items[itemID]` holds `{ character, prio, type, }` (`type` is `Constants.tmbTypePrio` or `tmbTypeWish`), an off spec entry has `(os)` behind the name. Exports: base64 zlib JSON, or plain JSON starting with `{"wishlists":`; a wishlist line is `name|order|type|groupID`.
+- Test harness: `Test:themeTMB()` / `Test:themeTMBClose()` in `Test.lua` fakes TMB data and loot priorities for a simulated group (TMB, DFT and few entries). Importing the fake export and clearing run for real but only touch the fake data, broadcasts only print.
 ## GDKP overview contracts
 
 `Interface/GDKP/Overview.lua` (`GL.Interface.GDKP.Overview`, `/gdkp`), global `GargulUI_GDKPOverview_Window`, position identifier `GDKPOverview` (same as the old window):

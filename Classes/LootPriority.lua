@@ -3,9 +3,6 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-local AceGUI = GL.AceGUI;
-
 ---@type Data
 local CommActions = GL.Data.Constants.Comm.Actions;
 
@@ -71,65 +68,10 @@ function LootPriority:tooltipLines(itemLink, itemName)
     return Lines;
 end
 
+--- Open the loot priority editor
 ---@return nil
 function LootPriority:drawImporter()
-    -- Create a container/parent frame
-    local LootPriorityFrame = AceGUI:Create("Frame");
-    LootPriorityFrame:SetTitle((L["Gargul v%s"]):format(GL.version));
-    LootPriorityFrame:SetStatusText(L["v"] .. GL.version);
-    LootPriorityFrame:SetLayout("Flow");
-    LootPriorityFrame:SetWidth(600);
-    LootPriorityFrame:SetHeight(450);
-    LootPriorityFrame.statustext:GetParent():Hide(); -- Hide the statustext bar
-
-    -- Large edit box
-    local LootPriorityBoxContent = "";
-    local LootPriorityBox = AceGUI:Create("MultiLineEditBox");
-    LootPriorityBox:SetFullWidth(true);
-    LootPriorityBox:DisableButton(true);
-    LootPriorityBox:SetFocus();
-    LootPriorityBox:SetLabel(L["Provide a prio CSV in the following format (1 line per item): id or name > prio1, equalprio > prio2 > etc"]);
-    LootPriorityBox:SetNumLines(22);
-    LootPriorityBox:SetMaxLetters(999999999);
-    LootPriorityFrame:AddChild(LootPriorityBox);
-    LootPriorityBox:SetText(self:toCSV());
-
-    LootPriorityBox:SetCallback("OnTextChanged", function (_, _, text)
-        LootPriorityBoxContent = text;
-    end)
-
-    --[[
-        FOOTER BUTTON PARENT FRAME
-    ]]
-    local FooterFrame = AceGUI:Create("SimpleGroup");
-    FooterFrame:SetLayout("Flow");
-    FooterFrame:SetFullWidth(true);
-    FooterFrame:SetHeight(50);
-    LootPriorityFrame:AddChild(FooterFrame);
-
-    local SaveButton = AceGUI:Create("Button");
-    SaveButton:SetText(L["Ok"]);
-    SaveButton:SetWidth(140);
-    SaveButton:SetCallback("OnClick", function ()
-        self:save(LootPriorityBoxContent);
-    end);
-    FooterFrame:AddChild(SaveButton);
-
-    local ClearButton = AceGUI:Create("Button");
-    ClearButton:SetText(L["Clear"]);
-    ClearButton:SetWidth(140);
-    ClearButton:SetCallback("OnClick", function ()
-        LootPriorityBox:SetText("");
-    end);
-    FooterFrame:AddChild(ClearButton);
-
-    local ShareButton = AceGUI:Create("Button");
-    ShareButton:SetText(L["Broadcast"]);
-    ShareButton:SetWidth(140);
-    ShareButton:SetCallback("OnClick", function ()
-        self:broadcast();
-    end);
-    FooterFrame:AddChild(ShareButton);
+    GL.Interface.LootPriority.Editor:draw();
 end
 
 --- Return a stable fingerprint of the current loot priorities
@@ -244,11 +186,8 @@ function LootPriority:broadcast()
     local Broadcast = function ()
         GL:message(L["Broadcasting..."]);
 
-        local Label = GL.Interface:get(GL.LootPriority, "Label.BroadcastProgress");
+        GL.Interface.LootPriority.Editor:setBroadcastProgress(L["Broadcasting..."]);
 
-        if (Label) then
-            Label:SetText(L["Broadcasting..."]);
-        end
 
         GL.CommMessage.new({
             action = CommActions.broadcastLootPriorities,
@@ -259,15 +198,11 @@ function LootPriority:broadcast()
             self.broadcastInProgress = false;
             GL.Events:fire("GL.LOOT_PRIORITY_BROADCAST_ENDED");
 
-            Label = GL.Interface:get(GL.LootPriority, "Label.BroadcastProgress");
-            if (Label) then
-                Label:SetText(L["Broadcast finished!"]);
-            end
+            GL.Interface.LootPriority.Editor:setBroadcastProgress(L["Broadcast finished!"]);
+
         end, function (sent, total)
-            Label = GL.Interface:get(GL.LootPriority, "Label.BroadcastProgress");
-            if (Label) then
-                Label:SetText((L["Sent %s of %s bytes"]):format(sent, total));
-            end
+            GL.Interface.LootPriority.Editor:setBroadcastProgress((L["Sent %s of %s bytes"]):format(sent, total));
+
         end);
     end
 

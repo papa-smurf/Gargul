@@ -687,7 +687,7 @@ function TMB:import(data, triedToDecompress, source)
     local WebsiteData;
     local wasImportedFromDFT = false;
     local function displayGenericException()
-        GL.Interface:get("TMB.Importer", "Label.StatusMessage"):SetText(L["Invalid TMB data provided, make sure to click the 'Download' button in the Gargul section and paste the contents here as-is!"]);
+        GL.Interface.TMB.Importer:setStatus(L["Invalid TMB data provided, make sure to click the 'Download' button in the Gargul section and paste the contents here as-is!"]);
     end
 
     if (type(data) ~= "string"
@@ -715,7 +715,7 @@ function TMB:import(data, triedToDecompress, source)
         WebsiteData = data;
 
         if (not data) then
-            return GL.Interface:get("TMB.Importer", "Label.StatusMessage"):SetText(L["Invalid CSV provided, the format is: 6948,player1,player2"]);
+            return GL.Interface.TMB.Importer:setStatus(L["Invalid CSV provided, the format is: 6948,player1,player2"]);
         end
 
     -- Handle the DFT format
@@ -726,7 +726,7 @@ function TMB:import(data, triedToDecompress, source)
         WebsiteData = data;
 
         if (not data) then
-            return GL.Interface:get("TMB.Importer", "Label.StatusMessage"):SetText(L["Invalid TMB or DFT data provided, make sure to paste the export contents here as-is!"]);
+            return GL.Interface.TMB.Importer:setStatus(L["Invalid TMB or DFT data provided, make sure to paste the export contents here as-is!"]);
         end
     -- Handle the RRobin format
     elseif (firstLine == "{") then
@@ -741,7 +741,7 @@ function TMB:import(data, triedToDecompress, source)
             WebsiteData = data;
 
             if (not data) then
-                return GL.Interface:get("TMB.Importer", "Label.StatusMessage"):SetText(L["Invalid TMB or DFT data provided, make sure to paste the export contents here as-is!"]);
+                return GL.Interface.TMB.Importer:setStatus(L["Invalid TMB or DFT data provided, make sure to paste the export contents here as-is!"]);
             end
         end
     end
@@ -763,7 +763,7 @@ function TMB:import(data, triedToDecompress, source)
             or not WebsiteData
             or type(WebsiteData) ~= "table"
         ) then
-            GL.Interface:get("TMB.Importer", "Label.StatusMessage"):SetText(L["Invalid DFT data provided, Export your DFT data as per the sheet's instructions and paste the contents here as-is!"]);
+            GL.Interface.TMB.Importer:setStatus(L["Invalid DFT data provided, Export your DFT data as per the sheet's instructions and paste the contents here as-is!"]);
             return false;
         end
     end
@@ -1253,7 +1253,7 @@ function TMB:decompress(data)
     -- Something went wrong while base64 decoding the payload
     if (not base64DecodeSucceeded) then
         local errorMessage = L["Unable to base64 decode data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
-        GL.Interface:get("TMB.Importer", "Label.StatusMessage"):SetText(errorMessage);
+        GL.Interface.TMB.Importer:setStatus(errorMessage);
 
         return "";
     end
@@ -1265,7 +1265,7 @@ function TMB:decompress(data)
     -- Something went wrong while zlib decoding the payload
     if (not zlibDecodeSucceeded) then
         local errorMessage = L["Unable to zlib decompress the data. Make sure you copy/paste it as-is without adding any additional characters or whitespaces!"];
-        GL.Interface:get("TMB.Importer", "Label.StatusMessage"):SetText(errorMessage);
+        GL.Interface.TMB.Importer:setStatus(errorMessage);
         return "";
     end
 
@@ -1500,11 +1500,7 @@ function TMB:broadcastToGroup()
 
         GL:message(L["Broadcasting..."]);
 
-        local Label = GL.Interface:get(GL.TMB, "Label.BroadcastProgress");
-
-        if (Label) then
-            Label:SetText(L["Broadcasting..."]);
-        end
+        GL.Interface.TMB.Overview:setBroadcastProgress(L["Broadcasting..."]);
 
         GL.CommMessage.new({
             action = CommActions.broadcastTMBData,
@@ -1515,18 +1511,12 @@ function TMB:broadcastToGroup()
             Events:fire("GL.TMB_BROADCAST_ENDED");
             self.broadcastInProgress = false;
 
-            Label = GL.Interface:get(GL.TMB, "Label.BroadcastProgress");
-            if (Label) then
-                Label:SetText(L["Broadcast finished!"]);
-            end
+            GL.Interface.TMB.Overview:setBroadcastProgress(L["Broadcast finished!"]);
 
             -- Make sure to broadcast the loot priorities as well
             GL.LootPriority:broadcast();
         end, function (sent, total)
-            Label = GL.Interface:get(GL.TMB, "Label.BroadcastProgress");
-            if (Label) then
-                Label:SetText((L["Sent %s of %s bytes"]):format(sent, total));
-            end
+            GL.Interface.TMB.Overview:setBroadcastProgress((L["Sent %s of %s bytes"]):format(sent, total));
         end);
     end
 

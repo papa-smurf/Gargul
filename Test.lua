@@ -4230,6 +4230,327 @@ do
     end
 end
 
+--[[ TMB TEST HARNESS
+
+Opens the real TMB overview (Interface/TMB/Overview.lua) with fake wishlists and prio entries for a simulated group,
+next to a panel that opens the importers (TMB, DFT and CPR), the /gl import window and the loot priority editor.
+Everything runs on fake data: your own TMB data and loot priorities are put away and come back on close, nothing is
+broadcast. Importing the fake export or clearing the data really runs, but only touches the fake data.
+
+/run Gargul.Test:themeTMB()
+/run Gargul.Test:themeTMBClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+    local TMB = GL.TMB; ---@type TMB
+    local Constants = GL.Data.Constants;
+
+    local ITEM_IDS = { 19019, 19364, 17076, 18814, 19137, 16922, 19347, 21126, 18832, 19348, 19375, 19406, };
+    local GROUP_SIZES = { 10, 25, 40, };
+    local SCENARIOS = { "TMB data", "DFT data", "Few entries", };
+    local OUTSIDERS = { "Zhorax", "Lunaria", "Kaelthos", };
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    --- Replace a method until the harness closes
+    ---
+    ---@param Owner table
+    ---@param key string
+    ---@param replacement function
+    ---@return nil
+    local function stub(Owner, key, replacement)
+        table.insert(State.Stubs, { Owner = Owner, key = key, original = rawget(Owner, key), });
+        Owner[key] = replacement;
+    end
+
+    --- Names of everyone who gets entries: the group first, a few raiders who are not in it
+    ---
+    ---@return string[]
+    local function playerNames()
+        local Names = {};
+
+        for _, Member in ipairs(GL.User:groupMembers()) do
+            table.insert(Names, Member.name);
+        end
+
+        for _, name in ipairs(OUTSIDERS) do
+            table.insert(Names, name);
+        end
+
+        return Names;
+    end
+
+    --- Who wants what: every player gets a handful of items, a few as off spec, the first few items are prio'd
+    ---
+    ---@return table[] Entries { itemID, name, order, type, }
+    local function buildEntries()
+        local Entries = {};
+        local scenario = SCENARIOS[State.scenarioIndex];
+        local Names = playerNames();
+
+        for playerIndex, name in ipairs(Names) do
+            if (scenario ~= "Few entries" or playerIndex <= 3) then
+                for itemIndex, itemID in ipairs(ITEM_IDS) do
+                    if ((playerIndex + itemIndex) % 3 == 0 or (itemIndex == 1 and playerIndex % 2 == 0)) then
+                        local isPrio = scenario == "DFT data" or (itemIndex <= 3 and playerIndex % 4 ~= 0);
+
+                        table.insert(Entries, {
+                            itemID = itemID,
+                            name = (playerIndex % 9 == 0 and itemIndex > 6) and (strlower(name) .. "(os)") or strlower(name),
+                            order = ((playerIndex * itemIndex) % 5) + 1,
+                            type = isPrio and Constants.tmbTypePrio or Constants.tmbTypeWish,
+                        });
+                    end
+                end
+            end
+        end
+
+        return Entries;
+    end
+
+    --- The data as TMB's website exports it, so the importer has something to paste
+    ---
+    ---@return string
+    local function buildExportString()
+        local Wishlists, Notes, Tiers = {}, {}, {};
+
+        for _, Entry in ipairs(buildEntries()) do
+            local key = tostring(Entry.itemID);
+
+            Wishlists[key] = Wishlists[key] or {};
+            table.insert(Wishlists[key], ("%s|%d|%d|1"):format(Entry.name, Entry.order, Entry.type));
+        end
+
+        Notes[tostring(ITEM_IDS[1])] = "Tanks first, then the rest";
+        Tiers[tostring(ITEM_IDS[1])] = "S";
+        Tiers[tostring(ITEM_IDS[2])] = "A";
+
+        local json = GL.JSON:encode({
+            wishlists = Wishlists,
+            notes = Notes,
+            tiers = Tiers,
+            groups = { ["1"] = "Main raid", },
+            loot = ("%d > Tanks > Rogues\n%d > Warriors, Rogues > Hunters"):format(ITEM_IDS[1], ITEM_IDS[2]),
+        });
+
+        return GL.Base64.encode(LibStub:GetLibrary("LibDeflate"):CompressZlib(json));
+    end
+
+    --- Put fake TMB data in place
+    ---
+    ---@return nil
+    local function applyData()
+        local Items, Notes, Tiers, PlayerGroup = {}, {}, {}, {};
+        local scenario = SCENARIOS[State.scenarioIndex];
+
+        for _, Entry in ipairs(buildEntries()) do
+            local key = tostring(Entry.itemID);
+
+            Items[key] = Items[key] or {};
+            table.insert(Items[key], { character = Entry.name, prio = Entry.order, type = Entry.type, });
+            PlayerGroup[GL:playerNameKey((Entry.name:gsub("%(os%)", "")))] = 1;
+        end
+
+        Notes[tostring(ITEM_IDS[1])] = "Tanks first, then the rest";
+        Notes[tostring(ITEM_IDS[3])] = "Only if it's an upgrade\nAsk the raid leader";
+        Tiers[tostring(ITEM_IDS[1])] = "S";
+        Tiers[tostring(ITEM_IDS[2])] = "A";
+
+        GL.DB.TMB = {
+            Items = Items,
+            Notes = Notes,
+            Tiers = Tiers,
+            RaidGroups = { [1] = "Main raid", },
+            PlayerGroup = PlayerGroup,
+            MetaData = {
+                importedFromDFT = scenario == "DFT data",
+                importedAt = GetServerTime() - 7200,
+                hash = "THEMETEST",
+            },
+        };
+
+        GL.DB.LootPriority = scenario == "Few entries" and {} or {
+            [ITEM_IDS[1]] = { "Tanks", "Rogues", },
+            [ITEM_IDS[2]] = { "Warriors, Rogues", "Hunters", },
+        };
+    end
+
+    ---@return nil
+    local function showOverview()
+        GL:onItemLoadDo(ITEM_IDS, function ()
+            if (not State) then
+                return;
+            end
+
+            applyData();
+            GL.Interface.TMB.Overview:draw();
+            UI:flush();
+        end);
+    end
+
+    ---@return nil
+    local function simulate()
+        Test:simulateGroup(GROUP_SIZES[State.sizeIndex]);
+        showOverview();
+    end
+
+    ---@return nil
+    local function installStubs()
+        stub(TMB, "userIsAllowedToBroadcast", function () return true; end);
+        stub(TMB, "broadcast", function (_, sendEmptyPayload)
+            GL:success(sendEmptyPayload and "TMB preview: raider data would be cleared" or "TMB preview: the data would be broadcast");
+
+            local Overview = GL.Interface.TMB.Overview;
+
+            Overview:setBroadcastProgress("Broadcasting...");
+            GL:after(1.5, nil, function ()
+                if (State) then
+                    Overview:setBroadcastProgress("Broadcast finished!");
+                end
+            end);
+        end);
+        stub(GL.LootPriority, "broadcast", function ()
+            GL:success("Loot priority preview: the priorities would be broadcast");
+            GL.Interface.LootPriority.Editor:setBroadcastProgress("Broadcast finished!");
+
+            return true;
+        end);
+    end
+
+    ---@param source? string
+    ---@param text? string
+    ---@return nil
+    local function openImporter(source, text)
+        local Importer = GL.Interface.TMB.Importer;
+
+        Importer:close();
+        Importer:draw(source);
+
+        if (text) then
+            Importer.Input:text(text);
+            Importer:update(text);
+        end
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("TMBTestHarness"):title("TMB test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeTMBClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("Open overview", showOverview);
+
+        local Scenario = button("", function ()
+            State.scenarioIndex = State.scenarioIndex % #SCENARIOS + 1;
+            showOverview();
+            Window:refreshLabels();
+        end);
+        local Size = button("", function ()
+            State.sizeIndex = State.sizeIndex % #GROUP_SIZES + 1;
+            simulate();
+            Window:refreshLabels();
+        end);
+
+        button("Open importer (TMB)", function () openImporter(); end);
+        button("Open importer (DFT)", function () openImporter("dft"); end);
+        button("Open importer (CPR)", function () openImporter("cpr"); end);
+        button("Importer with fake export", function () openImporter(nil, buildExportString()); end);
+        button("Importer with broken export", function () openImporter(nil, "not-a-tmb-export"); end);
+        button("Open /gl import window", function () GL.Interface.Importer:open(); end);
+        button("Open loot priority editor", function () GL.LootPriority:drawImporter(); end);
+
+        function Window:refreshLabels()
+            Scenario:text(SCENARIOS[State.scenarioIndex]);
+            Size:text(("Group size: %d"):format(GROUP_SIZES[State.sizeIndex]));
+        end
+
+        return Window;
+    end
+
+    --- Open the real overview with a simulated group (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeTMB()
+    ---@return nil
+    function Test:themeTMB()
+        self:themeTMBClose();
+
+        State = {
+            Stubs = {},
+            scenarioIndex = 1,
+            sizeIndex = 2,
+            startedSimulation = not groupMembersOverridden,
+            OriginalTMB = GL.DB.TMB,
+            OriginalLootPriority = GL.DB.LootPriority,
+            OriginalIsInGroup = GL.User.isInGroup,
+        };
+
+        -- Players without entries only show up when you're in a group
+        GL.User.isInGroup = true;
+
+        ITEM_IDS = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+        installStubs();
+
+        if (State.startedSimulation) then
+            self:simulateGroup(GROUP_SIZES[State.sizeIndex]);
+        end
+
+        Harness = Harness or buildHarness();
+        Harness:refreshLabels();
+        showOverview();
+
+        Harness:Show();
+
+        if (GL.Interface.TMB.Overview.Window) then
+            Test:linkHarness(Harness, GL.Interface.TMB.Overview.Window);
+        end
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeTMBClose()
+    ---@return nil
+    function Test:themeTMBClose()
+        if (not State) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = State;
+        State = nil;
+
+        for _, Stub in ipairs(Saved.Stubs) do
+            Stub.Owner[Stub.key] = Stub.original;
+        end
+
+        GL.Interface.TMB.Overview:close();
+        GL.Interface.TMB.Importer:close();
+        GL.Interface.Importer:close();
+        GL.Interface.LootPriority.Editor:close();
+
+        GL.DB.TMB = Saved.OriginalTMB;
+        GL.DB.LootPriority = Saved.OriginalLootPriority;
+        GL.User.isInGroup = Saved.OriginalIsInGroup;
+
+        if (Saved.startedSimulation) then
+            self:stopGroupSimulation();
+        end
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
 --[[ GDKP OVERVIEW TEST HARNESS
 
 Opens the real GDKP overview (Interface/GDKP/Overview.lua) with fake sessions: an active multi-auction session with
@@ -5469,6 +5790,7 @@ Test.Harnesses = {
     { label = "Award", description = "The award window and dialog with a simulated group, nothing is really awarded", open = function () Test:themeAward(); end, close = function () Test:themeAwardClose(); end, },
     { label = "Roll off", description = "The /gl ro window with an item from your bags and fake rolls, votes and gear. Nothing is announced, awarded or shared", open = function () Test:themeRollOff(); end, close = function () Test:themeRollOffClose(); end, },
     { label = "Soft-reserves", description = "The soft-reserve overview, importer and name fix dialog with fake reserves, nothing is saved", open = function () Test:themeSoftRes(); end, close = function () Test:themeSoftResClose(); end, },
+    { label = "TMB", description = "The TMB overview, importers, /gl import window and loot priority editor with fake wishlists and prio entries. Your own data comes back on close, nothing is broadcast", open = function () Test:themeTMB(); end, close = function () Test:themeTMBClose(); end, },
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },

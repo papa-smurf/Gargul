@@ -419,6 +419,27 @@ UI:registerTheme("Obsidian", {
                 emptyAlpha = .55,
             },
 
+            -- The TMB overview: players on the left, their entries on the right
+            TMB = {
+                listWidth = 200,
+                listRows = 14,
+                rowHeight = 24,
+                nameSize = "md",
+                countSize = "sm",
+                itemRowHeight = 38,
+                itemIconSize = 30,
+                itemNoteSize = "sm",
+                countColumnWidth = 24,
+                prio = C.tagPrio,
+                wish = C.tagTMB,
+                missing = C.danger,
+                emptyAlpha = .55,
+
+                -- The importers and the loot priority editor
+                importHeight = 170,
+                editorHeight = 300,
+            },
+
             -- The GDKP overview: the sessions next to the ledger of the selected session
             GDKP = {
                 listWidth = 210,

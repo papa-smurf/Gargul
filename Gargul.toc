@@ -250,6 +250,7 @@ Interface/GDKP/MultiAuction/FillFromInventory.lua
 Interface/GDKP/MultiAuction/AddItem.lua
 Interface/TMB/Importer.lua
 Interface/TMB/Overview.lua
+Interface/LootPriority/Editor.lua
 Interface/PlusOnes/OverView.lua
 Interface/PlusOnes/Importer.lua
 Interface/TradeTime/Overview.lua

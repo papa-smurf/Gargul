@@ -306,6 +306,7 @@ GL.Data.DefaultSettings = {
         maximumNumberOfTooltipEntries = 35,
         maximumNumberOfAnnouncementEntries = 5,
         OSHasLowerPriority = true,
+        scale = 1,
         shareWhitelist = "",
         showEntriesWhenSolo = true,
         showEntriesWhenUsingPrio3 = true,
