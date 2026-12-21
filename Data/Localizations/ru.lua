@@ -150,6 +150,7 @@ L["3 - Rare"] = "3 - Редкое";
 L["3. Gargul includes a plus one tracking system! Click below or use |c00A79EFF/gl po"] = "3. В Gargul есть система учёта +1! Жми ниже или используй |c00A79EFF/gl po";
 L["4 - Epic"] = "4 - Эпическое";
 L["4. Automatically roll need, greed or pass based on saved rules! Click below or use |c00A79EFF/gl ar"] = "4. Автоматически выбирай Нужно, Не откажусь или Пас по сохранённым правилам! Жми ниже или используй |c00A79EFF/gl ar";
+L["5. Soft reserves that grow each week a raider misses out, from sr.plus! Click below or use |c00A79EFF/gl sr+"] = "5. Софт-резервы, растущие с каждой неделей, когда рейдер остаётся без предмета, с sr.plus! Нажмите ниже или введите |c00A79EFF/gl sr+";
 L["5 - Legendary"] = "5 - Легендарное";
 L["<"] = "<";
 L[">"] = ">";

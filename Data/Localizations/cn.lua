@@ -150,6 +150,7 @@ L["3 - Rare"] = "3 - 精良";
 L["3. Gargul includes a plus one tracking system! Click below or use |c00A79EFF/gl po"] = "3. Gargul 内置 +1 追踪系统！点击下方或使用 |c00A79EFF/gl po";
 L["4 - Epic"] = "4 - 史诗";
 L["4. Automatically roll need, greed or pass based on saved rules! Click below or use |c00A79EFF/gl ar"] = "4. 根据保存的规则自动需求、贪婪或放弃！点击下方或使用 |c00A79EFF/gl ar";
+L["5. Soft reserves that grow each week a raider misses out, from sr.plus! Click below or use |c00A79EFF/gl sr+"] = "5. 来自 sr.plus 的软预定：团员每错过一周，预定就会增长！点击下方或使用 |c00A79EFF/gl sr+";
 L["5 - Legendary"] = "5 - 传说";
 L["<"] = "<";
 L[">"] = ">";

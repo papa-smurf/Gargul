@@ -146,6 +146,7 @@ L["3 - Rare"] = "3 - Selten";
 L["3. Gargul includes a plus one tracking system! Click below or use |c00A79EFF/gl po"] = "3. Gargul hat ein Plus-One-System! Klick unten oder nutze |c00A79EFF/gl po";
 L["4 - Epic"] = "4 - Episch";
 L["4. Automatically roll need, greed or pass based on saved rules! Click below or use |c00A79EFF/gl ar"] = "4. Automatisch Need, Greed oder Pass nach gespeicherten Regeln würfeln! Klick unten oder nutze |c00A79EFF/gl ar";
+L["5. Soft reserves that grow each week a raider misses out, from sr.plus! Click below or use |c00A79EFF/gl sr+"] = "5. Soft Reserves, die jede Woche wachsen, in der ein Raider leer ausgeht, von sr.plus! Klicke unten oder nutze |c00A79EFF/gl sr+";
 L["5 - Legendary"] = "5 - Legendär";
 L["<"] = "<";
 L[">"] = ">";

@@ -146,6 +146,7 @@ L["3 - Rare"] = "3 - 희귀";
 L["3. Gargul includes a plus one tracking system! Click below or use |c00A79EFF/gl po"] = "3. Gargul에는 +1 추적 시스템이 있습니다! 아래를 클릭하거나 |c00A79EFF/gl po 사용";
 L["4 - Epic"] = "4 - 영웅";
 L["4. Automatically roll need, greed or pass based on saved rules! Click below or use |c00A79EFF/gl ar"] = "4. 저장된 규칙에 따라 자동으로 입찰, 차후 선택, 주사위 포기! 아래를 클릭하거나 |c00A79EFF/gl ar 사용";
+L["5. Soft reserves that grow each week a raider misses out, from sr.plus! Click below or use |c00A79EFF/gl sr+"] = "5. 레이더가 아이템을 못 받은 주마다 커지는 소프트 예약, sr.plus 제공! 아래를 클릭하거나 |c00A79EFF/gl sr+ 를 사용하세요";
 L["5 - Legendary"] = "5 - 전설";
 L["<"] = "<";
 L[">"] = ">";
