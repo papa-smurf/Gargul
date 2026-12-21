@@ -116,9 +116,9 @@ end
 
 ---@type void
 function MinimapButton:drawOrHide()
-    if (GL.Settings:get("MinimapButton.enabled")) then
-        MinimapButton:Show("Gargul");
-    else
-        MinimapButton:Hide("Gargul");
-    end
+    local enabled = GL.Settings:get("MinimapButton.enabled");
+
+    -- Minimap button collectors (e.g. Leatrix Plus) decide which icons to collect based on LibDBIcon's own hide flag.
+    GL.DB.MinimapButton.hide = not enabled;
+    MinimapButton:Refresh("Gargul");
 end
