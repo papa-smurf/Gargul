@@ -449,6 +449,11 @@ function E2E:stepAssertExport()
         return;
     end
 
+    if (type(Data.present) ~= "table") then
+        self:error("Night export has no present list");
+        return;
+    end
+
     local Awards = Data.awards or {};
     if (#Awards ~= 2) then
         self:error(("Night export holds %d awards, expected 2"):format(#Awards));

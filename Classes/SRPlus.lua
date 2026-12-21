@@ -80,6 +80,7 @@ function SRPlus:_init()
     end
 
     GL.Events:register("SRPlusUserJoinedGroupListener", "GL.USER_JOINED_NEW_GROUP", function () self:requestData(); end);
+    GL.Events:register("SRPlusGroupRosterListener", "GL.GROUP_ROSTER_UPDATE_THROTTLED", function () self:recordGroup(); end);
 
     -- After a reload the group takes a moment to settle
     GL:after(5, "SRPlusRequestDataAfterReload", function ()
@@ -619,6 +620,34 @@ function SRPlus:shiftFor(playerName, itemID)
     return shift;
 end
 
+--- Remember everyone in the group, so the night export can tell the site who was there
+---
+---@return nil
+function SRPlus:recordGroup()
+    if (not self:available()
+        or not GL.User.isInGroup
+    ) then
+        return;
+    end
+
+    local Seen = DB:get("SRPlus.Seen", {});
+    local changed = false;
+
+    for _, Player in pairs(GL.User:groupMembers()) do
+        local name = GL:stripRealm(Player.name);
+        local key = GL:playerNameKey(name);
+
+        if (not GL:empty(key) and not Seen[key]) then
+            Seen[key] = name;
+            changed = true;
+        end
+    end
+
+    if (changed) then
+        DB:set("SRPlus.Seen", Seen);
+    end
+end
+
 --- Whether the player's reserve on this item is a plus pick, shifted or not
 ---
 ---@param playerName string
@@ -1141,9 +1170,16 @@ function SRPlus:importGargulData(data)
         end
     end
 
+    -- A re-import of the same night keeps who was seen so far
+    local Seen = {};
+    if (DB:get("SRPlus.MetaData.id") == id) then
+        Seen = DB:get("SRPlus.Seen", {});
+    end
+
     DB:set("SRPlus", {
         Reserves = Reserves,
         HardReserves = HardReserves,
+        Seen = Seen,
         MetaData = {
             id = id,
             url = tostring(data.raid.url or ("https://sr.plus/r/" .. id)),
@@ -1154,6 +1190,8 @@ function SRPlus:importGargulData(data)
             importString = importString,
         },
     });
+
+    self:recordGroup();
 
     return true;
 end
@@ -1294,6 +1332,7 @@ end
 ---
 ---@return string|nil
 function SRPlus:buildNightExport()
+    self:recordGroup();
 
     local id = DB:get("SRPlus.MetaData.id", "");
     local importedAt = DB:get("SRPlus.MetaData.importedAt", 0);
@@ -1317,6 +1356,12 @@ function SRPlus:buildNightExport()
 
     -- SerializeJSON turns an empty table into {}, so an empty award list gets swapped in afterwards
     local emptyArray = ("@@GARGUL_EMPTY_ARRAY_%s@@"):format((GL:uuid():gsub("%-", "")));
+
+    local Present = {};
+    for _, name in pairs(DB:get("SRPlus.Seen", {})) do
+        tinsert(Present, name);
+    end
+    table.sort(Present);
 
     local Rows = {};
     for _, AwardEntry in ipairs(Awards) do
@@ -1360,6 +1405,7 @@ function SRPlus:buildNightExport()
             raid = { id = id, },
             exportedAt = GetServerTime(),
             awards = not GL:empty(Rows) and Rows or emptyArray,
+            present = not GL:empty(Present) and Present or emptyArray,
         });
     end);
 
