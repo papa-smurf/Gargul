@@ -303,56 +303,57 @@ GL.PackMule = { isItemPassable = function (_, Details) return Details.untradable
 GL.AwardedLoot = { addWinner = function (_, Award) record("Award", Award); end, };
 GL.Data.Constants.addonHexColor = "FFF569";
 
---- Just enough of a frame for the opt-in dialog's checkbox
-local function fakeFrame()
-    local Frame = { shown = false, checked = false, width = 22, height = 22, };
+--- Just enough of a GL.UI widget: remembers text, visibility, checked and click handler
+local function fakeWidget()
+    local Widget = { visible = true, content = "", checkedValue = false, };
 
-    function Frame:SetSize(width, height) self.width, self.height = width, height; end
-    function Frame:SetPoint() end
-    function Frame:GetWidth() return self.width; end
-    function Frame:GetHeight() return self.height; end
-    function Frame:Show() self.shown = true; end
-    function Frame:Hide() self.shown = false; end
-    function Frame:SetChecked(checked) self.checked = checked == true; end
-    function Frame:GetChecked() return self.checked; end
+    function Widget:text(value) self.content = value; return self; end
+    function Widget:shown(shown) self.visible = shown and true or false; return self; end
+    function Widget:checked(checked) self.checkedValue = checked and true or false; return self; end
+    function Widget:isChecked() return self.checkedValue; end
+    function Widget:onClick(handler) self.handler = handler; return self; end
+    function Widget:click() self.handler(self); end
 
-    return Frame;
+    -- Styling methods do nothing and chain
+    return setmetatable(Widget, { __index = function () return function (self) return self; end; end, });
 end
 
-_G.CreateFrame = function () return fakeFrame(); end;
-GL.Interface.createCheckbox = function (_, Options)
-    local Checkbox = fakeFrame();
-    Checkbox.label = Options.label;
-    Checkbox.checked = Options.checked == true;
-    Checkbox.Label = { GetStringWidth = function () return 200; end, };
+--- Records what UI.Dialog would have shown
+local function fakeDialog()
+    local Dialog = fakeWidget();
+    Dialog.visible = false;
+    for _, key in ipairs({ "Close", "Yes", "No", "Cancel", "Question", "Content", }) do
+        Dialog[key] = fakeWidget();
+    end
 
-    return Checkbox;
-end;
+    function Dialog:question(text) self.Question:text(text); return self; end
+    function Dialog:IsShown() return self.visible; end
+    function Dialog:Hide() self.visible = false; end
+    function Dialog:open() self.visible = true; record("DialogShow", self); end
 
---- Records what GL.Dialog would have shown instead of creating a StaticPopup
-GL.Dialog = {
-    new = function (dialogType)
-        local Dialog = { dialogType = dialogType, };
+    return Dialog;
+end
 
-        function Dialog:setMessage(message) self.message = message; return self; end
-        function Dialog:setCloseOnEscape() return self; end
-        function Dialog:setPaddingTop() return self; end
-        function Dialog:setIsAlert() return self; end
-        function Dialog:setButtons(Buttons) self.Buttons = Buttons; return self; end
-        function Dialog:appendFrame(Frame) self.AppendFrame = Frame; return self; end
-        function Dialog:setOnShow(onShow) self.onShow = onShow; return self; end
-        function Dialog:hide() end
-        function Dialog:unregister() end
-        function Dialog:show()
-            record("DialogShow", self);
-            if (self.onShow) then
-                self.onShow(self, {});
+_G.UIParent = {};
+GL.UI = {
+    theme = function () return { MasterLoot = { dialogWidth = 440, warningTop = 135, }, }; end,
+    color = function () return {}; end,
+    hex = function () return "FFFFFFFF"; end,
+    flush = function () end,
+    remeasureWhenShown = function () end,
+    Dialog = fakeDialog,
+    Text = fakeWidget,
+    Checkbox = fakeWidget,
+    freeDialog = function (_, Pool, create)
+        for _, Window in ipairs(Pool) do
+            if (not Window:IsShown()) then
+                return Window;
             end
-
-            return self;
         end
 
-        return Dialog;
+        local Window = create(#Pool + 1);
+        table.insert(Pool, Window);
+        return Window;
     end,
 };
 
@@ -421,7 +422,7 @@ local function reset()
     ActiveRolls, RollTimeLeft = {}, {};
     Invisible, Sent, Group, freeBagSlots = {}, {}, DEFAULT_GROUP, 20;
     Monitor.bagWarningAt, Monitor.bagWarningLevel = 0, nil;
-    ViolationPopup.Violations, ViolationPopup.soundPlayedAt, ViolationPopup.Dialog = {}, 0, nil;
+    ViolationPopup.Violations, ViolationPopup.soundPlayedAt, ViolationPopup.Window = {}, 0, nil;
     GL.DB.GargulMasterLoot = {};
     GL.User.isPseudoMasterLooter, GL.User.isInRaid = false, false;
 
@@ -853,46 +854,45 @@ end
 
 test("No guild checkbox when the master looter isn't in our guild", function ()
     local Dialog, Answers = showOptIn(false);
-    equals(Dialog.AppendFrame, nil, "appended frame");
-    Dialog.Buttons[1].onClick();
+    equals(Dialog.GuildOption.visible, false, "checkbox shown");
+    Dialog.Yes:click();
     equals(Answers[1], true, "answer");
+    equals(Dialog:IsShown(), false, "dialog shown");
     equals(count("SettingsSet"), 0, "settings changed");
 end);
 
 test("The guild checkbox shows unticked, Accept without ticking it changes nothing", function ()
     local Dialog, Answers = showOptIn(true);
-    assert(Dialog.AppendFrame, "no checkbox");
-    equals(Dialog.AppendFrame.shown, true, "checkbox shown");
-    assert(Dialog.AppendFrame.Checkbox.label:find("Always accept", 1, true), "label: " .. tostring(Dialog.AppendFrame.Checkbox.label));
-    equals(Dialog.AppendFrame.Checkbox:GetChecked(), false, "ticked");
-    Dialog.Buttons[1].onClick();
+    equals(Dialog.GuildOption.visible, true, "checkbox shown");
+    equals(Dialog.GuildOption:isChecked(), false, "ticked");
+    Dialog.Yes:click();
     equals(Answers[1], true, "answer");
     equals(count("SettingsSet"), 0, "settings changed");
 end);
 
 test("Ticking the guild checkbox and accepting turns on auto accept", function ()
     local Dialog, Answers = showOptIn(true);
-    Dialog.AppendFrame.Checkbox:SetChecked(true);
-    Dialog.Buttons[1].onClick();
+    Dialog.GuildOption:checked(true);
+    Dialog.Yes:click();
     equals(Answers[1], true, "answer");
     equals(SettingValues["GargulMasterLoot.autoAcceptFromGuild"], true, "setting");
 end);
 
 test("Declining never turns on auto accept, even when ticked", function ()
     local Dialog, Answers = showOptIn(true);
-    Dialog.AppendFrame.Checkbox:SetChecked(true);
-    Dialog.Buttons[2].onClick();
+    Dialog.GuildOption:checked(true);
+    Dialog.No:click();
     equals(Answers[1], false, "answer");
     equals(count("SettingsSet"), 0, "settings changed");
 end);
 
 test("The guild checkbox is unticked again the next time", function ()
     local Dialog = showOptIn(true);
-    Dialog.AppendFrame.Checkbox:SetChecked(true);
-    Dialog.Buttons[2].onClick();
-    advance(1);
+    Dialog.GuildOption:checked(true);
+    Dialog.No:click();
     local NextDialog = showOptIn(true);
-    equals(NextDialog.AppendFrame.Checkbox:GetChecked(), false, "ticked");
+    equals(NextDialog.GuildOption:isChecked(), false, "ticked");
+    NextDialog.No:click();
 end);
 
 test("Accepting through the dialog still works", function ()
@@ -2368,8 +2368,8 @@ test("Violations close together share one popup and one sound", function ()
     advance(.2);
     equals(count("DialogShow"), 1, "popups");
 
-    local message = last("DialogShow")[1].message;
-    assert(message:find("A x", 1, true) and message:find("B y", 1, true), "popup: " .. message);
+    local Lines = last("DialogShow")[1].Lines;
+    assert(Lines[1].content:find("A|r x", 1, true) and Lines[2].content:find("B|r y", 1, true), "popup: " .. Lines[1].content);
 
     advance(5);
     ViolationPopup:report({ name = "C", reason = "z", });

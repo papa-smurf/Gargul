@@ -34,6 +34,7 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
    GDKP cuts: `/run Gargul.Test:themeGDKPCuts()` and `/run Gargul.Test:themeGDKPCutsClose()`
    GDKP ledger (full screen): `/run Gargul.Test:themeGDKPLedger()` and `/run Gargul.Test:themeGDKPLedgerClose()`
    quick start: `/run Gargul.Test:themeOnboarding()` and `/run Gargul.Test:themeOnboardingClose()`
+   Gargul Master Loot: `/run Gargul.Test:themeGargulMasterLoot()` and `/run Gargul.Test:themeGargulMasterLootClose()`
    Give each macro in its own code block (see `copyable-commands.mdc`).
    Every theme test harness (`Test:theme<Name>()` in `Test.lua`) has a theme dropdown in its controls window: call `Test:themeSelector(Window.Body)` first in the controls window and `Test:themeRestore()` in the close method. Place the controls window with `Test:linkHarness(Harness, TestedWindow)` so dragging either window moves both. A new window needs a harness like this, listed in the `/gl t` window (see `test-window.mdc`).
 7. Added a texture or font file? Say a full client restart is needed; Lua-only changes only need `/reload`.

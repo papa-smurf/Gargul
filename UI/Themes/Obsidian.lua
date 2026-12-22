@@ -404,6 +404,19 @@ UI:registerTheme("Obsidian", {
                 fullBagsSize = 14,
             },
 
+            -- Gargul Master Loot: the assign window, opt-in, warnings and the roster check
+            MasterLoot = {
+                assignWidth = 540,
+                assignIconSize = 36,
+                actionWidth = 120,
+                dialogWidth = 440,
+                rosterRows = 8,
+                rosterRowHeight = 36,
+
+                -- Warnings open near the top of the screen, clear of the assign window
+                warningTop = 135,
+            },
+
             -- The soft-reserve overview: a player list next to the reservations of the selected player
             SoftRes = {
                 listWidth = 200,

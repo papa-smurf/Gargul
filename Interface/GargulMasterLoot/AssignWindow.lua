@@ -3,27 +3,23 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-GL.Interface.GargulMasterLoot = GL.Interface.GargulMasterLoot or {};
+local UI = GL.UI; ---@type UI
 
-local PlayerGrid = GL.Interface.PlayerGrid; ---@type PlayerGrid
+GL.Interface.GargulMasterLoot = GL.Interface.GargulMasterLoot or {};
 
 --[[ CONSTANTS ]]
 local COUNTDOWN_TIMER_ID = "GML.Assign.Countdown";
-local WINDOW_NAME = "Gargul.Interface.GargulMasterLoot.Assign.Window";
+local GLOBAL_NAME = "GargulUI_GargulMasterLootAssign_Window";
+-- The old window name, so players keep their position
+local IDENTIFIER = "Gargul.Interface.GargulMasterLoot.Assign.Window";
 local URGENT_SECONDS = 10;
-local PADDING = 20;
-local TILE_SPACING = PlayerGrid.TILE_SPACING;
-local TILE_WIDTH = PlayerGrid.TILE_WIDTH;
-local TILE_HEIGHT = PlayerGrid.TILE_HEIGHT;
-local WINDOW_WIDTH = PADDING * 2 + PlayerGrid.WIDTH;
-local GRID_TOP = 144;
 
 --- The master looter picks who gets an item set to Assign, before its countdown runs out.
 --- One item at a time, the most urgent one first. It can't be closed: closing would be the same as keeping the item.
 ---@class GargulMasterLootAssignWindow
 ---@field Window table|nil
 ---@field Widgets table
----@field Grid PlayerGrid|nil
+---@field Grid table|nil
 ---@field rollKey string|nil The roll that's shown
 ---@field candidatesKey string|nil Who could be picked when the buttons were built
 ---@field waiting number Other items waiting after the one that's shown
@@ -66,6 +62,7 @@ function Assign:refresh()
     end
 
     self:updateCountdown();
+    UI:flush();
 
     if (not GL.Timers[COUNTDOWN_TIMER_ID]) then
         GL:interval(.2, COUNTDOWN_TIMER_ID, function () self:updateCountdown(); end);
@@ -120,167 +117,103 @@ function Assign:hide()
         return;
     end
 
-    self.Widgets.Search:Clear();
-    GL.Interface:storePosition(self.Window);
+    self.Widgets.Search:text(""):clearFocus();
+    self.Widgets.Menu:Hide();
     self.Window:Hide();
 end
 
 --- Build the window once, it's hidden and shown from then on
 ---
----@return Frame
+---@return table
 function Assign:window()
     if (self.Window) then
         return self.Window;
     end
 
-    local Interface = GL.Interface;
+    local Style = UI:theme().MasterLoot;
 
-    local Window = Interface:createWindow({
-        name = WINDOW_NAME,
-        width = WINDOW_WIDTH,
-        height = GRID_TOP + TILE_HEIGHT + PADDING,
-        closeWithEscape = false,
-        hideCloseButton = true,
-        hideMinimizeButton = true,
-        hideResizeButton = true,
-        hideWatermark = true,
-    });
-    Window:Hide();
-    Window:SetWidth(WINDOW_WIDTH);
+    local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
+        :title(L["Gargul Master Loot"])
+        :width(Style.assignWidth);
+    Window.Close:shown(false);
+    Window.CompactClose:shown(false);
+    Window.ownedByGargul = true;
+    Window:SetScale(tonumber(GL.Settings:get("GargulMasterLoot.assignScale")) or 1);
 
-    -- Drag anywhere, not just by the move button
-    Window:RegisterForDrag("LeftButton");
-    Window:SetScript("OnDragStart", function () Window:StartMoving(); end);
-    Window:SetScript("OnDragStop", function ()
-        Window:StopMovingOrSizing();
-        Interface:storePosition(Window);
+    local Menu = UI.Menu();
+    Menu:scale(L["Window Scale"], function ()
+        return GL.Settings:get("GargulMasterLoot.assignScale");
+    end, function (scale)
+        GL.Settings:set("GargulMasterLoot.assignScale", scale);
+        Window:rescale(scale);
     end);
 
-    Interface:addWindowOptions(Window, {
-        { text = L["Adjust Scale"], notCheckable = true, func = function ()
-            Interface:openScaler(Window);
-            CloseMenus();
-        end, },
-    }, 100);
+    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
+    MenuButton:onClick(function (Button)
+        Menu:toggle(Button);
+    end);
+    Window.Actions:add(MenuButton, 1);
 
-    local Title = Interface:createFontString(Window, ("|c00%s%s|r"):format(GL.Data.Constants.addonHexColor, L["Gargul Master Loot"]));
-    Title:SetFont(1.25, "OUTLINE");
-    Title:SetPoint("TOP", Window, "TOP", 0, -18);
+    local Body = Window.Body;
 
     --[[ ITEM ]]
-    local Item = CreateFrame("Frame", nil, Window);
-    Item:SetPoint("TOPLEFT", Window, "TOPLEFT", PADDING, -42);
-    Item:SetPoint("TOPRIGHT", Window, "TOPRIGHT", -PADDING, -42);
-    Item:SetHeight(32);
-    Item:EnableMouse(true);
-    Item:SetScript("OnEnter", function ()
-        local Roll = Monitor().OpenRolls[self.rollKey or ""];
-        if (not Roll) then
-            return;
-        end
-
-        GameTooltip:SetOwner(Item, "ANCHOR_TOP");
-        GameTooltip:SetHyperlink(Roll.itemLink);
-        GameTooltip:Show();
-    end);
-    Item:SetScript("OnLeave", function ()
-        GameTooltip:Hide();
-    end);
-
-    local ItemIcon = Item:CreateTexture(nil, "ARTWORK");
-    ItemIcon:SetSize(32, 32);
-    ItemIcon:SetPoint("LEFT", Item, "LEFT");
-
-    local ItemLabel = Interface:createFontString(Item, "");
-    ItemLabel:SetFont(1.1, "OUTLINE");
-    ItemLabel:SetWidth(WINDOW_WIDTH - PADDING * 2 - 40);
-    ItemLabel:SetWordWrap(false);
-    ItemLabel:SetPoint("LEFT", ItemIcon, "RIGHT", 8, 0);
+    local Header = UI.Row(Body):gap("md");
+    local Icon = UI.ItemIcon(Header):size(Style.assignIconSize, Style.assignIconSize):interactive();
+    local Item = UI.Stack(Header):gap("xxs"):grow();
+    local ItemName = UI.Text(Item):size("lg"):font("bold"):linkTooltips();
+    local ItemSummary = UI.Text(Item):size("sm"):color("muted");
 
     --[[ COUNTDOWN ]]
-    local Bar = CreateFrame("StatusBar", nil, Window);
-    Bar:SetPoint("TOPLEFT", Window, "TOPLEFT", PADDING, -84);
-    Bar:SetPoint("TOPRIGHT", Window, "TOPRIGHT", -PADDING, -84);
-    Bar:SetHeight(20);
-    Bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar");
-
-    local BarBackground = Bar:CreateTexture(nil, "BACKGROUND");
-    BarBackground:SetAllPoints(Bar);
-    BarBackground:SetColorTexture(0, 0, 0, .5);
-
-    local BarText = Bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall");
-    BarText:SetPoint("CENTER", Bar, "CENTER");
+    local Countdown = UI.Stack(Body):gap("xs");
+    local Bar = UI.ProgressBar(Countdown);
+    local BarText = UI.Text(Countdown):size("sm"):justify("CENTER"):fitHeight(true);
 
     --[[ ACTIONS ]]
-    local KeepIt = CreateFrame("Button", nil, Window, "UIPanelButtonTemplate");
-    KeepIt:SetSize(TILE_WIDTH, TILE_HEIGHT);
-    KeepIt:SetPoint("TOPLEFT", Window, "TOPLEFT", PADDING, -112);
-    KeepIt:SetText(L["Keep it"]);
-    KeepIt:SetScript("OnClick", function ()
+    local Actions = UI.Row(Body):gap("sm");
+
+    local KeepIt = UI.Button(Actions):text(L["Keep it"]):width(Style.actionWidth):onClick(function ()
         local Roll = Monitor().OpenRolls[self.rollKey or ""];
         if (Roll) then
             local Own = Monitor():candidates(Roll)[1];
             self:assignTo(Roll, Own.id, Own.bagSpace);
         end
     end);
-    KeepIt:HookScript("OnEnter", function ()
-        if (not KeepIt.BagsFull:IsShown()) then
-            return;
-        end
 
-        GameTooltip:SetOwner(KeepIt, "ANCHOR_TOP");
-        GameTooltip:SetText(L["Bags full"], 1, .3, .3);
-        GameTooltip:Show();
-    end);
-    KeepIt:HookScript("OnLeave", function ()
-        GameTooltip:Hide();
-    end);
-    KeepIt.BagsFull = PlayerGrid.bagsFullIcon(KeepIt, 6);
+    local Random = UI.Button(Actions):text(L["Random"]):width(Style.actionWidth)
+        :tooltip(L["Give the item to a random player with free bag space, you included"])
+        :onClick(function ()
+            local Roll = Monitor().OpenRolls[self.rollKey or ""];
+            if (Roll) then
+                Monitor():assignRandom(Roll);
+            end
+        end);
 
-    local Random = CreateFrame("Button", nil, Window, "UIPanelButtonTemplate");
-    Random:SetSize(TILE_WIDTH, TILE_HEIGHT);
-    Random:SetPoint("LEFT", KeepIt, "RIGHT", TILE_SPACING, 0);
-    Random:SetText(L["Random"]);
-    Random:SetMotionScriptsWhileDisabled(true);
-    Random:SetScript("OnClick", function ()
-        local Roll = Monitor().OpenRolls[self.rollKey or ""];
-        if (Roll) then
-            Monitor():assignRandom(Roll);
-        end
-    end);
-    Interface:addTooltip(Random, L["Give the item to a random player with free bag space, you included"]);
+    local Search = UI.Input(Actions, "GargulUI_GargulMasterLootAssign_Search")
+        :placeholder(L["Type a name, press Enter to assign"])
+        :grow();
 
-    local Hint = Interface:createFontString(Window, "");
-    Hint:SetFont(.9, "OUTLINE");
-    Hint:SetTextColor(.7, .7, .7);
-    Hint:SetJustifyH("RIGHT");
-    Hint:SetPoint("LEFT", Random, "RIGHT", 10, 0);
-    Hint:SetWidth(WINDOW_WIDTH - PADDING * 2 - TILE_WIDTH * 2 - TILE_SPACING - 10);
-
-    --[[ SEARCH ]]
-    -- The template's border sticks out on the left, shift it so it lines up with the third column
-    ---@type EditBox
-    local Search = Interface:inputBox(Window, nil, L["Type a name, press Enter to assign"]);
-    Search:SetPoint("LEFT", Random, "RIGHT", TILE_SPACING + 6, 0);
-    Search:SetWidth(TILE_WIDTH * 2 + TILE_SPACING - 6);
+    local Hint = UI.Text(Body):size("sm"):color("muted"):justify("CENTER"):fitHeight(true)
+        :text(L["Waiting for players' Gargul to report this roll..."]);
 
     --[[ PLAYERS ]]
-    local Grid = PlayerGrid.new(Window, function (Player)
-        local Roll = Monitor().OpenRolls[self.rollKey or ""];
-        if (Roll) then
-            self:assignTo(Roll, Player.id, not Player.bagsFull, GL:formatPlayerName(Player.name, { includeRealm = "always", }));
-        end
-    end);
-    Grid.Frame:SetPoint("TOPLEFT", Window, "TOPLEFT", PADDING, -GRID_TOP);
-    Grid:attachSearch(Search);
-    self.Grid = Grid;
+    self.Grid = UI.PlayerGrid(Body)
+        :onPick(function (Player)
+            local Roll = Monitor().OpenRolls[self.rollKey or ""];
+            if (Roll) then
+                self:assignTo(Roll, Player.id, not Player.bagsFull, GL:formatPlayerName(Player.name, { includeRealm = "always", }));
+            end
+        end)
+        :attachSearch(Search);
 
     self.Widgets = {
-        ItemIcon = ItemIcon,
-        ItemLabel = ItemLabel,
+        Menu = Menu,
+        Icon = Icon,
+        ItemName = ItemName,
+        ItemSummary = ItemSummary,
         Bar = Bar,
         BarText = BarText,
         KeepIt = KeepIt,
+        BagsFull = UI.FullBagsIcon(KeepIt),
         Random = Random,
         Hint = Hint,
         Search = Search,
@@ -314,21 +247,23 @@ function Assign:render(Roll, waiting)
 
     if (newRoll) then
         self:closeConfirm();
-        Widgets.Search:Clear();
-        Widgets.ItemLabel:SetText(Roll.itemLink);
-        Widgets.ItemIcon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark");
+        Widgets.Search:text("");
+        Widgets.Icon:item(Roll.itemLink);
+        Widgets.ItemName:text(Roll.itemLink);
+        Widgets.ItemSummary:text("");
         GL:onItemLoadDo(Roll.itemLink, function (Details)
-            if (self.rollKey == Roll.key and Details and Details.icon) then
-                Widgets.ItemIcon:SetTexture(Details.icon);
+            if (self.rollKey == Roll.key and Details) then
+                Widgets.ItemSummary:text(UI:itemSummary(Details));
             end
         end);
     end
 
-    Widgets.KeepIt.BagsFull:SetShown(not Candidates[1].bagSpace);
-    Widgets.Random:SetEnabled(randomPool >= 2);
-    Widgets.Hint:SetText(L["Waiting for players' Gargul to report this roll..."]);
-    Widgets.Hint:SetShown(#Candidates <= 1);
-    Widgets.Search:SetShown(#Candidates > 1);
+    local ownBagsFull = not Candidates[1].bagSpace;
+    Widgets.BagsFull:SetShown(ownBagsFull);
+    Widgets.KeepIt:tooltip(ownBagsFull and L["Bags full"] or nil);
+    Widgets.Random:enabled(randomPool >= 2);
+    Widgets.Hint:shown(#Candidates <= 1);
+    Widgets.Search:shown(#Candidates > 1);
 
     local Classes = {};
     for _, Member in pairs(GL.User:groupMembers()) do
@@ -347,8 +282,7 @@ function Assign:render(Roll, waiting)
         end
     end
 
-    self.Grid:setPlayers(Players);
-    PlayerGrid.setHeightKeepingTop(self.Window, GRID_TOP + self.Grid:height() + PADDING);
+    self.Grid:players(Players):shown(#Players > 0);
 end
 
 ---@return nil
@@ -368,21 +302,23 @@ function Assign:updateCountdown()
 
     local total = math.max(Roll.deadline - Roll.startedAt, 1);
     local left = math.max(Roll.deadline - GetTime(), 0);
-    local Bar = self.Widgets.Bar;
+    local urgent = left <= URGENT_SECONDS;
+    local Widgets = self.Widgets;
 
-    Bar:SetMinMaxValues(0, total);
-    Bar:SetValue(left);
-
-    if (left <= URGENT_SECONDS) then
-        Bar:SetStatusBarColor(.75, .2, .2);
-    else
-        Bar:SetStatusBarColor(.65, .62, 1);
-    end
+    Widgets.Bar:tone(urgent and "crit" or "fill"):value(left / total);
 
     -- Items that drop together share the clock, the master looter has to get through all of them in this time
+    local text;
     if (self.waiting > 0) then
-        self.Widgets.BarText:SetText((L["%d seconds left for %s items, after that you keep them"]):format(math.ceil(left), ("|cffff3333%d|r"):format(self.waiting + 1)));
+        local items = ("|c%s%d|r"):format(UI:hex(UI:color("danger")), self.waiting + 1);
+        text = (L["%d seconds left for %s items, after that you keep them"]):format(math.ceil(left), items);
     else
-        self.Widgets.BarText:SetText((L["%d seconds left, after that you keep it"]):format(math.ceil(left)));
+        text = (L["%d seconds left, after that you keep it"]):format(math.ceil(left));
+    end
+
+    Widgets.BarText:color(urgent and "danger" or "text");
+
+    if (Widgets.BarText:getText() ~= text) then
+        Widgets.BarText:text(text);
     end
 end

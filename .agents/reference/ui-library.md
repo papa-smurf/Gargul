@@ -1,6 +1,6 @@
 # GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`, `Interface/GargulMasterLoot/*` (except `UnitMenu.lua`).
 
 ## Files and load order
 
@@ -307,6 +307,16 @@ The multi-auction can hold hundreds of items, so every list is a pooled `UI.List
 - Public methods: `open(slide?)` (slide 1 by default), `close`, `showSlide(index)`, `changeLocale(locale)` (only remembers it as `pendingLocale`, Next on slide 1 applies it: the reload needs a button click), `applyLocale(locale)` (saves a reopen flag, then reloads), `changeTheme(name)`, `refreshControls`. `_init` reopens the guide on slide 2 after a language reload (`DB Utility.reopenQuickStart` holds the slide).
 - Slide 1 is the `/gl locale` content, built by `Locale:buildPicker(Parent, { onLocale, onTheme, notice, perCharacter?, })` in `Interface/Locale.lua` (`Onboarding.Picker`, refreshed with `Locale:refreshPicker(Picker, locale)`): the language `UI.Select` and a tile per theme (`Picker.ThemeTiles`): a mini roll window pinned to that theme with `pinTheme`, styled like its `Window`, with a button in the active theme below it to pick the theme (`Tile.Pick`, "Use theme: %s", primary when picked; the picked tile also gets an accent ring). The `/gl locale` window (`GargulUI_Locale_Window`) adds the per-character checkbox and Cancel/Save; it previews themes and undoes them when closed without saving, the guide saves a picked theme right away.
 - Test harness: `Test:themeOnboarding()` / `Test:themeOnboardingClose()` in `Test.lua` stubs `applyLocale` (no reload) and `changeTheme` (not saved).
+
+## Gargul Master Loot contracts
+
+`Interface/GargulMasterLoot/`, called by `Classes/GargulMasterLoot/*`. Style: `Theme.MasterLoot`, names must be localized and the dialogs can only be left by answering them.
+- `Assign` (global `GargulUI_GargulMasterLootAssign_Window`, the position keeps the old identifier `Gargul.Interface.GargulMasterLoot.Assign.Window`, scale `GargulMasterLoot.assignScale`): `open`, `refresh` (closes once nothing is pending). No close button. `UI.FullBagsIcon` marks "Keep it" when your bags are full.
+- `OptIn`: `show(Request, callback(accepted))`, `hide(sessionID)`. Pooled dialogs, `Dialogs[sessionID]` with `Yes`, `No` and `GuildOption`.
+- `ViolationPopup`: `report(Violation)`, `Violations`, `Window.Lines`. Opens near the top of the screen until moved.
+- `RosterCheck`: `show(NotReady, { remove, retry, cancel, })`, `hide`.
+- `Tests/Offline/GargulMasterLoot.lua` runs `OptIn` and `ViolationPopup` against fake widgets.
+- Test harness: `Test:themeGargulMasterLoot()` / `Test:themeGargulMasterLootClose()`.
 
 ## Dialog contracts
 

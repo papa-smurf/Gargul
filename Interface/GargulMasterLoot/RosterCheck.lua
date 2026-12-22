@@ -3,20 +3,63 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
+local UI = GL.UI; ---@type UI
+
 GL.Interface.GargulMasterLoot = GL.Interface.GargulMasterLoot or {};
 
 --[[ CONSTANTS ]]
-local DIALOG_TYPE = "GML_ROSTER_CHECK";
-local MAXIMUM_VISIBLE_PLAYERS = 10;
+local GLOBAL_NAME = "GargulUI_GargulMasterLootRosterCheck_Window";
 
 --- Shown to the master looter when not everyone is ready to start Gargul Master Loot
 --- The master looter can remove those players, try again or cancel
 ---@class GargulMasterLootRosterCheck
+---@field Window table|nil Built once, hidden and shown from then on
 local RosterCheck = {
-    Dialog = nil,
+    Window = nil,
 };
 
 GL.Interface.GargulMasterLoot.RosterCheck = RosterCheck; ---@type GargulMasterLootRosterCheck
+
+---@return table
+function RosterCheck:window()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Style = UI:theme().MasterLoot;
+    local Window = UI.Dialog("PopupDialog", GLOBAL_NAME, Style.dialogWidth)
+        :title(L["Gargul Master Loot"]);
+    Window.Close:shown(false);
+    Window.Content:shown(true);
+    Window:handlers({ closeOnEscape = false, }, true);
+    Window:question(L["These players are not ready:"]);
+
+    Window.List = UI.List(Window.Content)
+        :rowHeight(Style.rosterRowHeight)
+        :maxRows(Style.rosterRows)
+        :rowBuilder(function (Row)
+            Row.Name = UI.Text(Row):font("bold")
+                :point("TOPLEFT", "lg", "-xs")
+                :point("TOPRIGHT", "-lg", "-xs");
+            Row.Status = UI.Text(Row):size("sm"):color("muted")
+                :point("BOTTOMLEFT", "lg", "xs")
+                :point("BOTTOMRIGHT", "-lg", "xs");
+        end)
+        :rowFiller(function (Row, Entry)
+            local Color = Entry.classFile and UI:classColor(Entry.classFile) or UI:color("text");
+
+            Row.Name:text(Entry.name):color(Color);
+            Row.Status:text((GL.GargulMasterLoot.Mode:memberStatus(Entry)));
+        end);
+
+    -- Removing players is drastic, so it isn't the highlighted button
+    Window.Yes:text(L["Remove them"]):variant("default");
+    Window.No:text(L["Check again"]):variant("primary");
+
+    self.Window = Window;
+
+    return Window;
+end
 
 --- Show the players that aren't ready
 ---
@@ -24,44 +67,27 @@ GL.Interface.GargulMasterLoot.RosterCheck = RosterCheck; ---@type GargulMasterLo
 ---@param Handlers table { remove: function, retry: function, cancel: function }
 ---@return nil
 function RosterCheck:show(NotReady, Handlers)
-    local Lines = {
-        ("|c00%s%s|r\n"):format(GL.Data.Constants.addonHexColor, L["Gargul Master Loot"]),
-        L["These players are not ready:"],
-        "",
-    };
+    local Window = self:window();
 
-    local Mode = GL.GargulMasterLoot.Mode;
+    local answer = function (handler)
+        return function ()
+            self:hide();
+            handler();
+        end;
+    end;
 
-    for index, Entry in ipairs(NotReady) do
-        if (index > MAXIMUM_VISIBLE_PLAYERS) then
-            table.insert(Lines, (L["... and %d more"]):format(#NotReady - MAXIMUM_VISIBLE_PLAYERS));
-            break;
-        end
+    Window.Yes:onClick(answer(Handlers.remove));
+    Window.No:onClick(answer(Handlers.retry));
+    Window.Cancel:onClick(answer(Handlers.cancel));
+    Window.List:items(NotReady);
 
-        table.insert(Lines, ("%s %s"):format(tostring(Entry.name), (Mode:memberStatus(Entry))));
-    end
-
-    if (self.Dialog) then
-        self.Dialog:hide();
-    end
-
-    self.Dialog = GL.Dialog.new(DIALOG_TYPE)
-        :setMessage((table.concat(Lines, "\n"):gsub("%%", " percent ")))
-        :setCloseOnEscape(false)
-        :setPaddingTop(0)
-        :setButtons({
-            { label = L["Remove them"], onClick = Handlers.remove, },
-            { label = L["Check again"], onClick = Handlers.retry, },
-            { label = L["Cancel"], onClick = Handlers.cancel, },
-        });
-
-    self.Dialog:show();
+    Window:open();
+    UI:flush();
 end
 
 ---@return nil
 function RosterCheck:hide()
-    if (self.Dialog) then
-        self.Dialog:hide();
-        self.Dialog = nil;
+    if (self.Window) then
+        self.Window:Hide();
     end
 end

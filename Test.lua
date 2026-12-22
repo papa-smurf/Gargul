@@ -6226,6 +6226,144 @@ do
     end
 end
 
+--[[ GARGUL MASTER LOOT TEST HARNESS
+
+Opens the real Gargul Master Loot windows (Interface/GargulMasterLoot/) with fake data: the assign window
+with a simulated group, the opt-in popup, a warning and the roster check. Nothing is assigned, removed or saved.
+
+/run Gargul.Test:themeGargulMasterLoot()
+/run Gargul.Test:themeGargulMasterLootClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+    local SESSION_ID = "Test.themeGargulMasterLoot";
+
+    local Harness;
+
+    --- Show the assign window with a fresh fake roll, the harness moves next to it
+    ---
+    ---@param seconds number
+    ---@return nil
+    local function previewAssign(seconds)
+        Test:previewGargulMasterLootAssign(25, seconds);
+
+        local Window = GL.Interface.GargulMasterLoot.Assign.Window;
+        if (Window and Window:IsShown()) then
+            Test:linkHarness(Harness, Window);
+        end
+    end
+
+    ---@param masterLooterInGuild boolean
+    ---@return nil
+    local function previewOptIn(masterLooterInGuild)
+        local setting = "GargulMasterLoot.autoAcceptFromGuild";
+        local autoAccept = GL.Settings:get(setting);
+
+        GL.Interface.GargulMasterLoot.OptIn:show({
+            sessionID = SESSION_ID,
+            masterLooter = GL.User.name,
+            masterLooterInGuild = masterLooterInGuild,
+        }, function (accepted)
+            GL.Settings:set(setting, autoAccept);
+            GL:success("Master loot test: " .. (accepted and "accepted" or "declined"));
+        end);
+    end
+
+    ---@return nil
+    local function previewWarnings()
+        local Popup = GL.Interface.GargulMasterLoot.ViolationPopup;
+        local itemID = Test:realItemIDs(1, { 19019, })[1];
+
+        GL:onItemLoadDo(itemID, function (Details)
+            Popup:report({ name = "Brakkus", reason = "rolled Need", itemLink = Details and Details.link, });
+            Popup:report({ name = "Velyssa", reason = "left the group", });
+        end);
+    end
+
+    ---@return nil
+    local function previewRosterCheck()
+        local NotReady = {
+            { name = "Brakkus", classFile = "WARRIOR", online = true, status = "waiting", },
+            { name = "Gorrak", classFile = "HUNTER", online = true, status = "prompted", },
+            { name = "Velyssa", classFile = "PRIEST", online = true, status = "declined", },
+            { name = "Kaelith", classFile = "MAGE", online = true, status = "outdated", },
+            { name = "Mirelle", classFile = "DRUID", online = true, status = "mismatch", },
+            { name = "Thornax", classFile = "ROGUE", online = true, status = "busy", },
+            { name = "Zulmara", classFile = "SHAMAN", online = false, },
+        };
+
+        local answer = function (text)
+            return function () GL:success("Master loot test: " .. text); end;
+        end;
+
+        GL.Interface.GargulMasterLoot.RosterCheck:show(NotReady, {
+            remove = answer("remove them"),
+            retry = answer("check again"),
+            cancel = answer("cancel"),
+        });
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("GargulMasterLootTestHarness"):title("Master loot test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeGargulMasterLootClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("Assign window", function () previewAssign(60); end);
+        button("Assign, almost out of time", function () previewAssign(14); end);
+        button("Opt-in", function () previewOptIn(false); end);
+        button("Opt-in from guild member", function () previewOptIn(true); end);
+        button("Warnings", previewWarnings);
+        button("Roster check", previewRosterCheck);
+
+        return Window;
+    end
+
+    ---@test /run Gargul.Test:themeGargulMasterLoot()
+    ---@return nil
+    function Test:themeGargulMasterLoot()
+        if (GL.GargulMasterLoot.Mode:isActive() or GL.GargulMasterLoot.Mode.Check) then
+            GL:warning("Stop Gargul Master Loot first, the test fakes its players");
+            return;
+        end
+
+        Harness = Harness or buildHarness();
+        Harness:Show();
+        previewAssign(60);
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeGargulMasterLootClose()
+    ---@return nil
+    function Test:themeGargulMasterLootClose()
+        if (not Harness or not Harness:IsShown()) then
+            return;
+        end
+
+        local Interface = GL.Interface.GargulMasterLoot;
+
+        if (GMLPreview) then
+            self:stopGargulMasterLootAssignPreview();
+        end
+
+        Interface.OptIn:hide(SESSION_ID);
+        Interface.RosterCheck:hide();
+        Interface.ViolationPopup.Violations = {};
+        if (Interface.ViolationPopup.Window) then
+            Interface.ViolationPopup.Window:Hide();
+        end
+
+        Harness:Hide();
+        Test:themeRestore();
+    end
+end
+
 --[[ QUICK START TEST HARNESS
 
 Opens the real quick start guide (Interface/Onboarding.lua). Switching the language only reports what would
@@ -6924,12 +7062,12 @@ Test.Harnesses = {
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },
     { label = "GDKP ledger", description = "The full screen GDKP ledger with a fake raid of 45 and 180 sales, or one so big it needs pages. Every session made while testing is removed on close", open = function () Test:themeGDKPLedger(); end, close = function () Test:themeGDKPLedgerClose(); end, },
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },
+    { label = "Master loot", description = "The Gargul Master Loot assign window, opt-in, warnings and roster check with fake data, nothing is assigned or saved", open = function () Test:themeGargulMasterLoot(); end, close = function () Test:themeGargulMasterLootClose(); end, },
     { label = "Theme tuner", description = "Tweak theme tokens live on a preview of every widget", open = function () Test:themeTuner(); end, close = function () Test:themeTunerClose(); end, },
 };
 
 Test.Tools = {
     { label = "Simulate a group", description = "Pretend to be in a group of 25, simulated players accept Gargul Master Loot", open = function () Test:simulateGroup(); end, close = function () Test:stopGroupSimulation(); end, },
-    { label = "Master loot assign preview", description = "The Gargul Master Loot assign window with a fake roll and simulated players, nothing is assigned", open = function () Test:previewGargulMasterLootAssign(); end, close = function () Test:stopGargulMasterLootAssignPreview(); end, },
     { label = "Duplicate winner", description = "Award an item to you while others share your name, opens the player selector. Records a real award", open = function () Test.RollOff:duplicateWinner(); end, },
     { label = "GDKP ledger fixture", description = "Fill the active GDKP session with 45 players and 90 sales. Changes that session for real", open = function () Test:gdkpTestFixture(); end, },
     { label = "Identity", description = "Show every identity element at once for screenshots", open = function () Test:identity(); end, },

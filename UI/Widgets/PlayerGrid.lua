@@ -336,6 +336,35 @@ function PlayerGrid:naturalSize()
     return self.fixedWidth or 100, self.fixedHeight or self.rows * (Style.tileHeight + gap) - gap;
 end
 
+---@class UIFullBagsIcon
+local FullBagsIcon = {};
+
+---@param Theme table
+---@return nil
+function FullBagsIcon:applyStyle(Theme)
+    local Style = Theme.PlayerGrid;
+
+    self:SetSize(Style.fullBagsSize, Style.fullBagsSize);
+    self:ClearAllPoints();
+    self:SetPoint("RIGHT", self:GetParent(), "RIGHT", -UI:space(Style.paddingX), 0);
+    self:SetTexture(Style.fullBagsTexture);
+    self:SetVertexColor(unpack(Style.fullBags));
+end
+
+--- The grid's "bags are full" icon, for a button outside of it that picks a player
+---
+---@param Parent Frame
+---@return Texture
+function UI.FullBagsIcon(Parent)
+    local Texture = Parent:CreateTexture(nil, "OVERLAY");
+
+    Texture:SetTexCoord(.08, .92, .08, .92);
+    UI:adopt(Texture, nil, FullBagsIcon);
+    Texture:restyle();
+
+    return Texture;
+end
+
 --- Class colored buttons to pick a player with. Stretches to its parent's width, the buttons share that width.
 --- UI.PlayerGrid(Parent):onPick(fn):attachSearch(Input):players({ { id, name, classFile, bagsFull, highlight, }, })
 ---

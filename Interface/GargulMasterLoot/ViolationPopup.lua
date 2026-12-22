@@ -3,23 +3,25 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
+local UI = GL.UI; ---@type UI
+
 GL.Interface.GargulMasterLoot = GL.Interface.GargulMasterLoot or {};
 
 --[[ CONSTANTS ]]
 local MAXIMUM_VISIBLE_LINES = 8;
-local DIALOG_TYPE = "GML_VIOLATION";
-local WARNING_COLOR = "F7922E";
+local IDENTIFIER = "GargulMasterLootViolation";
+local GLOBAL_NAME = "GargulUI_GargulMasterLootViolation_Window";
 local SHOW_TIMER_ID = "GML.ViolationPopup.Show";
 local SOUND_INTERVAL = 3;
 
 --- The (intrusive) popup the master looter gets whenever a player deviates
 ---@class GargulMasterLootViolationPopup
 ---@field Violations table
----@field Dialog Dialog|nil
+---@field Window table|nil Built once, hidden and shown from then on
 ---@field soundPlayedAt number
 local ViolationPopup = {
     Violations = {},
-    Dialog = nil,
+    Window = nil,
     soundPlayedAt = 0,
 };
 
@@ -50,49 +52,74 @@ function ViolationPopup:report(Violation)
     end);
 end
 
----@return string
-function ViolationPopup:buildMessage()
-    local Lines = {
-        ("|c00%s%s|r\n"):format(WARNING_COLOR, L["Gargul Master Loot warning"]),
-    };
-
-    local total = #self.Violations;
-    local first = math.max(1, total - MAXIMUM_VISIBLE_LINES + 1);
-
-    for index = first, total do
-        local Violation = self.Violations[index];
-
-        table.insert(Lines, ("%s %s%s"):format(
-            tostring(Violation.name),
-            tostring(Violation.reason),
-            Violation.itemLink and (" - " .. Violation.itemLink) or ""
-        ));
+---@return table
+function ViolationPopup:window()
+    if (self.Window) then
+        return self.Window;
     end
 
-    if (first > 1) then
-        table.insert(Lines, (L["... and %d earlier warnings"]):format(first - 1));
-    end
+    local Window = UI.Dialog(IDENTIFIER, GLOBAL_NAME, UI:theme().MasterLoot.dialogWidth)
+        :title(L["Gargul Master Loot"]);
+    Window.Close:shown(false);
+    Window.No:shown(false);
+    Window.Content:shown(true);
+    Window:handlers({ closeOnEscape = false, });
+    Window:question(L["Gargul Master Loot warning"]);
+    Window.Question:font("bold"):color("danger");
 
-    return table.concat(Lines, "\n");
+    Window.Lines = {};
+    for index = 1, MAXIMUM_VISIBLE_LINES do
+        Window.Lines[index] = UI.Text(Window.Content):justify("CENTER"):fitHeight(true):linkTooltips();
+    end
+    Window.Earlier = UI.Text(Window.Content):size("sm"):color("muted"):justify("CENTER");
+
+    Window.Yes:text(L["Acknowledge"]):onClick(function ()
+        self.Violations = {};
+        Window:Hide();
+    end);
+
+    self.Window = Window;
+
+    return Window;
 end
 
 --- (Re)show the popup with every unacknowledged violation
 ---
 ---@return nil
 function ViolationPopup:show()
-    -- StaticPopups don't update their text while visible, so we replace it
-    if (self.Dialog) then
-        self.Dialog:hide();
+    local Window = self:window();
+    local total = #self.Violations;
+    local first = math.max(1, total - MAXIMUM_VISIBLE_LINES + 1);
+
+    for slot, Line in ipairs(Window.Lines) do
+        local Violation = self.Violations[first + slot - 1];
+
+        Line:shown(Violation ~= nil);
+
+        if (Violation) then
+            Line:text(("|c%s%s|r %s%s"):format(
+                UI:hex(UI:color("accent")),
+                tostring(Violation.name),
+                tostring(Violation.reason),
+                Violation.itemLink and (" - " .. Violation.itemLink) or ""
+            ));
+        end
     end
 
-    self.Dialog = GL.Dialog.new(DIALOG_TYPE)
-        :setMessage((self:buildMessage():gsub("%%", " percent ")))
-        :setCloseOnEscape(false)
-        :setIsAlert(true)
-        :setPaddingTop(0)
-        :setButtons({
-            { label = L["Acknowledge"], onClick = function () self.Violations = {}; end, },
-        });
+    Window.Earlier:text(first > 1 and (L["... and %d earlier warnings"]):format(first - 1) or "");
+    Window.Earlier:shown(first > 1);
 
-    self.Dialog:show();
+    if (Window:IsShown()) then
+        Window:Raise();
+    else
+        Window:open();
+
+        -- Until the player moves it, keep it clear of the assign window in the middle of the screen
+        if (not GL.Settings:get(("UI.%s.Position.point"):format(IDENTIFIER))) then
+            Window:ClearAllPoints();
+            Window:SetPoint("TOP", UIParent, "TOP", 0, -UI:theme().MasterLoot.warningTop);
+        end
+    end
+
+    UI:flush();
 end
