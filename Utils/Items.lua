@@ -1203,8 +1203,10 @@ function GL:handleItemClick(itemLink, mouseButtonPressed, callback)
             local addToSelection = true;
             return GL.Interface.GDKP.MultiAuction.Auctioneer:addItemByLink(itemLink, addToSelection);
 
-        -- If the GDKP multi-auction bidding window is shown then add the item there
-        elseif (GL.Interface.GDKP.MultiAuction.Client:isShown()) then
+        -- If we run the multi-auction and its bidding window is shown then add the item there
+        elseif (GL.Interface.GDKP.MultiAuction.Client:isShown()
+            and GL.GDKP.MultiAuction.Auctioneer:auctionStartedByMe()
+        ) then
             return GL.Interface.GDKP.MultiAuction.AddItem:open(itemLink);
 
         -- There's an active GDKP session, open the auction window

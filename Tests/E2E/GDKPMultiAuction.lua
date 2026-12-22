@@ -2,7 +2,7 @@
 local _, GL = ...;
 local L = Gargul_L;
 
---- End-to-End Test for GDKP MultiAuction: creates a session, opens MultiAuction, fills items, runs version check, expires a countdown bar, then terminates.
+--- End-to-End Test for GDKP MultiAuction: creates a session, opens MultiAuction, fills items, runs version check, final calls an auction, then terminates.
 --- Run with: /run Gargul.Tests.E2E.GDKPMultiAuction:start()
 --- Stop with: /run Gargul.Tests.E2E.GDKPMultiAuction:stop()
 
@@ -16,8 +16,9 @@ local E2E = {
     sessionName = nil,
     sessionID = nil,
     retryCount = 0,
-    ExpiredRow = nil,
-    RecycledBar = nil,
+
+    ---@type number|nil The auction step 12 gave a final call
+    finalCallAuctionID = nil,
 
     ---@type number|nil Cap the number of auctioned items, defaults to 2 over the whisper transport
     maxItems = nil,
@@ -28,12 +29,12 @@ GL.Tests.E2E.GDKPMultiAuction = E2E; ---@type GDKPMultiAuction
 local MAX_RETRIES = {
     step10 = 15,   -- Start button (30s)
     step11 = 30,   -- Wait for MultiAuction client (60s)
-    step13 = 10,   -- Replacement countdown bar (5s)
+    step13 = 10,   -- Restarted countdown bar (5s)
     step15 = 20,   -- Confirm dialog (10s)
     step16 = 10,   -- Verify termination (10s)
 };
 
-local BAR_TEXTURE = "Interface/AddOns/Gargul/Assets/Textures/timer-bar";
+local FINAL_CALL_SECONDS = 60;
 
 local E2E_STEPS = {
     { title = "Open GDKP Overview", fn = "step1_OpenGDKPOverview", },
@@ -47,8 +48,8 @@ local E2E_STEPS = {
     { title = "Click Next", fn = "step9_ClickNext", },
     { title = "Click Start in Version Check", fn = "step10_ClickStartInVersionCheck", },
     { title = "Wait for MultiAuction Client", fn = "step11_WaitForMultiAuctionClient", },
-    { title = "Expire a Countdown Bar", fn = "step12_ExpireCountdownBar", },
-    { title = "Verify Countdown Bar Replaced", fn = "step13_VerifyCountdownBarReplaced", },
+    { title = "Final Call an Auction", fn = "step12_FinalCallAuction", },
+    { title = "Verify Countdown Bar Restarted", fn = "step13_VerifyCountdownBarRestarted", },
     { title = "Click Terminate", fn = "step14_ClickTerminate", },
     { title = "Confirm Terminate", fn = "step15_ClickYesOnConfirmation", },
     { title = "Verify Termination", fn = "step16_VerifyTermination", },
@@ -83,13 +84,7 @@ end
 ---@return nil
 function E2E:stop()
     self:resetRunnerState();
-
-    local RecycledBar = self.RecycledBar;
-    if (RecycledBar and RecycledBar.running and RecycledBar:Get("owner") == self) then
-        RecycledBar:Stop();
-    end
-    self.RecycledBar = nil;
-    self.ExpiredRow = nil;
+    self.finalCallAuctionID = nil;
 
     if (self.sessionID) then
         local sessionID = self.sessionID;
@@ -107,11 +102,7 @@ function E2E:stop()
     GL.Interface.GDKP.MultiAuction.Auctioneer:close();
     GL.Interface.GDKP.MultiAuction.FillFromInventory:close();
     GL.Interface.GroupVersionCheck:close();
-
-    local clientWindow = _G["Gargul.Interface.GDKP.MultiAuction.Client.Window"];
-    if (clientWindow) then
-        clientWindow:Hide();
-    end
+    GL.Interface.GDKP.MultiAuction.Client:close();
 
     self:log("Stopped and cleaned up");
 end
@@ -298,8 +289,7 @@ function E2E:step6_OpenMultiAuction()
     GL:after(.1, "E2E.GDKPMultiAuction.OpenMA", function ()
         GL.Interface.GDKP.MultiAuction.Auctioneer:open();
 
-        local window = _G["Gargul.Interface.GDKP.MultiAuction.Auctioneer.Window"];
-        if (not window or not window:IsShown()) then
+        if (not GL.Interface.GDKP.MultiAuction.Auctioneer:isShown()) then
             self:error("Failed to open MultiAuction");
             return;
         end
@@ -324,20 +314,22 @@ function E2E:step7_FillItems()
 
     Auctioneer:fillFromInventory(0, 0, true, true, true);
 
-    local ItemRows = GL.Interface.GDKP.MultiAuction.Auctioneer.ItemRows;
-    if (type(ItemRows) ~= "table") then
-        self:error("Auctioneer ItemRows is not a table after fillFromInventory");
-        return;
-    end
+    -- Items load and get sorted in on the next frames
+    GL:after(1, "E2E.GDKPMultiAuction.Filled", function ()
+        if (not self.isRunning) then return; end
 
-    local itemCount = #ItemRows;
-    self:success(("Filled %d items from inventory"):format(itemCount));
+        local Setup = GL.Interface.GDKP.MultiAuction.Auctioneer;
+        Setup:filterAndSort();
 
-    if (itemCount == 0) then
-        self:log("WARNING: No items found in inventory to auction - test may fail");
-    end
+        local itemCount = #Setup.Items;
+        self:success(("Filled %d items from inventory"):format(itemCount));
 
-    self:next();
+        if (itemCount == 0) then
+            self:log("WARNING: No items found in inventory to auction - test may fail");
+        end
+
+        self:next();
+    end);
 end
 
 --- Step 8: Select Items
@@ -347,21 +339,24 @@ function E2E:step8_SelectItems()
 
     self:log("Step 8: Selecting items...");
 
-    local SelectAll = GL.Interface.GDKP.MultiAuction.Auctioneer.SelectAll;
+    local Setup = GL.Interface.GDKP.MultiAuction.Auctioneer;
+    local SelectAll = Setup.SelectAll;
     if (not SelectAll) then
         self:error("SelectAll checkbox not found");
         return;
     end
 
+    if (SelectAll:isChecked()) then
+        SelectAll:Click();
+    end
     SelectAll:Click();
 
     local limit = self:itemLimit();
     local selected = 0;
-    for _, Row in ipairs(GL.Interface.GDKP.MultiAuction.Auctioneer.ItemRows or {}) do
-        local visible = (tonumber(Row.GetAlpha and Row:GetAlpha() or 0) or 0) > 0;
-        if (visible and Row._Select) then
+    for _, Entry in ipairs(Setup.Visible) do
+        if (Entry.selected) then
             if (limit and selected >= limit) then
-                Row._Select:SetChecked(false);
+                Setup:select(Entry, false);
             else
                 selected = selected + 1;
             end
@@ -384,21 +379,9 @@ function E2E:step9_ClickNext()
 
     self:log("Step 9: Clicking Next button...");
 
-    local auctioneerWindow = _G["Gargul.Interface.GDKP.MultiAuction.Auctioneer.Window"];
-    if (not auctioneerWindow) then
-        self:error("Auctioneer window not found");
-        return;
-    end
+    local nextButton = GL.Interface.GDKP.MultiAuction.Auctioneer.NextButton;
 
-    local nextButton = nil;
-    for _, child in ipairs({ auctioneerWindow:GetChildren() }) do
-        if (child.GetText and child:GetText() == L["Next"]) then
-            nextButton = child;
-            break;
-        end
-    end
-
-    if (nextButton) then
+    if (nextButton and nextButton:IsShown()) then
         nextButton:Click();
         self:success("Clicked Next button - Version Check should open");
         self:log("Waiting for version check to complete...");
@@ -418,7 +401,7 @@ function E2E:step10_ClickStartInVersionCheck()
 
     local startButton = nil;
     for _, button in pairs(GL.Interface.GroupVersionCheck.ActionButtons or {}) do
-        if (button and button.GetText and button:GetText() == L["Start"]) then
+        if (button and button:getText() == L["Start"]) then
             startButton = button;
             break;
         end
@@ -457,134 +440,69 @@ function E2E:step11_WaitForMultiAuctionClient()
     end
 end
 
---- Step 12: Let a countdown bar expire, hand it to someone else and make sure its old row leaves it alone
+--- The bid window row showing the given auction, nil when it's scrolled out of view
+---
+---@param auctionID number
+---@return table|nil
+local function rowFor(auctionID)
+    local List = GL.Interface.GDKP.MultiAuction.Client.List;
+
+    for _, Row in ipairs(List and List.Rows or {}) do
+        if (Row:IsShown() and Row.Item and Row.Item.auctionID == auctionID) then
+            return Row;
+        end
+    end
+end
+
+--- Step 12: A final call changes an auction's end, its row has to restart the countdown bar
 ---@return nil
-function E2E:step12_ExpireCountdownBar()
+function E2E:step12_FinalCallAuction()
     if (not self.isRunning) then return; end
 
-    self:log("Step 12: Expiring a countdown bar...");
+    self:log("Step 12: Giving an auction a final call...");
 
     local ClientInterface = GL.Interface.GDKP.MultiAuction.Client;
-    local Row, ExpiredBar;
-    local serverTime = GetServerTime();
-    for _, AuctionRow in pairs(ClientInterface.AuctionRows or {}) do
-        if (AuctionRow.CountDownBar
-            and AuctionRow.CountDownBar.running
-            and AuctionRow._Details.endsAt - serverTime > 5
-        ) then
-            Row = AuctionRow;
-            ExpiredBar = AuctionRow.CountDownBar;
+    ClientInterface:refresh(true);
+
+    local Auction;
+    for _, Row in ipairs(ClientInterface.List and ClientInterface.List.Rows or {}) do
+        if (Row:IsShown() and Row.Item and (tonumber(Row.Item.endsAt) or 0) > 0) then
+            Auction = Row.Item;
             break;
         end
     end
 
-    if (not Row) then
-        self:error("No running auction with more than 5 seconds left (is the auction time set too low?)");
+    if (not Auction) then
+        self:error("No running auction in view of the bid window");
         return;
     end
 
-    -- Let LibCandyBar stop it on its next update, just like a timer running out
-    ExpiredBar.exp = GetTime();
-    self.ExpiredRow = Row;
+    self.finalCallAuctionID = Auction.auctionID;
+    GL.GDKP.MultiAuction.Auctioneer:finalCall(Auction.auctionID, FINAL_CALL_SECONDS);
+    ClientInterface:refresh();
 
-    GL:after(.2, "E2E.GDKPMultiAuction.ExpireCountdownBar", function ()
-        if (not self.isRunning) then return; end
-
-        if (ExpiredBar.running) then
-            self:error("Countdown bar did not expire");
-            return;
-        end
-
-        -- Take the recycled bar like another auction row would
-        local CandyBar = LibStub("LibCandyBarGargul-3.0");
-        local Skipped = {};
-        for _ = 1, 20 do
-            local Bar = CandyBar:New(BAR_TEXTURE, 10, 10);
-            if (Bar == ExpiredBar) then
-                self.RecycledBar = Bar;
-                break;
-            end
-
-            tinsert(Skipped, Bar);
-        end
-
-        for _, Bar in pairs(Skipped) do
-            Bar:Stop();
-        end
-
-        local RecycledBar = self.RecycledBar;
-        if (RecycledBar) then
-            RecycledBar:Set("type", "GDKP_MULTI_AUCTION_COUNTDOWN");
-            RecycledBar:Set("owner", self);
-            RecycledBar:SetDuration(60);
-            RecycledBar:Start();
-            RecycledBar:SetColor(0, 0, 1, 1);
-        else
-            self:log("Couldn't get the recycled bar back, skipping the ownership checks");
-        end
-
-        -- These all errored when a bid came in after the bar expired
-        local ok, err = pcall(function ()
-            Row.stopCountdown();
-            ClientInterface:setAuctionBarColor(Row, Row._Details);
-
-            -- Make refresh think the auction was extended
-            Row._Details.endsAt = Row._Details.endsAt - 1;
-            ClientInterface:refresh();
-        end);
-
-        if (not ok) then
-            self:error("Updating a row with an expired countdown bar failed: " .. tostring(err));
-            return;
-        end
-
-        if (RecycledBar) then
-            if (not RecycledBar.running) then
-                self:error("The expired row stopped a countdown bar it no longer owns");
-                return;
-            end
-
-            local r, g, b = RecycledBar.candyBarBar:GetStatusBarColor();
-            if (r > .01 or g > .01 or b < .99) then
-                self:error("The expired row recolored a countdown bar it no longer owns");
-                return;
-            end
-        end
-
-        self:success("Expired countdown bar handled without errors");
-        self:next(0);
-    end);
+    self:success(("Final call given to %s"):format(Auction.link or Auction.auctionID));
+    self:next(0);
 end
 
---- Step 13: The refresh should give the expired row a new countdown bar
+--- Step 13: The row should count down from the final call now
 ---@return nil
-function E2E:step13_VerifyCountdownBarReplaced()
+function E2E:step13_VerifyCountdownBarRestarted()
     if (not self.isRunning) then return; end
 
     self.retryCount = (self.retryCount or 0) + 1;
-    self:log("Step 13: Waiting for a new countdown bar... (attempt " .. self.retryCount .. ")");
+    self:log("Step 13: Checking the countdown bar... (attempt " .. self.retryCount .. ")");
 
-    local Row = self.ExpiredRow;
-    local Bar = Row and Row.CountDownBar;
-    if (Bar and Bar.running and Bar:Get("owner") == Row) then
+    local Row = rowFor(self.finalCallAuctionID);
+    local remaining = Row and Row.Bar:remaining() or 0;
+
+    if (remaining > FINAL_CALL_SECONDS - 10 and remaining <= FINAL_CALL_SECONDS + 1) then
         self.retryCount = 0;
-
-        local RecycledBar = self.RecycledBar;
-        if (RecycledBar and (not RecycledBar.running or RecycledBar:Get("owner") ~= self)) then
-            self:error("The recycled countdown bar was taken over during the refresh");
-            return;
-        end
-
-        if (RecycledBar) then
-            RecycledBar:Stop();
-            self.RecycledBar = nil;
-        end
-
-        self.ExpiredRow = nil;
-        self:success("Row got a new countdown bar");
+        self.finalCallAuctionID = nil;
+        self:success(("Countdown bar restarted, %d seconds left"):format(remaining));
         self:next();
     elseif (self.retryCount >= MAX_RETRIES.step13) then
-        self:error(("Row did not get a new countdown bar after %d attempts"):format(MAX_RETRIES.step13));
+        self:error(("Countdown bar did not restart after %d attempts (%.1f seconds left)"):format(MAX_RETRIES.step13, remaining));
     else
         self:retry(.5);
     end
@@ -597,15 +515,9 @@ function E2E:step14_ClickTerminate()
 
     self:log("Step 14: Clicking Terminate button...");
 
-    local clientWindow = _G["Gargul.Interface.GDKP.MultiAuction.Client.Window"];
-    if (not clientWindow) then
-        self:error("Client window not found");
-        return;
-    end
+    local terminateButton = GL.Interface.GDKP.MultiAuction.Client.TerminateButton;
 
-    local terminateButton = clientWindow.TerminateButton;
-
-    if (terminateButton) then
+    if (terminateButton and terminateButton:IsVisible()) then
         terminateButton:Click();
         self:success("Clicked Terminate button - waiting for confirmation dialog...");
         self:next();
@@ -614,47 +526,26 @@ function E2E:step14_ClickTerminate()
     end
 end
 
---- Step 15: Click Yes on Confirmation (StaticPopup)
+--- Step 15: Click Yes on Confirmation
 ---@return nil
 function E2E:step15_ClickYesOnConfirmation()
     if (not self.isRunning) then return; end
 
     self.retryCount = (self.retryCount or 0) + 1;
-    self:log("Step 15: Looking for StaticPopup confirmation dialog... (attempt " .. self.retryCount .. ")");
+    self:log("Step 15: Looking for the confirmation dialog... (attempt " .. self.retryCount .. ")");
 
-    ---@diagnostic disable-next-line: undefined-field
-    local dialog = _G.StaticPopup1;
+    local Dialog = GL.Interface.Dialogs.PopupDialog.Current;
+    local question = Dialog and Dialog.Question and Dialog.Question:GetText() or "";
 
-    if (dialog and dialog:IsShown()) then
-        local dialogText = dialog.Text and dialog.Text:GetText() or "";
-        if (not dialogText:match("Remove all")) then
-            if (self.retryCount >= MAX_RETRIES.step15) then
-                self:error(("Wrong or unexpected dialog shown after %d attempts: '%s'"):format(MAX_RETRIES.step15, strsub(dialogText, 1, 80)));
-                return;
-            end
-            self:log("Wrong dialog shown: '" .. strsub(dialogText, 1, 50) .. "', waiting...");
-            self:retry(.5);
-            return;
-        end
-
+    if (Dialog and Dialog:IsShown() and question == L["Remove all bids and close all auctions?"]) then
         self.retryCount = 0;
-        self:log("Found terminate confirmation dialog");
-
-        ---@diagnostic disable-next-line: undefined-field
-        local dialogInfo = _G.StaticPopupDialogs[dialog.which];
-        if (dialogInfo and dialogInfo.OnButton1) then
-            self:log("Executing Yes callback...");
-            dialogInfo.OnButton1(dialog);
-            dialog:Hide();
-            self:success("Executed Yes callback and closed dialog");
-            self:next(.5);
-        else
-            self:error("OnButton1 callback not found on terminate confirmation dialog");
-        end
+        Dialog.Yes:Click();
+        self:success("Confirmed termination");
+        self:next(.5);
     elseif (self.retryCount >= MAX_RETRIES.step15) then
-        self:error(("StaticPopup confirmation dialog did not appear after %d attempts"):format(MAX_RETRIES.step15));
+        self:error(("Confirmation dialog did not appear after %d attempts (last question: '%s')"):format(MAX_RETRIES.step15, strsub(question, 1, 80)));
     else
-        self:log("StaticPopup dialog not visible yet, waiting...");
+        self:log("Confirmation dialog not visible yet, waiting...");
         self:retry(.5);
     end
 end
@@ -687,11 +578,7 @@ function E2E:step17_CloseWindows()
     self:log("Step 17: Closing MultiAuction windows...");
 
     GL.Interface.GDKP.MultiAuction.Auctioneer:close();
-
-    local clientWindow = _G["Gargul.Interface.GDKP.MultiAuction.Client.Window"];
-    if (clientWindow) then
-        clientWindow:Hide();
-    end
+    GL.Interface.GDKP.MultiAuction.Client:close();
 
     if (GL.Interface.GDKP.MultiAuction.Auctioneer:isShown()) then
         self:error("MultiAuction Auctioneer window remained visible after close");

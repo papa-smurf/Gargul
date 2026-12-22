@@ -286,6 +286,8 @@ UI:registerTheme("Obsidian", {
                 warn = C.barWarn,
                 crit = C.barCrit,
                 dim = C.barDim,
+                success = C.success,
+                danger = C.danger,
                 warnAt = .4,
                 critAt = .2,
             },
@@ -529,6 +531,55 @@ UI:registerTheme("Obsidian", {
                 bidderQueueRows = 6,
                 bidderQueueRowHeight = 24,
                 bidderQueueIconSize = 18,
+
+                -- The multi-auction bid window (/gl bid): a row per item with its own bid box and countdown.
+                -- Rows shown until the player drags the bottom grip ("GDKP.MultiAuction.rows")
+                multiAuctionWidth = 680,
+                multiAuctionCompactWidth = 260,
+                multiAuctionRows = 7,
+                multiAuctionMinRows = 3,
+                multiAuctionRowHeight = 46,
+                multiAuctionIconSize = 32,
+                multiAuctionInputWidth = 64,
+                multiAuctionButtonWidth = 46,
+                multiAuctionTimeWidth = 44,
+                multiAuctionBarHeight = 4,
+                favoriteSize = 16,
+                favorite = C.danger,
+                favoriteOff = UI:fade(white, .2),
+                unusable = C.danger,
+
+                -- Your standing on an auction: a tinted row with a colored stripe on its left edge
+                winning = C.success,
+                winningTint = UI:fade(C.success, .10),
+                outbid = C.danger,
+                outbidTint = UI:fade(C.danger, .18),
+                standingStripeWidth = 3,
+
+                -- The organizer's logo docked to the left of the bid window
+                identitySize = 110,
+                identityLogoSize = 74,
+
+                -- The multi-auction setup (/gl ma) and the progress of broadcasting it
+                multiAuctionSetupWidth = 470,
+                multiAuctionSetupRows = 10,
+                multiAuctionSetupRowHeight = 28,
+                multiAuctionSetupIconSize = 20,
+                broadcastWidth = 300,
+            },
+
+            -- The group version check (/gl version), also step two of starting a multi-auction
+            VersionCheck = {
+                width = 380,
+                rows = 12,
+                rowHeight = 24,
+                roleIconSize = 12,
+                upToDate = C.success,
+                outdated = C.barWarn,
+                noResponse = C.danger,
+                offline = C.dim,
+                ignored = C.tagBoE,
+                checking = C.muted,
             },
 
             TradeTimers = {

@@ -142,10 +142,8 @@ function Auctioneer:fillFromInventory(minimumQuality, minimumItemLevel, includeB
             return;
         end
 
-        UI:addItemByLink(itemLink, itemGUID);
+        UI:addItemByLink(itemLink, false, itemGUID);
     end);
-
-    UI:filterAndSort();
 end
 
 --- Check whether the given or current user is allowed to broadcast
@@ -579,20 +577,7 @@ function Auctioneer:announceStart(ItemDetails, duration, antiSnipe, precision)
 
     self.waitingForAuctionStart = serverTime;
 
-    ProgressBar = LibStub("LibCandyBarGargul-3.0"):New(
-        "Interface/AddOns/Gargul/Assets/Textures/timer-bar",
-        max(UIParent:GetWidth() / 4, 250),
-        30
-    );
-    ProgressBar:SetParent(UIParent);
-    ProgressBar:SetPoint("CENTER", UIParent, "CENTER");
-    ProgressBar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 100);
-    ProgressBar:SetDuration(100 * 1000000);
-    ProgressBar:SetColor(0, 1, 0, .3);
-    ProgressBar:SetTimeVisibility(false);
-    ProgressBar:SetFill(true);
-    ProgressBar:Start();
-    ProgressBar:SetLabel(GL:printfn(L["Broadcast ${percentage}%"], { percentage = 0, }));
+    UI:broadcastProgress(0);
 
     GL.CommMessage.new({
         action = CommActions.startGDKPMultiAuction,
@@ -604,7 +589,7 @@ function Auctioneer:announceStart(ItemDetails, duration, antiSnipe, precision)
         },
         channel = "GROUP",
     }):send(function ()
-        ProgressBar:Stop();
+        UI:broadcastFinished();
 
         self:scheduleUpdater();
 
@@ -613,11 +598,7 @@ function Auctioneer:announceStart(ItemDetails, duration, antiSnipe, precision)
 
         self.waitingForAuctionStart = false;
     end, function (sent, total)
-        local progressPercentage = ceil(100 / (total / sent));
-
-        ProgressBar:SetLabel(GL:printfn(L["Broadcast ${percentage}%"], { percentage = progressPercentage, }));
-        ProgressBar:SetDuration((100 * 1000000) - (progressPercentage * 1000000));
-        ProgressBar:Start(100 * 1000000);
+        UI:broadcastProgress(ceil(100 / (total / sent)));
     end);
 
     return true;

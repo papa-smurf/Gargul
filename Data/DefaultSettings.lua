@@ -23,6 +23,7 @@ GL.Data.DefaultSettings = {
     showAwardAlert = true,
     showUpdateAlert = false,
     soundChannel = "SFX",
+    versionCheckScale = 1,
     welcomeMessage = true,
     chatLocale = nil,
 
@@ -296,6 +297,9 @@ GL.Data.DefaultSettings = {
             includeMaterials = false,
             minimumFillItemLevel = nil,
             minimumFillQuality = 4,
+            rows = nil, -- Set by dragging the bid window's bottom grip, the theme decides until then
+            scale = 1,
+            setupScale = 1,
             time = 600,
         },
     },

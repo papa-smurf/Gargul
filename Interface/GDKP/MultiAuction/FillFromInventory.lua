@@ -3,170 +3,142 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
+local UI = GL.UI; ---@type UI
+
 ---@type Settings
 local Settings = GL.Settings;
 
----@type Interface
-local Interface = GL.Interface;
-
----@type GDKPMultiAuctionAuctioneerInterface
-local Auctioneer = GL.GDKP.MultiAuction.Auctioneer;
-
----@class GDKPMultiAuctionFillFromInventoryInterface
-GL:tableSet(GL, "Interface.GDKP.MultiAuction.FillFromInventory", {
-    windowName = "Gargul.Interface.GDKP.MultiAuction.FillFromInventory.Window",
-
-    ItemRows = {},
-});
-
----@type GDKPMultiAuctionFillFromInventoryInterface
-local FillFromInventory = GL.Interface.GDKP.MultiAuction.FillFromInventory;
-
 --[[ CONSTANTS ]]
-local FONT;
+local GLOBAL_NAME = "GargulUI_MultiAuctionFill_Window";
+local IDENTIFIER = "Gargul.Interface.GDKP.MultiAuction.FillFromInventory.Window";
 
----@return Frame|nil
+--- Which bag items to add to the multi-auction setup, docked to the right of it
+---
+---@class GDKPMultiAuctionFillFromInventoryInterface
+---@field Window table|nil
+local FillFromInventory = {};
+
+GL.Interface.GDKP.MultiAuction.FillFromInventory = FillFromInventory; ---@type GDKPMultiAuctionFillFromInventoryInterface
+
+---@return table|nil
 function FillFromInventory:open()
-    if (self:isShown()) then
+    local Setup = GL.Interface.GDKP.MultiAuction.Auctioneer;
+
+    if (not Setup:isShown()) then
         return;
     end
 
-    FONT = GL.FONT;
+    local Window = self:build();
 
-    local Window = self:getWindow() or self:build();
+    self.Quality:value(Settings:get("GDKP.MultiAuction.minimumFillQuality"));
+    self.ItemLevel:text(Settings:get("GDKP.MultiAuction.minimumFillItemLevel", ""));
+    self.IncludeBOE:checked(Settings:get("GDKP.MultiAuction.includeBOEs"));
+    self.IncludeAwarded:checked(Settings:get("GDKP.MultiAuction.includeAwarded"));
+    self.IncludeMaterials:checked(Settings:get("GDKP.MultiAuction.includeMaterials"));
 
-    return Window:Show() and Window;
-end
-
----@return nil
-function FillFromInventory:close()
-    local Window = self:getWindow() or self:build();
-
-    Window:Hide();
-end
-
----@return boolean
-function FillFromInventory:isShown()
-    local Window = self:getWindow();
-
-    return Window and Window:IsShown();
-end
-
----@return Frame
-function FillFromInventory:build()
-    if (_G[self.windowName]) then
-        return _G[self.windowName];
-    end
-
-    ---@type Frame
-    local Window = Interface:createWindow({
-        name = self.windowName,
-        width = 260,
-        minWidth = 260,
-        height = 275,
-        minHeight = 275,
-        hideMinimizeButton = true,
-    });
-
-    --[[ THE SETTINGS MENU IN THE TOP LEFT OF THE WINDOW ]]
-    Interface:addWindowOptions(Window, {
-        { text = L["Adjust Scale"], notCheckable = true, func = function ()
-            Interface:openScaler(Window);
-            CloseMenus();
-        end }
-    }, 100);
-
-    --[[ CHANNEL ]]
-    ---@type FontString
-    local MinimumQualityLabel = Interface:createFontString(Window, L["Minimum Quality"]);
-    MinimumQualityLabel:SetPoint("TOP", Window, "TOP", 20, -30);
-    MinimumQualityLabel:SetPoint("LEFT", Window, "LEFT", 20, 0);
-
-    ---@type Frame
-    local MinimumQuality = Interface:createDropdown({
-        Parent = Window,
-        Options = {
-            [0] = ("|c00%s%s|r"):format(Interface.Colors.POOR, L["Poor"]),
-            [1] = ("|c00%s%s|r"):format(Interface.Colors.COMMON, L["Common"]),
-            [2] = ("|c00%s%s|r"):format(Interface.Colors.UNCOMMON, L["Uncommon"]),
-            [3] = ("|c00%s%s|r"):format(Interface.Colors.RARE, L["Rare"]),
-            [4] = ("|c00%s%s|r"):format(Interface.Colors.EPIC, L["Epic"]),
-        },
-        value = Settings:get("GDKP.MultiAuction.minimumFillQuality"),
-        callback = function (_, value)
-            Settings:set("GDKP.MultiAuction.minimumFillQuality", value);
-        end
-    });
-    MinimumQuality:SetPoint("TOP", MinimumQualityLabel, "BOTTOM", 0, -6);
-    MinimumQuality:SetPoint("LEFT", Window, "LEFT");
-
-    --[[ ITEM LEVEL ]]
-    ---@type FontString
-    local ItemLevelLabel = Interface:createFontString(Window, L["Minimum item level"]);
-    ItemLevelLabel:SetHeight(20);
-    ItemLevelLabel:SetPoint("TOPLEFT", MinimumQuality, "BOTTOMLEFT", 22, 0);
-
-    ---@type EditBox
-    local ItemLevel = Interface:numericInputBox(Window, nil, nil, 0);
-    ItemLevel:SetPoint("TOPLEFT", ItemLevelLabel, "BOTTOMLEFT", 2, 0);
-    ItemLevel:SetPoint("RIGHT", Window, "RIGHT", -24, 0);
-    ItemLevel:SetText(Settings:get("GDKP.MultiAuction.minimumFillItemLevel", ""));
-
-    --[[ INCLUDE BOES ]]
-    ---@type CheckButton
-    local IncludeBOE = Interface:createCheckbox({
-        Parent = Window,
-        checked = Settings:get("GDKP.MultiAuction.includeBOEs"),
-        label = L["Include BOEs"],
-        callback = function (_, value)
-            Settings:set("GDKP.MultiAuction.includeBOEs", value);
-        end,
-    });
-    IncludeBOE:SetPoint("TOPLEFT", ItemLevel, "BOTTOMLEFT", 0, -10);
-
-    --[[ INCLUDE ALREADY AWARDED ]]
-    ---@type CheckButton
-    local IncludeAwarded = Interface:createCheckbox({
-        Parent = Window,
-        checked = Settings:get("GDKP.MultiAuction.includeAwarded"),
-        label = L["Include previously awarded items"],
-        callback = function (_, value)
-            Settings:set("GDKP.MultiAuction.includeAwarded", value);
-        end,
-    });
-    IncludeAwarded:SetPoint("TOPLEFT", IncludeBOE, "BOTTOMLEFT", 0, -6);
-
-    --[[ INCLUDE REAGENTS ]]
-    ---@type CheckButton
-    local IncludeMaterials = Interface:createCheckbox({
-        Parent = Window,
-        checked = Settings:get("GDKP.MultiAuction.includeMaterials"),
-        label = L["Include materials (like Abyss Crystals)"],
-        callback = function (_, value)
-            Settings:set("GDKP.MultiAuction.includeMaterials", value);
-        end,
-    });
-    IncludeMaterials:SetPoint("TOPLEFT", IncludeAwarded, "BOTTOMLEFT", 0, -6);
-
-    local FillButton = Interface:dynamicPanelButton(Window, L["Fill"]);
-    FillButton:SetPoint("BOTTOMLEFT", Window, "BOTTOMLEFT", 20, 30);
-    FillButton:SetScript("OnClick", function ()
-        local itemLevel = ItemLevel:GetText();
-        Auctioneer:fillFromInventory(MinimumQuality:GetValue(), itemLevel, IncludeBOE:GetChecked(), IncludeAwarded:GetChecked(), IncludeMaterials:GetChecked());
-        Settings:set("GDKP.MultiAuction.minimumFillItemLevel", itemLevel);
-        self:close();
-    end);
-
-    local CancelButton = Interface:dynamicPanelButton(Window, L["Cancel"]);
-    CancelButton:SetPoint("TOPLEFT", FillButton, "TOPRIGHT", 2, 0);
-    CancelButton:SetScript("OnClick", function ()
-        self:close();
-    end);
+    Window:Show();
+    UI:flush();
 
     return Window;
 end
 
----@return Frame
+---@return nil
+function FillFromInventory:toggle()
+    if (self:isShown()) then
+        return self:close();
+    end
+
+    self:open();
+end
+
+---@return nil
+function FillFromInventory:close()
+    if (self.Window) then
+        self.Window:Hide();
+    end
+end
+
+---@return boolean
+function FillFromInventory:isShown()
+    return self.Window ~= nil and self.Window:IsShown();
+end
+
+---@return table|nil
 function FillFromInventory:getWindow()
-    return _G[self.windowName];
+    return self.Window;
+end
+
+---@return nil
+function FillFromInventory:fill()
+    local itemLevel = strtrim(self.ItemLevel:getText());
+
+    Settings:set("GDKP.MultiAuction.minimumFillItemLevel", itemLevel);
+    GL.GDKP.MultiAuction.Auctioneer:fillFromInventory(
+        self.Quality:getValue(),
+        itemLevel,
+        self.IncludeBOE:isChecked(),
+        self.IncludeAwarded:isChecked(),
+        self.IncludeMaterials:isChecked()
+    );
+
+    self:close();
+end
+
+---@return table
+function FillFromInventory:build()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Overview = GL.Interface.GDKP.Overview;
+    local Window = Overview:panel(IDENTIFIER, GLOBAL_NAME, nil, GL.Interface.GDKP.MultiAuction.Auctioneer:getWindow())
+        :title(L["Fill from inventory"]);
+    self.Window = Window;
+
+    local Body = Window.Body;
+    local Fields = UI.Stack(Body):gap("xs");
+
+    local Colors = UI:theme().quality;
+    local Qualities = {};
+    for quality, Details in ipairs({
+        { "poor", L["Poor"], },
+        { "common", L["Common"], },
+        { "uncommon", L["Uncommon"], },
+        { "rare", L["Rare"], },
+        { "epic", L["Epic"], },
+    }) do
+        Qualities[quality] = { value = quality - 1, text = ("|c%s%s|r"):format(UI:hex(Colors[Details[1]]), Details[2]), };
+    end
+
+    Overview:fieldLabel(Fields, L["Minimum Quality"]);
+    self.Quality = UI.Select(Fields):options(Qualities):onChange(function (_, value)
+        Settings:set("GDKP.MultiAuction.minimumFillQuality", value);
+    end);
+
+    Overview:fieldLabel(Fields, L["Minimum item level"]);
+    self.ItemLevel = UI.Input(Fields):onSubmit(function ()
+        self:fill();
+    end);
+    self.ItemLevel.EditBox:SetNumeric(true);
+
+    local Options = UI.Stack(Body):gap("xs");
+    local function option(label, setting)
+        return UI.Checkbox(Options):text(label):onChange(function (_, checked)
+            Settings:set(setting, checked);
+        end);
+    end
+
+    self.IncludeBOE = option(L["Include BOEs"], "GDKP.MultiAuction.includeBOEs");
+    self.IncludeAwarded = option(L["Include previously awarded items"], "GDKP.MultiAuction.includeAwarded");
+    self.IncludeMaterials = option(L["Include materials (like Abyss Crystals)"], "GDKP.MultiAuction.includeMaterials");
+
+    local Footer = UI.Row(Body):gap("sm");
+    UI.Button(Footer):text(L["Cancel"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+    UI.Button(Footer, "GargulUI_MultiAuctionFill_Fill"):text(L["Fill"]):variant("primary"):grow(true, 0):onClick(function ()
+        self:fill();
+    end);
+
+    return Window;
 end

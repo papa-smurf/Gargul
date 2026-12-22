@@ -1164,7 +1164,7 @@ function Test:identity(itemLinkOrID)
             local Identity = GL.Interface.Identity:build(GL.User:bth());
 
             ---@type Frame
-            local HyperlinkDialog = GL.Interface.Dialogs.HyperlinkDialog:open{
+            local HyperlinkDialog = Identity.url and GL.Interface.Dialogs.HyperlinkDialog:open{
                 description = Identity.urlInfo,
                 hyperlink = Identity.url,
             }.frame;
@@ -1176,10 +1176,10 @@ function Test:identity(itemLinkOrID)
             MultiAuctionClient:ClearAllPoints();
             MultiAuctionClient:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 580, -180);
 
-            local IdentityWindow = GL.Interface.GDKP.MultiAuction.Client.Identity;
-            GameTooltip:SetOwner(IdentityWindow, "ANCHOR_TOP");
-            GameTooltip:AddLine(Identity.tooltip);
-            GameTooltip:Show();
+            local IdentityTile = GL.Interface.GDKP.MultiAuction.Client.IdentityTile;
+            if (IdentityTile and Identity.tooltip) then
+                GL.UI:showTooltip(IdentityTile, Identity.tooltip);
+            end
 
             ---@type Frame
             local Bidder = _G["GargulUI_Bidder_Window"];
@@ -1191,13 +1191,17 @@ function Test:identity(itemLinkOrID)
             Roller:ClearAllPoints();
             Roller:SetPoint("BOTTOMLEFT", Bidder, "TOPLEFT", -48, 50);
 
-            HyperlinkDialog:ClearAllPoints();
-            HyperlinkDialog:SetPoint("CENTER", Roller, "CENTER");
-            HyperlinkDialog:SetPoint("BOTTOM", Roller, "TOP", 0, 30);
+            if (HyperlinkDialog) then
+                HyperlinkDialog:ClearAllPoints();
+                HyperlinkDialog:SetPoint("CENTER", Roller, "CENTER");
+                HyperlinkDialog:SetPoint("BOTTOM", Roller, "TOP", 0, 30);
+            end
 
             -- Remove admin elements
-            MultiAuctionClient.AdminWindow:Hide();
-            MultiAuctionClient.AuctionAdminWindow:Hide();
+            local AdminSection = GL.Interface.GDKP.MultiAuction.Client.AdminSection;
+            if (AdminSection) then
+                AdminSection:shown(false);
+            end
             GL.MasterLooterUI:closeReopenMasterLooterUIButton();
             GL.Interface.GDKP.Auctioneer:closeAuctioneerShortcut();
         end);
@@ -2939,6 +2943,763 @@ do
         Auction.Queue = Saved.Queue;
         Auction.QueuedItemAutoBids = Saved.QueuedItemAutoBids;
         BidderQueue.deletedIdentifiers = Saved.deletedIdentifiers;
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
+--[[ MULTI-AUCTION TEST HARNESS
+
+Opens the real multi-auction bid window (Interface/GDKP/MultiAuction/Client.lua) with items from your bags, as the
+auctioneer or as a raider, next to a panel that simulates bids, adds items and runs out the clock. Bids, closing,
+awarding and disenchanting stay on your client: nothing is sent, awarded or stored. Closing restores the real
+multi-auction.
+
+/run Gargul.Test:themeMultiAuction()
+/run Gargul.Test:themeMultiAuctionClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local ITEM_IDS = { 19364, 19019, 17076, 18814, 19137, 16922, 19347, 21126, 18832, };
+    local TICKER = "MultiAuctionHarnessTicker";
+    local RAIDERS = { "Thrall", "Jaina", "Anduin", "Sylvanas", "Valeera", "Chromie", };
+    local AUCTIONEER_STUBS = { "closeAuction", "finish", "terminate", "disenchant", "broadcastChanges", "scheduleUpdater", "syncNewItems", };
+    local CLIENT_STUBS = { "bid", "autobid", "stopAutobid", };
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    ---@return string
+    local function raider()
+        return strlower(("%s-%s"):format(RAIDERS[math.random(1, #RAIDERS)], GL.User.realm));
+    end
+
+    ---@return string
+    local function me()
+        return strlower(GL.User.fqn);
+    end
+
+    ---@param force? boolean
+    ---@return nil
+    local function refresh(force)
+        GL.Interface.GDKP.MultiAuction.Client:refresh(force);
+    end
+
+    ---@return table
+    local function auctions()
+        return GL.GDKP.MultiAuction.Client.AuctionDetails.Auctions;
+    end
+
+    ---@param Auction table
+    ---@param player string
+    ---@param amount number
+    ---@return nil
+    local function setBid(Auction, player, amount)
+        Auction.BidsPerPlayer = Auction.BidsPerPlayer or {};
+        Auction.BidsPerPlayer[player] = amount;
+        Auction.CurrentBid = { player = player, amount = amount, };
+    end
+
+    --- A raider bids the minimum, our auto bid answers when it's high enough
+    ---
+    ---@param Auction table
+    ---@return nil
+    local function raiderBids(Auction)
+        local Client = GL.GDKP.MultiAuction.Client;
+        local wasMine = Auction.CurrentBid and Auction.CurrentBid.player == me();
+
+        setBid(Auction, raider(), Client:minimumBidForAuction(Auction.auctionID));
+
+        local maximum = State.AutoBids[Auction.auctionID];
+        local counter = Client:minimumBidForAuction(Auction.auctionID);
+
+        if (maximum and counter <= maximum) then
+            setBid(Auction, me(), counter);
+        elseif (wasMine) then
+            State.AutoBids[Auction.auctionID] = nil;
+            Client:outbidNotification();
+        end
+    end
+
+    ---@param link string
+    ---@param duration number
+    ---@return table
+    local function addAuction(link, duration)
+        State.lastID = State.lastID + 1;
+
+        local Auction = {
+            auctionID = State.lastID,
+            itemID = GL:getItemIDFromLink(link),
+            link = link,
+            minimum = 500 * math.random(1, 6),
+            increment = 100,
+            endsAt = GetServerTime() + duration,
+        };
+        auctions()[State.lastID] = Auction;
+
+        return Auction;
+    end
+
+    ---@param asAuctioneer boolean
+    ---@param count number
+    ---@return nil
+    local function restart(asAuctioneer, count)
+        local Interface = GL.Interface.GDKP.MultiAuction.Client;
+
+        State.asAuctioneer = asAuctioneer;
+        State.count = count;
+        State.lastID = 0;
+        State.AutoBids = {};
+        GL.GDKP.MultiAuction.Client.AuctionDetails = {
+            initiator = asAuctioneer and GL.User.fqn or ("%s-%s"):format(RAIDERS[1], GL.User.realm),
+            antiSnipe = 10,
+            bth = GL.User:bth(),
+            precision = 0,
+            Auctions = {},
+        };
+
+        for index = 1, count do
+            local Auction = addAuction(State.Links[(index - 1) % #State.Links + 1], math.random(45, 400));
+
+            if (math.random() < .4) then
+                setBid(Auction, raider(), Auction.minimum + 100 * math.random(0, 5));
+            end
+        end
+
+        Interface:clear();
+        Interface:resetView();
+        Interface:open();
+    end
+
+    ---@return nil
+    local function tick()
+        local now = GetServerTime();
+        local Running = {};
+
+        for _, Auction in pairs(auctions()) do
+            if (Auction.endsAt > 0 and Auction.endsAt <= now) then
+                Auction.endsAt = 0;
+            elseif (Auction.endsAt > 0) then
+                table.insert(Running, Auction);
+            end
+        end
+
+        if (State.liveBids and Running[1] and math.random() < .5) then
+            raiderBids(Running[math.random(1, #Running)]);
+        end
+
+        refresh();
+    end
+
+    --- Bids, closing and awarding happen right here instead of over comms, in the award history or the ledger
+    ---
+    ---@return nil
+    local function stub()
+        local Auctioneer = GL.GDKP.MultiAuction.Auctioneer;
+        local Client = GL.GDKP.MultiAuction.Client;
+
+        State.Functions = { Auctioneer = {}, Client = {}, };
+        for _, name in ipairs(AUCTIONEER_STUBS) do
+            State.Functions.Auctioneer[name] = rawget(Auctioneer, name);
+        end
+        for _, name in ipairs(CLIENT_STUBS) do
+            State.Functions.Client[name] = rawget(Client, name);
+        end
+
+        Auctioneer.closeAuction = function (Self, auctionID)
+            if (not Self:auctionIsFinalized(auctionID)) then
+                auctions()[auctionID].endsAt = 0;
+            end
+        end;
+        Auctioneer.finish = function (Self)
+            for auctionID in pairs(auctions()) do
+                Self:closeAuction(auctionID);
+            end
+            refresh();
+        end;
+        Auctioneer.terminate = function (Self)
+            for auctionID in pairs(auctions()) do
+                Self:clearBid(auctionID);
+                Self:closeAuction(auctionID);
+            end
+            refresh();
+        end;
+        Auctioneer.disenchant = function (Self)
+            for auctionID, Auction in pairs(auctions()) do
+                if (Auction.endsAt == 0 and not Auction.CurrentBid) then
+                    Self:deleteAuction(auctionID);
+                end
+            end
+            refresh();
+        end;
+        Auctioneer.broadcastChanges = function () end;
+        Auctioneer.scheduleUpdater = function () end;
+        Auctioneer.syncNewItems = function ()
+            refresh(true);
+        end;
+
+        Client.bid = function (Self, auctionID, amount, onConfirm)
+            local Auction = auctions()[auctionID];
+
+            if (amount ~= -1 and Auction and Auction.endsAt > 0 and Self:isBidValidForAuction(auctionID, amount)) then
+                setBid(Auction, me(), tonumber(amount));
+            end
+
+            if (onConfirm) then
+                onConfirm(true);
+            end
+            refresh();
+        end;
+        Client.stopAutobid = function (Self, auctionID, onConfirm)
+            State.AutoBids[auctionID] = nil;
+            Self:bid(auctionID, -1, onConfirm);
+        end;
+        Client.autobid = function (Self, auctionID, amount, onConfirm)
+            local Auction = auctions()[auctionID];
+            State.AutoBids[auctionID] = tonumber(amount);
+
+            if (Auction and not (Auction.CurrentBid and Auction.CurrentBid.player == me())) then
+                local minimum = Self:minimumBidForAuction(auctionID);
+
+                if (minimum <= State.AutoBids[auctionID]) then
+                    setBid(Auction, me(), minimum);
+                end
+            end
+
+            if (onConfirm) then
+                onConfirm(true);
+            end
+            refresh();
+        end;
+    end
+
+    ---@param Functions table The originals stub() kept
+    ---@return nil
+    local function unstub(Functions)
+        local Auctioneer = GL.GDKP.MultiAuction.Auctioneer;
+        local Client = GL.GDKP.MultiAuction.Client;
+
+        for name, Function in pairs(Functions.Auctioneer) do
+            Auctioneer[name] = Function;
+        end
+        for name, Function in pairs(Functions.Client) do
+            Client[name] = Function;
+        end
+    end
+
+    --[[ CONTROLS ]]
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("MultiAuctionTestHarness"):title("Multi-auction test"):width(210);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeMultiAuctionClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(function ()
+                onClick();
+                Window:refreshLabels();
+            end);
+        end
+
+        button("Restart as auctioneer", function ()
+            restart(true, 40);
+        end);
+        button("Restart as raider", function ()
+            restart(false, 40);
+        end);
+        button("Restart with 300 items", function ()
+            restart(State.asAuctioneer, 300);
+        end);
+        local LiveBids = button("", function ()
+            State.liveBids = not State.liveBids;
+        end);
+        button("Outbid me", function ()
+            for _, Auction in pairs(auctions()) do
+                if (Auction.endsAt > 0 and Auction.CurrentBid and Auction.CurrentBid.player == me()) then
+                    raiderBids(Auction);
+                    refresh();
+
+                    return;
+                end
+            end
+
+            GL:message("You're not the top bidder anywhere, bid on something first");
+        end);
+        button("Add an item", function ()
+            if (not State.asAuctioneer) then
+                GL:message("Only the auctioneer adds items, restart as auctioneer first");
+                return;
+            end
+
+            GL.Interface.GDKP.MultiAuction.AddItem:open(State.Links[math.random(1, #State.Links)]);
+        end);
+        button("End 5 auctions now", function ()
+            local ended = 0;
+
+            for _, Auction in pairs(auctions()) do
+                if (ended < 5 and Auction.endsAt > 0) then
+                    Auction.endsAt = 0;
+                    ended = ended + 1;
+                end
+            end
+
+            refresh();
+        end);
+        local Compact = button("", function ()
+            local Window = GL.Interface.GDKP.MultiAuction.Client.Window;
+
+            if (Window and Window:IsShown()) then
+                Window:compact(not Window.isCompact);
+            end
+        end);
+
+        function Window:refreshLabels()
+            local BidWindow = GL.Interface.GDKP.MultiAuction.Client.Window;
+
+            LiveBids:text(("Live bids: %s"):format(State and State.liveBids and "on" or "off"));
+            Compact:text(("Compact: %s"):format(BidWindow and BidWindow.isCompact and "on" or "off"));
+        end
+
+        return Window;
+    end
+
+    --- Open the real bid window with items from your bags (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeMultiAuction()
+    ---@return nil
+    function Test:themeMultiAuction()
+        self:themeMultiAuctionClose();
+
+        local Client = GL.GDKP.MultiAuction.Client;
+        if (not GL:empty(GL:tableGet(Client, "AuctionDetails.Auctions"))
+            and GL.GDKP.MultiAuction.Auctioneer:hasRunningAuctions()
+        ) then
+            GL:warning("A real multi-auction is running, wait for it to finish first");
+            return;
+        end
+
+        local Auctioneer = GL.GDKP.MultiAuction.Auctioneer;
+        State = {
+            Links = {},
+            liveBids = false,
+            AuctionDetails = Client.AuctionDetails,
+            IDsToAnnounce = Auctioneer.IDsToAnnounce,
+            IDsChangedSinceLastSync = Auctioneer.IDsChangedSinceLastSync,
+            LastBidAt = Auctioneer.LastBidAt,
+        };
+        Auctioneer.IDsToAnnounce = {};
+        Auctioneer.IDsChangedSinceLastSync = {};
+        Auctioneer.LastBidAt = {};
+        stub();
+
+        local ItemIDs = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+        local loaded = 0;
+
+        for index, itemID in ipairs(ItemIDs) do
+            GL:onItemLoadDo(itemID, function (Details)
+                if (not State) then
+                    return;
+                end
+
+                State.Links[index] = Details and Details.link or false;
+                loaded = loaded + 1;
+
+                if (loaded < #ItemIDs) then
+                    return;
+                end
+
+                local Links = {};
+                for i = 1, #ItemIDs do
+                    if (State.Links[i]) then
+                        table.insert(Links, State.Links[i]);
+                    end
+                end
+                State.Links = Links;
+
+                if (not Links[1]) then
+                    GL:warning("No items found to auction");
+                    Test:themeMultiAuctionClose();
+                    return;
+                end
+
+                restart(true, 40);
+                GL:interval(1, TICKER, tick);
+
+                local Interface = GL.Interface.GDKP.MultiAuction.Client;
+                Harness = Harness or buildHarness();
+                Harness:refreshLabels();
+                Harness:Show();
+                Test:linkHarness(Harness, Interface.IdentityTile or Interface.Window);
+                UI:flush();
+            end);
+        end
+    end
+
+    ---@test /run Gargul.Test:themeMultiAuctionClose()
+    ---@return nil
+    function Test:themeMultiAuctionClose()
+        if (not State) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = State;
+        State = nil;
+
+        GL:cancelTimer(TICKER);
+
+        local Interface = GL.Interface.GDKP.MultiAuction;
+        local Auctioneer = GL.GDKP.MultiAuction.Auctioneer;
+
+        -- The real details go back first, closing with the fake ones running would tell the group
+        unstub(Saved.Functions);
+        GL.GDKP.MultiAuction.Client.AuctionDetails = Saved.AuctionDetails;
+        Auctioneer.IDsToAnnounce = Saved.IDsToAnnounce;
+        Auctioneer.IDsChangedSinceLastSync = Saved.IDsChangedSinceLastSync;
+        Auctioneer.LastBidAt = Saved.LastBidAt;
+
+        Interface.AddItem:close();
+        Interface.Client:close();
+        Interface.Client:clear();
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
+--[[ MULTI-AUCTION SETUP TEST HARNESS
+
+Opens the real multi-auction setup (/gl ma, Interface/GDKP/MultiAuction/Auctioneer.lua) for a fake session, filled
+from your bags like it normally is, next to a panel that adds lots of items and plays the broadcast progress.
+Starting only prints what would have been auctioned: nothing is sent or stored.
+
+/run Gargul.Test:themeMultiAuctionSetup()
+/run Gargul.Test:themeMultiAuctionSetupClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local ITEM_IDS = { 19364, 19019, 17076, 18814, 19137, 16922, 19347, 21126, 18832, };
+    local BROADCAST_TICKER = "MultiAuctionSetupHarnessBroadcast";
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    ---@return nil
+    local function restart()
+        GL.Interface.GDKP.MultiAuction.Auctioneer:show({
+            title = "Test session",
+            createdAt = GetServerTime(),
+            CreatedBy = {
+                name = GL.User.name,
+                realm = GL.User.realm,
+                class = GL.User.class,
+            },
+        });
+    end
+
+    ---@param count number
+    ---@return nil
+    local function addItems(count)
+        local Setup = GL.Interface.GDKP.MultiAuction.Auctioneer;
+
+        for _ = 1, count do
+            Setup:addItemByLink(State.Links[math.random(1, #State.Links)], math.random() < .5);
+        end
+    end
+
+    ---@return nil
+    local function broadcast()
+        local Setup = GL.Interface.GDKP.MultiAuction.Auctioneer;
+        local percentage = 0;
+
+        Setup:broadcastProgress(0);
+        GL:interval(.1, BROADCAST_TICKER, function ()
+            percentage = percentage + math.random(1, 6);
+
+            if (percentage >= 100) then
+                GL:cancelTimer(BROADCAST_TICKER);
+                Setup:broadcastFinished();
+
+                return;
+            end
+
+            Setup:broadcastProgress(percentage);
+        end);
+    end
+
+    --[[ CONTROLS ]]
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("MultiAuctionSetupTestHarness"):title("Multi-auction setup test"):width(200);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeMultiAuctionSetupClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("Add 10 items", function ()
+            addItems(10);
+        end);
+        button("Add 300 items", function ()
+            addItems(300);
+        end);
+        button("Fill from inventory", function ()
+            GL.Interface.GDKP.MultiAuction.FillFromInventory:open();
+        end);
+        button("Play broadcast progress", broadcast);
+        button("Restart", restart);
+
+        return Window;
+    end
+
+    --- Open the real multi-auction setup for a fake session (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeMultiAuctionSetup()
+    ---@return nil
+    function Test:themeMultiAuctionSetup()
+        self:themeMultiAuctionSetupClose();
+
+        local Setup = GL.Interface.GDKP.MultiAuction.Auctioneer;
+        State = {
+            Links = {},
+            start = rawget(Setup, "start"),
+        };
+
+        Setup.start = function (Self)
+            local Items = Self:selectedItems();
+            local duration, antiSnipe = Self:timing();
+
+            if (duration) then
+                GL:message(("Would start %d item(s) for %ss with %ss anti snipe"):format(#Items, duration, antiSnipe));
+                Self:clearItems();
+            end
+        end;
+
+        local ItemIDs = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+        local loaded = 0;
+
+        for index, itemID in ipairs(ItemIDs) do
+            GL:onItemLoadDo(itemID, function (Details)
+                if (not State) then
+                    return;
+                end
+
+                State.Links[index] = Details and Details.link or false;
+                loaded = loaded + 1;
+
+                if (loaded < #ItemIDs) then
+                    return;
+                end
+
+                local Links = {};
+                for i = 1, #ItemIDs do
+                    if (State.Links[i]) then
+                        table.insert(Links, State.Links[i]);
+                    end
+                end
+                State.Links = Links;
+
+                if (not Links[1]) then
+                    GL:warning("No items found to add");
+                    Test:themeMultiAuctionSetupClose();
+                    return;
+                end
+
+                restart();
+
+                Harness = Harness or buildHarness();
+                Harness:Show();
+                Test:linkHarness(Harness, Setup.Window);
+                UI:flush();
+            end);
+        end
+    end
+
+    ---@test /run Gargul.Test:themeMultiAuctionSetupClose()
+    ---@return nil
+    function Test:themeMultiAuctionSetupClose()
+        if (not State) then
+            return;
+        end
+
+        local Saved = State;
+        State = nil;
+
+        local Setup = GL.Interface.GDKP.MultiAuction.Auctioneer;
+        GL:cancelTimer(BROADCAST_TICKER);
+        Setup:close();
+        Setup:clearItems();
+        Setup.start = Saved.start;
+
+        if (Setup.BroadcastWindow) then
+            Setup.BroadcastWindow:Hide();
+        end
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
+--[[ VERSION CHECK TEST HARNESS
+
+Opens the real group version check (Interface/GroupVersionCheck.lua) with a fake raid of 25 that answers over a few
+seconds: up-to-date, outdated, no Gargul, offline and ignored players. Nobody is whispered, Report posts to group chat.
+
+/run Gargul.Test:themeVersionCheck()
+/run Gargul.Test:themeVersionCheckClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local RAID = {
+        { "Thrall", "SHAMAN", }, { "Jaina", "MAGE", }, { "Anduin", "PRIEST", }, { "Sylvanas", "HUNTER", },
+        { "Valeera", "ROGUE", }, { "Varian", "WARRIOR", }, { "Uther", "PALADIN", }, { "Guldan", "WARLOCK", },
+        { "Malfurion", "DRUID", }, { "Arthas", "DEATHKNIGHT", }, { "Chen", "MONK", }, { "Illidan", "DEMONHUNTER", },
+        { "Wrathion", "EVOKER", }, { "Tyrande", "PRIEST", }, { "Rexxar", "HUNTER", }, { "Garrosh", "WARRIOR", },
+        { "Khadgar", "MAGE", }, { "Liadrin", "PALADIN", }, { "Shaw", "ROGUE", }, { "Drekthar", "SHAMAN", },
+        { "Hamuul", "DRUID", }, { "Darion", "DEATHKNIGHT", }, { "Wilfred", "WARLOCK", }, { "Taran", "MONK", },
+        { "Kalecgos", "EVOKER", },
+    };
+
+    ---@type table|nil Timer identifiers of the fake answers, nil while it's closed
+    local Timers;
+
+    ---@type table|nil
+    local Harness;
+
+    ---@return nil
+    local function restart()
+        local Check = GL.Interface.GroupVersionCheck;
+
+        GL:cancelTimer(Timers or {});
+        Timers = {};
+
+        Check:open({
+            {
+                text = Gargul_L["Cancel"],
+                onClick = function ()
+                    Test:themeVersionCheckClose();
+                end,
+            },
+            {
+                text = Gargul_L["Start"],
+                primary = true,
+                onClick = function (Results)
+                    GL:message(("Start clicked, %d player(s) without Gargul"):format(#Results.Unresponsive));
+                end,
+            },
+        });
+
+        -- The real check only asked us, the fake raid replaces it
+        GL:cancelTimer(Check.Timers);
+        Check.Results = { Ignored = {}, UpToDate = {}, Outdated = {}, Unresponsive = {}, Offline = {}, };
+        Check.Players = {};
+
+        for index, Details in ipairs(RAID) do
+            local Player = {
+                fqn = ("%s-%s"):format(Details[1], GL.User.realm),
+                name = Details[1],
+                class = Details[2],
+                isLeader = index == 1,
+                isML = index <= 2,
+                hasAssist = index > 1 and index <= 4,
+            };
+            table.insert(Check.Players, Player);
+
+            local roll = math.random();
+            if (roll < .1) then
+                Check:result(Player, "offline");
+            elseif (roll < .14) then
+                Check:result(Player, "ignored");
+            else
+                local timerID = "VersionCheckHarness." .. index;
+                Player.status = "checking";
+                table.insert(Timers, timerID);
+
+                GL:after(.3 + math.random() * 4, timerID, function ()
+                    local answer = math.random();
+
+                    if (answer < .7) then
+                        Check:result(Player, "upToDate", GL.version);
+                    elseif (answer < .85) then
+                        Check:result(Player, "outdated", "7.0.0");
+                    else
+                        Check:result(Player, "noResponse");
+                    end
+
+                    Check:queueRender();
+                end);
+            end
+        end
+
+        table.sort(Check.Players, function (a, b)
+            return a.name < b.name;
+        end);
+        Check:render();
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("VersionCheckTestHarness"):title("Version check test"):width(200);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeVersionCheckClose();
+        end);
+
+        UI.Button(Window.Body):text("Ask again"):onClick(restart);
+
+        return Window;
+    end
+
+    --- Open the real version check with a fake raid (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeVersionCheck()
+    ---@return nil
+    function Test:themeVersionCheck()
+        self:themeVersionCheckClose();
+        restart();
+
+        Harness = Harness or buildHarness();
+        Harness:Show();
+        Test:linkHarness(Harness, GL.Interface.GroupVersionCheck.Window);
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeVersionCheckClose()
+    ---@return nil
+    function Test:themeVersionCheckClose()
+        if (not Timers) then
+            return;
+        end
+
+        GL:cancelTimer(Timers);
+        Timers = nil;
+        GL.Interface.GroupVersionCheck:close();
 
         if (Harness) then
             Harness:Hide();
@@ -6052,6 +6813,9 @@ Test.Harnesses = {
     { label = "Bid window", description = "The GDKP bid window with a fake auction, nothing is sent to chat", open = function () Test:themeBidder(); end, close = function () Test:themeBidderClose(); end, },
     { label = "Auctioneer", description = "The GDKP auctioneer and its queue with items from your bags and fake bids. Auctions run locally: nothing is sent to chat, awarded or stored, your queue comes back on close", open = function () Test:themeAuctioneer(); end, close = function () Test:themeAuctioneerClose(); end, },
     { label = "Raider queue", description = "The GDKP queue raiders see, with items from your bags. Prebids and hidden items stay local, your queue comes back on close", open = function () Test:themeBidderQueue(); end, close = function () Test:themeBidderQueueClose(); end, },
+    { label = "Multi-auction", description = "The multi-auction bid window (/gl bid) as auctioneer or raider, with items from your bags and simulated bids. Bids, closing and awarding stay local: nothing is sent, awarded or stored", open = function () Test:themeMultiAuction(); end, close = function () Test:themeMultiAuctionClose(); end, },
+    { label = "Multi-auction setup", description = "The multi-auction setup (/gl ma) for a fake session, filled from your bags, plus the broadcast progress. Starting only prints what would be auctioned, nothing is sent or stored", open = function () Test:themeMultiAuctionSetup(); end, close = function () Test:themeMultiAuctionSetupClose(); end, },
+    { label = "Version check", description = "The group version check with a fake raid of 25 that answers over a few seconds. Nobody is whispered, Report posts to group chat", open = function () Test:themeVersionCheck(); end, close = function () Test:themeVersionCheckClose(); end, },
     { label = "Trade timers", description = "The trade timers window with fake items in every state (reserved, awarded, almost expired)", open = function () Test:themeTradeTimers(); end, close = function () Test:themeTradeTimersClose(); end, },
     { label = "Award", description = "The award window and dialog with a simulated group, nothing is really awarded", open = function () Test:themeAward(); end, close = function () Test:themeAwardClose(); end, },
     { label = "Roll off", description = "The /gl ro window with an item from your bags and fake rolls, votes and gear. Nothing is announced, awarded or shared", open = function () Test:themeRollOff(); end, close = function () Test:themeRollOffClose(); end, },

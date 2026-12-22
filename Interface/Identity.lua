@@ -2,166 +2,32 @@ local L = Gargul_L;
 
 ---@type GL
 local _, GL = ...;
-local LCG = LibStub("LibCustomGlowGargul-1.0");
-
----@type Interface
-local Interface = GL.Interface;
 
 --[[ CONSTANTS ]]
 local DEFAULT = "default";
 
+--- The branding of a GDKP organizer: shown next to the multi-auction bid window and used for the cut mails.
+--- The logo lives in Assets/Identities/<id>, the caption is shown under it.
+---
 ---@class IdentityInterface
-GL.Interface.Identity = {
+local Identity = {
 
     --[[ ================== DEFAULT ================== ]]
     [DEFAULT] = {
         id = DEFAULT,
-        url = L["https://discord.gg/D3mDhYPVzf"],
-        urlInfo = L["Visit the URL below to learn more about personalizing Gargul GDKPs"],
-        tooltip = L["Your logo here? Click for more info!"],
+        caption = "Gargul GDKP",
         cutMailSubject = L["Gargul GDKP: %sg"],
-
-        ---@return Frame
-        ledger = function ()
-            local Identity = GL.Interface.Identity.default;
-
-            ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent);
-            Window:SetSize(80, 80);
-            Interface:addTooltip(Window, Identity.tooltip);
-
-            ---@type Texture
-            local Logo = Window:CreateTexture();
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
-            Logo:SetAllPoints();
-
-            Window:SetScript("OnMouseUp", function (_, button)
-                if (button == "LeftButton") then
-                    GL.Interface.Dialogs.HyperlinkDialog:open({
-                        description = Identity.urlInfo,
-                        hyperlink = Identity.url,
-                    });
-                end
-            end);
-
-            GL:stopHighlight(Window);
-            LCG.PixelGlow_Start(Window, { .59, .5, .82, 1, }, 26, .02, 5, 2);
-
-            return Window;
-        end,
-
-        ---@return Frame
-        multiAuctionClient = function ()
-            local Identity = GL.Interface.Identity.default;
-
-            ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent, "BackdropTemplate");
-            Window:SetSize(110, 110);
-            Window:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
-            Interface:addTooltip(Window, Identity.tooltip);
-
-            ---@type Texture
-            local Logo = Window:CreateTexture();
-            Logo:SetPoint("CENTER", Window, "CENTER", 0, -1);
-            Logo:SetSize(74, 74);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
-
-            ---@type FontString
-            local TextTop = Interface:createFontString(Window, "Gargul");
-            TextTop:SetPoint("CENTER", Window, "CENTER");
-            TextTop:SetPoint("TOP", Window, "TOP", 0, -13);
-            TextTop:SetFont(1.1, "OUTLINE");
-
-            ---@type FontString
-            local TextBottom = Interface:createFontString(Window, "GDKP");
-            TextBottom:SetPoint("CENTER", Window, "CENTER");
-            TextBottom:SetPoint("BOTTOM", Window, "BOTTOM", 0, 11);
-            TextBottom:SetFont(1.1, "OUTLINE");
-
-            Window:SetScript("OnMouseUp", function (_, button)
-                if (button == "LeftButton") then
-                    GL.Interface.Dialogs.HyperlinkDialog:open({
-                        description = Identity.urlInfo,
-                        hyperlink = Identity.url,
-                    });
-                end
-            end);
-
-            return Window;
-        end,
     },
 
     --[[ ================== GARGUL  ================== ]]
     ["54402906-2451533554"] = {
         id = "gargul",
+        caption = "Gargul",
         url = "https://discord.com/invite/5Nvcrt4u",
         urlInfo = "Join our Discord server to learn more about our guild and joining our ranks!",
         tooltip = L["Gargul is recruiting, click for more info!"],
         cutMailSubject = L["Gargul GDKP: %sg"],
         Realms = { "firemaw", },
-
-        ---@return Frame
-        ledger = function ()
-            local Identity = GL.Interface.Identity["54402906-2451533554"];
-
-            ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent);
-            Window:SetSize(80, 80);
-            Interface:addTooltip(Window, Identity.tooltip);
-
-            ---@type Texture
-            local Logo = Window:CreateTexture();
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
-            Logo:SetAllPoints();
-
-            Window:SetScript("OnMouseUp", function (_, button)
-                if (button == "LeftButton") then
-                    GL.Interface.Dialogs.HyperlinkDialog:open({
-                        description = Identity.urlInfo,
-                        hyperlink = Identity.url,
-                    });
-                end
-            end);
-
-            GL:stopHighlight(Window);
-            LCG.PixelGlow_Start(Window, { .59, .5, .82, 1, }, 26, .02, 5, 2);
-
-            return Window;
-        end,
-
-        ---@return Frame
-        multiAuctionClient = function ()
-            local Identity = GL.Interface.Identity["54402906-2451533554"];
-
-            ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent, "BackdropTemplate");
-            Window:SetSize(110, 110);
-            Window:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
-            Interface:addTooltip(Window, Identity.tooltip);
-
-            ---@type Texture
-            local Logo = Window:CreateTexture();
-            Logo:SetPoint("CENTER", Window, "CENTER");
-            Logo:SetSize(74, 74);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
-
-            ---@type FontString
-            local Text = Interface:createFontString(Window, "Gargul");
-            Text:SetPoint("CENTER", Window, "CENTER");
-            Text:SetPoint("BOTTOM", Window, "BOTTOM", 0, 11);
-            Text:SetFont(1.4, "OUTLINE");
-
-            Window:SetScript("OnMouseUp", function (_, button)
-                if (button == "LeftButton") then
-                    GL.Interface.Dialogs.HyperlinkDialog:open({
-                        description = Identity.urlInfo,
-                        hyperlink = Identity.url,
-                    });
-                end
-            end);
-
-            return Window;
-        end,
     },
 
     --[[ ================== GG GDKP ================== ]]
@@ -172,139 +38,20 @@ GL.Interface.Identity = {
         tooltip = L["GG GDKP discord"],
         cutMailSubject = L["Gargul GDKP: %sg"],
         cutMailBody = "Hey Bigbuyer,\n\nThanks for pumping so hard in the GDKP last night.\n\nHere is your ${cut} cut from the run!\n\nPlease sign-up for the next run at https://discord.gg/gg-gdkp\n\nLot's of Love,\nYour Friends at <GG>",
-
-        ---@return Frame
-        ledger = function ()
-            local Identity = GL.Interface.Identity["2118133100-1868759167"];
-
-            ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent);
-            Window:SetSize(80, 80);
-            Interface:addTooltip(Window, Identity.tooltip);
-
-            ---@type Texture
-            local Logo = Window:CreateTexture();
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
-            Logo:SetPoint("CENTER", Window, "CENTER");
-            Logo:SetSize(74, 74);
-
-            Window:SetScript("OnMouseUp", function (_, button)
-                if (button == "LeftButton") then
-                    GL.Interface.Dialogs.HyperlinkDialog:open({
-                        description = Identity.urlInfo,
-                        hyperlink = Identity.url,
-                    });
-                end
-            end);
-
-            GL:stopHighlight(Window);
-            LCG.PixelGlow_Start(Window, { .59, .5, .82, 1, }, 26, .02, 5, 2);
-
-            return Window;
-        end,
-
-        ---@return Frame
-        multiAuctionClient = function ()
-            local Identity = GL.Interface.Identity["2118133100-1868759167"];
-
-            ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent, "BackdropTemplate");
-            Window:SetSize(110, 110);
-            Window:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
-            Interface:addTooltip(Window, Identity.tooltip);
-
-            ---@type Texture
-            local Logo = Window:CreateTexture();
-            Logo:SetPoint("CENTER", Window, "CENTER");
-            Logo:SetSize(75, 75);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
-
-            Window:SetScript("OnMouseUp", function (_, button)
-                if (button == "LeftButton") then
-                    GL.Interface.Dialogs.HyperlinkDialog:open({
-                        description = Identity.urlInfo,
-                        hyperlink = Identity.url,
-                    });
-                end
-            end);
-
-            return Window;
-        end,
     },
 
     --[[ ================== UNHINGED  ================== ]]
     ["4120152845-1402702386"] = {
         id = "unhinged",
+        caption = "Unhinged",
         url = "https://unhinged.gg/",
         urlInfo = "Visit us to learn more about Unhinged!",
         tooltip = nil,
         cutMailSubject = L["Gargul GDKP: %sg"],
-
-        ---@return Frame
-        ledger = function ()
-            local Identity = GL.Interface.Identity["4120152845-1402702386"];
-
-            ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent);
-            Window:SetSize(80, 80);
-            Interface:addTooltip(Window, Identity.tooltip);
-
-            ---@type Texture
-            local Logo = Window:CreateTexture();
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
-            Logo:SetAllPoints();
-
-            Window:SetScript("OnMouseUp", function (_, button)
-                if (button == "LeftButton") then
-                    GL.Interface.Dialogs.HyperlinkDialog:open({
-                        description = Identity.urlInfo,
-                        hyperlink = Identity.url,
-                    });
-                end
-            end);
-
-            GL:stopHighlight(Window);
-            LCG.PixelGlow_Start(Window, { .59, .5, .82, 1, }, 26, .02, 5, 2);
-
-            return Window;
-        end,
-
-        ---@return Frame
-        multiAuctionClient = function ()
-            local Identity = GL.Interface.Identity["4120152845-1402702386"];
-
-            ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent, "BackdropTemplate");
-            Window:SetSize(110, 110);
-            Window:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
-            Interface:addTooltip(Window, Identity.tooltip);
-
-            ---@type Texture
-            local Logo = Window:CreateTexture();
-            Logo:SetPoint("CENTER", Window, "CENTER");
-            Logo:SetSize(74, 74);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
-
-            ---@type FontString
-            local Text = Interface:createFontString(Window, "Unhinged");
-            Text:SetPoint("CENTER", Window, "CENTER");
-            Text:SetPoint("BOTTOM", Window, "BOTTOM", 0, 11);
-            Text:SetFont(1.4, "OUTLINE");
-
-            Window:SetScript("OnMouseUp", function (_, button)
-                if (button == "LeftButton") then
-                    GL.Interface.Dialogs.HyperlinkDialog:open({
-                        description = Identity.urlInfo,
-                        hyperlink = Identity.url,
-                    });
-                end
-            end);
-
-            return Window;
-        end,
     },
 };
-local Identity = GL.Interface.Identity;
+
+GL.Interface.Identity = Identity; ---@type IdentityInterface
 
 --[[ GARGUL ALIASES ]]
 Identity["126782309-4184359051"] = Identity["54402906-2451533554"];
@@ -323,13 +70,14 @@ Identity["106568130-2547934016"] = Identity["4120152845-1402702386"];
 Identity["2738699027-911884178"] = Identity["4120152845-1402702386"];
 Identity["329719560-4149689853"] = Identity["4120152845-1402702386"];
 
----@param identifier string
+--- The identity of a battle tag hash, the default one when it's unknown or limited to other realms
 ---
----@return string
+---@param identifier? string
+---@return table
 function Identity:build(identifier)
     identifier = identifier or DEFAULT;
 
-    local Instance = self[identifier] and self[identifier] or self[DEFAULT];
+    local Instance = type(self[identifier]) == "table" and self[identifier] or self[DEFAULT];
     if (Instance.Realms
         and not GL:inTable(Instance.Realms, GL.User.realm)
     ) then
@@ -339,38 +87,17 @@ function Identity:build(identifier)
     return Instance;
 end
 
----@param identifier string
----@return Frame
-function Identity:buildForLedger(identifier)
-    local Instance = self:build(identifier);
-    identifier = identifier or DEFAULT;
-
-    if (Instance.ledger) then
-        return Instance:ledger();
-    end
-
-    return self[DEFAULT]:ledger();
-end
-
----@param identifier string
----@return Frame
-function Identity:buildForMultiAuctionClient(identifier)
-    local Instance = self:build(identifier);
-    identifier = identifier or DEFAULT;
-
-    if (Instance.multiAuctionClient) then
-        return Instance:multiAuctionClient();
-    end
-
-    return self[DEFAULT]:multiAuctionClient();
-end
-
----@param identifier string
----@param method string
+--- Show where to learn more about an identity, the default one has no link
 ---
----@return string
-function Identity:getForMethod(identifier, method)
-    identifier = identifier or DEFAULT;
+---@param Instance table From Identity:build
+---@return nil
+function Identity:openLink(Instance)
+    if (not Instance.url) then
+        return;
+    end
 
-    return GL:tableGet(self, ("%s.%s"):format(identifier, method)) and identifier or DEFAULT;
+    GL.Interface.Dialogs.HyperlinkDialog:open({
+        description = Instance.urlInfo,
+        hyperlink = Instance.url,
+    });
 end

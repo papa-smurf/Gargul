@@ -1,6 +1,6 @@
 ﻿# GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
 ## Files and load order
 
@@ -202,6 +202,18 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Auctioneer.lua`:
 - Public methods called by the GDKP settings pages and `GL.GDKP_QUEUE_UPDATED`: `open` (nil when disabled or empty), `close`, `refreshTable` (closes the window once nothing is left), `getWindow`.
 - `deletedIdentifiers` (items hidden until reload) and `Usable` (by item link, filled async) drive `visibleItems`.
 - Test harness: `Test:themeBidderQueue()` / `Test:themeBidderQueueClose()` swaps in a queue of items from your bags.
+
+## Multi-auction contracts
+
+The multi-auction can hold hundreds of items, so every list is a pooled `UI.List`, rows only change what changed and filtering waits for bursts (item loads, typing) to end.
+- Bid window (`Interface/GDKP/MultiAuction/Client.lua`, `/gl bid`): global `GargulUI_MultiAuction_Window`, position identifier `Gargul.Interface.GDKP.MultiAuction.Client.Window`, scale `GDKP.MultiAuction.scale`, rows set by the bottom grip (`GDKP.MultiAuction.rows`). Called by `Classes/GDKP/MultiAuction/*`: `open`, `close`, `isShown`, `getWindow`, `clear`, `resetView` (new session: all items, no search), `refresh(forceFilterAndSort)` (does nothing while hidden). The E2E test uses `List` (rows carry their auction in `Row.Item`, `Row.Bar` is a `UI.ProgressBar`) and `TerminateButton`; `IdentityTile` and `AdminSection` are used by the identity tool. Auction admin lives in a right click / "..." menu, confirms go through `PopupDialog`. `standingOf(Auction, running)` decides a row's look: `"winning"` (top bid is yours, green) or `"outbid"` (you bid but someone's on top, red status, bar, stripe and tint from `GDKP.winning*` / `GDKP.outbid*`); green is only ever about you.
+- Setup (`Interface/GDKP/MultiAuction/Auctioneer.lua`, `/gl ma`): also creates `GL.Interface.GDKP.MultiAuction` and `MultiAuction.searchMatcher(text)` (names, `252`, `<252`, `>=252`) shared with the bid window. Global `GargulUI_MultiAuctionSetup_Window`, scale `GDKP.MultiAuction.setupScale`. `open(keepPreviousItems)` checks permissions and the session, `show(Session, keep)` skips that (harness). `Items` holds every entry (`link`, `minimum`, `increment`, `selected`, ...), `Visible` the filtered ones. `addItemByLink(link, addToSelection, itemGUID)` adds a bag item once per GUID, `fillFromInventory` in the class calls it. The E2E test uses `SelectAll`, `select(Entry, selected)` and `NextButton` (global `GargulUI_MultiAuctionSetup_Next`). `broadcastProgress(percentage)` / `broadcastFinished()` show the start broadcast (`GargulUI_MultiAuctionBroadcast_Window`).
+- `FillFromInventory` (docked to the setup) and `AddItem` (docked to the bid window, opening it again swaps the item) are `Overview:panel` windows: `open`, `close`, `toggle` (fill only), `isShown`, `getWindow`.
+- Test harnesses: `Test:themeMultiAuction()` (bid window, auctioneer or raider, bids and awards stay local) and `Test:themeMultiAuctionSetup()` (setup for a fake session, starting only prints).
+
+## Version check contracts
+
+`Interface/GroupVersionCheck.lua` (`/gl version`, before a multi-auction starts, loot council settings): global `GargulUI_GroupVersionCheck_Window`, position identifier `Gargul.Interface.GroupVersionCheck`, scale `versionCheckScale`. `open(Buttons)` with `{ text, onClick(Results), tooltip, primary }` buttons next to Report, `close`, `refresh`, `getWindow`. `Results` (`UpToDate`, `Outdated`, `Unresponsive`, `Offline`, `Ignored`) is what the buttons get; `ActionButtons` holds the shown buttons (the E2E test clicks Start by `getText()`). Answers redraw once per burst. Test harness: `Test:themeVersionCheck()` (fake raid of 25).
 
 ## Award window contracts
 

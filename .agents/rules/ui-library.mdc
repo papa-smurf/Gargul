@@ -21,6 +21,9 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
    bid window: `/run Gargul.Test:themeBidder()` and `/run Gargul.Test:themeBidderClose()`
    auctioneer (`/gl auction`): `/run Gargul.Test:themeAuctioneer()` and `/run Gargul.Test:themeAuctioneerClose()`
    raider queue: `/run Gargul.Test:themeBidderQueue()` and `/run Gargul.Test:themeBidderQueueClose()`
+   multi-auction bid window (`/gl bid`, add item panel): `/run Gargul.Test:themeMultiAuction()` and `/run Gargul.Test:themeMultiAuctionClose()`
+   multi-auction setup (`/gl ma`, fill from inventory, broadcast progress): `/run Gargul.Test:themeMultiAuctionSetup()` and `/run Gargul.Test:themeMultiAuctionSetupClose()`
+   version check (`/gl version`): `/run Gargul.Test:themeVersionCheck()` and `/run Gargul.Test:themeVersionCheckClose()`
    trade timers: `/run Gargul.Test:themeTradeTimers()` and `/run Gargul.Test:themeTradeTimersClose()`
    award window: `/run Gargul.Test:themeAward()` and `/run Gargul.Test:themeAwardClose()`
    dialogs: `/run Gargul.Test:themeDialogs()` and `/run Gargul.Test:themeDialogsClose()`
