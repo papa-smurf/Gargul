@@ -70,6 +70,10 @@ GL.GargulMasterLoot.Mode = Mode; ---@type GargulMasterLootMode
 
 local ItemActions = Config.ItemActions;
 
+--- What it is and what it takes, shown in the unit menu tooltip and on the settings page
+Mode.PITCH = L["Master looter control, with Group Loot under the hood.\n\nLoot drops and rolls like normal Group Loot, Gargul just makes the rolls for everyone:\n- Anyone can loot, not just one person\n- Nobody has to remember to pass"];
+Mode.REQUIREMENT = L["Everyone in the group needs Gargul and has to accept."];
+
 --- Setting keys of the qualities the master looter picks an action for. Legendaries are always assigned.
 Mode.QualityKeys = {
     [0] = "poor",

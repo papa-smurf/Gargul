@@ -11,9 +11,10 @@ local MEMBER_BOX_HEIGHT = 160;
 
 ---@class GargulMasterLootSettings
 local GargulMasterLoot = {
-    description = ("%s %s"):format(
-        L["Master loot via group loot: everyone opts in and Gargul rolls for them. For each item quality the master looter picks who gets the loot: a random player, the master looter, or a player they assign."],
-        L["Start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r."]
+    description = ("%s\n\n%s\n\n%s"):format(
+        GL.GargulMasterLoot.Mode.PITCH,
+        L["Set your rules below, then start it here, from the right-click menu of your own portrait or with |c00A79EFF/gl gml|r."],
+        GL.GargulMasterLoot.Mode.REQUIREMENT
     ),
 };
 GL.Interface.Settings.GargulMasterLoot = GargulMasterLoot; ---@type GargulMasterLootSettings
