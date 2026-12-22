@@ -1102,32 +1102,6 @@ function Test:identity(itemLinkOrID)
             return;
         end
 
-        --[[ GDKP LEDGER ]]
-        do
-            local LedgerList = GL.Interface.GDKP.LedgerList;
-            LedgerList.originalOpen = LedgerList.open;
-
-            ---@return table
-            LedgerList.open = function (_, sessionID)
-                GL:debug("Importer:open");
-                LedgerList.sessionID = sessionID;
-                local Window = _G[LedgerList.windowName] or LedgerList:build();
-                LedgerList:refresh();
-                Window:Show();
-                return Window;
-            end
-
-            UIParent.originalGetWidth = UIParent.GetWidth;
-            UIParent.GetWidth = function ()
-                return floor(UIParent:originalGetWidth() / 2);
-            end
-            GL.Interface.GDKP.LedgerList:open(GL.GDKP.Session:activeSessionID());
-            UIParent.GetWidth = UIParent.originalGetWidth;
-            local Ledger = _G[GL.Interface.GDKP.LedgerList.windowName];
-            Ledger:SetFrameLevel(1);
-            LedgerList.open = LedgerList.originalOpen;
-        end
-
         --[[ ROLLOFF ]]
         GL.RollOff:announceStart(Item.link, 300);
 
@@ -5590,6 +5564,8 @@ The fake sessions come with mutators and cut details for the cuts window, the lo
 /run Gargul.Test:themeGDKPClose()
 /run Gargul.Test:themeGDKPCuts()
 /run Gargul.Test:themeGDKPCutsClose()
+/run Gargul.Test:themeGDKPLedger()
+/run Gargul.Test:themeGDKPLedgerClose()
 ]]
 do
     local UI = GL.UI; ---@type UI
@@ -5646,7 +5622,7 @@ do
             class = class,
             name = name,
             realm = GL.User.realm,
-            guid = strlower(("%s-%s"):format(name, GL.User.realm or "")),
+            guid = GL.GDKP:playerGUID(name),
             uuid = name,
         };
     end
@@ -5825,6 +5801,59 @@ do
         });
     end
 
+    --- A raid of any size with a cut, sales and gold trades for everyone, for the full screen ledger
+    ---
+    ---@param Session table
+    ---@param players number At most 81, the names have to stay unique
+    ---@param sales number
+    ---@return nil
+    local function fillRaidSession(Session, players, sales)
+        local Constants = GL.Data.Constants.GDKP;
+        local Endings = { "", "dan", "mir", "wyn", "tho", "bel", "rik", "sha", "vex", };
+        local Raid = {};
+
+        Session.GoldLedger = {};
+        for index = 1, players do
+            local Base = WINNERS[(index - 1) % #WINNERS + 1];
+            local ending = Endings[math.floor((index - 1) / #WINNERS) % #Endings + 1];
+            local Raider = player((ending == "" and Base[1] or strsub(Base[1], 1, 5)) .. ending, Base[2]);
+            local checksum = ("GargulTestRaidTrade%d"):format(index);
+
+            Raid[index] = Raider;
+            Session.Pot.DistributionDetails[Raider.guid] = { [Constants.baseMutatorIdentifier] = true, };
+
+            -- Some paid for (a part of) their items, some already got (a part of) their cut
+            if (index % 3 ~= 0) then
+                Session.GoldLedger[Raider.guid] = {
+                    [checksum] = {
+                        createdAt = Session.createdAt + index * 60,
+                        type = index % 5 == 0 and Constants.mailIdentifier or Constants.tradeIdentifier,
+                        given = index % 5 == 0 and 12500000 or 0,
+                        received = index % 5 == 0 and 0 or 25000000,
+                        createdBy = GL.User.fqn,
+                        checksum = checksum,
+                    },
+                };
+            end
+        end
+
+        for sale = 1, sales do
+            addAuction(Session, sale, {
+                itemID = ITEM_IDS[(sale % #ITEM_IDS) + 1],
+                price = 500 + ((sale * 1337) % 40) * 250,
+                Winner = Raid[(sale * 7) % players + 1],
+            });
+        end
+
+        addAuction(Session, sales + 1, {
+            itemID = GL.Data.Constants.GDKP.potIncreaseItemID,
+            manualAdjustment = true,
+            price = -750,
+            note = "Repairs and consumables",
+            Winner = Raid[1],
+        });
+    end
+
     --- Put the fake sessions of the current scenario in the ledger
     ---
     ---@return nil
@@ -5864,11 +5893,25 @@ do
         local Deleted = buildSession("GargulTestDeleted", "Onyxia GDKP", now - 86400 * 5, Me, { deletedAt = now - 3600, managementCut = 0, });
         fillSession(Deleted, 3);
         Ledger[Deleted.ID] = Deleted;
+
+        -- The big raid should fit on one ledger page, the huge one needs several
+        local Big = buildSession("GargulTestBig", "Naxxramas GDKP", now - 86400 * 7, Me, { lockedAt = now - 86400 * 6, });
+        fillRaidSession(Big, 45, 180);
+        Ledger[Big.ID] = Big;
+
+        local Huge = buildSession("GargulTestHuge", "Everything GDKP", now - 86400 * 9, Me, { lockedAt = now - 86400 * 8, });
+        fillRaidSession(Huge, 80, 900);
+        Ledger[Huge.ID] = Huge;
     end
 
+    --- Close the cuts and the ledger without going back to the overview
+    ---
     ---@return nil
-    local function closeCuts()
+    local function closeViews()
         local Distribute = GL.Interface.GDKP.Distribute;
+
+        GL.Interface.GDKP.LedgerList.openedViaOverview = false;
+        GL.Interface.GDKP.LedgerList:close();
 
         Distribute.Overview.openedViaOverview = false;
         Distribute.Overview:close();
@@ -5889,7 +5932,7 @@ do
                 return;
             end
 
-            closeCuts();
+            closeViews();
             applyData();
             GL.Events:fire("GL.GDKP_ACTIVE_SESSION_CHANGED");
             Overview.selectedSession = nil;
@@ -5916,13 +5959,36 @@ do
             return;
         end
 
-        closeCuts();
+        closeViews();
         Overview:select(sessionID);
         Overview:openCuts();
 
         local Cuts = GL.Interface.GDKP.Distribute.Overview;
         if (Harness and Cuts.Window) then
             Test:linkHarness(Harness, Cuts.Window);
+        end
+    end
+
+    --- Open the full screen ledger of a fake session the way the overview's Ledger button does
+    ---
+    ---@param sessionID string
+    ---@return nil
+    local function openLedger(sessionID)
+        if (not GL.DB.GDKP.Ledger[sessionID]) then
+            return;
+        end
+
+        closeViews();
+        Overview:select(sessionID);
+        Overview.Window:Hide();
+        GL.Interface.GDKP.LedgerList:open(sessionID, true);
+
+        -- There's no room next to a full screen window, so the controls go on top of it and move by themselves
+        if (Harness) then
+            Harness.LinkedTarget = Harness;
+            Harness:ClearAllPoints();
+            Harness:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 60);
+            Harness:Raise();
         end
     end
 
@@ -6013,6 +6079,22 @@ do
             openCuts("GargulTestLocked");
         end);
 
+        button("Ledger: active session", function ()
+            openLedger("GargulTestActive");
+        end);
+
+        button("Ledger: 45 players, 180 sales", function ()
+            openLedger("GargulTestBig");
+        end);
+
+        button("Ledger: 80 players, 900 sales", function ()
+            openLedger("GargulTestHuge");
+        end);
+
+        button("Ledger: empty session", function ()
+            openLedger("GargulTestEmpty");
+        end);
+
         button("Gold trades", function ()
             if (GL.DB.GDKP.Ledger.GargulTestLocked) then
                 GL.Interface.GDKP.GoldTrades.Overview:open("GargulTestLocked", player(WINNERS[1][1], WINNERS[1][2]).guid);
@@ -6091,6 +6173,22 @@ do
         self:themeGDKPClose();
     end
 
+    --- The GDKP harness, opened on the full screen ledger of a raid of 45
+    ---
+    ---@test /run Gargul.Test:themeGDKPLedger()
+    ---@return nil
+    function Test:themeGDKPLedger()
+        self:themeGDKP(function ()
+            openLedger("GargulTestBig");
+        end);
+    end
+
+    ---@test /run Gargul.Test:themeGDKPLedgerClose()
+    ---@return nil
+    function Test:themeGDKPLedgerClose()
+        self:themeGDKPClose();
+    end
+
     ---@test /run Gargul.Test:themeGDKPClose()
     ---@return nil
     function Test:themeGDKPClose()
@@ -6102,7 +6200,7 @@ do
         local Saved = State;
         State = nil;
 
-        closeCuts();
+        closeViews();
         Overview:close();
         GL.Interface.GDKP.Import:close();
         GL.Interface.GDKP.Export:close();
@@ -6824,6 +6922,7 @@ Test.Harnesses = {
     { label = "Award history", description = "The award history (/gl ah) and its export with fake awards over several raid nights. Editing, disenchanting and deleting only touch the fake awards, your own history comes back on close", open = function () Test:themeAwardHistory(); end, close = function () Test:themeAwardHistoryClose(); end, },
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },
+    { label = "GDKP ledger", description = "The full screen GDKP ledger with a fake raid of 45 and 180 sales, or one so big it needs pages. Every session made while testing is removed on close", open = function () Test:themeGDKPLedger(); end, close = function () Test:themeGDKPLedgerClose(); end, },
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },
     { label = "Theme tuner", description = "Tweak theme tokens live on a preview of every widget", open = function () Test:themeTuner(); end, close = function () Test:themeTunerClose(); end, },
 };

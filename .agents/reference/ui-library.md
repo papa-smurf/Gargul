@@ -1,6 +1,6 @@
-﻿# GL.UI reference
+# GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
 ## Files and load order
 
@@ -290,6 +290,16 @@ The multi-auction can hold hundreds of items, so every list is a pooled `UI.List
 - `GL.Interface.GDKP.GoldTrades.Overview` (`GargulUI_GDKPGoldTrades_Window`): `open(sessionID, playerGUID)` (also from the trade window), `close`, `refresh`. Adding a manual trade happens in the same window.
 - Settings: shares `GDKP.overviewScale` with the overview. Style: `Theme.GDKP` (`cuts*`, `trades*`, `owed` / `owes` / `settled`).
 - Test harness: `Test:themeGDKPCuts()` / `Test:themeGDKPCutsClose()` (the GDKP harness opened on the cuts). Its buttons open the cuts of the active and locked session, the gold trades and the cuts export.
+
+## GDKP ledger contracts
+
+`Interface/GDKP/LedgerList.lua` (`GL.Interface.GDKP.LedgerList`), global `GargulUI_GDKPLedger_Window`, the full screen view raid leaders screenshot:
+- Opened by the overview's Ledger button (`open(sessionID, true)`: closing goes back to the overview) and the minimap button (`open(sessionID)`). Public: `open`, `close`, `refresh` (safe while hidden), `isVisible`, `sessionID`, `Window`.
+- Not a `UI.Window`: its own full screen frame with a themed fill. Header and footer are normal `UI.Row` containers, the tables are plain font strings and textures (there can be hundreds of rows), filled again on every `draw()`.
+- `arrange` picks the biggest scale at which every player and sale fits. Only when the smallest readable scale is too big does it split into pages (mouse wheel or buttons). Never hide entries without saying so.
+- Players: everyone with a cut, plus buyers and gold traders who no longer have one. Columns nobody has an amount in are left out. Pot adjustments count as spent, like in `GDKPSession:copperOwedToPlayer`.
+- Style: `Theme.GDKP` (`board*`, `owed` / `owes` / `settled`).
+- Test harness: `Test:themeGDKPLedger()` / `Test:themeGDKPLedgerClose()` (the GDKP harness opened on a raid of 45 with 180 sales). Its buttons also open the active session, one with 80 players and 900 sales (pages) and an empty one.
 
 ## Quick start contracts
 

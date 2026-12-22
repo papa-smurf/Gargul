@@ -31,8 +31,10 @@ local REFRESH_EVENTS = {
 ---@field Search table|nil
 ---@field selectedSession string|nil
 ---@field phrase string
+---@field potIcon string The icon of pot adjustments, also used by the full screen ledger
 local Overview = {
     isVisible = false,
+    potIcon = POT_ICON,
     Window = nil,
     SessionList = nil,
     LedgerList = nil,
@@ -382,7 +384,7 @@ function Overview:window()
 
     self.LedgerButton = UI.Button(Footer):text(L["Ledger"]):grow(true, 0):onClick(function ()
         self.Window:Hide();
-        GL.Interface.GDKP.LedgerList:open(self.selectedSession);
+        GL.Interface.GDKP.LedgerList:open(self.selectedSession, true);
     end):tooltip(strtrim(L["\nShow a full overview of the ledger,\nideal for screenshotting purposes!"]));
 
     self.CutsButton = UI.Button(Footer):text(L["Cuts"]):variant("primary"):grow(true, 0):onClick(function ()

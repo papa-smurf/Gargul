@@ -507,6 +507,27 @@ UI:registerTheme("Obsidian", {
                 owes = C.danger,
                 settled = C.success,
 
+                -- The full screen ledger. Its tables are scaled between the min and max scale to fit everything,
+                -- but never so small that a letter gets less than boardMinTextPixels pixels on the monitor
+                boardFill = UI:fade(C.background, .98),
+                boardMinScale = .55,
+                boardMaxScale = 1.3,
+                boardMinTextPixels = 9,
+                boardRowHeight = 18,
+                boardHeadHeight = 18,
+                boardInset = 4,
+                boardPadding = 6,
+                boardCellGap = 10,
+                boardIconSize = 14,
+                boardIconGap = 5,
+                boardTextSize = "md",
+                boardHeadSize = "sm",
+                boardNameWidth = 130,
+                boardItemMinWidth = 130,
+                boardItemMaxWidth = 280,
+                boardStripe = UI:fade(white, .03),
+                boardHover = C.rowHover,
+
                 -- The gold trades window
                 tradesWidth = 400,
                 tradesRows = 8,
