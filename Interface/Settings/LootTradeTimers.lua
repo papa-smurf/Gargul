@@ -32,7 +32,7 @@ function LootTradeTimers:draw(Parent)
     NumberOfTimerBars:SetCallback("OnValueChanged", function (Slider)
         local value = tonumber(Slider:GetValue());
 
-        if (type(value) ~= nil) then
+        if (value) then
             GL.Settings:set("LootTradeTimers.maximumNumberOfBars", min(value, TRADE_TIMER_LIMIT));
             Interface.TradeTime.Overview:refresh();
         end
@@ -54,7 +54,7 @@ function LootTradeTimers:draw(Parent)
     MaximumTradeTimeLeft:SetCallback("OnValueChanged", function (Slider)
         local value = tonumber(Slider:GetValue());
 
-        if (type(value) ~= nil) then
+        if (value) then
             GL.Settings:set("LootTradeTimers.maximumTradeTimeLeft", min(value, TRADE_TIMER_LIMIT));
             Interface.TradeTime.Overview:refresh();
         end

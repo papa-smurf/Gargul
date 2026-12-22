@@ -28,7 +28,11 @@ GL.Interface.GargulMasterLoot.UnitMenu = UnitMenu; ---@type GargulMasterLootUnit
 
 local LOGO = "|TInterface\\AddOns\\Gargul\\Assets\\Buttons\\minimap:14:14|t ";
 
-local TOOLTIP = L["Master loot via group loot: everyone opts in and Gargul rolls for them. For each item quality the master looter picks who gets the loot: a random player, the master looter, or a player they assign."];
+local TOOLTIP = ("%s\n\n%s\n\n%s"):format(
+    Mode().PITCH,
+    L["Set your rules in |c00A79EFF/gl settings|r > Gargul Master Loot. Per item quality, or per item under Item Rules:\n- |c00A79EFFRandom|r: a random player gets it\n- |c00A79EFFSelf|r: you get it, to trade later\n- |c00A79EFFAssign|r: you pick the winner when it drops"],
+    Mode().REQUIREMENT
+);
 
 --- What should the menu offer right now?
 ---
@@ -46,7 +50,10 @@ function UnitMenu:entry()
         return nil;
     end
 
-    if (GL.User.isInGroup and (GL.User.isLead or GL.User.hasAssist)) then
+    -- Trial accounts also get it while solo, so the menu can be tested without a group
+    if ((GL.User.isInGroup and (GL.User.isLead or GL.User.hasAssist))
+        or (not GL.User.isInGroup and GL.Comm:isTrialAccount())
+    ) then
         return ("|cff1EFF00%s|r"):format(L["Start Gargul Master Loot"]), function () Mode():start(); end, TOOLTIP;
     end
 
@@ -68,7 +75,10 @@ function UnitMenu:_init()
                 return;
             end
 
-            rootDescription:CreateDivider();
+            -- Forever's divider writes to a secure frame as it's drawn, which fails for add-ons in combat
+            if (not InCombatLockdown()) then
+                rootDescription:CreateDivider();
+            end
             local Entry = rootDescription:CreateButton(LOGO .. label, action);
 
             if (tooltip and type(Entry.SetTooltip) == "function") then
