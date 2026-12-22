@@ -46,7 +46,10 @@ function UnitMenu:entry()
         return nil;
     end
 
-    if (GL.User.isInGroup and (GL.User.isLead or GL.User.hasAssist)) then
+    -- Trial accounts also get it while solo, so the menu can be tested without a group
+    if ((GL.User.isInGroup and (GL.User.isLead or GL.User.hasAssist))
+        or (not GL.User.isInGroup and GL.Comm:isTrialAccount())
+    ) then
         return ("|cff1EFF00%s|r"):format(L["Start Gargul Master Loot"]), function () Mode():start(); end, TOOLTIP;
     end
 
@@ -68,7 +71,10 @@ function UnitMenu:_init()
                 return;
             end
 
-            rootDescription:CreateDivider();
+            -- Forever's divider writes to a secure frame as it's drawn, which fails for add-ons in combat
+            if (not InCombatLockdown()) then
+                rootDescription:CreateDivider();
+            end
             local Entry = rootDescription:CreateButton(LOGO .. label, action);
 
             if (tooltip and type(Entry.SetTooltip) == "function") then
