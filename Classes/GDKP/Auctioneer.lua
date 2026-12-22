@@ -743,9 +743,7 @@ function Auctioneer:award()
     local selected = BidsTable:GetRow(BidsTable:GetSelection());
 
     -- No bid is selected, open the direct award window
-    if (not selected
-        or not type(selected) == "table"
-    ) then
+    if (type(selected) ~= "table") then
         return GL.Interface.Award.Award:draw(AuctioneerUI.itemLink, function ()
             if (Settings:get("GDKP.minimizeAuctioneerOnAward")) then
                 local Window = AuctioneerUI:getWindow();

@@ -441,7 +441,7 @@ function Comm:listen(payload, distribution, playerName)
         Version:addRelease(payload.version, true);
     end
 
-    if (not payload.senderFqn or not type(payload.senderFqn) == "string") then
+    if (type(payload.senderFqn) ~= "string") then
         return false;
     end
 
@@ -501,14 +501,8 @@ function Comm:listen(payload, distribution, playerName)
         return false;
     end
 
-    if (not type(payload.action) == "string") then
-        return false;
-    end
-
-    if (not payload.id
-        and not payload.action == Actions.response
-    ) then
-        GL.CommRecorder:recordDrop(GL.CommRecorder.DropReason.missingID, payload.action, playerName);
+    -- Actions are numeric, see Constants.Comm.Actions
+    if (type(payload.action) ~= "number") then
         return false;
     end
 
