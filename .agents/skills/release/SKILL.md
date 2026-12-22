@@ -45,6 +45,14 @@ About to release v8.0.3, you sure?
 
 Without changed files, start with "About to release vX.Y.Z, you sure?".
 
+The prompt MUST also list every commit from the preview's `Commits since` block, subject only, never summarized or cut off:
+
+```
+6 commits since v8.0.2:
+- Fix: Lua error when trade timer bars expire while hovered
+- ...
+```
+
 ## 3. Release
 
 Only after the user picks yes:

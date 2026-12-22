@@ -49,7 +49,7 @@ class ReleaseError(Exception):
 
 
 def run(*cmd):
-    result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=GIT_ENV)
+    result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", env=GIT_ENV)
     if result.returncode != 0:
         raise ReleaseError(f"`{' '.join(cmd)}` failed: {result.stderr.strip() or result.stdout.strip()}")
     return result.stdout.strip()
@@ -92,6 +92,14 @@ def newest_tag_older_than(cutoff):
     return best
 
 
+def unreleased_commits():
+    """The newest version tag in this branch and the commits made since."""
+    tags = [tag for tag in run("git", "tag", "--list", "--merged", "HEAD").splitlines() if TAG_RE.match(tag)]
+    last = max(tags, key=lambda tag: parse(tag[1:]), default=None)
+    log = run("git", "log", f"{last}..HEAD" if last else "HEAD", "--format=%h %s")
+    return last, log.splitlines()
+
+
 def assert_unpushed_identity(upstream):
     expected = f"{IDENTITY_NAME} <{IDENTITY_EMAIL}>"
     log = run("git", "log", f"{upstream}..HEAD", "--format=%h%x00%an <%ae>%x00%cn <%ce>%x00%s")
@@ -118,6 +126,7 @@ def main():
     parser.add_argument("level", nargs="?", default="patch", choices=["patch", "minor", "major"])
     parser.add_argument("--confirm", metavar="TAG", help="release; must equal the previewed tag, e.g. v8.0.3")
     args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
 
     branch = run("git", "rev-parse", "--abbrev-ref", "HEAD")
     if branch == "HEAD":
@@ -155,6 +164,12 @@ def main():
         for line in other_changes.splitlines():
             print(f"    {line}")
         print()
+
+    last_tag, commits = unreleased_commits()
+    print(f"Commits since {last_tag or 'the start'} ({len(commits)}):")
+    for commit in commits:
+        print(f"    {commit}")
+    print()
 
     print(f"Branch:            {branch} -> {upstream}")
     print(f"Version:           {fmt(current)} -> {fmt(new)} ({args.level})")
