@@ -75,6 +75,15 @@ local EXPLANATIONS = {
     BOOSTED_ROLLS = L["Boosted Rolls"],
 };
 
+--- Tell LibDBIcon, and addons that group minimap icons, whether ours is turned off
+---@return boolean enabled
+local function syncHideFlag()
+    local enabled = GL.Settings:get("MinimapButton.enabled") and true or false;
+    GL.DB.MinimapButton.hide = not enabled;
+
+    return enabled;
+end
+
 ---@return nil
 function MinimapButton:_init()
     local GLDataBroker = LibDataBroker:NewDataObject("Gargul", {
@@ -107,16 +116,15 @@ function MinimapButton:_init()
         end,
     });
 
-    MinimapButton:Register("Gargul", GLDataBroker,  GL.DB.MinimapButton);
-
-    GL:after(.4, nil, function ()
-        self:drawOrHide();
-    end);
+    -- LibDBIcon shows or hides the icon on login based on this
+    syncHideFlag();
+    MinimapButton:Register("Gargul", GLDataBroker, GL.DB.MinimapButton);
 end
 
----@type void
+--- Apply the player's minimap icon setting
+---@return nil
 function MinimapButton:drawOrHide()
-    if (GL.Settings:get("MinimapButton.enabled")) then
+    if (syncHideFlag()) then
         MinimapButton:Show("Gargul");
     else
         MinimapButton:Hide("Gargul");
