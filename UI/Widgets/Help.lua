@@ -34,7 +34,8 @@ function Help:applyStyle(Theme)
     if (self.styledTheme ~= Theme) then
         self.styledTheme = Theme;
         self.Surface:shape(Style.radius, Style.texture);
-        UI:applyFont(self.Label, "bold", Style.textSize);
+        -- Regular: bold at this size stayed blank after a cold start on Obsidian
+        UI:applyFont(self.Label, "regular", Style.textSize);
         self:refreshFont();
     end
 end
@@ -55,8 +56,12 @@ function UI.Help(Parent)
 
     Frame.hoverStyle = true;
     Frame.Surface = UI:surface(Frame, "md");
+    -- Sized by the badge, not by measuring the "?": a font that's still loading measures zero wide and never draws
     Frame.Label = Frame:CreateFontString(nil, "OVERLAY");
-    Frame.Label:SetPoint("CENTER", Frame, "CENTER", 0, 0);
+    Frame.Label:SetAllPoints(Frame);
+    Frame.Label:SetJustifyH("CENTER");
+    Frame.Label:SetJustifyV("MIDDLE");
+    Frame.Label:SetWordWrap(false);
 
     UI:adopt(Frame, Parent, Help);
     Frame:EnableMouse(true);
