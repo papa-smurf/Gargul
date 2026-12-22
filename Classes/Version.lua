@@ -176,8 +176,8 @@ function Version:replyToUpdateCheck(Message)
     self.lastUpdateCheckReplyAt = serverTime;
 
     local senderVersionToCheckAgainst = Message.content or Message.version;
-    -- Only send a response if the latest known version of the sender differs from ours
-    if (senderVersionToCheckAgainst ~= Version.latest) then
+    -- Only send a response if we know of a newer version than the sender does
+    if (self:leftIsOlderThanRight(senderVersionToCheckAgainst, Version.latest)) then
         -- Only include the latest known version if it differs from ours
         -- otherwise the comm message's version will be the exact same
         Message:respond(Version.current ~= Version.latest and Version.latest or nil);

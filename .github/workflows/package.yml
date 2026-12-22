@@ -20,6 +20,21 @@ jobs:
         with:
           fetch-depth: 0
 
+      # v8.1.7.1-beta reports 8.1.7.1 in game, clients treat that as equal to 8.1.7
+      - name: Set beta version
+        if: contains(github.ref_name, 'beta')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          stable=$(sed -n 's/^## Version: //p' Gargul.toc | tr -d '\r')
+          version="${TAG#v}"
+          version="${version%-beta}"
+          if [[ ! "$TAG" =~ ^v[0-9]+(\.[0-9]+){3}-beta$ || "$version" != "$stable".* ]]; then
+            echo "::error::Beta tag $TAG must look like v$stable.1-beta"
+            exit 1
+          fi
+          sed -i "s/^## Version: .*/## Version: $version/" Gargul.toc
+
       - name: Package and release Retail
         uses: BigWigsMods/packager@master
         with:

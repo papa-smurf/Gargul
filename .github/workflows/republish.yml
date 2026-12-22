@@ -51,6 +51,21 @@ jobs:
           ref: ${{ inputs.tag }}
           fetch-depth: 0
 
+      # Same as in package.yml
+      - name: Set beta version
+        if: contains(inputs.tag, 'beta')
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          stable=$(sed -n 's/^## Version: //p' Gargul.toc | tr -d '\r')
+          version="${TAG#v}"
+          version="${version%-beta}"
+          if [[ ! "$TAG" =~ ^v[0-9]+(\.[0-9]+){3}-beta$ || "$version" != "$stable".* ]]; then
+            echo "::error::Beta tag $TAG must look like v$stable.1-beta"
+            exit 1
+          fi
+          sed -i "s/^## Version: .*/## Version: $version/" Gargul.toc
+
       - name: Package and release ${{ matrix.game }}
         uses: BigWigsMods/packager@master
         with:

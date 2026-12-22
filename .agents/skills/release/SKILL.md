@@ -1,6 +1,6 @@
 ---
 name: release
-description: Releases a new Gargul version by bumping the version in Gargul.toc, raising Comm.minimumAppVersion, committing "Version vX.Y.Z", pushing, and creating and pushing tag vX.Y.Z. Use when the user says "release", "release new version", "release minor", or "release major".
+description: Releases a new Gargul version by bumping the version in Gargul.toc, raising Comm.minimumAppVersion, committing "Version vX.Y.Z", pushing, and creating and pushing tag vX.Y.Z. Also releases betas to CurseForge and Wago by pushing tag vX.Y.Z.N-beta. Use when the user says "release", "release new version", "release minor", "release major", or "release beta".
 ---
 
 # Release
@@ -12,6 +12,9 @@ Map the request to a level:
 | "release" / "release new version" | `patch` | 8.0.3 |
 | "release minor" | `minor` | 8.1.0 |
 | "release major" | `major` | 9.0.0 |
+| "release beta" | `beta` | 8.0.2.1, then 8.0.2.2, ... |
+
+For `beta`, follow [Beta](#beta) instead of steps 1-4.
 
 Git network access is required (`git fetch`/`push` to origin). Run everything from the repo root.
 
@@ -70,3 +73,39 @@ python3 .agents/skills/release/scripts/release.py <level> --confirm vX.Y.Z
 `--confirm` must equal the previewed tag, otherwise the script refuses. It bumps `## Version:` in `Gargul.toc`, sets `minimumAppVersion` in `Data/Constants.lua` to the newest `vX.Y.Z` tag created at least one calendar month ago (only if higher), commits only those two files as `Version vX.Y.Z`, pushes the branch, then creates lightweight tag `vX.Y.Z` and pushes it.
 
 Reply with the old and new version, the `minimumAppVersion` change, and the commit hash.
+
+## Beta
+
+Betas can be released from any branch that has the newest stable version merged in. They count as that stable version for other players (clients only compare X.Y.Z), so addon messages must keep working with it. Never put a suffix like `-beta` in `## Version:`, it causes Lua errors for other players.
+
+1. Preview. On error, report the message and stop; don't work around it:
+
+   ```bash
+   python3 .agents/skills/release/scripts/release.py beta
+   ```
+
+2. Check and build the package (takes a minute or two, run it in the background and wait). If it fails, report the failure and stop. Only do the in-game test of step 2 above if the user asks for it, and restore their dev copy afterwards:
+
+   ```bash
+   python3 Scripts/release_check.py build
+   ```
+
+3. Confirm with the AskQuestion tool, even if the user already said "release beta". Same options and uncommitted changes warning as step 3 above, e.g.:
+
+   ```
+   About to release v8.0.2.1-beta, you sure?
+   - Version: 8.0.2.1 (beta on top of 8.0.2)
+   - Branch my-feature pushed to origin (3 unpushed commits), tag v8.0.2.1-beta pushed
+   - Uploaded as beta to CurseForge and Wago
+   - As papa-smurf <4224975+papa-smurf@users.noreply.github.com>
+   ```
+
+4. Only after the user picks yes:
+
+   ```bash
+   python3 .agents/skills/release/scripts/release.py beta --confirm vX.Y.Z.N-beta
+   ```
+
+   This commits nothing: it pushes the branch and the tag, `.github/workflows/package.yml` fills in the version and uploads.
+
+Reply with the beta version and commit hash.
