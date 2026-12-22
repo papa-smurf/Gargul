@@ -2,233 +2,109 @@ local L = Gargul_L;
 
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-GL.ScrollingTable = GL.ScrollingTable or LibStub("ScrollingTable");
-
-local AceGUI = GL.AceGUI;
-local ScrollingTable = GL.ScrollingTable;
-
 ---@type Data
 local Constants = GL.Data.Constants;
 
 ---@type DB
 local DB = GL.DB;
 
+--- Turns the award history into the export formats. The window lives in Interface/Award (Overview and Export)
 ---@class Exporter
-GL.Exporter = {
-    ---@type boolean
-    visible = false,
-
+local Exporter = {
     ---@type string
     disenchantedItemIdentifier = "||de||",
-
-    ---@type table
-    SelectedDates = {},
 };
 
----@type Exporter
-local Exporter = GL.Exporter;
+GL.Exporter = Exporter; ---@type Exporter
 
---- Show the export window
+--- Show the award history with the export next to it
 ---
 ---@return nil
 function Exporter:draw()
-    if (self.visible) then
-        return;
-    end
-
-    self.visible = true;
-
-    -- Fetch award history per date
-    local AwardHistoryByDate = {};
-    local latestEntry = 0;
-    for _, AwardEntry in pairs(DB:get("AwardHistory") or {}) do
-        local dateString = date(L["%Y-%m-%d"], AwardEntry.timestamp);
-        local Entries = GL:tableGet(AwardHistoryByDate, dateString, {});
-
-        tinsert(Entries, AwardEntry);
-
-        AwardHistoryByDate[dateString] = Entries;
-
-        if (AwardEntry.timestamp > latestEntry) then
-            latestEntry = AwardEntry.timestamp;
-        end
-    end
-
-    if (GL:gt(latestEntry, 0)) then
-        tinsert(self.SelectedDates, date(L["%Y-%m-%d"], latestEntry));
-    end
-
-    -- Create a container/parent frame
-    local Window = AceGUI:Create("Frame");
-    Window:SetTitle((L["Gargul v%s"]):format(GL.version));
-    Window:SetStatusText(L["v"] .. GL.version);
-    Window:SetLayout("Flow");
-    Window:SetWidth(600);
-    Window:SetHeight(500);
-    Window:EnableResize(false);
-    Window:SetCallback("OnClose", function ()
-        self:close();
-    end);
-    Window:SetPoint(GL.Interface:getPosition("Exporter"));
-    Window.statustext:GetParent():Hide(); -- Hide the statustext bar
-
-    GL.Interface:set(self, "Window", Window);
-
-    -- Make sure the window can be closed by pressing the escape button
-    _G.GARGUL_EXPORTER_WINDOW = Window.frame;
-    tinsert(UISpecialFrames, "GARGUL_EXPORTER_WINDOW");
-
-    --[[ DON'T EDIT STOOPID! ]]
-    local DontEditNotification = AceGUI:Create("Label");
-    DontEditNotification:SetFullWidth(true);
-    DontEditNotification:SetJustifyH("CENTER");
-    DontEditNotification:SetText(("|c00FF0000%s|r"):format(L[ [[
-This is an export feature ONLY, there is no point editing any of the values: THEY WON'T BE SAVED!
-
-]]]));
-    Window:AddChild(DontEditNotification);
-
-    --[[
-        DATES FRAME
-    ]]
-    local DateFrame = AceGUI:Create("SimpleGroup");
-    DateFrame:SetLayout("FILL")
-    DateFrame:SetWidth(200);
-    DateFrame:SetHeight(350);
-    Window:AddChild(DateFrame);
-
-    -- Generate the characters table and add it to DateFrame.frame
-    Exporter:drawDatesTable(Window.frame, GL:tableFlip(AwardHistoryByDate));
-
-    -- Large edit box
-    local ExportBox = AceGUI:Create("MultiLineEditBox");
-    ExportBox:SetText("");
-    ExportBox:SetWidth(360);
-    ExportBox:SetHeight(350);
-    ExportBox:DisableButton(true);
-    ExportBox:SetLabel("");
-    ExportBox:SetNumLines(22);
-    ExportBox:SetMaxLetters(999999999);
-    Window:AddChild(ExportBox);
-    GL.Interface:set(self, "Export", ExportBox);
-
-    --[[
-        FOOTER BUTTON PARENT FRAME
-    ]]
-    local FooterFrame = AceGUI:Create("SimpleGroup");
-    FooterFrame:SetLayout("Flow");
-    FooterFrame:SetFullWidth(true);
-    FooterFrame:SetHeight(50);
-    Window:AddChild(FooterFrame);
-
-    local ClearButton = AceGUI:Create("Button");
-    ClearButton:SetText(L["Clear"]);
-    ClearButton:SetWidth(140);
-    ClearButton:SetCallback("OnClick", function ()
-        Exporter:clearData();
-    end);
-    FooterFrame:AddChild(ClearButton);
-
-    local SettingsButton = AceGUI:Create("Button");
-    SettingsButton:SetText(L["Settings"]);
-    SettingsButton:SetWidth(140);
-    SettingsButton:SetCallback("OnClick", function ()
-        GL.Settings:draw("ExportingLoot");
-    end);
-    FooterFrame:AddChild(SettingsButton);
-
-    Exporter:refreshExportString();
+    GL.Interface.Award.Overview:open(true);
 end
 
---- Clear export data, either for a specific date or everything
+--- Close the export next to the award history
 ---
 ---@return nil
-function Exporter:clearData()
-    local warning;
-    local onConfirm;
-
-    -- No date is selected, delete everything!
-    if (GL:empty(self.SelectedDates)) then
-        warning = L["Are you sure you want to remove your complete reward history table? This deletes ALL loot data and cannot be undone!"];
-        onConfirm = function ()
-            GL.Events:fire("GL.ITEM_UNAWARDED");
-            DB:set("AwardHistory", {});
-
-            Exporter:close();
-            Exporter:draw();
-        end;
-
-    else -- Only delete entries on the selected date
-        warning = (L["Are you sure you want to remove all data for %s? This cannot be undone!"]):format(table.concat(self.SelectedDates, ", "));
-        onConfirm = function ()
-            for key, AwardEntry in pairs(DB:get("AwardHistory")) do
-                local dateString = date(L["%Y-%m-%d"], AwardEntry.timestamp);
-
-                if (GL:inTable(self.SelectedDates, dateString)) then
-                    AwardEntry = nil;
-                    DB:set("AwardHistory." .. key, nil);
-                end
-            end
-
-            Exporter:close();
-            Exporter:draw();
-        end
-    end
-
-    -- Show a confirmation dialog before clearing entries
-    GL.Interface.Dialogs.PopupDialog:open({
-        question = warning,
-        OnYes = function ()
-            onConfirm();
-
-            -- Let the application know that an item was unawarded (deleted)
-            GL.Events:fire("GL.ITEM_UNAWARDED");
-        end,
-    });
+function Exporter:close()
+    GL.Interface.Award.Export:close();
 end
 
---- Show the export data (either all or for the selected date)
+--- The export settings changed: refresh the export and the history's export count
 ---
 ---@return nil
 function Exporter:refreshExportString()
-    local exportFormat = GL.Settings:get("ExportingLoot.format");
+    local Export = GL.Interface.Award.Export;
 
-    if (exportFormat == Constants.ExportFormats.JSON) then
-        local exportString = GL.JSON:encode(self:getLootEntries(true));
-        GL.Interface:get(self, "MultiLineEditBox.Export"):SetText(exportString);
-
-        return;
+    if (Export.isVisible) then
+        Export:refreshControls();
+        Export:refresh();
     end
 
-    local LootEntries = self:getLootEntries();
-    if (exportFormat == Constants.ExportFormats.Custom) then
-        local exportString = self:transformEntriesToCustomFormat(LootEntries);
-        GL.Interface:get(self, "MultiLineEditBox.Export"):SetText(exportString);
-
-    elseif (exportFormat == Constants.ExportFormats.RRobin) then
-        local exportString = self:transformEntriesToCustomFormat(LootEntries, "@ID,@DATE @TIME,@WINNER-@REALM");
-        GL.Interface:get(self, "MultiLineEditBox.Export"):SetText(exportString);
-
-    elseif (GL:inTable({ Constants.ExportFormats.TMB, Constants.ExportFormats.TMBWithRealm }, exportFormat)) then
-        local exportString = self:transformEntriesToTMBFormat(LootEntries);
-        GL.Interface:get(self, "MultiLineEditBox.Export"):SetText(exportString);
-
-    elseif (GL:inTable({ Constants.ExportFormats.DFTUS, Constants.ExportFormats.DFTEU }, exportFormat)) then
-        GL.Interface:get(self, "MultiLineEditBox.Export"):SetText(self:transformEntriesToDFTFormat(LootEntries));
+    if (GL.Interface.Award.Overview:isOpen()) then
+        GL.Interface.Award.Overview:refreshFooter();
     end
 end
 
---- Fetch export entries (either all or for the selected date)
+--- Build the export for the given dates (all dates if nil) in the format picked in the settings
 ---
+---@param Dates table|nil Set of date strings
+---@param callback fun(text: string, count: number)
+---@return nil
+function Exporter:exportString(Dates, callback)
+    local exportFormat = GL.Settings:get("ExportingLoot.format");
+
+    if (exportFormat == Constants.ExportFormats.JSON) then
+        local Entries = self:getLootEntries(true, Dates);
+
+        callback(GL.JSON:encode(Entries), #Entries);
+        return;
+    end
+
+    local LootEntries = self:getLootEntries(false, Dates);
+
+    if (not LootEntries[1]) then
+        callback("", 0);
+        return;
+    end
+
+    -- The custom formats need item names and levels
+    GL:onItemLoadDo(GL:tableColumn(LootEntries, "itemLink"), function ()
+        local exportString = "";
+
+        if (exportFormat == Constants.ExportFormats.Custom) then
+            exportString = self:transformEntriesToCustomFormat(LootEntries);
+
+        elseif (exportFormat == Constants.ExportFormats.RRobin) then
+            exportString = self:transformEntriesToCustomFormat(LootEntries, "@ID,@DATE @TIME,@WINNER-@REALM");
+
+        elseif (GL:inTable({ Constants.ExportFormats.TMB, Constants.ExportFormats.TMBWithRealm, }, exportFormat)) then
+            exportString = self:transformEntriesToTMBFormat(LootEntries);
+
+        elseif (GL:inTable({ Constants.ExportFormats.DFTUS, Constants.ExportFormats.DFTEU, }, exportFormat)) then
+            exportString = self:transformEntriesToDFTFormat(LootEntries);
+        end
+
+        callback(exportString, #LootEntries);
+    end);
+end
+
+--- Fetch export entries for the given dates (all dates if nil)
+---
+---@param raw? boolean
+---@param Dates? table Set of date strings
 ---@return table
-function Exporter:getLootEntries(raw)
-    local noDatesSelected = GL:empty(self.SelectedDates);
+function Exporter:getLootEntries(raw, Dates)
     local Entries = {};
     raw = raw == true;
 
-    for _, AwardEntry in pairs(DB:get("AwardHistory")) do
+    for _, AwardEntry in pairs(DB:get("AwardHistory") or {}) do
         (function ()
+            if (type(AwardEntry) ~= "table" or not tonumber(AwardEntry.timestamp)) then
+                return;
+            end
+
             local concernsDisenchantedItem = AwardEntry.awardedTo == self.disenchantedItemIdentifier;
 
             local dateString = date(L["%Y-%m-%d"], AwardEntry.timestamp);
@@ -236,8 +112,7 @@ function Exporter:getLootEntries(raw)
                 (not concernsDisenchantedItem or GL.Settings:get("ExportingLoot.includeDisenchantedItems"))
                 and (not AwardEntry.OS or GL.Settings:get("ExportingLoot.includeOffspecItems"))
                 and (not AwardEntry.isBonusLoot or GL.Settings:get("ExportingLoot.includeBonusRollItems"))
-                and (noDatesSelected or GL:inTable(self.SelectedDates, dateString))
-                and not GL:empty(AwardEntry.timestamp)
+                and (not Dates or Dates[dateString])
                 and not GL:empty(AwardEntry.itemLink)
                 and not GL:empty(AwardEntry.awardedTo)
             ) then
@@ -281,10 +156,6 @@ function Exporter:getLootEntries(raw)
 
     -- Sort the entries by award time
     table.sort(Entries, function (a, b)
-        if (not a.timestamp or not b.timestamp) then
-            return false;
-        end
-
         return a.timestamp < b.timestamp;
     end);
 
@@ -431,112 +302,4 @@ function Exporter:transformEntriesToDFTFormat(Entries)
     end;
 
     return exportString;
-end
-
---- Close the export window
----
----@return nil
-function Exporter:close()
-    if (not self.visible) then
-        return;
-    end
-
-    self.visible = false;
-    local Window = GL.Interface:get(self, "Window");
-
-    if (not Window) then
-        return;
-    end
-
-    -- Store the frame's last position for future play sessions
-    GL.Interface:storePosition(Window, "Exporter");
-    Window:Hide();
-
-    -- Clean up the Dates table separately
-    local Dates = GL.Interface:get(self, "Table.Dates");
-    if (Dates) then
-        GL.Interface:get(self, "Table.Dates"):SetData({}, true);
-        GL.Interface:get(self, "Table.Dates"):Hide();
-    end
-end
-
---- Draw the dates table shown on the left hand side of the window
----
----@return nil
-function Exporter:drawDatesTable(Parent, Dates)
-    local Columns = {
-        {
-            name = "Date",
-            width = 120,
-            align = "LEFT",
-            color = {
-                r = 0.5,
-                g = 0.5,
-                b = 1.0,
-                a = 1.0
-            },
-            colorargs = nil,
-            sort = GL.Data.Constants.ScrollingTable.descending,
-        },
-    };
-
-    local Table = ScrollingTable:CreateST(Columns, 21, 15, nil, Parent, true);
-    Table:EnableSelection(true);
-    Table:SetWidth(120);
-    Table.frame:SetPoint("TOPLEFT", Parent, "TOPLEFT", 50, -80);
-
-    Table:RegisterEvents({
-        OnClick = function (rowFrame, cellFrame, data, cols, row, realrow, column, table, button, ...)
-            -- Even if we're still missing an answer from some of the group members
-            -- we still want to make sure our inspection end after a set amount of time
-            GL:after(.1, nil, function ()
-                self.SelectedDates = {};
-                for _, row in pairs(Table:GetSelection() or {}) do
-                    local Row = Table:GetRow(row) or {};
-
-                    if (Row.cols) then
-                        local date = GL:tableGet(Row, "cols.1.value");
-
-                        if (date) then
-                            tinsert(self.SelectedDates, date);
-                        end
-                    end
-                end
-
-                self:refreshExportString();
-            end);
-        end
-    });
-
-    local TableData = {};
-    local selectedRow = nil;
-    local i = 1;
-    for _, date in pairs(Dates) do
-        local Row = {
-            cols = {
-                {
-                    value = date,
-                },
-            },
-        };
-
-        if (date == self.SelectedDates[1]) then
-            selectedRow = i;
-        end
-
-        --- Can't use simple format because it's not supported by multiselection
-        tinsert(TableData, Row);
-
-        i = i + 1;
-    end
-
-    -- The second argument refers to "isMinimalDataformat"
-    -- For the full format see https://www.wowace.com/projects/lib-st/pages/set-data
-    Table:SetData(TableData);
-
-    if (selectedRow) then
-        Table:SetSelection(selectedRow);
-    end
-
-    GL.Interface:set(self, "Dates", Table);
 end

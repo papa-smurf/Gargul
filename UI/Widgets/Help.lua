@@ -6,16 +6,37 @@ local UI = GL.UI; ---@type UI
 ---@class UIHelp
 local Help = {};
 
+--- After a cold start the "?" can stay blank in its new font until the font is switched away and back
+---
+---@return nil
+function Help:refreshFont()
+    local face, size, flags = self.Label:GetFont();
+
+    if (not face) then
+        return;
+    end
+
+    self.Label:SetFont(STANDARD_TEXT_FONT, size, "");
+    self.Label:SetFont(face, size, flags or "");
+    self.Label:SetText("?");
+end
+
 ---@param Theme table
 ---@return nil
 function Help:applyStyle(Theme)
     local Style = Theme.Help;
     local State = self.isHovered and Style.hover or Style.normal;
 
-    self.Surface:shape(Style.radius, Style.texture);
     self.Surface:colors(State.fill, State.ring);
-    UI:applyFont(self.Label, "bold", Style.textSize);
     self.Label:SetTextColor(unpack(State.text));
+
+    -- Textures and fonts only change with the theme, hovering only recolors
+    if (self.styledTheme ~= Theme) then
+        self.styledTheme = Theme;
+        self.Surface:shape(Style.radius, Style.texture);
+        UI:applyFont(self.Label, "bold", Style.textSize);
+        self:refreshFont();
+    end
 end
 
 ---@return number, number
@@ -42,8 +63,17 @@ function UI.Help(Parent)
     UI:enableWidgetScripts(Frame);
     Frame:restyle();
 
-    -- A font string needs its font before it takes text
-    Frame.Label:SetText("?");
+    -- The immediate refresh isn't always enough after a cold start
+    Frame:HookScript("OnShow", function ()
+        if (Frame.fontRefreshedOnShow) then
+            return;
+        end
+
+        Frame.fontRefreshedOnShow = true;
+        C_Timer.After(0, function ()
+            Frame:refreshFont();
+        end);
+    end);
 
     return Frame;
 end

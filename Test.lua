@@ -4551,6 +4551,272 @@ do
         Test:themeRestore();
     end
 end
+
+--[[ AWARD HISTORY TEST HARNESS
+
+Opens the real award history (Interface/Award/Overview.lua) and its export (Interface/Award/Export.lua) with fake
+awards spread over several raid nights. Your own history is put away and comes back on close (and on logout).
+Editing, disenchanting and deleting only touch the fake awards: nothing is broadcast, refunded or disenchanted.
+
+/run Gargul.Test:themeAwardHistory()
+/run Gargul.Test:themeAwardHistoryClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+    local Constants = GL.Data.Constants;
+
+    local ITEM_IDS = { 19019, 19364, 17076, 18814, 19137, 16922, 19347, 21126, 18832, 19348, 19375, 19406, };
+    local SCENARIOS = { "A few raid nights", "Many raid nights", "Nothing awarded", };
+    local NIGHTS = { 3, 14, 0, };
+    local ITEMS_PER_NIGHT = { 8, 12, 0, };
+    local LOGOUT_LISTENER = "AwardHistoryTestHarnessLogoutListener";
+    local PLAYERS = {
+        { "Thalric", "WARRIOR", },
+        { "Mirelle", "PRIEST", },
+        { "Kazgor", "HUNTER", },
+        { "Velyra", "MAGE", },
+        { "Dornak", "PALADIN", },
+        { "Sylwen", "DRUID", },
+        { "Grimbo", "ROGUE", },
+        { "Nalyssa", "WARLOCK", },
+        { "Torvek", "SHAMAN", },
+    };
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local State;
+
+    ---@type table|nil
+    local Harness;
+
+    --- Replace a method until the harness closes
+    ---
+    ---@param Owner table
+    ---@param key string
+    ---@param replacement function
+    ---@return nil
+    local function stub(Owner, key, replacement)
+        table.insert(State.Stubs, { Owner = Owner, key = key, original = rawget(Owner, key), });
+        Owner[key] = replacement;
+    end
+
+    --- Raid nights a few days apart, starting yesterday at 20:00
+    ---
+    ---@param Links table itemID => item link
+    ---@return table
+    local function buildHistory(Links)
+        local History = {};
+        local scenarioIndex = State.scenarioIndex;
+        local Today = date("*t", GetServerTime());
+        Today.hour, Today.min, Today.sec = 20, 0, 0;
+        local evening = time(Today);
+
+        for night = 1, NIGHTS[scenarioIndex] do
+            local start = evening - (night + (night - 1) * 2 + math.floor((night - 1) / 2)) * 86400;
+            local itemCount = ITEMS_PER_NIGHT[scenarioIndex];
+
+            for index = 1, itemCount do
+                local itemID = ITEM_IDS[(night + index) % #ITEM_IDS + 1];
+                local link = Links[itemID];
+
+                if (link) then
+                    local Winner = PLAYERS[(night * 3 + index) % #PLAYERS + 1];
+                    local timestamp = start + index * 8 * 60;
+                    local isDisenchanted = night % 2 == 1 and index == itemCount;
+                    local OS = index % 5 == 0;
+                    local SR = index % 4 == 1;
+                    local checksum = ("THEMETEST%02d%02d"):format(night, index);
+
+                    local Rolls = {};
+                    for offset = 0, 2 do
+                        local Roller = PLAYERS[(night * 3 + index + offset) % #PLAYERS + 1];
+
+                        table.insert(Rolls, {
+                            player = Roller[1],
+                            class = Roller[2],
+                            amount = 90 - offset * 17 - index,
+                            classification = OS and "OS" or "MS",
+                            time = timestamp - 20 + offset * 3,
+                        });
+                    end
+
+                    History[checksum] = {
+                        checksum = checksum,
+                        itemLink = link,
+                        itemID = itemID,
+                        awardedTo = isDisenchanted and GL.Exporter.disenchantedItemIdentifier or Winner[1],
+                        awardedBy = GL.User.name,
+                        winnerClass = not isDisenchanted and Constants.UnitClasses[Winner[2]] or nil,
+                        timestamp = timestamp,
+                        softresID = night % 2 == 1 and ("THEMETEST%d"):format(night) or nil,
+                        received = true,
+                        OS = OS,
+                        SR = SR,
+                        WL = index % 6 == 2,
+                        PL = index % 7 == 3,
+                        TMB = false,
+                        BRCost = index % 9 == 4 and 40 or 0,
+                        GDKPCost = 0,
+                        winningRollType = OS and "OS" or SR and "SR" or "MS",
+                        Rolls = not isDisenchanted and Rolls or nil,
+                    };
+                end
+            end
+        end
+
+        return History;
+    end
+
+    --- Put the fake history in place and (re)open the window
+    ---
+    ---@param withExport? boolean
+    ---@return nil
+    local function showHistory(withExport)
+        GL:onItemLoadDo(ITEM_IDS, function (Result)
+            if (not State) then
+                return;
+            end
+
+            local Links = {};
+            for _, Details in pairs(Result or {}) do
+                Links[Details.id] = Details.link;
+            end
+
+            local Overview = GL.Interface.Award.Overview;
+
+            GL.DB.AwardHistory = buildHistory(Links);
+            Overview.Selected = {};
+            Overview:open(withExport);
+
+            if (Harness and Overview.Window) then
+                Test:linkHarness(Harness, Overview.Window);
+            end
+            UI:flush();
+        end);
+    end
+
+    ---@return nil
+    local function installStubs()
+        stub(GL.AwardedLoot, "deleteWinner", function (_, checksum)
+            local Award = GL.DB.AwardHistory[checksum];
+
+            if (not Award) then
+                return;
+            end
+
+            GL.DB.AwardHistory[checksum] = nil;
+            GL:success(("Award history preview: %s would be taken from %s"):format(Award.itemLink, tostring(Award.awardedTo)));
+            GL.Events:fire("GL.ITEM_UNAWARDED", Award);
+        end);
+        stub(GL.AwardedLoot, "editWinner", function (_, checksum, winner)
+            local Award = GL.DB.AwardHistory[checksum];
+
+            if (not Award) then
+                return;
+            end
+
+            Award.awardedTo = winner;
+            Award.winnerClass = nil;
+            GL:success(("Award history preview: %s would go to %s"):format(Award.itemLink, tostring(winner)));
+            GL.Events:fire("GL.ITEM_AWARD_EDITED", Award);
+        end);
+        stub(GL.PackMule, "disenchant", function (_, itemLink, _, callback)
+            GL:success(("Award history preview: %s would be disenchanted"):format(tostring(itemLink)));
+
+            if (callback) then
+                callback();
+            end
+        end);
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("AwardHistoryTestHarness"):title("Award history test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeAwardHistoryClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("Open award history", function () showHistory(); end);
+        button("Open with export (/gl export)", function () showHistory(true); end);
+
+        local Scenario = button("", function ()
+            State.scenarioIndex = State.scenarioIndex % #SCENARIOS + 1;
+            showHistory(GL.Interface.Award.Export.isVisible);
+            Window:refreshLabels();
+        end);
+
+        function Window:refreshLabels()
+            Scenario:text(SCENARIOS[State.scenarioIndex]);
+        end
+
+        return Window;
+    end
+
+    --- Open the real award history with fake awards (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeAwardHistory()
+    ---@return nil
+    function Test:themeAwardHistory()
+        self:themeAwardHistoryClose();
+
+        State = {
+            Stubs = {},
+            scenarioIndex = 1,
+            OriginalHistory = GL.DB.AwardHistory,
+            OriginalSelected = GL.Interface.Award.Overview.Selected,
+        };
+
+        -- The fake history must never be what gets saved
+        GL.Events:register(LOGOUT_LISTENER, "PLAYER_LOGOUT", function ()
+            if (State) then
+                GL.DB.AwardHistory = State.OriginalHistory;
+                GargulDB.AwardHistory = State.OriginalHistory;
+            end
+        end);
+
+        ITEM_IDS = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+        installStubs();
+
+        Harness = Harness or buildHarness();
+        Harness:refreshLabels();
+        Harness:Show();
+        showHistory();
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeAwardHistoryClose()
+    ---@return nil
+    function Test:themeAwardHistoryClose()
+        if (not State) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = State;
+        State = nil;
+
+        GL.Events:unregister(LOGOUT_LISTENER);
+
+        for _, Stub in ipairs(Saved.Stubs) do
+            Stub.Owner[Stub.key] = Stub.original;
+        end
+
+        local Overview = GL.Interface.Award.Overview;
+        Overview:close();
+        GL.DB.AwardHistory = Saved.OriginalHistory;
+        Overview.Selected = Saved.OriginalSelected or {};
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
 --[[ GDKP OVERVIEW TEST HARNESS
 
 Opens the real GDKP overview (Interface/GDKP/Overview.lua) with fake sessions: an active multi-auction session with
@@ -5791,6 +6057,7 @@ Test.Harnesses = {
     { label = "Roll off", description = "The /gl ro window with an item from your bags and fake rolls, votes and gear. Nothing is announced, awarded or shared", open = function () Test:themeRollOff(); end, close = function () Test:themeRollOffClose(); end, },
     { label = "Soft-reserves", description = "The soft-reserve overview, importer and name fix dialog with fake reserves, nothing is saved", open = function () Test:themeSoftRes(); end, close = function () Test:themeSoftResClose(); end, },
     { label = "TMB", description = "The TMB overview, importers, /gl import window and loot priority editor with fake wishlists and prio entries. Your own data comes back on close, nothing is broadcast", open = function () Test:themeTMB(); end, close = function () Test:themeTMBClose(); end, },
+    { label = "Award history", description = "The award history (/gl ah) and its export with fake awards over several raid nights. Editing, disenchanting and deleting only touch the fake awards, your own history comes back on close", open = function () Test:themeAwardHistory(); end, close = function () Test:themeAwardHistoryClose(); end, },
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },

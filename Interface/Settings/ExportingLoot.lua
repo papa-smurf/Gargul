@@ -25,9 +25,7 @@ function ExportingLoot:draw(Parent)
             setting = "ExportingLoot.includeDisenchantedItems",
             callback = function ()
                 -- Refresh the export window if it's open
-                if (GL.Exporter.visible) then
-                    GL.Exporter:refreshExportString();
-                end
+                GL.Exporter:refreshExportString();
             end
         },
         {
@@ -35,9 +33,7 @@ function ExportingLoot:draw(Parent)
             setting = "ExportingLoot.includeOffspecItems",
             callback = function ()
                 -- Refresh the export window if it's open
-                if (GL.Exporter.visible) then
-                    GL.Exporter:refreshExportString();
-                end
+                GL.Exporter:refreshExportString();
             end
         },
         {
@@ -45,9 +41,7 @@ function ExportingLoot:draw(Parent)
             setting = "ExportingLoot.includeBonusRollItems",
             callback = function ()
                 -- Refresh the export window if it's open
-                if (GL.Exporter.visible) then
-                    GL.Exporter:refreshExportString();
-                end
+                GL.Exporter:refreshExportString();
             end
         },
         {
@@ -85,9 +79,7 @@ function ExportingLoot:draw(Parent)
         GL.Settings:set("ExportingLoot.disenchanterIdentifier", value);
 
         -- Refresh the export window if it's open
-        if (GL.Exporter.visible) then
-            GL.Exporter:refreshExportString();
-        end
+        GL.Exporter:refreshExportString();
     end);
     Parent:AddChild(DisenchanterIdentifier);
 
@@ -128,9 +120,7 @@ function ExportingLoot:draw(Parent)
         GL.Settings:set("ExportingLoot.format", ExportFormat:GetValue());
 
         -- Refresh the export window if it's open
-        if (GL.Exporter.visible) then
-            GL.Exporter:refreshExportString();
-        end
+        GL.Exporter:refreshExportString();
 
         if (ExportFormat:GetValue() == 4) then
             CustomFormatWrapper.frame:Show();
@@ -171,9 +161,7 @@ function ExportingLoot:draw(Parent)
         GL.Settings:set("ExportingLoot.customFormat", value);
 
         -- Refresh the export window if it's open
-        if (GL.Exporter.visible) then
-            GL.Exporter:refreshExportString();
-        end
+        GL.Exporter:refreshExportString();
     end);
 
     CustomExportFormat.frame:EnableMouse();

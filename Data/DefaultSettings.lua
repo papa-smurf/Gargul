@@ -103,6 +103,10 @@ GL.Data.DefaultSettings = {
         format = 1,
         showLootAssignmentReminder = true,
     },
+    AwardHistory = {
+        rows = 10,
+        scale = 1,
+    },
     LootTradeTimers = {
         enabled = true,
         hideAwarded = false,

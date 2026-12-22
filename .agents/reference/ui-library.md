@@ -1,6 +1,6 @@
 ﻿# GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`.
 
 ## Files and load order
 
@@ -246,6 +246,17 @@ Other code and the E2E tests rely on these in `Interface/GDKP/Auctioneer.lua`:
 - `GL.Interface.LootPriority.Editor` (`/gl lootpriority`, `LootPriority:drawImporter()` opens it, global `GargulUI_LootPriority_Window`): `draw`, `close`, `setBroadcastProgress(text)`, `Input` (the CSV).
 - Data: `DB.TMB.Items[itemID]` holds `{ character, prio, type, }` (`type` is `Constants.tmbTypePrio` or `tmbTypeWish`), an off spec entry has `(os)` behind the name. Exports: base64 zlib JSON, or plain JSON starting with `{"wishlists":`; a wishlist line is `name|order|type|groupID`.
 - Test harness: `Test:themeTMB()` / `Test:themeTMBClose()` in `Test.lua` fakes TMB data and loot priorities for a simulated group (TMB, DFT and few entries). Importing the fake export and clearing run for real but only touch the fake data, broadcasts only print.
+
+## Award history contracts
+
+`Interface/Award/Overview.lua` (`GL.Interface.Award.Overview`, `/gl ah`), global `GargulUI_AwardHistory_Window`, position identifier `Gargul.Interface.Award.Overview.Window` (same as the old window):
+- Dates on the left (`UI.List`, a checkbox per date, "All dates" above), the awards on the ticked dates on the right, under a header per date when more than one is ticked. Plain click shows only that date, the checkbox or Ctrl-click adds/removes one, Shift-click selects a range. A search covers the ticked dates and offers to tick the other dates with matches.
+- `Selected` (set of `L["%Y-%m-%d"]` date strings, the export reads it), public methods `open(withExport?)` (ticks the latest date when nothing is ticked), `close`, `refresh` (re-runs on `GL.ITEM_AWARDED`, `GL.ITEM_UNAWARDED` and `GL.ITEM_AWARD_EDITED`), `refreshFooter` (the "Export N items" / "Delete N dates" buttons), `isOpen`. Right-click an award for edit, disenchant, softres raid and delete. "Delete all history" lives in the title bar menu.
+- `Interface/Award/Export.lua` (`GL.Interface.Award.Export`, global `GargulUI_AwardHistoryExport_Window`, identifier `AwardHistoryExport`) docks to the right of the history and follows the ticked dates: `open`, `close`, `toggle`, `refresh`, `refreshControls`, `isVisible`. Its format and include checkboxes are the `ExportingLoot.*` settings.
+- `GL.Exporter` only builds exports now: `draw()` (`/gl export`, opens the history with the export), `close`, `refreshExportString()` (call after changing an `ExportingLoot` setting), `exportString(Dates?, callback(text, count))`, `getLootEntries(raw?, Dates?)` (`Dates` nil means every date).
+- Settings: `AwardHistory.rows` (bottom grip), `AwardHistory.scale` (menu, scales the export too). Style: `Theme.AwardHistory`.
+- Test harness: `Test:themeAwardHistory()` / `Test:themeAwardHistoryClose()` in `Test.lua` swaps in fake awards over several raid nights (a few nights, many nights, nothing awarded). Editing, disenchanting and deleting only touch the fake awards and print, your own history comes back on close and on logout.
+
 ## GDKP overview contracts
 
 `Interface/GDKP/Overview.lua` (`GL.Interface.GDKP.Overview`, `/gdkp`), global `GargulUI_GDKPOverview_Window`, position identifier `GDKPOverview` (same as the old window):

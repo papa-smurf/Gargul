@@ -440,6 +440,28 @@ UI:registerTheme("Obsidian", {
                 editorHeight = 300,
             },
 
+            -- The award history (/gl ah): dates on the left, what was awarded on them on the right
+            AwardHistory = {
+                width = 740,
+                dateWidth = 230,
+                dateRowHeight = 36,
+                itemRowHeight = 38,
+                itemIconSize = 30,
+                checkInset = 12,
+                nameSize = "md",
+                subSize = "sm",
+                countSize = "sm",
+
+                -- Item rows shown until the player drags the bottom grip ("AwardHistory.rows")
+                rows = 10,
+                minRows = 5,
+                maxRows = 30,
+
+                -- The export docked next to it
+                exportWidth = 360,
+                exportHeight = 240,
+            },
+
             -- The GDKP overview: the sessions next to the ledger of the selected session
             GDKP = {
                 listWidth = 210,
