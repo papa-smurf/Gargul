@@ -10,6 +10,7 @@ local Input = {};
 ---@return table
 function Input:text(value)
     self.EditBox:SetText(value == nil and "" or tostring(value));
+    self.cursorAtStart = false;
     self:refreshPlaceholder();
 
     return self;
@@ -88,6 +89,11 @@ end
 function Input:focus()
     self.EditBox:SetFocus();
 
+    if (self.cursorAtStart) then
+        self.cursorAtStart = false;
+        self.EditBox:SetCursorPosition(#self:getText());
+    end
+
     return self;
 end
 
@@ -96,6 +102,21 @@ function Input:clearFocus()
     self.EditBox:ClearFocus();
 
     return self;
+end
+
+--- Text set before the box has a size stays scrolled out of view, moving the cursor to the start brings it back
+---
+---@return nil
+function Input:handleSizeChanged()
+    local text = self:getText();
+
+    if (self.hasFocus or text == "") then
+        return;
+    end
+
+    self.EditBox:SetCursorPosition(#text);
+    self.EditBox:SetCursorPosition(0);
+    self.cursorAtStart = true;
 end
 
 ---@return nil
@@ -200,6 +221,9 @@ function UI.Input(Parent, globalName)
         if (userInput and Frame.onChangeHandler) then
             Frame.onChangeHandler(Frame, Frame:getText());
         end
+    end);
+    EditBox:SetScript("OnSizeChanged", function ()
+        Frame:handleSizeChanged();
     end);
     EditBox:SetScript("OnEscapePressed", EditBox.ClearFocus);
     EditBox:SetScript("OnEnterPressed", function ()

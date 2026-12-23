@@ -62,8 +62,8 @@ function HyperlinkDialog:open(Dialog)
     Window.Link:text(Dialog.hyperlink);
     Window:open();
 
-    Window.Link.EditBox:HighlightText();
     Window.Link:focus();
+    Window.Link.EditBox:HighlightText();
 
     return Window;
 end
