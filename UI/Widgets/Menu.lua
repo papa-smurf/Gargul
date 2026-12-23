@@ -235,6 +235,15 @@ function Menu:open(Anchor)
     UI:flush();
 end
 
+--- Close along with whatever the menu hangs off, e.g. when its window closes
+---
+---@return nil
+function Menu:followAnchor()
+    if (not self.Anchor or not self.Anchor:IsVisible()) then
+        self:Hide();
+    end
+end
+
 ---@param Theme table
 ---@return nil
 function Menu:applyStyle(Theme)
@@ -289,6 +298,7 @@ function UI.Menu()
     end);
 
     UI:adopt(Frame, nil, Menu);
+    Frame:SetScript("OnUpdate", Frame.followAnchor);
     Frame:restyle();
 
     return Frame;
