@@ -664,11 +664,45 @@ function UI:itemTooltip(Owner, itemLink)
     TooltipWatcher:RegisterEvent("MODIFIER_STATE_CHANGED");
 end
 
+local PlainItemTooltip;
+
+--- Show an item tooltip that never compares with what we're wearing. The game only compares on its own GameTooltip
+---
+---@param Owner Frame
+---@param itemLink string|nil
+---@return nil
+function UI:plainItemTooltip(Owner, itemLink)
+    if (GL:empty(itemLink)) then
+        return;
+    end
+
+    if (not PlainItemTooltip) then
+        PlainItemTooltip = CreateFrame("GameTooltip", "GargulPlainItemTooltip", UIParent, "GameTooltipTemplate");
+        PlainItemTooltip:SetFrameStrata("TOOLTIP");
+        PlainItemTooltip:SetClampedToScreen(true);
+
+        -- Without TooltipDataProcessor our own lines (soft reserves, prio etc) need a hook per tooltip
+        if (not (C_TooltipInfo and TooltipDataProcessor)) then
+            PlainItemTooltip:HookScript("OnTooltipSetItem", function (Tooltip)
+                GL.onTooltipSetItemFunc(Tooltip);
+            end);
+        end
+    end
+
+    PlainItemTooltip:SetOwner(Owner, Owner.tooltipAnchor or DEFAULT_TOOLTIP_ANCHOR);
+    PlainItemTooltip:SetHyperlink(itemLink);
+    PlainItemTooltip:Show();
+end
+
 --- Hide the tooltip, but only when this owner is the one showing it
 ---
 ---@param Owner Frame
 ---@return nil
 function UI:hideTooltip(Owner)
+    if (PlainItemTooltip and (not Owner or PlainItemTooltip:IsOwned(Owner))) then
+        PlainItemTooltip:Hide();
+    end
+
     if (Owner and not GameTooltip:IsOwned(Owner)) then
         return;
     end

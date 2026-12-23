@@ -80,13 +80,9 @@ function SoftRes:_init()
         end
     end);
 
-    --- Show an alert or a system message after sucessfully importing data
+    --- Show an alert after sucessfully importing data
     GL.Events:register("AlertsSoftresImported", "GL.SOFTRES_IMPORTED", function ()
-        if (not GL.Interface.Alerts:fire("GargulNotification", {
-            message = "|c00BE3333" .. L["Import successful!"] .. "|r",
-        })) then
-            GL:success(L["Soft-reserves imported successfully"]);
-        end
+        self:showImportedAlert();
     end);
 
     -- Remove old SoftRes data if it's more than 10h old
@@ -1879,6 +1875,15 @@ function SoftRes:receiveURL(CommMessage)
     end
 
     self:queueURLAlert(strtrim(CommMessage.content), CommMessage.senderFqn);
+end
+
+---@return nil
+function SoftRes:showImportedAlert()
+    GL.Interface.Alerts:fire("GargulAlert", {
+        icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\softres",
+        title = L["Import successful!"],
+        message = L["Soft-reserves imported successfully"],
+    });
 end
 
 --- Show the softres.it link alert, or as soon as we leave combat

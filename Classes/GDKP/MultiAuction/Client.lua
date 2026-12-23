@@ -507,12 +507,19 @@ function Client:outbidNotification()
             if (UnitAffectingCombat("player")) then
                 GL:info(L["You were outbid!"]);
             else
-                GL.Interface.Alerts:fire("GargulNotification", {
-                    message = "|c00BE3333" .. L["You were outbid!"] .. "|r",
-                });
+                self:showOutbidAlert();
             end
         end
     end);
+end
+
+---@return nil
+function Client:showOutbidAlert()
+    GL.Interface.Alerts:fire("GargulAlert", {
+        title = L["You were outbid!"],
+        hint = L["Click to open the bid window"],
+        onClick = function () UI:open(); end,
+    });
 end
 
 GL:registerForInit(Client);

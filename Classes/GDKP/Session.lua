@@ -109,12 +109,20 @@ function Session:_init()
                 return;
             end
 
-            GL.Interface.Alerts:fire("GargulNotification", {
-                message = ("|c00BE3333%s|r"):format(L["GDKP Active!"]),
-                onClick = function () GL.Interface.GDKP.Overview:open(); end,
-            });
+            self:showActiveAlert(Instance.title);
         end);
     end
+end
+
+---@param title string
+---@return nil
+function Session:showActiveAlert(title)
+    GL.Interface.Alerts:fire("GargulAlert", {
+        title = L["GDKP Active!"],
+        message = title,
+        hint = L["Click to open the GDKP overview"],
+        onClick = function () GL.Interface.GDKP.Overview:open(); end,
+    });
 end
 
 ---@param playerGUID string

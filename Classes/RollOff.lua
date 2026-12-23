@@ -613,9 +613,7 @@ function RollOff:start(CommMessage)
                     GL:playSound(sound);
                 end);
 
-                GL.Interface.Alerts:fire("GargulNotification", {
-                    message = ("|c00BE3333%s|r"):format(L["Item of interest!"]),
-                });
+                self:showItemOfInterestAlert(Details.link, (message):format(Details.link));
             end
 
             -- Flash the game icon in case the player alt-tabbed
@@ -633,6 +631,18 @@ function RollOff:start(CommMessage)
             return;
         end);
     end);
+end
+
+---@param itemLink string
+---@param message string Why the item matters to us
+---@return nil
+function RollOff:showItemOfInterestAlert(itemLink, message)
+    GL.Interface.Alerts:fire("GargulAlert", {
+        icon = GL.UI:itemIcon(itemLink),
+        itemLink = itemLink,
+        title = L["Item of interest!"],
+        message = message,
+    });
 end
 
 --- Hash a boosted-roll range map so senders/receivers can detect changes and dedupe resends

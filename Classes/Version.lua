@@ -273,15 +273,31 @@ function Version:notifyOfLatestVersion()
             return;
         end
 
-        GL.Interface.Alerts:fire("GargulNotification", {
-            message = ("|c00BE3333%s|r"):format(L["Update Gargul!"]),
-        });
+        self:showUpdateAlert((L["v%s is available, you have v%s"]):format(self.latest, self.current));
     end
 
     -- Make sure to not annoy Sjniekel when in combat
     GL:afterCombatDo(function ()
         notify();
     end);
+end
+
+--- Clicking the alert opens the download link, ready to copy
+---
+---@param message string
+---@return nil
+function Version:showUpdateAlert(message)
+    GL.Interface.Alerts:fire("GargulAlert", {
+        title = L["Update Gargul!"],
+        message = message,
+        hint = L["Click to copy the download link"],
+        onClick = function ()
+            GL.Interface.Dialogs.HyperlinkDialog:open({
+                description = L["Download on CurseForge"],
+                hyperlink = L["https://addons.wago.io/addons/gargul/versions?stability=stable"],
+            });
+        end,
+    });
 end
 
 --- Validate the version string and return all parts (major/minor/trivial) individually

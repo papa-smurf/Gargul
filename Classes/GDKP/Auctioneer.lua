@@ -433,6 +433,18 @@ function Auctioneer:finalCall()
     return true;
 end
 
+---@param itemLink string
+---@return nil
+function Auctioneer:showNoBidsAlert(itemLink)
+    GL.Interface.Alerts:fire("GargulAlert", {
+        icon = GL.UI:itemIcon(itemLink),
+        title = L["No bids!"],
+        message = itemLink,
+        hint = L["Click to open the auctioneer window"],
+        onClick = function () GL.Interface.GDKP.Auctioneer:open(); end,
+    });
+end
+
 ---@return nil
 function Auctioneer:timeRanOut()
     if (Auction.inProgress) then
@@ -491,9 +503,7 @@ function Auctioneer:timeRanOut()
         end
 
         if (not AuctioneerUI.isVisible) then
-            GL.Interface.Alerts:fire("GargulNotification", {
-                message = "|c00BE3333" .. L["No bids!"] .. "|r",
-            });
+            self:showNoBidsAlert(Auction.Current.itemLink);
         end
 
         return;

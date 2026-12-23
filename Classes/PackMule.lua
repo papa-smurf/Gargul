@@ -563,6 +563,7 @@ function PackMule:flushLootError(key)
 
     local name = GL:disambiguateName(Entry.playerName);
     local links = table.concat(Entry.ItemLinks, ", ");
+    local firstLink = Entry.ItemLinks[1];
 
     -- Suppress these items on future retries, then clear the pending batch
     for _, link in ipairs(Entry.ItemLinks) do
@@ -570,23 +571,32 @@ function PackMule:flushLootError(key)
     end
     Entry.ItemLinks = {};
 
-    GL.Interface.Alerts:fire("GargulNotification", {
-        message = ("|c00BE3333%s|r"):format(L["Loot error!"]),
-    });
-
+    local message;
     if (Entry.reasonCategory == "bagsFull") then
-        GL:error((L["%s's bags are full (%s)"]):format(name, links));
+        message = (L["%s's bags are full (%s)"]):format(name, links);
     elseif (Entry.reasonCategory == "unique") then
-        GL:error((L["%s already has the maximum number of: %s"]):format(name, links));
+        message = (L["%s already has the maximum number of: %s"]):format(name, links);
     elseif (Entry.reasonCategory == "outOfRange") then
-        GL:error((L["%s is out of range (%s)"]):format(name, links));
+        message = (L["%s is out of range (%s)"]):format(name, links);
     elseif (Entry.reasonCategory == "notEligible") then
-        GL:error((L["%s is no longer eligible for: %s"]):format(name, links));
-    elseif (Entry.reasonCategory == "stillInWindow") then
-        GL:error((L["Could not give %s to %s"]):format(links, name));
+        message = (L["%s is no longer eligible for: %s"]):format(name, links);
     else
-        GL:error((L["Could not give %s to %s"]):format(links, name));
+        message = (L["Could not give %s to %s"]):format(links, name);
     end
+
+    self:showLootErrorAlert(firstLink, message);
+    GL:error(message);
+end
+
+---@param itemLink string
+---@param message string
+---@return nil
+function PackMule:showLootErrorAlert(itemLink, message)
+    GL.Interface.Alerts:fire("GargulAlert", {
+        icon = GL.UI:itemIcon(itemLink),
+        title = L["Loot error!"],
+        message = message,
+    });
 end
 
 ---@param errorType number

@@ -27,6 +27,7 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
    trade timers: `/run Gargul.Test:themeTradeTimers()` and `/run Gargul.Test:themeTradeTimersClose()`
    award window: `/run Gargul.Test:themeAward()` and `/run Gargul.Test:themeAwardClose()`
    dialogs: `/run Gargul.Test:themeDialogs()` and `/run Gargul.Test:themeDialogsClose()`
+   alerts: `/run Gargul.Test:themeAlerts()` and `/run Gargul.Test:themeAlertsClose()`
    soft-reserves: `/run Gargul.Test:themeSoftRes()` and `/run Gargul.Test:themeSoftResClose()`
    TMB (overview, importers, `/gl import`, loot priority editor): `/run Gargul.Test:themeTMB()` and `/run Gargul.Test:themeTMBClose()`
    award history (`/gl ah`, `/gl export`): `/run Gargul.Test:themeAwardHistory()` and `/run Gargul.Test:themeAwardHistoryClose()`

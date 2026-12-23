@@ -92,15 +92,7 @@ function GroupVersionCheck:refresh()
 
     -- No point checking anyone else if we're negligent ourselves
     if (Version.lastNotBackwardsCompatibleNotice > 0) then
-        GL.Interface.Alerts:fire("GargulNotification", {
-            message = ("|c00BE3333%s|r"):format(L["Update Gargul!"]),
-            onClick = function ()
-                GL.Interface.Dialogs.HyperlinkDialog:open({
-                    description = L["Download on CurseForge"],
-                    hyperlink = L["https://addons.wago.io/addons/gargul/versions?stability=stable"],
-                });
-            end,
-        });
+        Version:showUpdateAlert((L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago and |c00%s/reload|r!"]):format(GL.Data.Constants.commandHexColor));
 
         self:render();
         return;

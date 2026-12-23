@@ -4478,9 +4478,6 @@ do
                 hyperlink = "https://github.com/papa-smurf/Gargul/wiki/This-is-a-fairly-long-link-to-see-how-it-behaves",
             });
         end);
-        button("Softres link alert", function ()
-            GL.Interface.SoftRes.LinkAlert:show("https://softres.it/raid/abc123", GL.User.fqn);
-        end);
         button("Incoming +1 data", function ()
             Dialogs.IncomingPlusOneDataDialog:open({
                 question = LONG_QUESTION,
@@ -4521,6 +4518,105 @@ do
         GL.Interface.MasterLooterDialog:close();
         GL.Interface.PlayerSelector:close();
 
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
+--[[ ALERTS TEST HARNESS
+
+A panel with a button per alert, each fires the real alert with fake data. Clicking an alert does what it
+does for players: open a window or a link to copy.
+
+/run Gargul.Test:themeAlerts()
+/run Gargul.Test:themeAlertsClose()
+]]
+do
+    local L = Gargul_L;
+    local UI = GL.UI; ---@type UI
+
+    local Harness;
+
+    --- Run callback with an item that exists in this client
+    ---
+    ---@param callback function
+    ---@return nil
+    local function withItem(callback)
+        GL:onItemLoadDo(Test:realItemIDs(1)[1], function (Details)
+            if (Details and Details.link) then
+                callback(Details);
+            end
+        end);
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("AlertsTestHarness"):title("Alerts test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeAlertsClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("GDKP active", function ()
+            GL.GDKP.Session:showActiveAlert("Molten Core GDKP");
+        end);
+        button("Outbid", function ()
+            withItem(function (Details)
+                GL.GDKP.Auction:showOutbidAlert(Details.link, { bid = 1500, Bidder = { name = "Brakkus", class = "WARRIOR", }, });
+            end);
+        end);
+        button("Outbid (multi-auction)", function ()
+            GL.GDKP.MultiAuction.Client:showOutbidAlert();
+        end);
+        button("No bids", function ()
+            withItem(function (Details)
+                GL.GDKP.Auctioneer:showNoBidsAlert(Details.link);
+            end);
+        end);
+        button("Item of interest", function ()
+            withItem(function (Details)
+                GL.RollOff:showItemOfInterestAlert(Details.link, (L["You reserved %s!"]):format(Details.link));
+            end);
+        end);
+        button("Soft-reserves imported", function ()
+            GL.SoftRes:showImportedAlert();
+        end);
+        button("Softres link", function ()
+            GL.Interface.SoftRes.LinkAlert:show("https://softres.it/raid/abc123", GL.User.fqn);
+        end);
+        button("Loot error", function ()
+            withItem(function (Details)
+                GL.PackMule:showLootErrorAlert(Details.link, (L["%s's bags are full (%s)"]):format("Brakkus", Details.link));
+            end);
+        end);
+        button("Update available", function ()
+            GL.Version:showUpdateAlert((L["v%s is available, you have v%s"]):format("99.0.0", GL.version));
+        end);
+        button("Update required", function ()
+            GL.Version:showUpdateAlert((L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago and |c00%s/reload|r!"]):format(GL.Data.Constants.commandHexColor));
+        end);
+
+        return Window;
+    end
+
+    ---@test /run Gargul.Test:themeAlerts()
+    ---@return nil
+    function Test:themeAlerts()
+        Harness = Harness or buildHarness();
+        Harness:Show();
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeAlertsClose()
+    ---@return nil
+    function Test:themeAlertsClose()
         if (Harness) then
             Harness:Hide();
         end
@@ -7045,6 +7141,7 @@ runs without arguments gets an entry here: label, description, open and (if it h
 ]]
 Test.Harnesses = {
     { label = "Dialogs", description = "Every popup dialog with fake data, nothing is applied when you answer", open = function () Test:themeDialogs(); end, close = function () Test:themeDialogsClose(); end, },
+    { label = "Alerts", description = "Every Gargul alert with fake data, nothing is sent or saved. Clicking an alert opens the real window or link", open = function () Test:themeAlerts(); end, close = function () Test:themeAlertsClose(); end, },
     { label = "Roll window", description = "The roll window with fake rolls, loot council votes and roll buttons", open = function () Test:themeRoller(); end, close = function () Test:themeRollerClose(); end, },
     { label = "Bid window", description = "The GDKP bid window with a fake auction, nothing is sent to chat", open = function () Test:themeBidder(); end, close = function () Test:themeBidderClose(); end, },
     { label = "Auctioneer", description = "The GDKP auctioneer and its queue with items from your bags and fake bids. Auctions run locally: nothing is sent to chat, awarded or stored, your queue comes back on close", open = function () Test:themeAuctioneer(); end, close = function () Test:themeAuctioneerClose(); end, },

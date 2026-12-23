@@ -436,9 +436,8 @@ function AuctioneerUI:deleteBid(Entry)
     end
 
     if (Auction.inProgress) then
-        GL.Interface.Alerts:fire("GargulNotification", {
-            message = ("|c%s%s|r"):format(UI:hex(UI:color("danger")), L["Stop the auction first!"]),
-        });
+        self.Toast = self.Toast or UI.Toast();
+        self.Toast:show(L["Stop the auction first!"], self.Window, "danger");
 
         return;
     end
@@ -631,6 +630,10 @@ function AuctioneerUI:handleHide()
 
     if (self.Queue) then
         self.Queue:Hide();
+    end
+
+    if (self.Toast) then
+        self.Toast:dismiss();
     end
 
     if (runningByMe()) then

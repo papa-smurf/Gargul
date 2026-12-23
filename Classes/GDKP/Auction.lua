@@ -229,8 +229,20 @@ function Auction:userWasOutBidHandler()
     end
 
     self.lastOutBidNotificationShownAt = GetServerTime();
-    GL.Interface.Alerts:fire("GargulNotification", {
-        message = "|c00BE3333" .. L["You were outbid!"] .. "|r",
+    self:showOutbidAlert(self.Current.itemLink, self.Current.TopBid);
+end
+
+---@param itemLink string
+---@param TopBid table
+---@return nil
+function Auction:showOutbidAlert(itemLink, TopBid)
+    local Bidder = TopBid.Bidder or {};
+    local bidder = GL:formatPlayerName(Bidder.name or "?", { class = Bidder.class, colorize = true, });
+
+    GL.Interface.Alerts:fire("GargulAlert", {
+        icon = GL.UI:itemIcon(itemLink),
+        title = L["You were outbid!"],
+        message = ("%s\n%s"):format(itemLink, (L["Top bid: %s by %s"]):format(GL:goldToMoney(TopBid.bid), bidder)),
     });
 end
 
