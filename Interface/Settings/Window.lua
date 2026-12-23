@@ -15,7 +15,7 @@ GL.Interface.SettingsWindow = GL.Interface.SettingsWindow or {};
 
 ---@class SettingsWindow
 local SettingsWindow = GL.Interface.SettingsWindow;
-SettingsWindow.defaultPageID = "gdkpBidding";
+SettingsWindow.defaultPageID = "gettingStarted";
 SettingsWindow.Views = {};
 SettingsWindow.NavItems = {};
 SettingsWindow.SearchRows = {};

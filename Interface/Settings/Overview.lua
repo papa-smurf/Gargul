@@ -15,9 +15,8 @@ GL.Interface.Settings.Overview = {
     isVisible = false,
     activeSection = nil,
     previousSection = nil,
-    defaultSection = "Welcome",
+    defaultSection = "PackMule",
     Sections = {
-        { "|c00A79EFF" .. L["WELCOME"] .. "|r", "Welcome", },
         { L["General"], "General", },
         { L["Minimap Icon"], "MinimapButton", },
         { L["Softres"], "SoftRes", },

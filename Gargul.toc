@@ -205,7 +205,6 @@ Interface/Settings/RollTracking.lua
 Interface/Settings/SoftRes.lua
 Interface/Settings/BoostedRolls.lua
 Interface/Settings/PlusOnes.lua
-Interface/Settings/Welcome.lua
 Interface/Settings/Advanced.lua
 Interface/Settings/General.lua
 Interface/Settings/MinimapButton.lua
@@ -219,6 +218,7 @@ Interface/Settings/ExportingLoot.lua
 Interface/Settings/MasterLooting.lua
 Interface/Settings/SlashCommands.lua
 Interface/Settings/Rows.lua
+Interface/Settings/Pages/General.lua
 Interface/Settings/Pages/GDKP.lua
 Interface/Settings/Pages/GDKPPrices.lua
 Interface/Settings/Pages/GDKPMutators.lua

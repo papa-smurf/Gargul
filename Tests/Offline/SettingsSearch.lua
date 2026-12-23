@@ -66,6 +66,7 @@ GL.Settings = {
 
 load("Classes/SettingsSearch.lua");
 load("Interface/Settings/Rows.lua");
+load("Interface/Settings/Pages/General.lua");
 load("Interface/Settings/Pages/GDKP.lua");
 load("Interface/Settings/Pages/GDKPPrices.lua");
 load("Interface/Settings/Pages/GDKPMutators.lua");
@@ -155,12 +156,11 @@ test("A dependent setting says what turns it on", function ()
 end);
 
 test("Old pages are only found by their name", function ()
-    local Result = resultFor(search("hotkeys"), "hotkeys");
-    check(Result and Result.pageMatched, "hotkeys page found");
+    local Result = resultFor(search("autoloot"), "autoLoot");
+    check(Result and Result.pageMatched, "autoloot page found");
     equals(Result and #Result.Matches, 0, "no settings listed for an old page");
 
-    check(resultFor(search("shortcut"), "hotkeys") ~= nil, "found by its keywords");
-    check(resultFor(search("bracket"), "rollTracking") ~= nil, "roll tracking by keyword");
+    check(resultFor(search("greed"), "autoRoll") ~= nil, "found by its keywords");
 end);
 
 test("Results with label matches come before page name matches", function ()
@@ -223,6 +223,7 @@ test("Old section names open their new page", function ()
     equals(Window:routeSection("Rolling"), "rollWindow", "the old roll section");
     equals(Window:routeSection("PackMule"), nil, "PackMule stays in the old window");
     equals(Window:routeSection("AutoRollRules"), nil, "Auto roll stays in the old window");
+    equals(Window:routeSection(nil), "", "no section opens the new window where you left it");
 
     for section, pageID in pairs(Window.SectionRoutes) do
         local Page = Window:findPage(pageID);
@@ -266,7 +267,7 @@ test("Definitions are complete", function ()
                     end
 
                     if (Rows:hasValue(Setting) and id ~= "GDKP.minimizeAuctioneerOnAward") then
-                        check(GL:tableGet(GL.Data.DefaultSettings, id) ~= nil, "has a default: " .. id);
+                        check(Setting.default ~= nil or GL:tableGet(GL.Data.DefaultSettings, id) ~= nil, "has a default: " .. id);
                     end
                 end
             end

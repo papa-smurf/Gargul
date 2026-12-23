@@ -29,6 +29,7 @@ SettingsWindow.Sections = {
         id = "general",
         title = L["General"],
         Pages = {
+            Pages.gettingStarted,
             legacy("language", L["Language and theme"], "General", L["locale translation style"]),
             legacy("alerts", L["Sounds and alerts"], "General", L["sound notification"]),
             legacy("minimap", L["Minimap icon"], "MinimapButton"),
@@ -119,14 +120,21 @@ SettingsWindow.SectionRoutes = {
     GDKPPrices = "gdkpPrices",
     GDKPQueues = "gdkpQueue",
     Rolling = "rollWindow",
+    Welcome = "gettingStarted",
 };
 
 --- The page that replaces an old settings section, nil when the old window still shows it
 ---
 ---@param section? string
----@return string|nil
+---@return string|nil Empty when no section was given: the new window opens on the page you had open last
 function SettingsWindow:routeSection(section)
-    return self.SectionRoutes[strtrim(section or "")];
+    section = strtrim(section or "");
+
+    if (section == "") then
+        return "";
+    end
+
+    return self.SectionRoutes[section];
 end
 
 --[[ LOOKUPS ]]
