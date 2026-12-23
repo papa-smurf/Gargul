@@ -266,3 +266,143 @@ Pages.tradeAnnouncements = {
         },
     },
 };
+
+--[[ EXPORTING ]]
+
+---@return nil
+local function refreshExport()
+    GL.Exporter:refreshExportString();
+end
+
+---@return boolean
+local function customFormat()
+    return Settings:get("ExportingLoot.format") == GL.Data.Constants.ExportFormats.Custom;
+end
+
+---@return string
+local function placeholders()
+    local Lines = {
+        "@ID", "@LINK", "@WOWHEAD", "@ITEM", "@ILVL", "@QUALITY", "@WINNER", "@REALM",
+        "@NORMALIZED: " .. L["Winner including realm if from different realm"],
+        "@DATE", "@OS",
+        "@SR: " .. L["Soft-reserved?"],
+        "@WL: " .. L["On a TMB wishlist?"],
+        "@PL: " .. L["On a TMB priolist?"],
+        "@TMB: " .. L["On a TMB wishlist or priolist?"],
+        "@LOOTCOUNCIL: " .. L["Voted on by the loot council?"],
+        "@LCVOTES: " .. L["Loot council votes"],
+        "@ROLLTYPE: " .. L["MS, OS etc"],
+        "@CHECKSUM", "@YEAR", "@YY", "@MONTH", "@DAY", "@HOUR", "@MINUTE", "@TIME",
+        "",
+        L["\\t is replaced by a tab"],
+    };
+
+    return table.concat(Lines, "\n");
+end
+
+Pages.exporting = {
+    id = "exporting",
+    title = L["Exporting loot"],
+    description = L["Items awarded with Gargul can be exported to TMB, DFT or just about any other format. Type /gl export to export."],
+    keywords = L["csv award history"],
+    Actions = {
+        {
+            text = L["Open Exporter"],
+            onClick = function ()
+                GL.Settings:close();
+                GL.Commands:call("export");
+            end,
+        },
+    },
+    Groups = {
+        {
+            title = L["Format"],
+            Settings = {
+                {
+                    id = "ExportingLoot.format",
+                    type = "select",
+                    label = L["Export format"],
+                    keywords = L["tmb dft rrobin json custom"],
+                    options = function ()
+                        local Formats = GL.Data.Constants.ExportFormats;
+
+                        return {
+                            { value = Formats.TMB, text = L["Thatsmybis TMB (default)"], },
+                            { value = Formats.TMBWithRealm, text = L["Thatsmybis TMB with player realm"], },
+                            { value = Formats.DFTUS, text = L["DFT-Fight-Club (US date format)"], },
+                            { value = Formats.DFTEU, text = L["DFT-Fight-Club (EU date format)"], },
+                            { value = Formats.RRobin, text = L["RRobin"], },
+                            { value = Formats.Custom, text = L["Custom (create your own format)"], },
+                            { value = Formats.JSON, text = L["Detailed (JSON)"], },
+                        };
+                    end,
+                    onChange = refreshExport,
+                },
+                {
+                    id = "ExportingLoot.customFormat",
+                    type = "text",
+                    label = L["Custom format"],
+                    description = L["Build each line with the placeholders below"],
+                    showIf = customFormat,
+                    parse = function (text)
+                        return not GL:empty(text) and text or nil;
+                    end,
+                    onChange = refreshExport,
+                },
+                {
+                    id = "exporting.placeholders",
+                    type = "info",
+                    label = L["Placeholders"],
+                    description = placeholders(),
+                    showIf = customFormat,
+                },
+                {
+                    id = "ExportingLoot.disenchanterIdentifier",
+                    type = "text",
+                    label = L["Name for disenchanted items"],
+                    description = L["Disenchanted items are exported as won by this name. Hyphens aren't allowed"],
+                    keywords = L["disenchanter"],
+                    parse = function (text)
+                        text = strtrim(text or "");
+
+                        if (text == "" or text:find("-", 1, true)) then
+                            return nil;
+                        end
+
+                        return text;
+                    end,
+                    onChange = refreshExport,
+                },
+            },
+        },
+        {
+            title = L["What to export"],
+            Settings = {
+                {
+                    id = "ExportingLoot.includeDisenchantedItems",
+                    type = "checkbox",
+                    label = L["Include disenchanted items"],
+                    onChange = refreshExport,
+                },
+                {
+                    id = "ExportingLoot.includeOffspecItems",
+                    type = "checkbox",
+                    label = L["Include offspec items"],
+                    onChange = refreshExport,
+                },
+                {
+                    id = "ExportingLoot.includeBonusRollItems",
+                    type = "checkbox",
+                    label = L["Include items won with bonus roll"],
+                    onChange = refreshExport,
+                },
+                {
+                    id = "ExportingLoot.showLootAssignmentReminder",
+                    type = "checkbox",
+                    label = L["Show award reminder"],
+                    description = L["When assigning loot without using Gargul a reminder is shown to use Gargul instead in order to make exporting loot possible"],
+                },
+            },
+        },
+    },
+};

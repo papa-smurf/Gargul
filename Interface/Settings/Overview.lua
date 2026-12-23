@@ -17,7 +17,6 @@ GL.Interface.Settings.Overview = {
     previousSection = nil,
     defaultSection = "PackMule",
     Sections = {
-        { L["Exporting Loot"], "ExportingLoot", },
         { L["Autoloot with PackMule"], "PackMule", },
         { "    " .. L["Item Rules"], "PackMuleRules", },
         { "    " .. L["Ignored Items"], "PackMuleIgnores", },

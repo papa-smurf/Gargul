@@ -197,7 +197,6 @@ Interface/Settings/PackMule.lua
 Interface/Settings/PackMuleRules.lua
 Interface/Settings/PackMuleIgnores.lua
 Interface/Settings/AutoRollRules.lua
-Interface/Settings/ExportingLoot.lua
 Interface/Settings/Rows.lua
 Interface/Settings/Pages/General.lua
 Interface/Settings/Pages/GDKP.lua

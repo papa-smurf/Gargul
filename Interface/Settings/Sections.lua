@@ -104,7 +104,7 @@ SettingsWindow.Sections = {
         Pages = {
             Pages.tradeTimers,
             Pages.tradeAnnouncements,
-            legacy("exporting", L["Exporting loot"], "ExportingLoot", L["csv award history"]),
+            Pages.exporting,
         },
     },
 };
@@ -118,6 +118,7 @@ SettingsWindow.SectionRoutes = {
     AwardingLoot = "awarding",
     BoostedRolls = "boostedRolls",
     DroppedLoot = "droppedLoot",
+    ExportingLoot = "exporting",
     GDKP = "gdkpBidding",
     GDKPCommunication = "gdkpAnnouncements",
     GDKPMutators = "gdkpCuts",
