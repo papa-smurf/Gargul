@@ -209,10 +209,11 @@ function SettingsWindow:build()
             UI.Spacer(self.Nav.Content):height(UI:space(Style.sectionGap)):grow(false);
         end
 
-        UI.Text(self.Nav.Content):text(Section.title):font("bold"):size(Style.sectionSize):themeColor("Settings", "sectionColor");
+        local SectionTitle = UI.Text(self.Nav.Content):text(Section.title):font("bold"):size(Style.sectionSize):themeColor("Settings", "sectionColor");
 
         for _, Page in ipairs(Section.Pages) do
             local Item = createNavItem(self.Nav.Content, Page);
+            Item.SectionTitle = SectionTitle;
             Item:onClick(function ()
                 self.Search:text("");
                 self.ClearSearch:shown(false);
@@ -359,14 +360,30 @@ function SettingsWindow:selectNavItem(pageID)
     end
 
     local Item = pageID and self.NavItems[pageID];
-    if (Item) then
-        local top, bottom = Item:GetTop(), Item:GetBottom();
-        local viewTop, viewBottom = self.Nav:GetTop(), self.Nav:GetBottom();
-
-        if (top and viewTop and (top > viewTop or bottom < viewBottom)) then
-            self.Nav:reveal(Item);
-        end
+    if (not Item) then
+        return;
     end
+
+    -- Nothing has a position yet the first time the window opens
+    UI:flush();
+
+    if (not self:isInNavView(Item)) then
+        self.Nav:reveal(Item.SectionTitle);
+    end
+
+    -- Too far below its section title
+    if (not self:isInNavView(Item)) then
+        self.Nav:reveal(Item);
+    end
+end
+
+---@param Item table
+---@return boolean
+function SettingsWindow:isInNavView(Item)
+    local top, bottom = Item:GetTop(), Item:GetBottom();
+    local viewTop, viewBottom = self.Nav:GetTop(), self.Nav:GetBottom();
+
+    return top ~= nil and viewTop ~= nil and top <= viewTop and bottom >= viewBottom;
 end
 
 --- Open the old settings window on this page, closing it comes back here
