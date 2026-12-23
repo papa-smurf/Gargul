@@ -58,6 +58,11 @@ function Methods:GetHeight() return self.h; end
 function Methods:GetTop() return 1000; end
 function Methods:GetBottom() return 1000 - self.h; end
 function Methods:GetLeft() return 0; end
+function Methods:GetRight() return self.w; end
+function Methods:GetName() return self.name; end
+function Methods:GetPoint() return "CENTER", UIParent, "CENTER", 0, 0; end
+function Methods:SetScale(scale) self.scale = scale; end
+function Methods:GetScale() return self.scale or 1; end
 function Methods:GetFrameLevel() return self.level; end
 function Methods:SetFrameLevel(level) self.level = level; end
 function Methods:GetEffectiveScale() return 1; end
@@ -89,7 +94,13 @@ end
 
 --[[ WORLD ]]
 
-_G.CreateFrame = function (kind, _, parent) return newFrame(kind, parent); end;
+_G.CreateFrame = function (kind, name, parent)
+    local Frame = newFrame(kind, parent);
+    Frame.name = name;
+
+    return Frame;
+end;
+_G.UISpecialFrames = {};
 _G.UIParent = newFrame("Frame");
 _G.GameTooltip = newFrame("GameTooltip");
 _G.STANDARD_TEXT_FONT = "font";
@@ -143,7 +154,7 @@ function Frames.start(root, GL)
         "UI/Widgets/Text.lua", "UI/Widgets/Button.lua", "UI/Widgets/Checkbox.lua", "UI/Widgets/Input.lua",
         "UI/Widgets/Select.lua", "UI/Widgets/Tabs.lua", "UI/Widgets/Slider.lua", "UI/Widgets/Help.lua",
         "UI/Widgets/EditTable.lua", "UI/Widgets/ScrollBar.lua", "UI/Widgets/List.lua", "UI/Widgets/TextArea.lua",
-        "UI/Widgets/Scroll.lua", "UI/Widgets/Menu.lua",
+        "UI/Widgets/Scroll.lua", "UI/Widgets/Menu.lua", "UI/Widgets/Window.lua", "UI/Widgets/Dialog.lua",
     }) do
         Frames.load(root, path, GL);
     end

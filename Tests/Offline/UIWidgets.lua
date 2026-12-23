@@ -3,7 +3,7 @@
         Scripts/bin/lua5.1 Tests/Offline/UIWidgets.lua
 
     Loads the real UI library against fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long
-    lists and picking several options) and the editable table. Not part of the TOC.
+    lists and picking several options), the editable table and what windows share. Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -330,6 +330,85 @@ test("No more lines than allowed", function ()
     Table.Lines[2].Remove:Click();
     check(Table.AddButton:IsEnabled(), "room again");
 end);
+
+--[[ WINDOW ]]
+
+---@param name string
+---@return number How often Escape would close it
+local function escapes(name)
+    local count = 0;
+    for _, registered in ipairs(UISpecialFrames) do
+        count = count + (registered == name and 1 or 0);
+    end
+
+    return count;
+end
+
+test("Windows close with Escape when they want to", function ()
+    local Escaping = UI.Window("A", "TestWindowA"):escape():escape();
+    equals(escapes("TestWindowA"), 1, "registered once");
+
+    Escaping:escape(false);
+    equals(escapes("TestWindowA"), 0, "and off again");
+
+    UI.Window("B", "TestWindowB");
+    equals(escapes("TestWindowB"), 0, "not by default");
+
+    local Dialog = UI.Dialog("C", "TestDialog");
+    equals(escapes("TestDialog"), 1, "dialogs do by default");
+    Dialog:handlers({ closeOnEscape = false, });
+    equals(escapes("TestDialog"), 0, "unless they need an answer");
+end);
+
+test("Windows save their scale and scale others along", function ()
+    local Saved = { ["Test.scale"] = "0.8", };
+    local get, set = GL.Settings.get, GL.Settings.set;
+    GL.Settings.get = function (_, key, default) if (Saved[key] == nil) then return default; end return Saved[key]; end;
+    GL.Settings.set = function (_, key, value) Saved[key] = value; end;
+
+    local along;
+    local Scaled = UI.Window("D"):scaleSetting("Test.scale", function (_, scale) along = scale; end);
+    equals(Scaled:GetScale(), .8, "the saved one");
+
+    local ScaleRow = UI.Menu():windowScale(Scaled);
+    check(ScaleRow, "a slider in the menu");
+
+    Scaled:changeScale(1.2);
+    equals(Saved["Test.scale"], 1.2, "saved");
+    equals(Scaled:GetScale(), 1.2, "applied");
+    equals(along, 1.2, "the handler");
+    equals(UI.Window("E"):scaleSetting("Test.new"):GetScale(), 1, "normal size without a saved one");
+
+    GL.Settings.get, GL.Settings.set = get, set;
+end);
+
+test("The menu button builds, opens and closes the menu", function ()
+    local Menu;
+    local builds = 0;
+    local Owner = UI.Window("F"):menu(function ()
+        if (not Menu) then
+            builds = builds + 1;
+            Menu = UI.Menu();
+        end
+
+        return Menu;
+    end, true);
+    Owner:Show();
+    check(not Menu, "not built yet");
+
+    Owner.MenuButton:Click();
+    check(Menu:IsShown() and Menu.Anchor == Owner.MenuButton, "open");
+    Owner.MenuButton:Click();
+    check(not Menu:IsShown(), "closed again");
+
+    Owner.CompactMenuButton:Click();
+    check(Menu:IsShown() and builds == 1, "the same menu while minimized");
+
+    Owner:Hide();
+    run(Menu, "OnUpdate");
+    check(not Menu:IsShown(), "closes along with the window");
+end);
+
 test("Both themes can style everything", function ()
     UI:activateTheme("Azeroth");
     UI:activateTheme("Obsidian");
