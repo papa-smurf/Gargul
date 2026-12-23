@@ -14,7 +14,7 @@ function FrameMeta.__index(_, key)
         return Methods[key];
     end
 
-    if (type(key) == "string" and key:match("^%u%l+%u") and key:match("^[SCERAU][elnedp]")) then
+    if (type(key) == "string" and key:match("^%u%l+%u") and key:match("^[SCERAU][elnedp]") and not key:match("Button$")) then
         return function () end;
     end
 end

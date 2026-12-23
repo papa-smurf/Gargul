@@ -626,6 +626,51 @@ test("Windows hear about theme switches, hidden ones once they're shown", functi
     equals(calls, 2, "but as soon as it's back");
 end);
 
+--[[ LAYOUT ]]
+
+test("A container that found a new parent is only laid out by that parent", function ()
+    local Root = UI.Stack(Window);
+    Root.fixedWidth = 200;
+
+    local Line = UI.Row(Root);
+    UI.Text(Line):text(("x"):rep(100)):grow();
+
+    -- Taken out, changed and put back, like the settings search does with its results
+    Root:remove(Line);
+    Line:invalidate();
+    Root:add(Line);
+
+    local alone = 0;
+    Line.layout = function () alone = alone + 1; end;
+    UI:flush();
+
+    equals(alone, 0, "not on its own");
+    equals(Line:GetWidth(), 200, "as wide as the parent allows");
+end);
+
+--[[ SETTING ROWS ]]
+
+test("Search results that open a page work as one button", function ()
+    GL.Interface = GL.Interface or {};
+    Frames.load(ROOT, "Interface/Settings/Rows.lua", GL);
+
+    local SettingsWindow = GL.Interface.SettingsWindow;
+    local opened;
+    SettingsWindow.showSetting = function (_, settingID) opened = settingID; end;
+
+    local Row = SettingsWindow.Rows:build(UI.Stack(Window), { id = "prices", type = "custom", label = "Prices", }, { inSearch = true, });
+
+    run(Row, "OnEnter");
+    check(Row.isHovered, "lights up");
+    run(Row, "OnMouseUp", "RightButton");
+    equals(opened, nil, "only the left button");
+    run(Row, "OnMouseUp", "LeftButton");
+    equals(opened, "prices", "opens the setting");
+
+    Row:Hide();
+    check(not Row.isHovered, "doesn't come back lit up");
+end);
+
 test("Both themes can style everything", function ()
     UI:activateTheme("Azeroth");
     UI:activateTheme("Obsidian");
