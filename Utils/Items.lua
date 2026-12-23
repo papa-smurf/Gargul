@@ -1012,6 +1012,7 @@ function GL:highlightItem(ItemFrame, itemLink, Details)
             not GL.Settings:get("highlightHardReservedItems")
             and not GL.Settings:get("highlightSoftReservedItems")
             and not GL.Settings:get("highlightWishlistedItems")
+            and not GL.Settings:get("highlightPriolistedItems")
         )
     ) then
         return;

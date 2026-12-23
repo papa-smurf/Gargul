@@ -279,7 +279,6 @@ GL.Data.DefaultSettings = {
         customPotExportFormat = L["@PLAYER,@CUT"],
         invalidBidsTriggerAntiSnipe = true,
         ledgerAuctionScale = 30,
-        closeAuctioneerOnAward = false,
         minimizeAuctioneerOnStart = true,
         notifyIfBidTooLow = true,
         numberOfSecondsToCountdown = 5,
