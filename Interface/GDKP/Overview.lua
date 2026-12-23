@@ -436,12 +436,7 @@ function Overview:buildActionsMenu()
                 GDKPAuction:delete(Session.ID, Entry.Auction.ID, reason);
             end,
         });
-    end):tooltip(function (Owner)
-        -- The menu shares the tooltip strata, so show it beside the menu instead of on top of it
-        GameTooltip:SetOwner(Owner, "ANCHOR_LEFT", -8, 0);
-        GameTooltip:SetText(L["Delete. Hold shift to bypass note"], 1, 1, 1, 1, true);
-        GameTooltip:Show();
-    end);
+    end):tooltip(L["Delete. Hold shift to bypass note"]);
 
     local Restore = Menu:item(L["Restore"], function ()
         local Entry, Session = current();

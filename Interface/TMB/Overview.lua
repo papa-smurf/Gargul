@@ -544,12 +544,7 @@ function Overview:buildMenu(Window)
         end, function (checked)
             GL.Settings:set(setting, checked);
             self:refreshHeader();
-        end):tooltip(function (Owner)
-            -- The menu shares the tooltip strata, so show it beside the menu (wrapped) instead of on top of it
-            GameTooltip:SetOwner(Owner, "ANCHOR_LEFT", -8, 0);
-            GameTooltip:SetText(description, 1, 1, 1, 1, true);
-            GameTooltip:Show();
-        end);
+        end):tooltip(description);
     end
 
     Menu:divider();

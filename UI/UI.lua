@@ -630,7 +630,7 @@ function UI:showTooltip(Owner, content)
         return;
     end
 
-    GameTooltip:SetOwner(Owner, Owner.tooltipAnchor or DEFAULT_TOOLTIP_ANCHOR);
+    GameTooltip:SetOwner(Owner, Owner.tooltipAnchor or DEFAULT_TOOLTIP_ANCHOR, Owner.tooltipOffset or 0, 0);
 
     if (type(content) == "table") then
         GameTooltip:SetText(content[1]);
@@ -638,6 +638,8 @@ function UI:showTooltip(Owner, content)
         for i = 2, #content do
             GameTooltip:AddLine(content[i], 1, 1, 1);
         end
+    elseif (Owner.tooltipWraps) then
+        GameTooltip:SetText(content, 1, 1, 1, 1, true);
     else
         GameTooltip:SetText(content);
     end

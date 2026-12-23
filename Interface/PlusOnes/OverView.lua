@@ -340,20 +340,11 @@ function Overview:buildMenu(Window)
     }) do
         local label, setting, description = unpack(Definition);
 
-        local Row = Menu:check(label, function ()
+        Menu:check(label, function ()
             return GL.Settings:get(setting) and true or false;
         end, function (checked)
             GL.Settings:set(setting, checked);
-        end);
-
-        if (description) then
-            Row:tooltip(function (Owner)
-                -- The menu shares the tooltip strata, so show it beside the menu (wrapped) instead of on top of it
-                GameTooltip:SetOwner(Owner, "ANCHOR_LEFT", -8, 0);
-                GameTooltip:SetText(description, 1, 1, 1, 1, true);
-                GameTooltip:Show();
-            end);
-        end
+        end):tooltip(description);
     end
 
     Menu:divider();

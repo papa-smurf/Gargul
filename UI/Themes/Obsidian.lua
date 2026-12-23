@@ -551,6 +551,7 @@ UI:registerTheme("Obsidian", {
                 labelSize = "sm",
                 divider = C.divider,
                 dividerSpacing = 4,
+                tooltipGap = 8, -- Between the menu and the tooltip of a row
             },
 
             -- Class colored buttons to pick a group member with
