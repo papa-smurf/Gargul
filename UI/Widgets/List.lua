@@ -268,7 +268,7 @@ function List:refresh()
     local Items = self.Items;
     local scrollingItems = math.max(0, #Items - self.pinnedCount);
     local hasScrollbar = not self.isCollapsed and scrollingItems > self.maxRowsValue;
-    local rightInset = hasScrollbar and Style.scrollWidth + 6 or 1;
+    local rightInset = hasScrollbar and UI:scrollBarWidth() or 1;
     local visible, LastRow = 0, nil;
 
     self.rowRightInset = rightInset;
@@ -355,27 +355,18 @@ end
 ---@param scrollingItems number
 ---@return nil
 function List:refreshScrollbar(shown, visibleRows, scrollingItems)
-    self.ScrollTrack:SetShown(shown);
-    self.ScrollThumb:SetShown(shown);
-
     if (not shown) then
+        self.ScrollBar:Hide();
         return;
     end
 
-    local Style = UI:theme().List;
     local rowHeight = self:currentRowHeight();
-    local top = Style.padding + self.pinnedCount * rowHeight + 6;
-    local trackHeight = visibleRows * rowHeight - 10;
-    local thumbHeight = math.max(10, trackHeight * (self.maxRowsValue / scrollingItems));
-    local maxOffset = self:maxOffset();
-    local thumbOffset = maxOffset > 0 and (trackHeight - thumbHeight) * (self.offset / maxOffset) or 0;
+    local top = UI:theme().List.padding + self.pinnedCount * rowHeight + 6;
 
-    self.ScrollTrack:ClearAllPoints();
-    self.ScrollTrack:SetPoint("TOPRIGHT", self, "TOPRIGHT", -3, -top);
-    self.ScrollTrack:SetHeight(trackHeight);
-    self.ScrollThumb:SetHeight(thumbHeight);
-    self.ScrollThumb:ClearAllPoints();
-    self.ScrollThumb:SetPoint("TOPLEFT", self.ScrollTrack, "TOPLEFT", 0, -thumbOffset);
+    self.ScrollBar:ClearAllPoints();
+    self.ScrollBar:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -top);
+    self.ScrollBar:SetHeight(visibleRows * rowHeight - 10);
+    self.ScrollBar:update(self.maxRowsValue, scrollingItems, self.offset / math.max(1, self:maxOffset()));
 end
 
 --- Keep the controls (e.g. an expand toggle) on the right edge of the last visible row
@@ -419,10 +410,6 @@ function List:applyStyle(Theme)
     self.Surface:shape(Style.radius, Style.texture);
     self.Surface:colors(Style.fill, Style.ring);
     self.Divider:SetColorTexture(unpack(Style.divider));
-    self.ScrollTrack:SetColorTexture(unpack(Style.scrollTrack));
-    self.ScrollThumb:SetColorTexture(unpack(Style.scrollThumb));
-    self.ScrollTrack:SetWidth(Style.scrollWidth);
-    self.ScrollThumb:SetWidth(Style.scrollWidth);
     self:styleRows();
     self:refresh();
 end
@@ -456,8 +443,9 @@ function UI.List(Parent)
     Frame.Surface = UI:surface(Frame, "card");
     Frame.Divider = Frame:CreateTexture(nil, "ARTWORK");
     Frame.Divider:SetHeight(1);
-    Frame.ScrollTrack = Frame:CreateTexture(nil, "ARTWORK");
-    Frame.ScrollThumb = Frame:CreateTexture(nil, "OVERLAY");
+    Frame.ScrollBar = UI.ScrollBar(Frame):onScroll(function (_, position)
+        Frame:scrollBy(Frame.offset - math.floor(Frame:maxOffset() * position + .5));
+    end);
     Frame.Controls = CreateFrame("Frame", nil, Frame);
     Frame.Controls:SetSize(16, 16);
     Frame.Controls:SetFrameLevel(Frame:GetFrameLevel() + 10);

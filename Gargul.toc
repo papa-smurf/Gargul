@@ -108,6 +108,7 @@ UI/Widgets/Help.lua
 UI/Widgets/Card.lua
 UI/Widgets/ItemIcon.lua
 UI/Widgets/ProgressBar.lua
+UI/Widgets/ScrollBar.lua
 UI/Widgets/List.lua
 UI/Widgets/TextArea.lua
 UI/Widgets/Scroll.lua

@@ -541,7 +541,7 @@ local function windowWidth(Theme)
     local slots = #SLOTS * (Style.iconSize + Style.iconGap) - Style.iconGap;
     local frame = (UI:space(Theme.Window.padding) + Theme.Window.inset) * 2;
 
-    return slotsLeft() + slots + ROW_EDGE + Theme.List.scrollWidth + 8 + frame;
+    return slotsLeft() + slots + ROW_EDGE + Theme.ScrollBar.width + 8 + frame;
 end
 
 --- Picked slots get a border, the space for it is always there so the icon keeps its size

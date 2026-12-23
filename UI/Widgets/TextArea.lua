@@ -66,7 +66,8 @@ end
 ---@param stick boolean
 ---@return table
 function TextArea:stickToEnd(stick)
-    self.followEnd = stick and true or false;
+    self.sticksToEnd = stick and true or false;
+    self.followEnd = self.sticksToEnd;
 
     return self;
 end
@@ -80,7 +81,7 @@ end
 ---
 ---@return table
 function TextArea:scrollToBottom()
-    self.followEnd = true;
+    self.followEnd = self.sticksToEnd;
     self.Scroll:SetVerticalScroll(self.Scroll:GetVerticalScrollRange());
 
     return self;
@@ -99,24 +100,10 @@ end
 
 ---@return nil
 function TextArea:refreshScrollbar()
-    local Scroll, Track, Thumb = self.Scroll, self.ScrollTrack, self.ScrollThumb;
-    local range = Scroll:GetVerticalScrollRange();
-    local shown = range > 0;
+    local range = self.Scroll:GetVerticalScrollRange();
+    local visible = self.Scroll:GetHeight();
 
-    Track:SetShown(shown);
-    Thumb:SetShown(shown);
-
-    if (not shown) then
-        return;
-    end
-
-    local trackHeight = Track:GetHeight();
-    local visible = Scroll:GetHeight();
-    local thumbHeight = math.max(10, trackHeight * visible / (visible + range));
-
-    Thumb:SetHeight(thumbHeight);
-    Thumb:ClearAllPoints();
-    Thumb:SetPoint("TOPLEFT", Track, "TOPLEFT", 0, -(trackHeight - thumbHeight) * (Scroll:GetVerticalScroll() / range));
+    self.ScrollBar:update(visible, visible + range, range > 0 and self.Scroll:GetVerticalScroll() / range or 0);
 end
 
 ---@param Theme table
@@ -124,6 +111,7 @@ end
 function TextArea:applyStyle(Theme)
     local Style = Theme.TextArea;
     local padding = Style.padding;
+    local right = padding + Theme.ScrollBar.width;
 
     self.Surface:shape(Style.radius, Style.texture);
     self.Surface:colors(Style.fill, Style.ring);
@@ -133,14 +121,10 @@ function TextArea:applyStyle(Theme)
     self.Placeholder:SetTextColor(unpack(Style.placeholder or Style.color));
     self.Placeholder:ClearAllPoints();
     self.Placeholder:SetPoint("TOPLEFT", self, "TOPLEFT", padding, -padding);
-    self.Placeholder:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(padding + Style.scrollWidth), -padding);
+    self.Placeholder:SetPoint("TOPRIGHT", self, "TOPRIGHT", -right, -padding);
     self.Scroll:ClearAllPoints();
     self.Scroll:SetPoint("TOPLEFT", self, "TOPLEFT", padding, -padding);
-    self.Scroll:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -(padding + Style.scrollWidth), padding);
-    self.ScrollTrack:SetColorTexture(unpack(Style.scrollTrack));
-    self.ScrollThumb:SetColorTexture(unpack(Style.scrollThumb));
-    self.ScrollTrack:SetWidth(Style.scrollWidth);
-    self.ScrollThumb:SetWidth(Style.scrollWidth);
+    self.Scroll:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -right, padding);
     self:refreshScrollbar();
 end
 
@@ -158,6 +142,7 @@ function UI.TextArea(Parent)
 
     Frame.value = "";
     Frame.isReadOnly = true;
+    Frame.sticksToEnd = true;
     Frame.followEnd = true;
     Frame.lineHeight = 14;
     Frame.Surface = UI:surface(Frame, "card");
@@ -175,10 +160,11 @@ function UI.TextArea(Parent)
     Scroll:SetScrollChild(EditBox);
     Frame.Scroll, Frame.EditBox = Scroll, EditBox;
 
-    Frame.ScrollTrack = Frame:CreateTexture(nil, "ARTWORK");
-    Frame.ScrollTrack:SetPoint("TOPRIGHT", Frame, "TOPRIGHT", -3, -6);
-    Frame.ScrollTrack:SetPoint("BOTTOMRIGHT", Frame, "BOTTOMRIGHT", -3, 6);
-    Frame.ScrollThumb = Frame:CreateTexture(nil, "OVERLAY");
+    Frame.ScrollBar = UI.ScrollBar(Frame):onScroll(function (_, position)
+        Scroll:SetVerticalScroll(Scroll:GetVerticalScrollRange() * position);
+    end);
+    Frame.ScrollBar:SetPoint("TOPRIGHT", Frame, "TOPRIGHT", 0, -6);
+    Frame.ScrollBar:SetPoint("BOTTOMRIGHT", Frame, "BOTTOMRIGHT", 0, 6);
 
     EditBox:SetScript("OnEscapePressed", EditBox.ClearFocus);
     EditBox:SetScript("OnEditFocusGained", function ()
@@ -222,7 +208,7 @@ function UI.TextArea(Parent)
         Frame:refreshScrollbar();
     end);
     Scroll:SetScript("OnVerticalScroll", function (_, offset)
-        Frame.followEnd = offset >= Scroll:GetVerticalScrollRange() - 1;
+        Frame.followEnd = Frame.sticksToEnd and offset >= Scroll:GetVerticalScrollRange() - 1;
         Frame:refreshScrollbar();
     end);
 

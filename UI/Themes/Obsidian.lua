@@ -311,9 +311,6 @@ UI:registerTheme("Obsidian", {
                 rowSelected = C.rowSelected,
                 rowRadius = "sm",
                 marker = C.accent,
-                scrollTrack = UI:fade(white, .10),
-                scrollThumb = UI:fade(white, .30),
-                scrollWidth = 3,
             },
 
             TextArea = {
@@ -325,18 +322,22 @@ UI:registerTheme("Obsidian", {
                 size = "sm",
                 color = C.text,
                 placeholder = C.dim,
-                scrollTrack = UI:fade(white, .10),
-                scrollThumb = UI:fade(white, .30),
-                scrollWidth = 3,
             },
 
             Scroll = {
                 height = 300,
                 step = 48,
                 gutter = 6,
-                scrollTrack = UI:fade(white, .10),
-                scrollThumb = UI:fade(white, .30),
-                scrollWidth = 3,
+            },
+
+            -- The scrollbar of List, TextArea and Scroll
+            ScrollBar = {
+                width = 3,
+                edge = 3, -- Room on both sides that can also be grabbed
+                minThumb = 16,
+                track = UI:fade(white, .10),
+                thumb = UI:fade(white, .30),
+                thumbHover = UI:fade(white, .55),
             },
 
             -- The /gl settings window

@@ -167,22 +167,17 @@ UI:registerTheme("Azeroth", {
 
             List = {
                 ring = C.cardBorder,
-                scrollTrack = UI:fade(C.border, .20),
-                scrollThumb = UI:fade(C.border, .85),
-                scrollWidth = 4,
             },
 
             TextArea = {
                 ring = C.cardBorder,
-                scrollTrack = UI:fade(C.border, .20),
-                scrollThumb = UI:fade(C.border, .85),
-                scrollWidth = 4,
             },
 
-            Scroll = {
-                scrollTrack = UI:fade(C.border, .20),
-                scrollThumb = UI:fade(C.border, .85),
-                scrollWidth = 4,
+            ScrollBar = {
+                width = 4,
+                track = UI:fade(C.border, .20),
+                thumb = UI:fade(C.border, .85),
+                thumbHover = C.accent,
             },
 
             Toast = {

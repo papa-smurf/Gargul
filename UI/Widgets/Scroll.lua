@@ -54,36 +54,24 @@ end
 ---@return nil
 function Scroll:refreshScrollbar()
     local range = self:range();
-    local shown = range > 0;
-
-    self.ScrollTrack:SetShown(shown);
-    self.ScrollThumb:SetShown(shown);
-
-    if (not shown) then
-        return;
-    end
-
-    local trackHeight = self.ScrollTrack:GetHeight();
     local visible = self.Frame:GetHeight();
-    local thumbHeight = math.max(16, trackHeight * visible / (visible + range));
 
-    self.ScrollThumb:SetHeight(thumbHeight);
-    self.ScrollThumb:ClearAllPoints();
-    self.ScrollThumb:SetPoint("TOPRIGHT", self.ScrollTrack, "TOPRIGHT", 0, -(trackHeight - thumbHeight) * (self:offset() / range));
+    self.ScrollBar:update(visible, visible + range, range > 0 and self:offset() / range or 0);
 end
 
 ---@param Theme table
 ---@return nil
 function Scroll:applyStyle(Theme)
-    local Style = Theme.Scroll;
+    local BarStyle = Theme.ScrollBar;
 
-    self.ScrollTrack:SetColorTexture(unpack(Style.scrollTrack));
-    self.ScrollThumb:SetColorTexture(unpack(Style.scrollThumb));
-    self.ScrollTrack:SetWidth(Style.scrollWidth);
-    self.ScrollThumb:SetWidth(Style.scrollWidth);
     self.Frame:ClearAllPoints();
     self.Frame:SetPoint("TOPLEFT");
-    self.Frame:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -(Style.scrollWidth + Style.gutter), 0);
+    self.Frame:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -(BarStyle.width + Theme.Scroll.gutter), 0);
+
+    -- The visible bar lines up with our right edge, the room to grab it sticks out
+    self.ScrollBar:ClearAllPoints();
+    self.ScrollBar:SetPoint("TOPRIGHT", self, "TOPRIGHT", BarStyle.edge, -2);
+    self.ScrollBar:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", BarStyle.edge, 2);
     self:refreshScrollbar();
 end
 
@@ -108,10 +96,9 @@ function UI.Scroll(Parent)
     ScrollFrame:SetScrollChild(Content);
     Frame.Content = Content;
 
-    Frame.ScrollTrack = Frame:CreateTexture(nil, "ARTWORK");
-    Frame.ScrollTrack:SetPoint("TOPRIGHT", Frame, "TOPRIGHT", 0, -2);
-    Frame.ScrollTrack:SetPoint("BOTTOMRIGHT", Frame, "BOTTOMRIGHT", 0, 2);
-    Frame.ScrollThumb = Frame:CreateTexture(nil, "OVERLAY");
+    Frame.ScrollBar = UI.ScrollBar(Frame):onScroll(function (_, position)
+        Frame:scrollTo(Frame:range() * position);
+    end);
 
     Content:onLayout(function (_, _, height)
         Content.contentHeight = height;

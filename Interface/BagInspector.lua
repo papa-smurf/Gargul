@@ -152,21 +152,12 @@ end
 ---@return nil
 function Overview:refreshLists()
     local Options = { { value = UNSAVED, text = L["Unsaved list"], }, };
-    local Names = {};
 
     for index, List in ipairs(BagInspector:lists()) do
         table.insert(Options, { value = index, text = List.name, });
-        table.insert(Names, List.name);
     end
 
-    -- New options rebuild the dropdown, only do that when they changed
-    local signature = table.concat(Names, "\n");
-    if (signature ~= self.listSignature) then
-        self.listSignature = signature;
-        self.ListSelect:options(Options);
-    end
-
-    self.ListSelect:value(BagInspector:activeIndex()):shown(Names[1] ~= nil);
+    self.ListSelect:options(Options):value(BagInspector:activeIndex()):shown(#Options > 1);
 end
 
 ---@return nil
@@ -220,7 +211,7 @@ local function windowWidth(Theme)
     local columns = math.max(Style.columns, #BagInspector:items());
     local frame = (UI:space(Theme.Window.padding) + Theme.Window.inset) * 2;
 
-    return ROW_EDGE * 2 + Style.nameWidth + columns * Style.columnWidth + Theme.List.scrollWidth + 8 + frame;
+    return ROW_EDGE * 2 + Style.nameWidth + columns * Style.columnWidth + Theme.ScrollBar.width + 8 + frame;
 end
 
 ---@param index number
