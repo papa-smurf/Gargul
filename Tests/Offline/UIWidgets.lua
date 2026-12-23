@@ -463,6 +463,53 @@ test("The menu button builds, opens and closes the menu", function ()
     check(not Menu:IsShown(), "closes along with the window");
 end);
 
+test("The bottom grip shows more or fewer rows", function ()
+    local Saved = {};
+    local get, set = GL.Settings.get, GL.Settings.set;
+    GL.Settings.get = function (_, key, default) if (Saved[key] == nil) then return default; end return Saved[key]; end;
+    GL.Settings.set = function (_, key, value) Saved[key] = value; end;
+    UIParent.h = 1000;
+
+    local function resizable(Options)
+        local Resized = UI.Window("G");
+        local List = UI.List(Resized):rowFiller(function () end):rowHeight(20):maxRows(5):items(numbers(50));
+        Resized:resizeRows(List, "Test.rows", Options):resizable(true);
+        Resized.h = 200;
+
+        return Resized, List;
+    end
+
+    local function drag(Resized, rows)
+        cursorAt(0);
+        run(Resized.Grip, "OnMouseDown", "LeftButton");
+        cursorAt(rows * 20);
+        run(Resized.Grip, "OnUpdate");
+        run(Resized.Grip, "OnMouseUp", "LeftButton");
+    end
+
+    local Resized, List = resizable({ min = 3, });
+    equals(Resized:savedRows(), nil, "nothing saved yet");
+    equals(List.maxRowsValue, 5, "so the default stays");
+
+    drag(Resized, 4);
+    equals(List.maxRowsValue, 9, "four more");
+    equals(Saved["Test.rows"], 9, "saved");
+
+    drag(Resized, -50);
+    equals(Resized:savedRows(), 3, "never below the minimum");
+
+    drag(Resized, 500);
+    equals(Resized:savedRows(), 43, "never taller than the screen");
+
+    Saved["Test.rows"] = 8;
+    Resized, List = resizable({ min = 3, max = 10, });
+    equals(List.maxRowsValue, 8, "applied when it's built");
+    drag(Resized, 10);
+    equals(Resized:savedRows(), 10, "never above its own maximum");
+
+    GL.Settings.get, GL.Settings.set = get, set;
+end);
+
 test("Both themes can style everything", function ()
     UI:activateTheme("Azeroth");
     UI:activateTheme("Obsidian");
