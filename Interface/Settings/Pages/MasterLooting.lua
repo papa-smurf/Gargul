@@ -165,3 +165,206 @@ Pages.rollingOut = {
         },
     },
 };
+
+--[[ ROLL TRACKING ]]
+
+---@class SettingsWindowBrackets
+local Brackets = {};
+SettingsWindow.Brackets = Brackets;
+
+--- RollTracking.Brackets holds { { identifier, min, max, priority, concernsOS, givesPlusOne, }, }
+---
+---@return table[]
+function Brackets:entries()
+    local Entries = {};
+
+    for _, Bracket in ipairs(Settings:get("RollTracking.Brackets") or {}) do
+        table.insert(Entries, {
+            identifier = tostring(Bracket[1] or ""),
+            min = tostring(Bracket[2] or ""),
+            max = tostring(Bracket[3] or ""),
+            priority = tostring(Bracket[4] or ""),
+            os = GL:toboolean(Bracket[5]),
+            plusOne = GL:toboolean(Bracket[6]),
+        });
+    end
+
+    return Entries;
+end
+
+---@return nil
+function Brackets:refresh()
+    if (self.Table) then
+        self.Table:items(self:entries());
+    end
+end
+
+---@param Parent table
+---@return table
+function Brackets:build(Parent)
+    local width = UI:theme().Settings.numberWidth;
+
+    self.Table = UI.EditTable(Parent)
+        :columns({
+            {
+                key = "identifier",
+                text = L["Identifier"],
+                help = L["Shown on the roll buttons"],
+                placeholder = L["MS"],
+                grow = true,
+                unique = true,
+                parse = function (text)
+                    return text ~= "" and text or nil;
+                end,
+            },
+            {
+                key = "min",
+                text = L["Min"],
+                width = width,
+                hint = L["A whole number, 1 or higher"],
+                parse = function (text)
+                    local value = wholeNumber(text);
+
+                    return value and value >= 1 and value or nil;
+                end,
+            },
+            {
+                key = "max",
+                text = L["Max"],
+                width = width,
+                hint = L["A whole number, at least the minimum"],
+                parse = function (text, Line)
+                    local value = wholeNumber(text);
+                    local min = wholeNumber(strtrim(Line.Controls.min:getText())) or 1;
+
+                    return value and value >= min and value or nil;
+                end,
+            },
+            {
+                key = "priority",
+                text = L["Priority"],
+                help = L["Rolls with priority 1 are sorted on top"],
+                width = width,
+                hint = L["A whole number, 1 or higher"],
+                parse = function (text)
+                    local value = wholeNumber(text);
+
+                    return value and value >= 1 and value or nil;
+                end,
+            },
+            { key = "os", type = "checkbox", text = L["OS"], help = L["Rolls in this bracket count as off-spec"], width = width / 2, },
+            { key = "plusOne", type = "checkbox", text = L["+1"], help = L["Winning in this bracket gives a +1"], width = width / 2, },
+        })
+        :addText(L["Add bracket"])
+        :maxLines(10)
+        :onChange(function (_, Entries)
+            local Stored = {};
+
+            for _, Entry in ipairs(Entries) do
+                table.insert(Stored, { Entry.identifier, Entry.min, Entry.max, Entry.priority, Entry.os == true, Entry.plusOne == true, });
+            end
+
+            Settings:set("RollTracking.Brackets", Stored);
+        end);
+
+    return self.Table;
+end
+
+Pages.rollTracking = {
+    id = "rollTracking",
+    title = L["Roll tracking"],
+    description = L["Which rolls Gargul counts, and how they're sorted in the roll out window."],
+    keywords = L["brackets rnd ms os"],
+    Groups = {
+        {
+            title = L["Roll brackets"],
+            Settings = {
+                {
+                    id = "RollTracking.Brackets",
+                    type = "custom",
+                    label = L["Roll brackets"],
+                    description = L["A roll counts when it's in one of these ranges, like /roll 100 for MS and /roll 99 for OS"],
+                    keywords = L["rnd range identifier priority plus one"],
+                    build = function (Parent, Row)
+                        Row.fill = function ()
+                            Brackets:refresh();
+                        end;
+
+                        return Brackets:build(Parent);
+                    end,
+                },
+                {
+                    id = "rollTracking.resetBrackets",
+                    type = "button",
+                    label = L["Default brackets"],
+                    description = L["Back to /roll 100 for MS and /roll 99 for OS"],
+                    buttonText = L["Reset"],
+                    confirm = L["Replace your roll brackets with the default ones?"],
+                    action = function ()
+                        Settings:set("RollTracking.Brackets", GL:cloneTable(Settings.Defaults.RollTracking.Brackets));
+                        Brackets:refresh();
+                    end,
+                },
+            },
+        },
+        {
+            title = L["Tracking"],
+            Settings = {
+                {
+                    id = "RollTracking.trackAll",
+                    type = "checkbox",
+                    label = L["Track all rolls"],
+                    description = L["Also track rolls outside the brackets, with the range they rolled in"],
+                },
+                {
+                    id = "RollTracking.rollOffEndLeeway",
+                    type = "slider",
+                    label = L["Accept late rolls"],
+                    description = L["Rolls still count this long after the timer ends"],
+                    keywords = L["leeway delay"],
+                    min = 1,
+                    max = 20,
+                    step = 1,
+                    format = Format.seconds,
+                },
+            },
+        },
+        {
+            title = L["Sorting"],
+            help = L["Rolls are sorted by bracket priority first, then by these"],
+            Settings = {
+                {
+                    id = "RollTracking.sortBySoftRes",
+                    type = "checkbox",
+                    label = L["Soft-reserves first"],
+                    keywords = L["softres sr"],
+                },
+                {
+                    id = "RollTracking.sortByTMBWishlist",
+                    type = "checkbox",
+                    label = L["Wishlists first"],
+                    keywords = L["tmb dft wishlist"],
+                },
+                {
+                    id = "RollTracking.sortByTMBPrio",
+                    type = "checkbox",
+                    label = L["Loot priorities first"],
+                    keywords = L["tmb dft prio"],
+                },
+                {
+                    id = "RollTracking.sortByPlusOne",
+                    type = "select",
+                    label = L["Sort by +1"],
+                    keywords = L["plus one"],
+                    options = function ()
+                        return {
+                            { value = 0, text = L["Don't sort"], },
+                            { value = "ASC", text = L["Lowest +1 first"], },
+                            { value = "DESC", text = L["Highest +1 first"], },
+                        };
+                    end,
+                },
+            },
+        },
+    },
+};

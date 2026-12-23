@@ -201,7 +201,6 @@ Interface/Settings/PackMuleIgnores.lua
 Interface/Settings/TMB.lua
 Interface/Settings/LootTradeTimers.lua
 Interface/Settings/AutoRollRules.lua
-Interface/Settings/RollTracking.lua
 Interface/Settings/SoftRes.lua
 Interface/Settings/BoostedRolls.lua
 Interface/Settings/PlusOnes.lua

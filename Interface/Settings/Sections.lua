@@ -52,7 +52,7 @@ SettingsWindow.Sections = {
         title = L["Master looting"],
         Pages = {
             Pages.rollingOut,
-            legacy("rollTracking", L["Roll tracking"], "RollTracking", L["brackets"]),
+            Pages.rollTracking,
             legacy("awarding", L["Awarding"], "AwardingLoot"),
             legacy("lootCouncil", L["Loot council"], "LootCouncil", L["vote"]),
             legacy("droppedLoot", L["Dropped loot"], "DroppedLoot"),
@@ -124,6 +124,7 @@ SettingsWindow.SectionRoutes = {
     LootHighlighting = "highlighting",
     MasterLooting = "rollingOut",
     MinimapButton = "minimap",
+    RollTracking = "rollTracking",
     Rolling = "rollWindow",
     ShortcutKeys = "hotkeys",
     SlashCommands = "slashCommands",
