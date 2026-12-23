@@ -209,7 +209,7 @@ function SettingsWindow:build()
             UI.Spacer(self.Nav.Content):height(UI:space(Style.sectionGap)):grow(false);
         end
 
-        UI.Text(self.Nav.Content):text(Section.title):font("bold"):size(Style.sectionSize):color(Style.sectionColor);
+        UI.Text(self.Nav.Content):text(Section.title):font("bold"):size(Style.sectionSize):themeColor("Settings", "sectionColor");
 
         for _, Page in ipairs(Section.Pages) do
             local Item = createNavItem(self.Nav.Content, Page);

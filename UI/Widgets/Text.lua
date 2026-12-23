@@ -51,9 +51,9 @@ function Text:color(value)
     return self;
 end
 
---- A color from a theme color group, follows theme switches: :themeColor("quality", "epic")
+--- A color from a theme group or component, follows theme switches: :themeColor("quality", "epic")
 ---
----@param group string quality|class|roll
+---@param group string quality|class|roll or a component like "GDKP"
 ---@param key string
 ---@return table
 function Text:themeColor(group, key)

@@ -201,11 +201,17 @@ function UI:activateTheme(name, persist)
         GL.Settings:set("UI.theme", name);
     end
 
+    -- A copy: restyling a list can create rows, adding keys while looping over them isn't allowed
+    local Widgets = {};
     for Widget in pairs(self.Widgets) do
+        table.insert(Widgets, Widget);
+    end
+
+    for _, Widget in ipairs(Widgets) do
         Widget:restyle();
     end
 
-    for Widget in pairs(self.Widgets) do
+    for _, Widget in ipairs(Widgets) do
         if (Widget.isContainer) then
             Widget:invalidate();
         end

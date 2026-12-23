@@ -220,11 +220,11 @@ function Overview:refresh()
     self.Player:text(playerName);
 
     if (copper > 0) then
-        self.Balance:text((L["You owe %s %s"]):format(playerName, GL:copperToMoney(copper))):color(Style.owed);
+        self.Balance:text((L["You owe %s %s"]):format(playerName, GL:copperToMoney(copper))):themeColor("GDKP", "owed");
     elseif (copper < 0) then
-        self.Balance:text((L["%s owes you %s"]):format(playerName, GL:copperToMoney(-copper))):color(Style.owes);
+        self.Balance:text((L["%s owes you %s"]):format(playerName, GL:copperToMoney(-copper))):themeColor("GDKP", "owes");
     else
-        self.Balance:text(L["Settled"]):color(Style.settled);
+        self.Balance:text(L["Settled"]):themeColor("GDKP", "settled");
     end
 
     local Trades = {};

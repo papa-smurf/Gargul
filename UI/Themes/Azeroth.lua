@@ -179,6 +179,12 @@ UI:registerTheme("Azeroth", {
                 scrollWidth = 4,
             },
 
+            Scroll = {
+                scrollTrack = UI:fade(C.border, .20),
+                scrollThumb = UI:fade(C.border, .85),
+                scrollWidth = 4,
+            },
+
             Toast = {
                 texture = "Bevel",
             },
