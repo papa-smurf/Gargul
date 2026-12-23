@@ -103,7 +103,7 @@ SettingsWindow.Sections = {
         title = L["Trading and export"],
         Pages = {
             Pages.tradeTimers,
-            legacy("tradeAnnouncements", L["Trade announcements"], "TradeAnnouncements"),
+            Pages.tradeAnnouncements,
             legacy("exporting", L["Exporting loot"], "ExportingLoot", L["csv award history"]),
         },
     },
@@ -138,6 +138,7 @@ SettingsWindow.SectionRoutes = {
     SlashCommands = "slashCommands",
     SoftRes = "softRes",
     TMB = "tmb",
+    TradeAnnouncements = "tradeAnnouncements",
     Welcome = "gettingStarted",
 };
 

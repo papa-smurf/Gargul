@@ -180,3 +180,89 @@ Pages.tradeTimers = {
         },
     },
 };
+
+--[[ TRADE ANNOUNCEMENTS ]]
+
+Pages.tradeAnnouncements = {
+    id = "tradeAnnouncements",
+    title = L["Trade announcements"],
+    description = L["Announce what you trade in group chat. Gold trades are always announced while you run a GDKP session."],
+    keywords = L["gold enchant chat"],
+    Groups = {
+        {
+            title = L["Announcing"],
+            Settings = {
+                {
+                    id = "TradeAnnouncements.mode",
+                    type = "select",
+                    label = L["Announce trades"],
+                    options = function ()
+                        return {
+                            { value = "NEVER", text = L["Never"], },
+                            { value = "ALWAYS", text = L["Always"], },
+                            { value = "WHEN_IN_GROUP", text = L["When in a group/raid"], },
+                            { value = "WHEN_ASSIST", text = L["When I have lead/assist"], },
+                            { value = "WHEN_MASTERLOOTER", text = L["Only when I'm the master looter"], },
+                        };
+                    end,
+                },
+                {
+                    id = "TradeAnnouncements.minimumQualityOfAnnouncedLoot",
+                    type = "select",
+                    label = L["Minimum quality"],
+                    description = L["The minimum quality an item should have in order to be announced in chat"],
+                    options = function ()
+                        return Options.quality(0, 5);
+                    end,
+                },
+                {
+                    id = "TradeAnnouncements.alwaysAnnounceEnchantments",
+                    type = "checkbox",
+                    label = L["Always announce enchantments"],
+                    description = L["Announce trades that include enchants regardless of the setting above"],
+                },
+            },
+        },
+        {
+            title = L["What to announce"],
+            Settings = {
+                {
+                    id = "TradeAnnouncements.itemsGiven",
+                    type = "checkbox",
+                    label = L["Items given"],
+                    description = L["Announce items given in a trade"],
+                },
+                {
+                    id = "TradeAnnouncements.itemsReceived",
+                    type = "checkbox",
+                    label = L["Items received"],
+                    description = L["Announce items received in a trade"],
+                },
+                {
+                    id = "TradeAnnouncements.goldGiven",
+                    type = "checkbox",
+                    label = L["Gold given"],
+                    description = L["Announce gold given in a trade"],
+                },
+                {
+                    id = "TradeAnnouncements.goldReceived",
+                    type = "checkbox",
+                    label = L["Gold received"],
+                    description = L["Announce gold received in a trade"],
+                },
+                {
+                    id = "TradeAnnouncements.enchantmentGiven",
+                    type = "checkbox",
+                    label = L["Enchantment given"],
+                    description = L["Announce enchantment given in a trade"],
+                },
+                {
+                    id = "TradeAnnouncements.enchantmentReceived",
+                    type = "checkbox",
+                    label = L["Enchantment received"],
+                    description = L["Announce enchantment received in a trade"],
+                },
+            },
+        },
+    },
+};

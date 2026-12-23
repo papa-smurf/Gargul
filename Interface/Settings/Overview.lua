@@ -22,7 +22,6 @@ GL.Interface.Settings.Overview = {
         { "    " .. L["Item Rules"], "PackMuleRules", },
         { "    " .. L["Ignored Items"], "PackMuleIgnores", },
         { "", "", },
-        { L["Trade Announcements"], "TradeAnnouncements", },
         { L["Auto Roll Rules"], "AutoRollRules", },
         { "", "", },
     },
