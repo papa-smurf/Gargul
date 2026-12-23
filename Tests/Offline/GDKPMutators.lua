@@ -58,7 +58,11 @@ function Mutators:line(index)
         Name = fakeInput(),
         Percentage = fakeInput(),
         Flat = fakeInput(),
-        RolesButton = fakeInput(),
+        Roles = {
+            Picked = {},
+            value = function (self, Picked) self.Picked = Picked or {}; return self; end,
+            getValue = function (self) return self.Picked; end,
+        },
         shown = function () end,
     };
 
@@ -184,7 +188,7 @@ test("Reading the page again shows what's stored", function ()
 
     equals(Mutators.Lines[1].Percentage.value, "10", "the stored percentage");
     check(not Mutators.Lines[1].Percentage.isInvalid, "no longer marked");
-    equals(Mutators.Lines[1].RolesButton.value, "TANK", "the roles");
+    check(Mutators.Lines[1].Roles.Picked.TANK, "the roles");
 end);
 
 test("A removed line is gone", function ()
