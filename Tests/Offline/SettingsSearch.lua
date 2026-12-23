@@ -72,6 +72,7 @@ load("Interface/Settings/Pages/GDKPPrices.lua");
 load("Interface/Settings/Pages/GDKPMutators.lua");
 load("Interface/Settings/Pages/Rolling.lua");
 load("Interface/Settings/Pages/MasterLooting.lua");
+load("Interface/Settings/Pages/GargulMasterLoot.lua");
 load("Interface/Settings/Sections.lua");
 
 local Search = GL.SettingsSearch;
