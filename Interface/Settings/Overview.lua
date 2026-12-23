@@ -26,7 +26,6 @@ GL.Interface.Settings.Overview = {
         { "    " .. L["Item Rules"], "PackMuleRules", },
         { "    " .. L["Ignored Items"], "PackMuleIgnores", },
         { "", "", },
-        { "    " .. L["Loot Council"], "LootCouncil", },
         { "    " .. L["Gargul Master Loot"], "GargulMasterLoot", },
         { "        " .. L["Item Rules"], "GargulMasterLootItemRules", },
         { L["Trade Announcements"], "TradeAnnouncements", },

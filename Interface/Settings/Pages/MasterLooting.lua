@@ -503,3 +503,246 @@ Pages.awarding = {
         },
     },
 };
+
+--[[ LOOT COUNCIL ]]
+
+---@class SettingsWindowCouncil
+local Council = {};
+SettingsWindow.Council = Council;
+
+---@return table[]
+function Council:entries()
+    local Entries = {};
+
+    for _, name in ipairs(Settings:get("LootCouncil.Members") or {}) do
+        table.insert(Entries, { name = name, });
+    end
+
+    return Entries;
+end
+
+---@return nil
+function Council:refresh()
+    if (self.Table) then
+        self.Table:items(self:entries());
+    end
+end
+
+---@param Parent table
+---@return table
+function Council:build(Parent)
+    self.Table = UI.EditTable(Parent)
+        :columns({
+            {
+                key = "name",
+                text = L["Player name"],
+                placeholder = L["Player name"],
+                grow = true,
+                hint = L["Already on the council"],
+                parse = function (text, Line)
+                    if (text == "") then
+                        return nil;
+                    end
+
+                    for _, Other in ipairs(self.Table.Lines) do
+                        if (Other ~= Line and Other.Saved and GL:playerNamesMatch(Other.Saved.name, text)) then
+                            return nil;
+                        end
+                    end
+
+                    return text;
+                end,
+            },
+        })
+        :addText(L["Add member"])
+        :onChange(function (_, Entries)
+            local Members = {};
+
+            for _, Entry in ipairs(Entries) do
+                table.insert(Members, Entry.name);
+            end
+
+            Settings:set("LootCouncil.Members", Members);
+        end);
+
+    return self.Table;
+end
+
+Pages.lootCouncil = {
+    id = "lootCouncil",
+    title = L["Loot council"],
+    description = L["Let a loot council vote on players who roll for an item. Council members get + and - buttons in their roll window, you see the votes in the roll table. Votes can still come in after the timer ends."],
+    keywords = L["lc vote council"],
+    Groups = {
+        {
+            title = L["Loot council"],
+            Settings = {
+                {
+                    id = "LootCouncil.enabled",
+                    type = "checkbox",
+                    label = L["Use a loot council"],
+                    description = L["Rolled items are voted on by the council"],
+                },
+                {
+                    id = "LootCouncil.minimumQuality",
+                    type = "select",
+                    label = L["Minimum quality"],
+                    description = L["Only items of this quality or better are voted on"],
+                    keywords = L["threshold"],
+                    parent = "LootCouncil.enabled",
+                    options = function ()
+                        return Options.quality(0, 5);
+                    end,
+                },
+            },
+        },
+        {
+            title = L["Council members"],
+            Settings = {
+                {
+                    id = "LootCouncil.Members",
+                    type = "custom",
+                    label = L["Council members"],
+                    description = L["Players who can vote"],
+                    keywords = L["member player add"],
+                    parent = "LootCouncil.enabled",
+                    build = function (Parent, Row)
+                        Row.fill = function ()
+                            Council:refresh();
+                        end;
+
+                        return Council:build(Parent);
+                    end,
+                },
+                {
+                    id = "LootCouncil.GuildRanks",
+                    type = "select",
+                    label = L["Guild ranks"],
+                    description = L["Everyone with these ranks can vote too"],
+                    keywords = L["guild rank officer"],
+                    multiple = L["None"],
+                    dynamicOptions = true,
+                    parent = "LootCouncil.enabled",
+                    showIf = function ()
+                        return IsInGuild();
+                    end,
+                    options = function ()
+                        local Ranks = {};
+
+                        for _, Member in pairs(GL.User:guildMembers()) do
+                            local Rank = Ranks[Member.rankIndex];
+
+                            if (not Rank) then
+                                Rank = { name = Member.rank, total = 0, online = 0, };
+                                Ranks[Member.rankIndex] = Rank;
+                            end
+
+                            Rank.total = Rank.total + 1;
+                            Rank.online = Rank.online + (Member.isOnline and 1 or 0);
+                        end
+
+                        local Indexes = {};
+                        for rankIndex in pairs(Ranks) do
+                            table.insert(Indexes, rankIndex);
+                        end
+                        table.sort(Indexes);
+
+                        local Result = {};
+                        for _, rankIndex in ipairs(Indexes) do
+                            local Rank = Ranks[rankIndex];
+
+                            table.insert(Result, {
+                                value = rankIndex,
+                                text = L["%s (%s, %s online)"]:format(Rank.name, Rank.total, Rank.online),
+                            });
+                        end
+
+                        return Result;
+                    end,
+                },
+                {
+                    id = "lootCouncil.versionCheck",
+                    type = "button",
+                    label = L["Version check"],
+                    description = L["Council members need an up-to-date Gargul to vote"],
+                    keywords = L["outdated addon"],
+                    buttonText = L["Check"],
+                    parent = "LootCouncil.enabled",
+                    action = function ()
+                        SettingsWindow:close();
+                        GL.Interface.GroupVersionCheck:open({
+                            {
+                                text = L["Back"],
+                                onClick = function ()
+                                    GL.Interface.GroupVersionCheck:close();
+                                    GL.Settings:draw("LootCouncil");
+                                end,
+                                tooltip = L["Go back to the loot council settings"],
+                            },
+                        });
+                    end,
+                },
+            },
+        },
+        {
+            title = L["Voting"],
+            Settings = {
+                {
+                    id = "LootCouncil.votesPerMember",
+                    type = "number",
+                    label = L["Votes per member"],
+                    description = L["How many votes each council member can give per item"],
+                    min = 1,
+                    max = 40,
+                    integer = true,
+                    parent = "LootCouncil.enabled",
+                },
+                {
+                    id = "LootCouncil.sortByVotes",
+                    type = "checkbox",
+                    label = L["Sort rolls by votes"],
+                    description = L["Players with the most votes show up on top"],
+                    parent = "LootCouncil.enabled",
+                },
+                {
+                    id = "LootCouncil.showVotesToMembers",
+                    type = "checkbox",
+                    label = L["Show votes to council members"],
+                    description = L["Council members can see how many votes each player has"],
+                    parent = "LootCouncil.enabled",
+                },
+                {
+                    id = "LootCouncil.showVotesOnAward",
+                    type = "checkbox",
+                    label = L["Show vote details on award"],
+                    description = L["Add the number of votes to the award message in chat"],
+                    parent = "LootCouncil.enabled",
+                },
+            },
+        },
+        {
+            title = L["Guild runs"],
+            Settings = {
+                {
+                    id = "LootCouncil.guildRunsOnly",
+                    type = "checkbox",
+                    label = L["Guild runs only"],
+                    description = L["Only use the council when enough of the group is in your guild"],
+                    parent = "LootCouncil.enabled",
+                },
+                {
+                    id = "LootCouncil.guildRunThreshold",
+                    type = "slider",
+                    label = L["Guild members needed"],
+                    description = L["The part of the group that has to be in your guild"],
+                    keywords = L["threshold percentage"],
+                    min = 0,
+                    max = 100,
+                    step = 5,
+                    format = Format.percent,
+                    parent = "LootCouncil.guildRunsOnly",
+                },
+            },
+        },
+    },
+};
