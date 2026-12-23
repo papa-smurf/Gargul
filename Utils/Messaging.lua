@@ -217,35 +217,20 @@ function GL:popupMessage(text)
     Window:StopMovingOrSizing();
 end
 
----@param message string
+--- Show text the player needs to copy, e.g. a bug report
+---
+---@param message string|table
 ---@return nil
 function GL:frameMessage(message)
     if (type(message) == "table") then
         message = GL.JSON:encode(message);
     end
 
-    local AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-    local Window = AceGUI:Create("Frame");
-    Window:SetTitle((L["Gargul v%s"]):format(GL.version));
-    Window:SetLayout("Fill");
-    Window:SetStatusTable({ width = 600, height = 450, });
-    Window:SetCallback("OnClose", function ()
-        AceGUI:Release(Window);
-    end);
-
-    local EditBox = AceGUI:Create("MultiLineEditBox");
-    EditBox:SetLabel("");
-    EditBox:DisableButton(true);
-    EditBox:SetNumLines(math.max(20, math.ceil(#message / 80)));
-    EditBox:SetMaxLetters(0);
-    EditBox:SetText(message);
-
-    Window:AddChild(EditBox);
-
-    EditBox:SetFocus();
-    if (#message < 10000) then
-        EditBox:HighlightText();
-    end
+    GL.Interface.TextExport:show((L["Gargul v%s"]):format(GL.version), message, {
+        width = 600,
+        height = 380,
+        highlightLimit = 10000,
+    });
 end
 
 ---@param message string
