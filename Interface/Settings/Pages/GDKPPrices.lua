@@ -44,28 +44,30 @@ function Prices:itemLevels()
 
     for _, Details in pairs(Settings:get("GDKP.ItemLevelDetails") or {}) do
         if (type(Details) == "table" and tonumber(Details.level)) then
-            table.insert(Levels, Details);
+            table.insert(Levels, {
+                level = tonumber(Details.level),
+                minimum = tonumber(Details.minimum),
+                increment = tonumber(Details.increment),
+            });
         end
     end
 
     table.sort(Levels, function (a, b)
-        return tonumber(a.level) < tonumber(b.level);
+        return a.level < b.level;
     end);
 
     return Levels;
 end
 
----@param level number
----@param minimum number|nil
----@param increment number|nil
+---@param Entries table[] { { level, minimum, increment, }, }
 ---@return nil
-function Prices:setItemLevel(level, minimum, increment)
-    local Levels = GL:tableGet(Settings:all(), "GDKP.ItemLevelDetails");
-    if (type(Levels) ~= "table") then
-        Levels = {};
+function Prices:storeItemLevels(Entries)
+    local Levels = {};
+
+    for _, Entry in ipairs(Entries) do
+        Levels[tostring(Entry.level)] = { level = Entry.level, minimum = Entry.minimum, increment = Entry.increment, };
     end
 
-    Levels[tostring(level)] = minimum and { level = level, minimum = minimum, increment = increment, } or nil;
     Settings:set("GDKP.ItemLevelDetails", Levels);
 end
 
@@ -73,100 +75,36 @@ end
 ---@param Row table The setting row, its refresh fills this
 ---@return table
 function Prices:buildItemLevels(Parent, Row)
-    local Style = UI:theme().Settings;
-    local width = Style.numberWidth;
-    local Box = UI.Stack(Parent):gap("xs");
+    local width = UI:theme().Settings.numberWidth;
+    local hint = L["Fill in an item level, a minimum of 0 or more and an increment above 0"];
 
-    local Header = UI.Row(Box):gap("sm");
-    for _, text in ipairs({ L["Item level"], L["Minimum"], L["Increment"], }) do
-        UI.Text(Header):text(text):size("sm"):color("muted"):width(width);
-    end
+    local Table = UI.EditTable(Parent)
+        :columns({
+            {
+                key = "level",
+                text = L["Item level"],
+                width = width,
+                unique = true,
+                hint = hint,
+                parse = function (text)
+                    local level = amount(text, true);
 
-    local Lines = UI.Stack(Box):gap("xs");
-    local Pool = {};
-
-    local function line(index)
-        if (Pool[index]) then
-            return Pool[index];
-        end
-
-        local Line = UI.Row(Lines):gap("sm");
-        Line.Level = UI.Text(Line):width(width);
-        Line.Minimum = UI.Input(Line):width(width);
-        Line.Increment = UI.Input(Line):width(width);
-        UI.Button(Line):glyph("close"):variant("ghost"):tooltip(L["Remove"]):onClick(function ()
-            self:setItemLevel(Line.Details.level, nil);
-            Box:refresh();
+                    return level and level == math.floor(level) and level or nil;
+                end,
+            },
+            { key = "minimum", text = L["Minimum"], width = width, hint = hint, parse = function (text) return amount(text); end, },
+            { key = "increment", text = L["Increment"], width = width, hint = hint, parse = function (text) return amount(text, true); end, },
+        })
+        :addText(L["Add"])
+        :onChange(function (_, Entries)
+            self:storeItemLevels(Entries);
         end);
 
-        local function save()
-            local minimum, increment = amount(Line.Minimum:getText()), amount(Line.Increment:getText(), true);
+    Row.fill = function ()
+        Table:items(self:itemLevels());
+    end;
 
-            if (minimum and increment) then
-                self:setItemLevel(Line.Details.level, minimum, increment);
-            end
-        end
-        Line.Minimum:onChange(save);
-        Line.Increment:onChange(save);
-
-        Pool[index] = Line;
-
-        return Line;
-    end
-
-    local Add = UI.Row(Box):gap("sm");
-    local Level = UI.Input(Add):width(width):placeholder(L["Item level"]);
-    local Minimum = UI.Input(Add):width(width):placeholder(L["Minimum"]);
-    local Increment = UI.Input(Add):width(width):placeholder(L["Increment"]);
-
-    local function add()
-        local level = tonumber(strtrim(Level:getText() or ""));
-        local minimum, increment = amount(Minimum:getText()), amount(Increment:getText(), true);
-
-        if (not level or level < 1 or level ~= math.floor(level) or not minimum or not increment) then
-            GL:warning(L["Fill in an item level, a minimum of 0 or more and an increment above 0"]);
-            return;
-        end
-
-        self:setItemLevel(level, minimum, increment);
-        Level:text(""):clearFocus();
-        Minimum:text(""):clearFocus();
-        Increment:text(""):clearFocus();
-        Box:refresh();
-    end
-
-    UI.Button(Add):text(L["Add"]):onClick(add);
-    for _, Input in ipairs({ Level, Minimum, Increment, }) do
-        Input:onSubmit(add);
-    end
-
-    function Box.refresh()
-        local Levels = self:itemLevels();
-
-        for index, Details in ipairs(Levels) do
-            local Line = line(index);
-            Line.Details = Details;
-            Line.Level:text(Details.level);
-
-            if (not Line.Minimum.hasFocus) then
-                Line.Minimum:text(tostring(Details.minimum or ""));
-            end
-
-            if (not Line.Increment.hasFocus) then
-                Line.Increment:text(tostring(Details.increment or ""));
-            end
-
-            Line:shown(true);
-        end
-
-        for index = #Levels + 1, #Pool do
-            Pool[index]:shown(false);
-        end
-    end
-
-    Row.fill = Box.refresh;
-
-    return Box;
+    return Table;
 end
 
 --[[ ITEM PRICES ]]
