@@ -63,7 +63,7 @@ SettingsWindow.Sections = {
         title = L["Gargul Master Loot"],
         Pages = {
             Pages.gmlSettings,
-            legacy("gmlItemRules", L["Item rules"], "GargulMasterLootItemRules"),
+            Pages.gmlItemRules,
         },
     },
     {
@@ -123,6 +123,7 @@ SettingsWindow.SectionRoutes = {
     GDKPPrices = "gdkpPrices",
     GDKPQueues = "gdkpQueue",
     GargulMasterLoot = "gmlSettings",
+    GargulMasterLootItemRules = "gmlItemRules",
     General = "alerts",
     LootCouncil = "lootCouncil",
     LootHighlighting = "highlighting",

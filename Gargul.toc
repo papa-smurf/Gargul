@@ -203,7 +203,6 @@ Interface/Settings/AutoRollRules.lua
 Interface/Settings/SoftRes.lua
 Interface/Settings/BoostedRolls.lua
 Interface/Settings/PlusOnes.lua
-Interface/Settings/GargulMasterLootItemRules.lua
 Interface/Settings/ExportingLoot.lua
 Interface/Settings/Rows.lua
 Interface/Settings/Pages/General.lua
