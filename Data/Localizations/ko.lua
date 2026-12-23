@@ -1167,7 +1167,7 @@ L["Remove the item from the auction including its bid details. THIS CAN'T BE UND
 L["Remove them"] = "제거하기";
 L["Removed by %s"] = "차감: %s";
 L["Rename profile"] = "프로필 이름 변경";
-L["Report"] = "신고";
+L["Report"] = "알림";
 L["Report outdated results in group chat"] = "오래된 버전 결과를 파티 채팅에 알림";
 L["Reservation details are displayed when you hover over an item"] = "아이템에 마우스를 올리면 리저브 상세 정보가 표시됩니다";
 L["Reserved by"] = "리저브한 사람";
