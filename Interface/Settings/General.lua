@@ -55,11 +55,6 @@ function General:draw(Parent)
 
     Overview:drawCheckboxes({
         {
-            label = L["Show changelog"],
-            description = L["Enable or disable the changelog which displays important update details after updating Gargul"],
-            setting = "changeLog",
-        },
-        {
             label = L["Show update alert"],
             description = L["Show an alert when there's an update. We believe in \"release early, release often\", it allows us to respond to bugs more quickly and limits the severity of issues. Like the add-on? Then updating is the easiest way to support."],
             setting = "showUpdateAlert",

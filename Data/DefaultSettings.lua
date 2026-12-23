@@ -6,7 +6,6 @@ local _, GL = ...;
 ---@class DefaultSettings
 GL.Data.DefaultSettings = {
     autoOpenCommandHelp = true,
-    changeLog = true,
     commDebugEnabled = false,
     commTraceEnabled = false,
     commTraceEnabledAt = 0,

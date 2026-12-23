@@ -175,17 +175,6 @@ function Overview:draw(section, onCloseCallback)
     HorizontalSpacer:SetHeight(20);
     SecondColumn:AddChild(HorizontalSpacer);
 
-    local ChangelogButton = GL.AceGUI:Create("Button");
-    ChangelogButton:SetText(L["Changelog"]);
-    ChangelogButton:SetCallback("OnClick", function ()
-        GL.Interface.Changelog:draw();
-        self:close(function ()
-            self:draw(self.activeSection);
-        end);
-    end);
-    ChangelogButton:SetWidth(120);
-    SecondColumn:AddChild(ChangelogButton);
-
     local ResetUIButton = GL.AceGUI:Create("Button");
     ResetUIButton:SetText(L["Reset Gargul UI"]);
     ResetUIButton:SetCallback("OnClick", function ()

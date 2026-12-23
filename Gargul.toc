@@ -258,7 +258,6 @@ Interface/PlusOnes/Importer.lua
 Interface/TradeTime/Overview.lua
 Interface/TradeTime/Broadcast.lua
 Interface/PlayerSelector.lua
-Interface/Changelog.lua
 Interface/BoostedRolls/Importer.lua
 Interface/BoostedRolls/Overview.lua
 Interface/Identity.lua
