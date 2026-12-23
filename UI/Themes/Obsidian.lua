@@ -123,6 +123,9 @@ UI:registerTheme("Obsidian", {
                 glyphThickness = 1,
                 glyphGap = 2,
 
+                settingsTexture = "Interface\\AddOns\\Gargul\\Assets\\Icons\\cogwheel-white",
+                glyphTextureSize = 12,
+
                 default = {
                     font = "regular",
                     normal = { fill = UI:fade(white, .06), ring = UI:fade(white, .08), text = C.text, sheen = UI:fade(white, .06), },
@@ -361,6 +364,17 @@ UI:registerTheme("Obsidian", {
                 fill = UI:rgba("140C0C"),
                 ring = C.danger,
                 radius = "card",
+            },
+
+            -- The "Announce Trade" checkbox and its settings button on the trade window
+            TradeAnnounce = {
+                fill = C.background,
+                ring = C.border,
+                radius = "md",
+                height = 22,
+                padding = "xs",
+                gap = "xs",
+                buttonSize = 16,
             },
 
             -- Content of Gargul's game alerts (Interface/Alerts.lua)

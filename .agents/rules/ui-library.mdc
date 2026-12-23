@@ -41,7 +41,7 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
    GDKP cuts: `/run Gargul.Test:themeGDKPCuts()` and `/run Gargul.Test:themeGDKPCutsClose()`
    GDKP ledger (full screen): `/run Gargul.Test:themeGDKPLedger()` and `/run Gargul.Test:themeGDKPLedgerClose()`
    mail cuts (mailbox, locked session): `/run Gargul.Test:themeMailCuts()` and `/run Gargul.Test:themeMailCutsClose()`
-   side panels (GDKP trade panel, gold warnings, loot hotkeys, assignment reminder): `/run Gargul.Test:themeSidePanels()` and `/run Gargul.Test:themeSidePanelsClose()`
+   side panels (GDKP trade panel, gold warnings, Announce Trade checkbox, loot hotkeys, assignment reminder): `/run Gargul.Test:themeSidePanels()` and `/run Gargul.Test:themeSidePanelsClose()`
    quick start: `/run Gargul.Test:themeOnboarding()` and `/run Gargul.Test:themeOnboardingClose()`
    bonus features (`/gl extras`): `/run Gargul.Test:themeBonusFeatures()` and `/run Gargul.Test:themeBonusFeaturesClose()`
    profiler: `/run Gargul.Test:themeProfiler()` and `/run Gargul.Test:themeProfilerClose()`

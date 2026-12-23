@@ -14,6 +14,11 @@ local BAR_GLYPHS = {
     minus = "minus",
     plus = "plus",
 };
+
+-- Drawn from a texture in the theme's Button style
+local TEXTURE_GLYPHS = {
+    settings = "settingsTexture",
+};
 local LABEL_INSET = 4;
 
 ---@class UIButton
@@ -93,7 +98,7 @@ function Button:enableOnHover(enable)
     return self;
 end
 
---- Show a glyph instead of text: close, menu, minimize, restore, plus or minus
+--- Show a glyph instead of text: close, menu, minimize, restore, plus, minus or settings
 ---
 ---@param name string
 ---@return table
@@ -115,6 +120,10 @@ function Button:glyph(name)
         for _, Bar in ipairs(self.GlyphBars) do
             Bar:SetColorTexture(1, 1, 1, 1);
         end
+    end
+
+    if (TEXTURE_GLYPHS[name] and not self.GlyphTexture) then
+        self.GlyphTexture = self:CreateTexture(nil, "OVERLAY");
     end
 
     self:SetText(GLYPHS[name] or "");
@@ -279,6 +288,17 @@ function Button:applyStyle(Theme)
 
     if (self.GlyphBox) then
         self.GlyphBox:color(State.text);
+    end
+
+    if (self.GlyphTexture) then
+        local texture = Style[TEXTURE_GLYPHS[self.glyphName]];
+
+        self.GlyphTexture:SetShown(texture ~= nil);
+        self.GlyphTexture:SetTexture(texture);
+        self.GlyphTexture:SetSize(Style.glyphTextureSize, Style.glyphTextureSize);
+        self.GlyphTexture:SetVertexColor(unpack(State.text));
+        self.GlyphTexture:ClearAllPoints();
+        self.GlyphTexture:SetPoint("CENTER", self, "CENTER", 0, yOffset);
     end
 
     if (self.GlyphBars) then

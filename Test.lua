@@ -8421,8 +8421,8 @@ end
 
 --[[ SIDE PANELS TEST HARNESS
 
-Shows the panels that stick to game windows (GDKP trade details, loot hotkeys, assignment reminder) and the
-trade gold warning on a stand-in window. Nothing is traded or saved.
+Shows the panels that stick to game windows (GDKP trade details, loot hotkeys, assignment reminder), the
+trade gold warning and the Announce Trade checkbox on a stand-in window. Nothing is traded or saved.
 
 /run Gargul.Test:themeSidePanels()
 /run Gargul.Test:themeSidePanelsClose()
@@ -8430,7 +8430,7 @@ trade gold warning on a stand-in window. Nothing is traded or saved.
 do
     local UI = GL.UI; ---@type UI
 
-    local Harness, Host, Warning, SavedSettings;
+    local Harness, Host, Warning, AnnounceBar, SavedSettings;
 
     local function hidePanels()
         GL.Interface.GDKP.TradePanel:close();
@@ -8467,8 +8467,12 @@ do
         end);
 
         Warning = GL.TradeWindow:createGoldWarning(Host);
-        Warning:SetPoint("BOTTOM", Host, "BOTTOM", 0, 16);
+        Warning:SetPoint("BOTTOM", Host, "BOTTOM", 0, 40);
         Warning:SetFrameLevel(Host:GetFrameLevel() + 10);
+
+        -- Roughly where the game puts its Trade button, the label has to make room for it
+        AnnounceBar = GL.TradeWindow:createAnnounceBar(Host);
+        UI.Button(Host):text("Trade"):size(85, 22):point("BOTTOMRIGHT", -84, 4);
 
         Harness = UI.Window("SidePanelsTestHarness"):title("Side panels test"):width(220);
         Test:themeSelector(Harness.Body);
@@ -8496,6 +8500,13 @@ do
         button("Gold warning, long name", function ()
             Warning:Show();
             Warning:message(("You are giving: %s to Averylongname-Some Long Realm"):format(GL:copperToMoneyTexture(1234567890)));
+        end);
+        button("Announce Trade: long label", function ()
+            local short, long = Gargul_L["Announce Trade"], "Announce a very long trade label";
+            local isLong = AnnounceBar.CheckBox.Label:GetText() == long;
+
+            AnnounceBar.CheckBox:text(isLong and short or long);
+            AnnounceBar:fitWidth();
         end);
         button("Loot hotkeys", function ()
             hidePanels();
@@ -8985,7 +8996,7 @@ Test.Harnesses = {
     { label = "Price importer", description = "The /gl importprices window with fake prices. Importing runs for real, your own prices come back on close", open = function () Test:themeImportPrices(); end, close = function () Test:themeImportPricesClose(); end, },
     { label = "GDKP ledger", description = "The full screen GDKP ledger with a fake raid of 45 and 180 sales, or one so big it needs pages. Every session made while testing is removed on close", open = function () Test:themeGDKPLedger(); end, close = function () Test:themeGDKPLedgerClose(); end, },
     { label = "Mail cuts", description = "The window for mailing cuts, with a fake raid of 45. Nothing is mailed, the game's answer is faked after a second (pick it with Next mail). Every session made while testing is removed on close", open = function () Test:themeMailCuts(); end, close = function () Test:themeMailCutsClose(); end, },
-    { label = "Side panels", description = "The GDKP trade panel, gold warning, loot hotkeys and assignment reminder on a stand-in window. Nothing is traded or saved", open = function () Test:themeSidePanels(); end, close = function () Test:themeSidePanelsClose(); end, },
+    { label = "Side panels", description = "The GDKP trade panel, gold warning, Announce Trade checkbox, loot hotkeys and assignment reminder on a stand-in window. Nothing is traded or saved", open = function () Test:themeSidePanels(); end, close = function () Test:themeSidePanelsClose(); end, },
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },
     { label = "Bonus features", description = "The /gl extras window with every status on, off or your own. Clicking a tile opens the real feature", open = function () Test:themeBonusFeatures(); end, close = function () Test:themeBonusFeaturesClose(); end, },
     { label = "Master loot", description = "The Gargul Master Loot assign window, opt-in, warnings and roster check with fake data, nothing is assigned or saved", open = function () Test:themeGargulMasterLoot(); end, close = function () Test:themeGargulMasterLootClose(); end, },

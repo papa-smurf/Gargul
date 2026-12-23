@@ -80,7 +80,7 @@ local TradeWindow = {
     _initialized = false,
     manuallyChangedAnnounceCheckbox = false,
 
-    ---@type CheckButton?
+    ---@type UICheckbox?
     AnnouncementCheckBox = nil,
 
     ---@type Frame?
@@ -146,112 +146,121 @@ function TradeWindow:createGoldWarning(Parent)
     return Frame;
 end
 
---- Shrink the "Announce Trade" label so that it and its cogwheel never overlap
---- whatever element sits to the right of it (UI addons move the Trade button around)
+local AnnounceBar = {};
+
+---@param Theme table
+---@return nil
+function AnnounceBar:applyStyle(Theme)
+    local Style = Theme.TradeAnnounce;
+
+    self.Surface:shape(Style.radius, Style.texture);
+    self.Surface:colors(Style.fill, Style.ring);
+    self:height(Style.height):padding(0, Style.padding):gap(Style.gap);
+    self.SettingsButton:size(Style.buttonSize, Style.buttonSize);
+
+    -- Another font needs another width
+    if (self:IsVisible()) then
+        self:fitSoon();
+    end
+end
+
+--- UI addons reposition trade window elements in their own OnShow hooks, wait for their layout to settle
 ---
 ---@return nil
-local fitAnnounceCheckboxLabel = function ()
-    local CheckBox = TradeWindow.AnnouncementCheckBox;
-    local Label = _G.GargulAnnounceTradeDetailsText;
-    local Cogwheel = _G.TradeWindowAnnouncementBox;
+function AnnounceBar:fitSoon()
+    GL:after(0, nil, function ()
+        if (self:IsVisible()) then
+            self:fitWidth();
+        end
+    end);
+end
 
-    if (not CheckBox or not Label or not Cogwheel) then
-        return;
-    end
+--- Shrink the label so that we never overlap whatever sits to the right of us (UI addons move the Trade button around)
+---
+---@return nil
+function AnnounceBar:fitWidth()
+    local UI = GL.UI; ---@type UI
+    local CheckboxStyle = UI:theme().Checkbox;
+    local CheckBox = self.CheckBox;
 
-    local available = Label:GetUnboundedStringWidth();
-    local left, bottom, top = Label:GetLeft(), CheckBox:GetBottom(), CheckBox:GetTop();
+    self.fixedWidth = nil;
+    self:invalidate();
+    UI:flush();
 
-    if (left and bottom and top) then
-        local scale = CheckBox:GetEffectiveScale();
-        local reserved = Cogwheel:GetWidth() + 8;
+    local natural = self:GetWidth();
+    local available = natural;
+    local left, bottom, top = self:GetLeft(), self:GetBottom(), self:GetTop();
+    local boxRight = CheckBox.Box:GetRight();
 
-        for _, Child in ipairs({ TradeFrame:GetChildren() }) do
+    if (left and bottom and top and boxRight) then
+        local scale = self:GetEffectiveScale();
+
+        for _, Child in ipairs({ self:GetParent():GetChildren() }) do
             -- Your own money input boxes are forbidden frames, calling any method on them errors
-            if (Child ~= CheckBox
-                and Child ~= Cogwheel
+            if (Child ~= self
                 and not (Child.IsForbidden and Child:IsForbidden())
                 and Child:IsShown()
             ) then
                 local childLeft, childBottom, childTop = Child:GetLeft(), Child:GetBottom(), Child:GetTop();
 
                 if (childLeft and childBottom and childTop) then
-                    -- Compare in the checkbox's coordinate space, skins may scale individual elements
+                    -- Compare in our own coordinate space, skins may scale individual elements
                     local ratio = Child:GetEffectiveScale() / scale;
                     childLeft, childBottom, childTop = childLeft * ratio, childBottom * ratio, childTop * ratio;
 
-                    if (childLeft > left and childBottom < top and childTop > bottom) then
-                        available = math.min(available, childLeft - left - reserved);
+                    if (childLeft > boxRight and childBottom < top and childTop > bottom) then
+                        available = math.min(available, childLeft - left - UI:space("xs"));
                     end
                 end
             end
         end
     end
 
-    Label:SetWordWrap(false);
-    Label:SetJustifyH("LEFT");
+    -- The box and the settings button always stay
+    local labelWidth = CheckBox:naturalSize() - CheckboxStyle.size - UI:space(CheckboxStyle.gap);
+    local minimum = natural - math.max(0, labelWidth - 1);
 
-    -- SetWidth(0) means unbounded, never go below 1
-    Label:SetWidth(math.max(1, available));
+    self:width(math.max(minimum, available));
+    UI:flush();
+end
 
-    -- Clicking the label ticks the box too
-    CheckBox:SetHitRectInsets(0, -Label:GetWidth(), 0, 0);
-end;
-
---- Add the "Announce Trade" checkbox and its settings cogwheel to the trade window
+--- Build the "Announce Trade" checkbox with its settings button
 ---
----@return nil
-local createAnnounceTradeCheckbox = function ()
-    local self = TradeWindow;
+---@param Parent? Frame Defaults to the trade window
+---@return table
+function TradeWindow:createAnnounceBar(Parent)
+    local UI = GL.UI; ---@type UI
+    local isTradeWindow = not Parent;
+    local Bar = UI.Row(Parent or TradeFrame);
 
-    local CheckBox = CreateFrame("CheckButton", "GargulAnnounceTradeDetails", TradeFrame, "UICheckButtonTemplate");
+    Bar:SetPoint("BOTTOMLEFT", 6, 4);
+    Bar:EnableMouse(true);
+    Bar.Surface = UI:surface(Bar, "md");
 
-    -- UICheckButtonTemplate names its label $parentText, it's a FontString and not the checkbox itself
-    _G.GargulAnnounceTradeDetailsText:SetText(L["Announce Trade"]);
-    CheckBox:SetChecked(self:shouldAnnounce());
-    CheckBox:SetPoint("BOTTOMLEFT", "TradeFrame", "BOTTOMLEFT", 8, 6);
-    CheckBox:SetWidth(20);
-    CheckBox:SetHeight(20);
-    CheckBox:SetScript("OnClick", function ()
-        self.manuallyChangedAnnounceCheckbox = true;
-    end);
-    CheckBox:SetScript("OnEnter", function ()
-        GameTooltip:SetOwner(CheckBox, "ANCHOR_TOPLEFT");
-        GameTooltip:SetText(L["Announce Trade"]);
-        GameTooltip:AddLine(L["Posts what changed hands to your group, or whispers your trade partner when you're not in one"], 1, 1, 1, true);
-        GameTooltip:Show();
-    end);
-    CheckBox:SetScript("OnLeave", function ()
-        GL.UI:hideTooltip(CheckBox);
-    end);
-    self.AnnouncementCheckBox = CheckBox;
+    Bar.CheckBox = UI.Checkbox(Bar, isTradeWindow and "GargulAnnounceTradeDetails" or nil)
+        :text(L["Announce Trade"])
+        :grow()
+        :tooltip(function (Owner, Tooltip)
+            Tooltip:SetOwner(Owner, "ANCHOR_TOPLEFT");
+            Tooltip:SetText(L["Announce Trade"]);
+            Tooltip:AddLine(L["Posts what changed hands to your group, or whispers your trade partner when you're not in one"], 1, 1, 1, true);
+            Tooltip:Show();
+        end);
 
-    -- Create the cogwheel that links to the announcement settings
-    local Cogwheel = CreateFrame("Button", "TradeWindowAnnouncementBox", TradeFrame, nil);
-    Cogwheel:SetSize(16, 16);
-    Cogwheel:SetPoint("LEFT", _G.GargulAnnounceTradeDetailsText, "RIGHT", 4, 0);
-    Cogwheel:SetNormalTexture("Interface/AddOns/Gargul/Assets/Buttons/panel-cogwheel-up");
-    Cogwheel:SetPushedTexture("Interface/AddOns/Gargul/Assets/Buttons/panel-cogwheel-down");
-    Cogwheel:SetHighlightTexture("Interface/Buttons/ButtonHilight-Square", "ADD");
-
-    Cogwheel:SetScript("OnEnter", function ()
-        GL.UI:showTooltip(Cogwheel, L["Trade announcement settings"]);
-    end);
-    Cogwheel:SetScript("OnLeave", function ()
-        GL.UI:hideTooltip(Cogwheel);
-    end);
-
-    Cogwheel:SetScript("OnClick", function (_, button)
-        if (button == "LeftButton") then
+    Bar.SettingsButton = UI.Button(Bar, isTradeWindow and "TradeWindowAnnouncementBox" or nil)
+        :variant("ghost")
+        :glyph("settings")
+        :tooltip(L["Trade announcement settings"])
+        :onClick(function ()
             GL.Settings:draw("TradeAnnouncements");
-        end
-    end);
+        end);
 
-    -- UI addons reposition trade window elements in their own OnShow hooks, wait for their layout to settle
-    TradeFrame:HookScript("OnShow", function ()
-        GL:after(0, "TradeWindow.fitAnnounceCheckboxLabel", fitAnnounceCheckboxLabel);
-    end);
-end;
+    UI:mix(Bar, AnnounceBar);
+    Bar:restyle();
+    Bar:HookScript("OnShow", Bar.fitSoon);
+
+    return Bar;
+end
 
 --- Register all events needed to keep track of the trade window state
 ---
@@ -322,7 +331,10 @@ function TradeWindow:_init()
         PlayerTradeMoneyInsight:SetMovable(false);
     end
 
-    createAnnounceTradeCheckbox();
+    self.AnnouncementCheckBox = self:createAnnounceBar().CheckBox;
+    self.AnnouncementCheckBox:checked(self:shouldAnnounce()):onChange(function ()
+        self.manuallyChangedAnnounceCheckbox = true;
+    end);
 
     self._initialized = true;
 end
@@ -443,7 +455,7 @@ function TradeWindow:handleEvents(event, ...)
         -- Trade was successful
         if (message == ERR_TRADE_COMPLETE) then
             -- Check the value of the "Announce trade" checkbox in the trade frame
-            self.State.announce = self.AnnouncementCheckBox:GetChecked();
+            self.State.announce = self.AnnouncementCheckBox:isChecked();
 
             GL.Events:fire("GL.TRADE_COMPLETED", self.State);
         else
@@ -767,7 +779,7 @@ function TradeWindow:shouldAnnounce()
     if (self.manuallyChangedAnnounceCheckbox
         and self.AnnouncementCheckBox
     ) then
-        return GL:toboolean(self.AnnouncementCheckBox:GetChecked());
+        return self.AnnouncementCheckBox:isChecked();
     end
 
     if (mode == "ALWAYS") then
@@ -794,11 +806,11 @@ function TradeWindow:shouldAnnounce()
     return false;
 end
 
---- Draw/Update the checkbox and settings cogwheel
+--- Tick or untick the checkbox to match the settings
 ---
 ---@return nil
 function TradeWindow:updateAnnouncementCheckBox()
-    self.AnnouncementCheckBox:SetChecked(self:shouldAnnounce());
+    self.AnnouncementCheckBox:checked(self:shouldAnnounce());
 end
 
 --- Length of a string the way chat counts it: hyperlink escape codes don't add up
