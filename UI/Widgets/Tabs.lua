@@ -87,16 +87,6 @@ function Tabs:enabled(enabled)
     return self;
 end
 
----@param enabled boolean All tabs at once, use tab(value) for one
----@return table
-function Tabs:enabled(enabled)
-    for _, Button in ipairs(self.Buttons) do
-        Button:enabled(enabled);
-    end
-
-    return self;
-end
-
 ---@param value any
 ---@return nil
 function Tabs:choose(value)
