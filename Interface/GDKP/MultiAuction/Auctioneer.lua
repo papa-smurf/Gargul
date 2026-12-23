@@ -499,9 +499,9 @@ end
 ---@param key string minimum or increment
 ---@return nil
 local function storeOnInput(Row, Input, key)
-    Input.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        if (userInput and Row.Item) then
-            Row.Item[key] = tonumber(Input:getText());
+    Input:onChange(function (_, text)
+        if (Row.Item) then
+            Row.Item[key] = tonumber(text);
         end
     end);
 end
@@ -659,10 +659,8 @@ function AuctioneerUI:build()
 
     self.Search = UI.Input(Toolbar):placeholder(L["Search name or iLVL"]):grow()
         :tooltip(L["Supports item names and iLVL e.g. '252', '<252' etc"]);
-    self.Search.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        if (userInput) then
-            self:queueFilter(.3);
-        end
+    self.Search:onChange(function ()
+        self:queueFilter(.3);
     end);
     self.Search:onSubmit(function (Input)
         Input:clearFocus();

@@ -119,10 +119,8 @@ function Export:window()
 
     self.CustomFormat = UI.Input(self.Custom);
     self.CustomFormat.EditBox:SetMaxLetters(0);
-    self.CustomFormat.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        local value = self.CustomFormat:getText();
-
-        if (userInput and not GL:empty(value)) then
+    self.CustomFormat:onChange(function (_, value)
+        if (not GL:empty(value)) then
             Settings:set("ExportingLoot.customFormat", value);
             GL:after(.25, REFRESH_TIMER, function ()
                 self:refresh();

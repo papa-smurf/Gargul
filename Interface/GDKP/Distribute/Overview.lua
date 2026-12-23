@@ -552,9 +552,9 @@ end
 function Overview:adjustInput(Row, key)
     local Input = UI.Input(Row);
 
-    Input.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        if (userInput and Row.Item) then
-            GDKPPot:setPlayerMutatorValue(self.sessionID, Row.Item.player, key, strtrim(Input:getText()));
+    Input:onChange(function (_, text)
+        if (Row.Item) then
+            GDKPPot:setPlayerMutatorValue(self.sessionID, Row.Item.player, key, strtrim(text));
             self:updateCuts();
         end
     end);

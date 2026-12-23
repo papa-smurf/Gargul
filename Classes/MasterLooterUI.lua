@@ -759,11 +759,9 @@ function MasterLooterUI:window()
 
     self.ItemBox = UI.Input(ItemRow, "GargulUI_MasterLooterUI_Item"):placeholder(L["Item"]):grow();
     self.ItemBox.EditBox:SetMaxLetters(0); -- Item links are long
-    self.ItemBox.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        if (userInput) then
-            self.awardedCurrentItem = false;
-            self:update();
-        end
+    self.ItemBox:onChange(function ()
+        self.awardedCurrentItem = false;
+        self:update();
     end);
     self.ItemBox:onSubmit(function ()
         self:update();

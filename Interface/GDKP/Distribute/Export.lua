@@ -104,20 +104,16 @@ function Export:window()
     UI.FieldLabel(Fields, L["Header"]);
     self.Header = UI.Input(Fields);
     self.Header.EditBox:SetMaxLetters(0);
-    self.Header.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        if (userInput) then
-            Settings:set("GDKP.customPotExportHeader", self.Header:getText());
-            self:queueRefresh();
-        end
+    self.Header:onChange(function (_, value)
+        Settings:set("GDKP.customPotExportHeader", value);
+        self:queueRefresh();
     end);
 
     UI.FieldLabel(Fields, L["Format"], self:customFormatHelp());
     self.Entry = UI.Input(Fields);
     self.Entry.EditBox:SetMaxLetters(0);
-    self.Entry.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        local value = self.Entry:getText();
-
-        if (userInput and not GL:empty(value)) then
+    self.Entry:onChange(function (_, value)
+        if (not GL:empty(value)) then
             Settings:set("GDKP.customPotExportFormat", value);
             self:queueRefresh();
         end

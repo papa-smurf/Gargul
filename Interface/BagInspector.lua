@@ -310,10 +310,10 @@ function Overview:itemMenu()
     Amount.EditBox:SetNumeric(true);
     Amount.EditBox:SetMaxLetters(3);
     Amount.EditBox:SetJustifyH("CENTER");
-    Amount.EditBox:HookScript("OnTextChanged", function (EditBox, isUserInput)
-        local required = tonumber(EditBox:GetText());
+    Amount:onChange(function (_, text)
+        local required = tonumber(text);
 
-        if (isUserInput and required) then
+        if (required) then
             BagInspector:setRequired(self.menuItemID, required);
         end
     end);

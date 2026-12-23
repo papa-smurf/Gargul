@@ -705,10 +705,10 @@ function AuctioneerUI:build()
 
     self.ItemBox = UI.Input(ItemRow, "GargulUI_GDKPAuctioneer_Item"):placeholder(L["Item"]):grow();
     self.ItemBox.EditBox:SetMaxLetters(0); -- Item links are long
-    self.ItemBox.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        local text = strtrim(self.ItemBox:getText());
+    self.ItemBox:onChange(function (_, text)
+        text = strtrim(text);
 
-        if (userInput and GL:getItemIDFromLink(text)) then
+        if (GL:getItemIDFromLink(text)) then
             self:passItemLink(text);
         end
     end);
@@ -1074,18 +1074,14 @@ function AuctioneerUI:buildQueueRow(Row)
 
     Row.IncInput = UI.Input(Row):size(Style.queueInputWidth, UI:theme().Input.height - 4)
         :point("RIGHT", Row, "RIGHT", -incrementRight, 0);
-    Row.IncInput.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        if (userInput) then
-            storeQueueValue(Row, "increment", Row.IncInput:getText());
-        end
+    Row.IncInput:onChange(function (_, text)
+        storeQueueValue(Row, "increment", text);
     end);
 
     Row.MinInput = UI.Input(Row):size(Style.queueInputWidth, UI:theme().Input.height - 4)
         :point("RIGHT", Row, "RIGHT", -minimumRight, 0);
-    Row.MinInput.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        if (userInput) then
-            storeQueueValue(Row, "minimumBid", Row.MinInput:getText());
-        end
+    Row.MinInput:onChange(function (_, text)
+        storeQueueValue(Row, "minimumBid", text);
     end);
 
     Row.Name = UI.Text(Row);

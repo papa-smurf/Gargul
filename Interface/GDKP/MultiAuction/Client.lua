@@ -808,9 +808,9 @@ function ClientInterface:buildRow(Row)
     Row.BidInput.EditBox:SetMaxLetters(10);
     Row.BidInput.EditBox:SetJustifyH("CENTER");
     Row.BidInput.Placeholder:SetJustifyH("CENTER");
-    Row.BidInput.EditBox:HookScript("OnTextChanged", function (EditBox, userInput)
-        if (userInput and Row.Item) then
-            local text = strtrim(EditBox:GetText() or "");
+    Row.BidInput:onChange(function (_, text)
+        if (Row.Item) then
+            text = strtrim(text);
             self.Drafts[Row.Item.auctionID] = text ~= "" and text or nil;
         end
     end);
@@ -1550,10 +1550,8 @@ function ClientInterface:build()
 
     self.Search = UI.Input(Toolbar):placeholder(L["Search name or iLVL"]):grow()
         :tooltip(L["Supports item names and iLVL e.g. '252', '<252' etc"]);
-    self.Search.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        if (userInput) then
-            self:queueFilter(.3);
-        end
+    self.Search:onChange(function ()
+        self:queueFilter(.3);
     end);
     self.Search:onSubmit(function (Input)
         Input:clearFocus();

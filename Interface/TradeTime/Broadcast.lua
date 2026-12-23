@@ -199,8 +199,8 @@ function Broadcast:build()
 
     local TargetPlayer = UI.Input(TargetField)
         :text(Settings:get("LootTradeTimers.Broadcast.target", ""));
-    TargetPlayer.EditBox:HookScript("OnTextChanged", function ()
-        Settings:set("LootTradeTimers.Broadcast.target", TargetPlayer:getText());
+    TargetPlayer:onChange(function (_, text)
+        Settings:set("LootTradeTimers.Broadcast.target", text);
     end);
     TargetField:shown(Settings:get("LootTradeTimers.Broadcast.channel") == CHANNEL_WHISPER);
 

@@ -135,20 +135,16 @@ function Export:window()
     UI.FieldLabel(self.Custom, L["Your custom header"]);
     self.Header = UI.Input(self.Custom);
     self.Header.EditBox:SetMaxLetters(0);
-    self.Header.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        if (userInput) then
-            Settings:set("GDKP.customExportHeader", self.Header:getText());
-            self:queueRefresh();
-        end
+    self.Header:onChange(function (_, value)
+        Settings:set("GDKP.customExportHeader", value);
+        self:queueRefresh();
     end);
 
     UI.FieldLabel(self.Custom, L["Your custom format"], self:customFormatHelp());
     self.Entry = UI.Input(self.Custom);
     self.Entry.EditBox:SetMaxLetters(0);
-    self.Entry.EditBox:HookScript("OnTextChanged", function (_, userInput)
-        local value = self.Entry:getText();
-
-        if (userInput and not GL:empty(value)) then
+    self.Entry:onChange(function (_, value)
+        if (not GL:empty(value)) then
             Settings:set("GDKP.customExportFormat", value);
             self:queueRefresh();
         end
