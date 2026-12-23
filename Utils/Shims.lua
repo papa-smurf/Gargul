@@ -36,9 +36,11 @@ GL.LE_ITEM_CLASS_RECIPE = LE_ITEM_CLASS_RECIPE or (Enum and Enum.ItemClass and E
 GL.LE_ITEM_CLASS_QUESTITEM = LE_ITEM_CLASS_QUESTITEM or (Enum and Enum.ItemClass and Enum.ItemClass.Questitem) or 12;
 GL.LE_ITEM_CLASS_MISCELLANEOUS = LE_ITEM_CLASS_MISCELLANEOUS or (Enum and Enum.ItemClass and Enum.ItemClass.Miscellaneous) or 15;
 
--- Loot slot types (LOOT_SLOT_* absent in Retail; Enum.LootSlotType.Money may exist)
--- Numeric value 2 per wowpedia GetLootSlotType
+-- Loot slot types (LOOT_SLOT_* absent in Retail and Forever, those use Enum.LootSlotType)
+-- Numeric values per Blizzard's LootConstantsDocumentation.lua
+GL.LOOT_SLOT_ITEM = LOOT_SLOT_ITEM or (Enum and Enum.LootSlotType and Enum.LootSlotType.Item) or 1;
 GL.LOOT_SLOT_MONEY = LOOT_SLOT_MONEY or (Enum and Enum.LootSlotType and Enum.LootSlotType.Money) or 2;
+GL.LOOT_SLOT_CURRENCY = LOOT_SLOT_CURRENCY or (Enum and Enum.LootSlotType and Enum.LootSlotType.Currency) or 3;
 
 -- Number of buttons in the default loot frame (LOOTFRAME_NUMBUTTONS is nil on Forever)
 GL.LOOTFRAME_NUMBUTTONS = tonumber(LOOTFRAME_NUMBUTTONS) or 4;
