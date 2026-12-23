@@ -17,7 +17,6 @@ GL.Interface.Settings.Overview = {
     previousSection = nil,
     defaultSection = "PackMule",
     Sections = {
-        { L["General"], "General", },
         { L["Minimap Icon"], "MinimapButton", },
         { L["Softres"], "SoftRes", },
         { L["TMB and DFT"], "TMB", },

@@ -162,3 +162,68 @@ Pages.language = {
         },
     },
 };
+
+--[[ SOUNDS AND ALERTS ]]
+
+Pages.alerts = {
+    id = "alerts",
+    title = L["Sounds and alerts"],
+    keywords = L["sound notification"],
+    Groups = {
+        {
+            title = L["Alerts"],
+            Settings = {
+                {
+                    id = "welcomeMessage",
+                    type = "checkbox",
+                    label = L["Welcome message"],
+                    description = L["Show a message when logging in"],
+                },
+                {
+                    id = "showUpdateAlert",
+                    type = "checkbox",
+                    label = L["Show update alert"],
+                    description = L["Show an alert when a new version is out. Updates fix bugs quickly, and updating is the easiest way to support Gargul"],
+                    keywords = L["version"],
+                },
+                {
+                    id = "showAwardAlert",
+                    type = "checkbox",
+                    label = L["Show award alert"],
+                    description = L["Show an alert when you're awarded an item"],
+                    keywords = L["won winner"],
+                },
+            },
+        },
+        {
+            title = L["Sounds"],
+            Settings = {
+                {
+                    id = "noSounds",
+                    type = "checkbox",
+                    label = L["Play sounds"],
+                    description = L["Turn this off to mute every Gargul sound"],
+                    keywords = L["mute audio"],
+                    invert = true,
+                },
+                {
+                    id = "soundChannel",
+                    type = "select",
+                    label = L["Sound channel"],
+                    description = L["Gargul's sounds follow the volume of this channel"],
+                    keywords = L["volume audio"],
+                    parent = "noSounds",
+                    options = function ()
+                        return {
+                            { value = "Master", text = L["Master"], },
+                            { value = "SFX", text = L["SFX"], },
+                            { value = "Music", text = L["Music"], },
+                            { value = "Ambience", text = L["Ambience"], },
+                            { value = "Dialog", text = L["Dialog"], },
+                        };
+                    end,
+                },
+            },
+        },
+    },
+};

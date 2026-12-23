@@ -31,7 +31,7 @@ SettingsWindow.Sections = {
         Pages = {
             Pages.gettingStarted,
             Pages.language,
-            legacy("alerts", L["Sounds and alerts"], "General", L["sound notification"]),
+            Pages.alerts,
             legacy("minimap", L["Minimap icon"], "MinimapButton"),
             legacy("hotkeys", L["Hotkeys"], "ShortcutKeys", L["shortcut keybind modifier"]),
             legacy("slashCommands", L["Slash commands"], "SlashCommands"),
@@ -119,6 +119,7 @@ SettingsWindow.SectionRoutes = {
     GDKPMutators = "gdkpCuts",
     GDKPPrices = "gdkpPrices",
     GDKPQueues = "gdkpQueue",
+    General = "alerts",
     Rolling = "rollWindow",
     Welcome = "gettingStarted",
 };
