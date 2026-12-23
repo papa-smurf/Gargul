@@ -1278,6 +1278,7 @@ L["Replace roster"] = "Заменить состав";
 L["Right-click"] = "Правый клик";
 L["Right-click a player to mark them as main tank"] = "Щёлкни по игроку правой кнопкой, чтобы отметить его главным танком";
 L["Right-click to disable"] = "ПКМ, чтобы отключить";
+L["Right-click to manage this auction"] = "ПКМ, чтобы управлять этим аукционом";
 L["Roll out"] = "Роллить";
 L["Roster %d"] = "Состав %d";
 L["Save as new roster"] = "Сохранить как новый";

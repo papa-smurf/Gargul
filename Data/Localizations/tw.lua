@@ -1277,6 +1277,7 @@ L["Replace roster"] = "取代名單";
 L["Right-click"] = "右鍵點擊";
 L["Right-click a player to mark them as main tank"] = "右鍵點擊玩家，將其標記為主坦克";
 L["Right-click to disable"] = "按右鍵可停用";
+L["Right-click to manage this auction"] = "按右鍵可管理此拍賣";
 L["Roll out"] = "擲骰";
 L["Roster %d"] = "名單 %d";
 L["Save as new roster"] = "另存為新名單";

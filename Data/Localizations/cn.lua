@@ -1278,6 +1278,7 @@ L["Replace roster"] = "替换名单";
 L["Right-click"] = "右键点击";
 L["Right-click a player to mark them as main tank"] = "右键点击玩家，将其标记为主坦克";
 L["Right-click to disable"] = "右键点击可禁用";
+L["Right-click to manage this auction"] = "右键点击可管理此拍卖";
 L["Roll out"] = "Roll点";
 L["Roster %d"] = "名单 %d";
 L["Save as new roster"] = "另存为新名单";

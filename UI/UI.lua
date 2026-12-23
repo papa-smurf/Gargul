@@ -618,7 +618,7 @@ TooltipWatcher:SetScript("OnEvent", function (_, _, key)
     end
 
     -- Shift compares the item with what we're wearing, the tooltip only picks that up when rebuilt
-    UI:itemTooltip(Owner, TooltipWatcher.itemLink);
+    UI:itemTooltip(Owner, TooltipWatcher.itemLink, TooltipWatcher.note, TooltipWatcher.noteColor);
 end);
 
 ---@param Owner Frame
@@ -647,22 +647,43 @@ function UI:showTooltip(Owner, content)
     GameTooltip:Show();
 end
 
+--- An extra line below the item
+---
+---@param Tooltip table
+---@param note? string
+---@param noteColor? table|string
+---@return nil
+local function addTooltipNote(Tooltip, note, noteColor)
+    if (GL:empty(note)) then
+        return;
+    end
+
+    local r, g, b = unpack(UI:color(noteColor));
+
+    Tooltip:AddLine(" ");
+    Tooltip:AddLine(note, r, g, b, true);
+end
+
 --- Show an item tooltip that refreshes when shift is pressed or released
 ---
 ---@param Owner Frame
 ---@param itemLink string|nil
+---@param note? string An extra line below the item
+---@param noteColor? table|string See UI:color
 ---@return nil
-function UI:itemTooltip(Owner, itemLink)
+function UI:itemTooltip(Owner, itemLink, note, noteColor)
     if (GL:empty(itemLink)) then
         return;
     end
 
     GameTooltip:SetOwner(Owner, Owner.tooltipAnchor or DEFAULT_TOOLTIP_ANCHOR);
     GameTooltip:SetHyperlink(itemLink);
+    addTooltipNote(GameTooltip, note, noteColor);
     GameTooltip:Show();
 
     TooltipWatcher.Owner = Owner;
     TooltipWatcher.itemLink = itemLink;
+    TooltipWatcher.note, TooltipWatcher.noteColor = note, noteColor;
     TooltipWatcher:RegisterEvent("MODIFIER_STATE_CHANGED");
 end
 
@@ -692,14 +713,7 @@ end
 ---@return nil
 local function fillPlainTooltip(Tooltip, itemLink, note, noteColor)
     Tooltip:SetHyperlink(itemLink);
-
-    if (not GL:empty(note)) then
-        local r, g, b = unpack(UI:color(noteColor));
-
-        Tooltip:AddLine(" ");
-        Tooltip:AddLine(note, r, g, b, true);
-    end
-
+    addTooltipNote(Tooltip, note, noteColor);
     Tooltip:Show();
 end
 

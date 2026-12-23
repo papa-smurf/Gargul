@@ -1274,6 +1274,7 @@ L["Replace roster"] = "Reemplazar lista";
 L["Right-click"] = "Clic derecho";
 L["Right-click a player to mark them as main tank"] = "Haz clic derecho en un jugador para marcarlo como tanque principal";
 L["Right-click to disable"] = "Clic derecho para desactivar";
+L["Right-click to manage this auction"] = "Clic derecho para gestionar esta subasta";
 L["Roll out"] = "Sortear";
 L["Roster %d"] = "Lista %d";
 L["Save as new roster"] = "Guardar como lista nueva";

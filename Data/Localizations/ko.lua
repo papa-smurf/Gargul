@@ -1274,6 +1274,7 @@ L["Replace roster"] = "명단 교체";
 L["Right-click"] = "우클릭";
 L["Right-click a player to mark them as main tank"] = "플레이어를 오른쪽 클릭하면 메인 탱커로 표시합니다";
 L["Right-click to disable"] = "우클릭으로 비활성화";
+L["Right-click to manage this auction"] = "우클릭하면 이 경매를 관리합니다";
 L["Roll out"] = "주사위 시작";
 L["Roster %d"] = "명단 %d";
 L["Save as new roster"] = "새 명단으로 저장";

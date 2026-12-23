@@ -716,6 +716,7 @@ function ClientInterface:buildRow(Row)
     local buttonWidth, inputWidth = Style.multiAuctionButtonWidth, Style.multiAuctionInputWidth;
 
     Row:RegisterForClicks("LeftButtonUp", "RightButtonUp");
+    Row.tooltipAnchor = "ANCHOR_LEFT"; -- Next to the window, so it doesn't cover the row above
 
     -- Winning or outbid tints the row and marks its left edge, above the list's own hover background
     Row.StandingTint = UI:surface(Row, UI:theme().List.rowRadius, {
@@ -752,7 +753,15 @@ function ClientInterface:buildRow(Row)
     Row.Favorite = Favorite;
 
     Row.Icon = UI.ItemIcon(Row):size(Style.multiAuctionIconSize, Style.multiAuctionIconSize):interactive()
+        :tooltip(function (Owner)
+            UI:itemTooltip(Owner, Owner.itemLink, self:manageHint(Row.Item), "muted");
+        end)
         :point("LEFT", Favorite, "RIGHT", ROW_GAP, 0);
+    Row.Icon:SetScript("OnMouseUp", function (_, mouseButton)
+        if (mouseButton == "RightButton") then
+            self:handleRowClick(Row, Row.Item, mouseButton);
+        end
+    end);
     Row.Boe = UI.Chip(Row):variant("boe"):text(L["BOE"]);
     Row.Boe:Hide();
 
@@ -832,7 +841,6 @@ function ClientInterface:buildRow(Row)
     -- The status shows every player's highest bid when hovered, clicks still go to the row
     Row.StatusHover = CreateFrame("Frame", nil, Row);
     Row.StatusHover:SetAllPoints(Row.Status);
-    Row.StatusHover:EnableMouse(true);
     UI:adopt(Row.StatusHover, nil);
     Row.StatusHover:tooltip(function (Owner)
         self:bidsTooltip(Owner, Row.Item);
@@ -890,7 +898,25 @@ function ClientInterface:bidsTooltip(Owner, Auction)
         table.insert(Lines, ("%s - %s"):format(playerName(Bid.player), GL:goldToMoneyTexture(Bid.amount)));
     end
 
+    local hint = self:manageHint(Auction);
+    if (hint) then
+        table.insert(Lines, " ");
+        table.insert(Lines, ("|c%s%s|r"):format(UI:hex(UI:color("muted")), hint));
+    end
+
     UI:showTooltip(Owner, Lines);
+end
+
+--- Tells the auctioneer about the menu, nil for everyone else
+---
+---@param Auction table|nil
+---@return string|nil
+function ClientInterface:manageHint(Auction)
+    if (not self.isAuctioneer or not Auction or (tonumber(Auction.endsAt) or -1) < 0) then
+        return nil;
+    end
+
+    return L["Right-click to manage this auction"];
 end
 
 --- Where the player stands on an auction: "winning" while on top (or after winning it), "outbid" once someone beat their bid
@@ -1027,6 +1053,7 @@ function ClientInterface:fillRow(Row, Auction)
     local status, color = self:statusOf(Auction, running, standing);
     Row.Status:SetText(status);
     Row.Status:color(color);
+    Row.StatusHover:EnableMouse(next(Auction.BidsPerPlayer or {}) ~= nil);
 
     if (running) then
         local remaining = math.max(endsAt - GetServerTime(), 0);
@@ -1568,6 +1595,13 @@ function ClientInterface:build()
         end)
         :onRowClick(function (Row, Auction, mouseButton)
             self:handleRowClick(Row, Auction, mouseButton);
+        end)
+        :rowTooltip(function (Row, Auction)
+            local hint = self:manageHint(Auction);
+
+            if (hint) then
+                UI:showTooltip(Row, hint);
+            end
         end)
         :emptyText(L["No items match your search"]);
     self.List:items(self.Visible);

@@ -1274,6 +1274,7 @@ L["Replace roster"] = "Aufstellung ersetzen";
 L["Right-click"] = "Rechtsklick";
 L["Right-click a player to mark them as main tank"] = "Rechtsklick auf einen Spieler, um ihn als Haupttank zu markieren";
 L["Right-click to disable"] = "Rechtsklick zum Deaktivieren";
+L["Right-click to manage this auction"] = "Rechtsklick, um diese Auktion zu verwalten";
 L["Roll out"] = "Würfeln";
 L["Roster %d"] = "Aufstellung %d";
 L["Save as new roster"] = "Als neue Aufstellung speichern";
