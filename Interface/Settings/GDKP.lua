@@ -292,8 +292,7 @@ function GDKP:draw(Parent)
         GL.Interface.Dialogs.PopupDialog:open({
             question = L["Are you sure you want to delete all session data? You will lose ALL auction data. Use with extreme caution!"],
             OnYes = function ()
-                GL.DB:set("GDKP", {});
-                GL.ReloadUI();
+                GL.GDKP:deleteAllSessionData();
             end,
         });
     end);

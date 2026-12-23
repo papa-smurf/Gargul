@@ -42,6 +42,8 @@ Tests/
     RaidGroups.lua -- /gl groups sorting, invites, kicks and pasted rosters, outside the game (not in the TOC)
     WhisperTransport.lua -- Whisper transport chunking and reassembly, outside the game (not in the TOC)
     ItemTooltip.lua -- Item tooltip sections and every provider, outside the game (not in the TOC)
+    GDKPPrices.lua -- GDKP item prices: the price order, all versions, split/merge and remembering, outside the game (not in the TOC)
+    SettingsSearch.lua -- /gl settings definitions, search and case folding, outside the game (not in the TOC)
 ```
 
 - **Tests/Base.lua** – Loaded first (TOC). Provides `GL.Tests.Assert` (assert, assertEquals, isNil) and `GL.Tests.log(message)` for any test type.
@@ -69,6 +71,8 @@ Scripts\bin\lua5.1.exe Tests\Offline\BagInspector.lua      # Windows, bag check
 Scripts\bin\lua5.1.exe Tests\Offline\RaidGroups.lua        # Windows, raid groups
 Scripts\bin\lua5.1.exe Tests\Offline\WhisperTransport.lua  # Windows, whisper transport
 Scripts\bin\lua5.1.exe Tests\Offline\ItemTooltip.lua       # Windows, item tooltips
+Scripts\bin\lua5.1.exe Tests\Offline\GDKPPrices.lua        # Windows, GDKP item prices
+Scripts\bin\lua5.1.exe Tests\Offline\SettingsSearch.lua    # Windows, settings window search
 ```
 
 ### E2E tests (Launcher)

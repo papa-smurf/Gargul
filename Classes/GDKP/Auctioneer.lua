@@ -586,27 +586,7 @@ function Auctioneer:storeDetailsForFutureAuctions(Details)
         Settings:set("GDKP.antiSnipe", antiSnipe);
     end
 
-    -- [[ MINIMUM AND INCREMENT ]]
-    if (Settings:get("GDKP.storeMinimumAndIncrementPerItem")) then
-        local minimumBid = tonumber(Details.minimumBid) or 0;
-        minimumBid = GL:floor(minimumBid, Settings:get("GDKP.precision"));
-
-        if (GL:lt(minimumBid, .0001)) then
-            minimumBid = DB:get("GDKP.defaultMinimumBid");
-        end
-
-        local increment = tonumber(Details.increment) or 0;
-        increment = GL:floor(increment, Settings:get("GDKP.precision"));
-
-        if (GL:lt(increment, .0001)) then
-            increment = DB:get("GDKP.defaultIncrement");
-        end
-
-        DB:set("GDKP.SettingsPerItem." .. itemID, {
-            minimum = minimumBid,
-            increment = increment
-        });
-    end
+    GL.GDKP:rememberPrice(itemID, Details.minimumBid, Details.increment);
 end
 
 ---@return nil

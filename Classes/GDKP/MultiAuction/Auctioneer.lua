@@ -567,8 +567,8 @@ function Auctioneer:announceStart(ItemDetails, duration, antiSnipe, precision)
     end
 
     local endsAt = math.ceil(serverTime + duration);
-    local defaultMinimumBid = DB:get("GDKP.defaultMinimumBid");
-    local defaultIncrement = DB:get("GDKP.defaultIncrement");
+    local defaultMinimumBid = Settings:get("GDKP.defaultMinimumBid");
+    local defaultIncrement = Settings:get("GDKP.defaultIncrement");
     for _, Details in pairs(ItemDetails or {}) do
         Details.minimum = GL:gte(Details.minimum, 0) and Details.minimum or defaultMinimumBid;
         Details.increment = GL:gte(Details.increment, 0) and Details.increment or defaultIncrement;
@@ -1225,27 +1225,7 @@ function Auctioneer:storeDetailsForFutureAuctions(Details)
         return;
     end
 
-    -- [[ MINIMUM AND INCREMENT ]]
-    if (Settings:get("GDKP.storeMinimumAndIncrementPerItem")) then
-        local minimum = tonumber(Details.minimum) or 0;
-        minimum = GL:floor(minimum, Settings:get("GDKP.precision"));
-
-        if (GL:lt(minimum, .0001)) then
-            minimum = DB:get("GDKP.defaultMinimumBid");
-        end
-
-        local increment = tonumber(Details.increment) or 0;
-        increment = GL:floor(increment, Settings:get("GDKP.precision"));
-
-        if (GL:lt(increment, .0001)) then
-            increment = DB:get("GDKP.defaultIncrement");
-        end
-
-        DB:set("GDKP.SettingsPerItem." .. itemID, {
-            minimum = minimum,
-            increment = increment
-        });
-    end
+    GL.GDKP:rememberPrice(itemID, Details.minimum, Details.increment);
 end
 
 GL:registerForInit(Auctioneer);

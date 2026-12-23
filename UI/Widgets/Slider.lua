@@ -20,10 +20,33 @@ end
 ---@return table
 function Slider:value(value)
     value = math.min(self.maximum, math.max(self.minimum, tonumber(value) or self.minimum));
+
+    -- Steps like .1 add up to values like 1.2000001
+    value = tonumber(("%.4f"):format(value));
     self.current = value;
-    self.ValueText:SetText(tostring(value));
+    self.ValueText:SetText(self.formatter and self.formatter(value) or tostring(value));
 
     return self:place();
+end
+
+--- How the value is shown next to the slider, e.g. function (value) return value .. "s"; end
+---
+---@param formatter function|nil
+---@return table
+function Slider:format(formatter)
+    self.formatter = formatter;
+
+    return self:value(self.current);
+end
+
+--- Called with (Slider, value) once the player lets go, for changes that are too heavy to apply while dragging
+---
+---@param handler function|nil
+---@return table
+function Slider:onRelease(handler)
+    self.onReleaseHandler = handler;
+
+    return self;
 end
 
 ---@return number
@@ -91,6 +114,8 @@ function Slider:setDragging(isDragging)
 
     if (isDragging) then
         self:dragTo();
+    elseif (self.onReleaseHandler) then
+        self.onReleaseHandler(self, self.current);
     end
 
     self:restyle();

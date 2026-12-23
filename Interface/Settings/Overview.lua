@@ -69,6 +69,11 @@ function Overview:draw(section, onCloseCallback)
         return self:showSection(section);
     end
 
+    -- Only one settings window at a time
+    if (GL.Interface.SettingsWindow:isOpen()) then
+        GL.Interface.SettingsWindow:close();
+    end
+
     self.isVisible = true;
 
     -- Fill the SectionIndexes table (only once per play session)

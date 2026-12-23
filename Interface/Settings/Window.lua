@@ -1,0 +1,514 @@
+---@type GL
+local _, GL = ...;
+local L = Gargul_L;
+
+local UI = GL.UI; ---@type UI
+
+GL.Interface.SettingsWindow = GL.Interface.SettingsWindow or {};
+
+--[[ SETTINGS WINDOW (/gl settings)
+
+    Search on top, sections and pages on the left, one scrolling page on the right. Pages are built once
+    from their definitions (Interface/Settings/Pages/*.lua) and every change saves right away. Pages that
+    aren't rebuilt yet open the old settings window (Settings:draw), closing that comes back here.
+]]
+
+---@class SettingsWindow
+local SettingsWindow = GL.Interface.SettingsWindow;
+SettingsWindow.defaultPageID = "gdkpBidding";
+SettingsWindow.Views = {};
+SettingsWindow.NavItems = {};
+SettingsWindow.SearchRows = {};
+SettingsWindow.SearchGroups = {};
+
+local LISTENER = "SettingsWindowSettingChangedListener";
+
+--[[ SIDEBAR ITEMS ]]
+
+---@class SettingsNavItem
+local NavItem = {};
+
+---@param selected boolean
+---@return table
+function NavItem:selected(selected)
+    self.isSelected = selected;
+
+    return self:restyle();
+end
+
+---@param Theme table
+---@return nil
+function NavItem:applyStyle(Theme)
+    local Style = Theme.Settings;
+
+    self.Surface:shape(Style.navRadius);
+    self.Surface:colors((self.isSelected and Style.navSelected) or (self.isHovered and Style.navHover) or UI:color("clear"));
+    self.Marker:SetColorTexture(unpack(Style.navMarker));
+    self.Marker:SetShown(self.isSelected and true or false);
+
+    UI:applyFont(self.Label, "regular", Style.navSize);
+    self.Label:SetTextColor(unpack(self.isLegacy and not self.isHovered and Style.legacy or Style.navText));
+    self.Label:ClearAllPoints();
+    self.Label:SetPoint("LEFT", self, "LEFT", UI:space(Style.navPaddingX), 0);
+    self.Label:SetPoint("RIGHT", self.Chip or self, self.Chip and "LEFT" or "RIGHT", -UI:space("xs"), 0);
+end
+
+---@return number, number
+function NavItem:naturalSize()
+    return self.fixedWidth or 1, self.fixedHeight or UI:theme().Settings.navItemHeight;
+end
+
+---@param Parent table
+---@param Page table
+---@return table
+local function createNavItem(Parent, Page)
+    local Frame = CreateFrame("Button", nil, Parent);
+
+    Frame.hoverStyle = true;
+    Frame.isLegacy = Page.legacy ~= nil;
+    Frame.Surface = UI:surface(Frame, "sm", { noRing = true, });
+    Frame.Marker = Frame:CreateTexture(nil, "ARTWORK");
+    Frame.Marker:SetSize(2, 14);
+    Frame.Marker:SetPoint("LEFT", Frame, "LEFT", 2, 0);
+    Frame.Label = Frame:CreateFontString(nil, "OVERLAY");
+    Frame.Label:SetJustifyH("LEFT");
+    Frame.Label:SetWordWrap(false);
+
+    UI:adopt(Frame, Parent, NavItem);
+    UI:enableWidgetScripts(Frame);
+
+    if (Frame.isLegacy) then
+        Frame.Chip = UI.Chip(Frame):text(L["Old"]);
+        Frame.Chip:point("RIGHT", Frame, "RIGHT", "-sm", 0);
+        Frame:tooltip({ Page.title, L["Opens the old settings window"], });
+    end
+
+    Frame:restyle();
+    Frame.Label:SetText(Page.title);
+
+    return Frame;
+end
+
+--[[ OPEN AND CLOSE ]]
+
+---@return boolean
+function SettingsWindow:isOpen()
+    return self.Window ~= nil and self.Window:IsShown();
+end
+
+--- Open the window. A page id, setting id or section name opens that, anything else is searched for
+---
+---@param argument? string
+---@return nil
+function SettingsWindow:open(argument)
+    -- Only one settings window at a time
+    if (GL.Interface.Settings.Overview.isVisible) then
+        GL.Settings:close();
+    end
+
+    local Window = self:build();
+    Window:Show();
+    Window:Raise();
+
+    GL.Events:register(LISTENER, "GL.SETTING_CHANGED", function (_, key)
+        self:refreshView(key);
+    end);
+
+    argument = strtrim(argument or "");
+    if (argument ~= "") then
+        local Page, Setting = self:resolve(argument);
+
+        if (Page) then
+            self:showPage(Page.id, Setting and Setting.id);
+        else
+            self.Search:text(argument);
+            self:search(argument);
+        end
+    elseif (not GL:empty(self.Search:getText())) then
+        self:search(self.Search:getText());
+    else
+        self:showPage(self.currentPageID or self.defaultPageID);
+    end
+
+    UI:flush();
+end
+
+---@return nil
+function SettingsWindow:close()
+    if (self.Window) then
+        self.Window:Hide();
+    end
+end
+
+--- Runs however the window got hidden (close button, escape, the old settings opening)
+---
+---@return nil
+function SettingsWindow:closed()
+    GL.Events:unregister(LISTENER);
+
+    if (SettingsWindow.Prices.Picker) then
+        SettingsWindow.Prices.Picker:release();
+        GL.Interface.ItemPicker:hideSuggestions();
+    end
+end
+
+--[[ BUILD ]]
+
+---@return table
+function SettingsWindow:build()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Style = UI:theme().Settings;
+
+    local Window = UI.Window("SettingsWindow", "GargulUI_Settings_Window")
+        :title(L["Gargul settings"])
+        :width(Style.width);
+    self.Window = Window;
+    tinsert(UISpecialFrames, "GargulUI_Settings_Window");
+    Window:HookScript("OnHide", function ()
+        self:closed();
+    end);
+
+    -- Search and the reload notice
+    local Top = UI.Row(Window.Body):gap("sm");
+    self.Search = UI.Input(Top):width(Style.searchWidth):placeholder(L["Search settings"]);
+    self.Search:onChange(function (_, text)
+        self:search(text);
+    end);
+    self.Search:onSubmit(function ()
+        self.Search:clearFocus();
+    end);
+    self.ClearSearch = UI.Button(Top):glyph("close"):variant("ghost"):tooltip(L["Clear"]):shown(false):onClick(function ()
+        self.Search:text(""):clearFocus();
+        self:search("");
+    end);
+    UI.Spacer(Top);
+
+    self.Notice = UI.Card(Top):padding("xs", "sm"):gap("sm"):shown(false);
+    self.Notice.applyStyle = function (Notice, Theme)
+        Notice.Surface:shape(Theme.Card.radius, Theme.Card.texture);
+        Notice.Surface:colors(Theme.Settings.notice, Theme.Settings.noticeRing);
+    end;
+    self.Notice:restyle();
+    UI.Text(self.Notice):text(L["Some changes need a /reload"]):size("sm");
+    UI.Button(self.Notice):text(L["Reload"]):variant("primary"):onClick(function ()
+        GL.ReloadUI();
+    end);
+
+    -- Sidebar and page
+    local Main = UI.Row(Window.Body):gap("lg"):align("start");
+    self.Nav = UI.Scroll(Main):width(Style.navWidth):height(Style.height);
+    self.Nav.Content:gap("xxs");
+    self.Page = UI.Scroll(Main):height(Style.height):grow();
+    self.Page.Content:gap(Style.pageGap);
+
+    for index, Section in ipairs(self.Sections) do
+        if (index > 1) then
+            UI.Spacer(self.Nav.Content):height(UI:space(Style.sectionGap)):grow(false);
+        end
+
+        UI.Text(self.Nav.Content):text(Section.title):font("bold"):size(Style.sectionSize):color(Style.sectionColor);
+
+        for _, Page in ipairs(Section.Pages) do
+            local Item = createNavItem(self.Nav.Content, Page);
+            Item:onClick(function ()
+                self.Search:text("");
+                self.ClearSearch:shown(false);
+                self:showPage(Page.id);
+            end);
+            self.NavItems[Page.id] = Item;
+        end
+    end
+
+    self.SearchView = UI.Stack(self.Page.Content):gap(Style.pageGap):shown(false);
+    self.NoResults = UI.Text(self.SearchView):color("muted"):fitHeight();
+
+    return Window;
+end
+
+--[[ PAGES ]]
+
+--- The title, a card per group and a row per setting, built the first time the page shows
+---
+---@param Page table
+---@return table
+function SettingsWindow:view(Page)
+    if (self.Views[Page.id]) then
+        return self.Views[Page.id];
+    end
+
+    local Style = UI:theme().Settings;
+    local View = UI.Stack(self.Page.Content):gap(Style.pageGap);
+    View.Rows = {};
+
+    local Header = UI.Row(View):gap("sm");
+    UI.Text(Header):text(Page.title):font("bold"):size(Style.pageTitleSize):grow();
+
+    for _, Action in ipairs(Page.Actions or {}) do
+        UI.Button(Header):text(Action.text):onClick(Action.onClick);
+    end
+
+    local hasValues = false;
+
+    for _, Group in ipairs(Page.Groups or {}) do
+        local Card = UI.Card(View, "vertical"):padding(Style.cardPadding):gap(Style.rowGap);
+
+        if (Group.title) then
+            local Title = UI.Row(Card):gap("xs");
+            UI.Text(Title):text(Group.title):font("bold"):size(Style.cardTitleSize);
+
+            if (Group.help) then
+                UI.Help(Title):tooltip(Group.help);
+            end
+        end
+
+        for _, Setting in ipairs(Group.Settings or {}) do
+            local Row = SettingsWindow.Rows:build(Card, Setting);
+            Row.Card = Card;
+            table.insert(View.Rows, Row);
+            hasValues = hasValues or (SettingsWindow.Rows:hasValue(Setting) and not Setting.noReset);
+        end
+    end
+
+    if (hasValues) then
+        local Footer = UI.Row(View);
+        UI.Spacer(Footer);
+        UI.Button(Footer):text(L["Reset this page"]):onClick(function ()
+            GL.Interface.Dialogs.PopupDialog:open({
+                question = L["Set everything on \"%s\" back to its default?"]:format(Page.title),
+                OnYes = function ()
+                    self:resetPage(Page);
+                end,
+            });
+        end);
+    end
+
+    self.Views[Page.id] = View;
+
+    return View;
+end
+
+---@param Page table
+---@return nil
+function SettingsWindow:resetPage(Page)
+    for _, Group in ipairs(Page.Groups or {}) do
+        for _, Setting in ipairs(Group.Settings or {}) do
+            SettingsWindow.Rows:reset(Setting);
+        end
+    end
+end
+
+--- Show a page, scrolled to (and highlighting) a setting when given
+---
+---@param pageID string
+---@param settingID? string
+---@return nil
+function SettingsWindow:showPage(pageID, settingID)
+    local Page = self:findPage(pageID) or self:findPage(self.defaultPageID);
+
+    if (Page.legacy) then
+        return self:openLegacy(Page);
+    end
+
+    self:build();
+    self.currentPageID = Page.id;
+    self.SearchView:shown(false);
+
+    for id, View in pairs(self.Views) do
+        View:shown(id == Page.id);
+    end
+
+    local View = self:view(Page);
+    View:shown(true);
+    self.CurrentRows = View.Rows;
+    self:refreshView();
+    self:selectNavItem(Page.id);
+
+    self.Page:scrollToTop();
+
+    if (settingID) then
+        for _, Row in ipairs(View.Rows) do
+            if (Row.Setting.id == settingID) then
+                self.Page:reveal(Row);
+                Row:highlight();
+                break;
+            end
+        end
+    end
+end
+
+---@param settingID string
+---@return nil
+function SettingsWindow:showSetting(settingID)
+    local _, Page = self:findSetting(settingID);
+
+    if (Page) then
+        self.Search:text("");
+        self.ClearSearch:shown(false);
+        self:showPage(Page.id, settingID);
+    end
+end
+
+---@param pageID string|nil
+---@return nil
+function SettingsWindow:selectNavItem(pageID)
+    for id, Item in pairs(self.NavItems) do
+        Item:selected(id == pageID);
+    end
+
+    local Item = pageID and self.NavItems[pageID];
+    if (Item) then
+        local top, bottom = Item:GetTop(), Item:GetBottom();
+        local viewTop, viewBottom = self.Nav:GetTop(), self.Nav:GetBottom();
+
+        if (top and viewTop and (top > viewTop or bottom < viewBottom)) then
+            self.Nav:reveal(Item);
+        end
+    end
+end
+
+--- Open the old settings window on this page, closing it comes back here
+---
+---@param Page table
+---@return nil
+function SettingsWindow:openLegacy(Page)
+    self:close();
+
+    GL.Settings:draw(Page.legacy, function ()
+        -- The old window is still busy closing
+        C_Timer.After(0, function ()
+            self:open();
+        end);
+    end);
+end
+
+--- Read every shown row again, custom rows only when their own setting changed
+---
+---@param key? string The setting that changed
+---@return nil
+function SettingsWindow:refreshView(key)
+    if (not self:isOpen() or not self.CurrentRows) then
+        return;
+    end
+
+    for _, Row in ipairs(self.CurrentRows) do
+        if (Row.Setting.type ~= "custom" or not key or Row.Setting.id == key) then
+            Row:refresh();
+        end
+    end
+end
+
+--- Called after a row saved, settings with their own setter don't fire GL.SETTING_CHANGED
+---
+---@param Setting table
+---@return nil
+function SettingsWindow:settingChanged(Setting)
+    if (Setting.set) then
+        self:refreshView();
+    end
+end
+
+---@return nil
+function SettingsWindow:needsReload()
+    if (self.Notice) then
+        self.Notice:shown(true);
+    end
+end
+
+--[[ SEARCH ]]
+
+---@param Result table
+---@return table
+function SettingsWindow:searchGroup(Result)
+    local Page = Result.Page;
+    local Group = self.SearchGroups[Page.id];
+
+    if (Group) then
+        return Group;
+    end
+
+    local Style = UI:theme().Settings;
+    Group = UI.Stack(self.SearchView):gap("xs");
+
+    local Header = UI.Row(Group):gap("xs");
+    Group.Link = UI.Button(Header):text(("%s  /  %s"):format(Page.Section.title, Page.title)):variant("link"):onClick(function ()
+        self.Search:text("");
+        self.ClearSearch:shown(false);
+        self:showPage(Page.id, Group.firstSettingID);
+    end);
+
+    if (Page.legacy) then
+        UI.Chip(Header):text(L["Old"]);
+        Group.Link:tooltip(L["Opens the old settings window"]);
+    end
+
+    Group.Card = UI.Card(Group, "vertical"):padding(Style.cardPadding):gap(Style.rowGap);
+    self.SearchGroups[Page.id] = Group;
+
+    return Group;
+end
+
+---@param query string
+---@return nil
+function SettingsWindow:search(query)
+    self:build();
+    query = strtrim(query or "");
+    self.ClearSearch:shown(query ~= "");
+
+    if (query == "") then
+        return self:showPage(self.currentPageID or self.defaultPageID);
+    end
+
+    for _, View in pairs(self.Views) do
+        View:shown(false);
+    end
+    self:selectNavItem(nil);
+
+    -- Put the cached groups and rows back in the order of the results
+    for _, Child in ipairs({ unpack(self.SearchView.Children) }) do
+        if (Child ~= self.NoResults) then
+            self.SearchView:remove(Child);
+            Child:Hide();
+        end
+    end
+
+    local Results = GL.SettingsSearch:search(self.Sections, query);
+    self.CurrentRows = {};
+
+    for _, Result in ipairs(Results) do
+        local Group = self:searchGroup(Result);
+        local Card = Group.Card;
+
+        for _, Child in ipairs({ unpack(Card.Children) }) do
+            Card:remove(Child);
+            Child:Hide();
+        end
+
+        Group.firstSettingID = Result.Matches[1] and Result.Matches[1].Setting.id;
+
+        for _, Match in ipairs(Result.Matches) do
+            local Row = self.SearchRows[Match.Setting.id];
+
+            if (not Row) then
+                Row = SettingsWindow.Rows:build(Card, Match.Setting, { inSearch = true, });
+                self.SearchRows[Match.Setting.id] = Row;
+            else
+                Card:add(Row);
+            end
+
+            Row:Show();
+            table.insert(self.CurrentRows, Row);
+        end
+
+        Card:shown(#Result.Matches > 0);
+        self.SearchView:add(Group);
+        Group:Show();
+    end
+
+    self.NoResults:text(L["Nothing found for \"%s\""]:format(query)):shown(#Results == 0);
+    self.SearchView:shown(true);
+    self:refreshView();
+    self.Page:scrollToTop();
+end

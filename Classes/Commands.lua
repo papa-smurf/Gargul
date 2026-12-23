@@ -46,7 +46,7 @@ GL.Commands = GL.Commands or {
         resetsettings = "Reset Gargul's settings. This can't be undone!",
         rolloff = "Open the RollOff UI where you can announce an item for players to roll on: /gl award [itemLink?]",
         rolls = "Reopen the roll window of the current (or last) roll off, rolls included. Useful if you closed it by accident or want to check the rolls again",
-        settings = "Open the settings menu",
+        settings = "Open the new settings window (GDKP only for now). Add a page or words to search for: /gl settings gdkp, /gl settings outbid sound. /gl opens the old settings window",
         start = "Open the quick start guide for GDKP, Softres, loot council, auto looting and auto roll",
         softreserves = "Open either the Softres import window if there's no data available or open the Softres overview",
         thatsmybis = "Open the TMB importer. Data exported from tmb.com can be imported here",
@@ -192,7 +192,9 @@ GL.Commands = GL.Commands or {
         rolls = function () GL.RollerUI:reopen(); end,
 
         -- Open the settings menu
-        settings = function (...) Settings:draw(); end,
+        settings = function (...)
+            GL.Interface.SettingsWindow:open(strjoin(" ", ...));
+        end,
 
         -- Open the onboarding / quick start guide
         start = function ()
@@ -414,9 +416,13 @@ function Commands:_dispatch(str)
         argumentString = strsub(str, strlen(command) + 2);
     end
 
-    -- User entered "/gl" with no additional arguments, open localization or settings window
+    -- User entered "/gl" with no additional arguments, open localization or the old settings window
     if (not str or #str < 1) then
-        command = GL.Settings:get("chatLocale") and "settings" or "locale";
+        if (GL.Settings:get("chatLocale")) then
+            return Settings:draw();
+        end
+
+        command = "locale";
         argumentString = "1";
     end
 

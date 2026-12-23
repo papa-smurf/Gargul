@@ -41,6 +41,26 @@ function Input:onSubmit(handler)
     return self;
 end
 
+--- Called with (Input, text) while the player types or pastes, not when text() changes it
+---
+---@param handler function|nil
+---@return table
+function Input:onChange(handler)
+    self.onChangeHandler = handler;
+
+    return self;
+end
+
+--- Called with (Input) when the box loses focus, e.g. to save or correct what was typed
+---
+---@param handler function|nil
+---@return table
+function Input:onBlur(handler)
+    self.onBlurHandler = handler;
+
+    return self;
+end
+
 ---@param enabled boolean
 ---@return table
 function Input:enabled(enabled)
@@ -155,9 +175,17 @@ function UI.Input(Parent, globalName)
         Frame.hasFocus = false;
         Frame:refreshPlaceholder();
         Frame:restyle();
+
+        if (Frame.onBlurHandler) then
+            Frame.onBlurHandler(Frame);
+        end
     end);
-    EditBox:SetScript("OnTextChanged", function ()
+    EditBox:SetScript("OnTextChanged", function (_, userInput)
         Frame:refreshPlaceholder();
+
+        if (userInput and Frame.onChangeHandler) then
+            Frame.onChangeHandler(Frame, Frame:getText());
+        end
     end);
     EditBox:SetScript("OnEscapePressed", EditBox.ClearFocus);
     EditBox:SetScript("OnEnterPressed", function ()

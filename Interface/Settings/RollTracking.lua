@@ -269,7 +269,7 @@ function RollTracking:draw(Parent, Window)
         self.onClose = nil;
         GL.Interface.Settings.Overview:close();
         GL.Settings:draw("RollTracking");
-        GL.Commands:call("settings");
+        GL.Settings:draw();
     end);
     Parent:AddChild(ResetButton);
 end

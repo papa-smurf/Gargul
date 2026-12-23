@@ -37,6 +37,7 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
    bag check (`/gl inspect`): `/run Gargul.Test:themeBagInspector()` and `/run Gargul.Test:themeBagInspectorClose()`
    award history (`/gl ah`, `/gl export`): `/run Gargul.Test:themeAwardHistory()` and `/run Gargul.Test:themeAwardHistoryClose()`
    price importer (`/gl importprices`): `/run Gargul.Test:themeImportPrices()` and `/run Gargul.Test:themeImportPricesClose()`
+   settings window (`/gl settings`): `/run Gargul.Test:themeSettings()` and `/run Gargul.Test:themeSettingsClose()`
    GDKP overview: `/run Gargul.Test:themeGDKP()` and `/run Gargul.Test:themeGDKPClose()`
    GDKP cuts: `/run Gargul.Test:themeGDKPCuts()` and `/run Gargul.Test:themeGDKPCutsClose()`
    GDKP ledger (full screen): `/run Gargul.Test:themeGDKPLedger()` and `/run Gargul.Test:themeGDKPLedgerClose()`

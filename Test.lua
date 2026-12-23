@@ -8673,6 +8673,135 @@ do
     end
 end
 
+--[[ SETTINGS WINDOW
+
+/run Gargul.Test:themeSettings()
+/run Gargul.Test:themeSettingsClose()
+
+The /gl settings window with fake item prices (your own, for all versions and remembered) and buttons that
+jump to pages and searches. Every change saves for real while testing, your GDKP settings and item prices
+come back on close and on logout.
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local LOGOUT_LISTENER = "SettingsTestHarnessLogoutListener";
+    local ITEM_IDS = { 19019, 19364, 18832, 17182, 19137, 18803, 17076, 18814, 19347, 19348, 18816, 17063, };
+
+    local Harness;
+    local OriginalSettings, OriginalPrices;
+
+    ---@param count number Extra remembered prices
+    ---@return table
+    local function fakePrices(count)
+        local Prices = {};
+
+        for index, itemID in ipairs(Test:realItemIDs(#ITEM_IDS, ITEM_IDS)) do
+            Prices[tostring(itemID)] = {
+                minimum = index * 500,
+                increment = index * 50,
+                fixed = index <= 6 or nil,
+                allVersions = index <= 2 or nil,
+            };
+        end
+
+        -- Item IDs that don't need to exist, names load in (or show as #ID)
+        for index = 1, count or 0 do
+            Prices[tostring(40000 + index)] = { minimum = index * 10, increment = 5, };
+        end
+
+        return Prices;
+    end
+
+    ---@return nil
+    local function restore()
+        if (not OriginalSettings) then
+            return;
+        end
+
+        GL.Settings.Active.GDKP = OriginalSettings;
+        GL.DB.GDKP.SettingsPerItem = OriginalPrices;
+        GL.Events:fire("GL.GDKP_ITEM_PRICES_CHANGED");
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("SettingsTestHarness"):title("Settings window test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeSettingsClose();
+        end);
+
+        local SettingsWindow = GL.Interface.SettingsWindow;
+        local function button(label, onClick)
+            UI.Button(Window.Body):text(label):onClick(function ()
+                onClick();
+                Test:linkHarness(Window, SettingsWindow.Window);
+            end);
+        end
+
+        button("Bidding page", function () SettingsWindow:open("gdkpBidding"); end);
+        button("Queue page", function () SettingsWindow:open("gdkpQueue"); end);
+        button("Prices page", function () SettingsWindow:open("gdkpPrices"); end);
+        button("Cuts page (mutators)", function () SettingsWindow:open("gdkpCuts"); end);
+        button("Jump to outbid sound", function () SettingsWindow:open("GDKP.outbidSound"); end);
+        button("Search: outbid", function () SettingsWindow:open("outbid"); end);
+        button("Search: BOE (hidden option)", function () SettingsWindow:open("boe"); end);
+        button("Search: hotkeys (old page)", function () SettingsWindow:open("hotkeys"); end);
+        button("Search: nothing found", function () SettingsWindow:open("qwertyuiop"); end);
+        button("300 remembered prices", function ()
+            GL.DB.GDKP.SettingsPerItem = fakePrices(300);
+            GL.Events:fire("GL.GDKP_ITEM_PRICES_CHANGED");
+            SettingsWindow:open("gdkpPrices");
+        end);
+        button("No prices", function ()
+            GL.DB.GDKP.SettingsPerItem = {};
+            GL.Events:fire("GL.GDKP_ITEM_PRICES_CHANGED");
+            SettingsWindow:open("gdkpPrices");
+        end);
+        button("Needs a reload notice", function () SettingsWindow:needsReload(); end);
+
+        return Window;
+    end
+
+    ---@test /run Gargul.Test:themeSettings()
+    ---@return nil
+    function Test:themeSettings()
+        self:themeSettingsClose();
+
+        OriginalSettings = GL:cloneTable(GL.Settings.Active.GDKP or {});
+        OriginalPrices = GL.DB.GDKP.SettingsPerItem or {};
+        GL.Settings.Active.GDKP = GL:cloneTable(OriginalSettings);
+        GL.DB.GDKP.SettingsPerItem = fakePrices(0);
+        GL.Events:register(LOGOUT_LISTENER, "PLAYER_LOGOUT", restore);
+
+        Harness = Harness or buildHarness();
+        Harness:Show();
+        GL.Interface.SettingsWindow:open("gdkpPrices");
+        Test:linkHarness(Harness, GL.Interface.SettingsWindow.Window);
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeSettingsClose()
+    ---@return nil
+    function Test:themeSettingsClose()
+        if (not OriginalSettings) then
+            return;
+        end
+
+        GL.Interface.SettingsWindow:close();
+        restore();
+        OriginalSettings, OriginalPrices = nil, nil;
+        GL.Events:unregister(LOGOUT_LISTENER);
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
 --[[ PROFILER
 
 /run Gargul.Test:themeProfiler()
@@ -8994,6 +9123,7 @@ Test.Harnesses = {
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },
     { label = "Price importer", description = "The /gl importprices window with fake prices. Importing runs for real, your own prices come back on close", open = function () Test:themeImportPrices(); end, close = function () Test:themeImportPricesClose(); end, },
+    { label = "Settings window", description = "The /gl settings window with fake item prices and buttons for pages and searches. Changes save while testing, your GDKP settings and item prices come back on close", open = function () Test:themeSettings(); end, close = function () Test:themeSettingsClose(); end, },
     { label = "GDKP ledger", description = "The full screen GDKP ledger with a fake raid of 45 and 180 sales, or one so big it needs pages. Every session made while testing is removed on close", open = function () Test:themeGDKPLedger(); end, close = function () Test:themeGDKPLedgerClose(); end, },
     { label = "Mail cuts", description = "The window for mailing cuts, with a fake raid of 45. Nothing is mailed, the game's answer is faked after a second (pick it with Next mail). Every session made while testing is removed on close", open = function () Test:themeMailCuts(); end, close = function () Test:themeMailCutsClose(); end, },
     { label = "Side panels", description = "The GDKP trade panel, gold warning, Announce Trade checkbox, loot hotkeys and assignment reminder on a stand-in window. Nothing is traded or saved", open = function () Test:themeSidePanels(); end, close = function () Test:themeSidePanelsClose(); end, },

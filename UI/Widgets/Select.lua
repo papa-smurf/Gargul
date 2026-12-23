@@ -81,6 +81,12 @@ function Select:menu()
     local Items = {};
     self.Popup = Popup;
 
+    -- Long lists (like sounds) scroll instead of running off the screen
+    local maxItems = UI:theme().Select.maxItems;
+    if (#self.Options > maxItems) then
+        return self:scrollingMenu(Popup, maxItems);
+    end
+
     for _, Option in ipairs(self.Options) do
         Items[Option.value] = Popup:item(Option.text, function ()
             self:choose(Option.value);
@@ -94,6 +100,48 @@ function Select:menu()
         for value, Item in pairs(Items) do
             Item.Label:color(value == self.selected and "accent" or "text");
         end
+    end);
+    Popup:HookScript("OnHide", function ()
+        self.isOpen = false;
+        self:restyle();
+    end);
+
+    return Popup;
+end
+
+---@param Popup table UI.Menu
+---@param maxItems number
+---@return table
+function Select:scrollingMenu(Popup, maxItems)
+    local MenuStyle = UI:theme().Menu;
+
+    local List = UI.List(Popup.Body)
+        :rowHeight(MenuStyle.itemHeight)
+        :maxRows(maxItems)
+        :rowBuilder(function (Row)
+            Row.Label = UI.Text(Row):size(MenuStyle.size):point("LEFT", Row, "LEFT", UI:space(MenuStyle.itemPaddingX), 0);
+            Row.Label:SetPoint("RIGHT", Row, "RIGHT", -UI:space(MenuStyle.itemPaddingX), 0);
+        end)
+        :rowFiller(function (Row, Option)
+            Row.Label:text(Option.text):color(Option.value == self.selected and "accent" or "text");
+        end)
+        :onRowClick(function (_, Option)
+            Popup:Hide();
+            self:choose(Option.value);
+        end)
+        :items(self.Options);
+
+    Popup:onOpen(function ()
+        Popup.MinWidth:width(self:GetWidth() - UI:space(MenuStyle.padding) * 2);
+
+        for index, Option in ipairs(self.Options) do
+            if (Option.value == self.selected) then
+                List:reveal(index, true);
+                return;
+            end
+        end
+
+        List:refresh();
     end);
     Popup:HookScript("OnHide", function ()
         self.isOpen = false;

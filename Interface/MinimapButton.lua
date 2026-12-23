@@ -12,7 +12,7 @@ local MinimapButton = GL.MinimapButton; ---@type MinimapButton
 --[[ CONSTANTS ]]
 local ACTIONS = {
     DISABLED = function () return; end,
-    GARGUL = function () GL.Commands:call("settings"); end,
+    GARGUL = function () GL.Settings:draw(); end,
     SOFTRES = function () GL.Commands:call("softres"); end,
     GDKP = function () GL.Commands:call("gdkp"); end,
     MULTIAUCTION = function () GL.Commands:call("multiauction"); end,

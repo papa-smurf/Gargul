@@ -220,6 +220,9 @@ UI:registerTheme("Obsidian", {
 
                 -- Width of the drawn arrow in pixels (even, it gets 2 narrower per row)
                 arrowSize = 8,
+
+                -- More options than this scroll
+                maxItems = 14,
                 normal = { fill = C.well, ring = UI:fade(white, .10), },
                 hover = { fill = C.well, ring = UI:fade(white, .20), },
                 open = { fill = C.well, ring = C.accent, },
@@ -324,6 +327,56 @@ UI:registerTheme("Obsidian", {
                 scrollTrack = UI:fade(white, .10),
                 scrollThumb = UI:fade(white, .30),
                 scrollWidth = 3,
+            },
+
+            Scroll = {
+                height = 300,
+                step = 48,
+                gutter = 6,
+                scrollTrack = UI:fade(white, .10),
+                scrollThumb = UI:fade(white, .30),
+                scrollWidth = 3,
+            },
+
+            -- The /gl settings window
+            Settings = {
+                width = 880,
+                height = 540,
+                searchWidth = 320,
+
+                navWidth = 210,
+                navItemHeight = 26,
+                navPaddingX = "md",
+                navRadius = "sm",
+                navSize = "md",
+                navText = C.text,
+                navHover = C.rowHover,
+                navSelected = C.rowSelected,
+                navMarker = C.accent,
+                sectionSize = "sm",
+                sectionColor = C.muted,
+                sectionGap = "md",
+
+                pageTitleSize = "xl",
+                pageGap = "lg",
+                cardPadding = "lg",
+                cardGap = "md",
+                cardTitleSize = "lg",
+                labelSize = "md",
+                descriptionSize = "sm",
+                descriptionColor = C.muted,
+                rowGap = "lg",
+
+                -- Right side of a setting row
+                controlWidth = 190,
+                numberWidth = 90,
+                sliderWidth = 150,
+
+                legacy = C.dim,
+                notice = UI:fade(C.accent, .12),
+                noticeRing = UI:fade(C.accent, .45),
+                highlight = UI:fade(C.accent, .22),
+                highlightDuration = 1.6,
             },
 
             Toast = {

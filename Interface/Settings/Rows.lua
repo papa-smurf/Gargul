@@ -1,0 +1,515 @@
+---@type GL
+local _, GL = ...;
+local L = Gargul_L;
+
+local UI = GL.UI; ---@type UI
+
+---@type Settings
+local Settings = GL.Settings;
+
+GL.Interface.SettingsWindow = GL.Interface.SettingsWindow or {};
+
+---@type SettingsWindow
+local SettingsWindow = GL.Interface.SettingsWindow;
+
+--[[ SETTING ROWS
+
+    Turns a setting definition into a row: label and description on the left, the control on the right.
+    Definitions (see Interface/Settings/Pages/*.lua):
+
+    {
+        id = "GDKP.showBidWindow",  -- The setting key, or a unique name for buttons and custom rows
+        type = "checkbox",          -- checkbox, slider, select, number, text, sound, button or custom
+        label = L["..."],
+        description = L["..."],     -- Optional
+        keywords = L["..."],        -- Optional, extra words the search should find it by
+        parent = "GDKP.x",          -- Optional, only shown while that checkbox is on
+        showIf = function () end,   -- Optional, only shown while this returns true
+        invert = true,              -- Checkbox that shows the opposite of the stored value
+        reload = true,              -- Changing it needs a /reload
+        onChange = function (value) end,
+        get = function () end, set = function (value) end, -- Instead of reading and writing id
+        default = any,              -- Instead of the default from DefaultSettings
+        noReset = true,             -- No reset button
+
+        min, max, step, format = function (value) end, saveOnRelease = true, -- slider
+        options = function () return { { value, text, }, } end,              -- select
+        min, max, integer = true,                                            -- number
+        buttonText, action = function () end, confirm = L["..."],            -- button
+        build = function (Parent, Row) return Widget; end,                   -- custom, full width below the label
+    }
+]]
+
+---@class SettingsRows
+local Rows = {};
+SettingsWindow.Rows = Rows;
+
+--[[ VALUES ]]
+
+---@param Setting table
+---@return boolean
+function Rows:hasValue(Setting)
+    return Setting.type ~= "button" and Setting.type ~= "custom";
+end
+
+---@param Setting table
+---@return any
+function Rows:value(Setting)
+    local value;
+
+    if (Setting.get) then
+        value = Setting.get();
+    else
+        value = Settings:get(Setting.id);
+    end
+
+    if (Setting.invert) then
+        return not value;
+    end
+
+    return value;
+end
+
+---@param Setting table
+---@return any
+function Rows:default(Setting)
+    local value = Setting.default;
+
+    if (value == nil) then
+        value = GL:tableGet(Settings.Defaults, Setting.id);
+    end
+
+    if (Setting.invert) then
+        return not value;
+    end
+
+    return value;
+end
+
+---@param Setting table
+---@return boolean
+function Rows:isDefault(Setting)
+    if (Setting.noReset or not self:hasValue(Setting)) then
+        return true;
+    end
+
+    local value, default = self:value(Setting), self:default(Setting);
+
+    if (Setting.type == "checkbox") then
+        return (value and true or false) == (default and true or false);
+    end
+
+    if (default == nil) then
+        return true;
+    end
+
+    if (type(value) == "number" or type(default) == "number") then
+        return tonumber(value) == tonumber(default);
+    end
+
+    return value == default;
+end
+
+---@param Setting table
+---@param value any
+---@return nil
+function Rows:save(Setting, value)
+    local stored = value;
+
+    if (Setting.invert) then
+        stored = not value;
+    end
+
+    if (Setting.set) then
+        Setting.set(stored);
+    else
+        Settings:set(Setting.id, stored);
+    end
+
+    if (Setting.onChange) then
+        Setting.onChange(value);
+    end
+
+    if (Setting.reload) then
+        SettingsWindow:needsReload();
+    end
+
+    SettingsWindow:settingChanged(Setting);
+end
+
+---@param Setting table
+---@return nil
+function Rows:reset(Setting)
+    if (self:isDefault(Setting)) then
+        return;
+    end
+
+    self:save(Setting, self:default(Setting));
+end
+
+--- Whether the parent (and its parents) are on and showIf agrees
+---
+---@param Setting table
+---@return boolean
+function Rows:isAvailable(Setting)
+    if (Setting.showIf and not Setting.showIf()) then
+        return false;
+    end
+
+    if (not Setting.parent) then
+        return true;
+    end
+
+    local Parent = SettingsWindow:findSetting(Setting.parent);
+
+    return not Parent or (self:value(Parent) and self:isAvailable(Parent)) and true or false;
+end
+
+---@param Setting table
+---@param value any
+---@return string
+function Rows:describeValue(Setting, value)
+    if (Setting.type == "checkbox") then
+        return value and L["On"] or L["Off"];
+    end
+
+    if (Setting.type == "slider" and Setting.format) then
+        return Setting.format(value);
+    end
+
+    if (Setting.type == "select" or Setting.type == "sound") then
+        for _, Option in ipairs(self:options(Setting)) do
+            if (Option.value == value) then
+                return Option.text;
+            end
+        end
+    end
+
+    return tostring(value);
+end
+
+---@param Setting table
+---@return table
+function Rows:options(Setting)
+    if (Setting.type == "sound") then
+        local Options = {};
+
+        for _, name in ipairs(LibStub("LibSharedMedia-3.0"):List("sound")) do
+            table.insert(Options, { value = name, text = name, });
+        end
+
+        return Options;
+    end
+
+    return Setting.options and Setting.options() or {};
+end
+
+--[[ CONTROLS ]]
+
+local Controls = {};
+
+---@param Row table
+---@param Setting table
+---@return table
+function Controls.checkbox(Row, Setting)
+    local Checkbox = UI.Checkbox(Row.Line):onChange(function (_, checked)
+        Rows:save(Setting, checked);
+    end);
+
+    Row.fill = function ()
+        Checkbox:checked(Rows:value(Setting) and true or false);
+    end;
+
+    -- Clicking the label toggles it too
+    Row.Info:EnableMouse(true);
+    Row.Info:SetScript("OnMouseUp", function ()
+        Checkbox:checked(not Checkbox:isChecked());
+        Rows:save(Setting, Checkbox:isChecked());
+    end);
+
+    return Checkbox;
+end
+
+---@param Row table
+---@param Setting table
+---@return table
+function Controls.slider(Row, Setting)
+    local Slider = UI.Slider(Row.Line)
+        :width(UI:theme().Settings.sliderWidth)
+        :range(Setting.min, Setting.max, Setting.step or 1)
+        :format(Setting.format);
+
+    Slider:onChange(function (_, value)
+        if (not Setting.saveOnRelease) then
+            Rows:save(Setting, value);
+        end
+    end);
+    Slider:onRelease(function (_, value)
+        if (Setting.saveOnRelease) then
+            Rows:save(Setting, value);
+        end
+    end);
+
+    Row.fill = function ()
+        if (not Slider.isDragging) then
+            Slider:value(tonumber(Rows:value(Setting)) or Setting.min);
+        end
+    end;
+
+    return Slider;
+end
+
+---@param Row table
+---@param Setting table
+---@return table
+function Controls.select(Row, Setting)
+    local Select = UI.Select(Row.Line):width(UI:theme().Settings.controlWidth):onChange(function (_, value)
+        Rows:save(Setting, value);
+    end);
+
+    Row.fill = function ()
+        -- New options rebuild the menu, so only once
+        if (not Select.hasOptions) then
+            Select.hasOptions = true;
+            Select:options(Rows:options(Setting));
+        end
+
+        Select:value(Rows:value(Setting));
+    end;
+
+    return Select;
+end
+
+---@param Row table
+---@param Setting table
+---@return table
+function Controls.sound(Row, Setting)
+    local LSM = LibStub("LibSharedMedia-3.0");
+    local Wrapper = UI.Row(Row.Line):gap("xs");
+
+    local Select = UI.Select(Wrapper):width(UI:theme().Settings.controlWidth):onChange(function (_, value)
+        Rows:save(Setting, value);
+        GL:playSound(LSM:Fetch("sound", value));
+    end);
+
+    UI.Button(Wrapper):text(L["Play"]):onClick(function ()
+        GL:playSound(LSM:Fetch("sound", Rows:value(Setting)));
+    end);
+
+    Row.fill = function ()
+        -- New options rebuild the menu, so only once
+        if (not Select.hasOptions) then
+            Select.hasOptions = true;
+            Select:options(Rows:options(Setting));
+        end
+
+        Select:value(Rows:value(Setting));
+    end;
+
+    return Wrapper;
+end
+
+--- Saves while typing as long as the text is valid, puts the saved value back when leaving the box
+---
+---@param Row table
+---@param Setting table
+---@return table
+function Controls.number(Row, Setting)
+    local Input = UI.Input(Row.Line):width(UI:theme().Settings.numberWidth);
+
+    local function parse(text)
+        local value = tonumber(strtrim(text or ""));
+
+        if (not value
+            or (Setting.min and value < Setting.min)
+            or (Setting.max and value > Setting.max)
+            or (Setting.integer and value ~= math.floor(value))
+        ) then
+            return nil;
+        end
+
+        return value;
+    end
+
+    Input:onChange(function (_, text)
+        local value = parse(text);
+
+        if (value ~= nil) then
+            Rows:save(Setting, value);
+        end
+    end);
+    Input:onBlur(function ()
+        Row.fill();
+    end);
+    Input:onSubmit(function ()
+        Input:clearFocus();
+    end);
+
+    Row.fill = function ()
+        if (not Input.hasFocus) then
+            Input:text(tostring(Rows:value(Setting) or ""));
+        end
+    end;
+
+    return Input;
+end
+
+---@param Row table
+---@param Setting table
+---@return table
+function Controls.text(Row, Setting)
+    local Input = UI.Input(Row.Line):width(UI:theme().Settings.controlWidth);
+
+    Input:onChange(function (_, text)
+        Rows:save(Setting, text);
+    end);
+    Input:onSubmit(function ()
+        Input:clearFocus();
+    end);
+
+    Row.fill = function ()
+        if (not Input.hasFocus) then
+            Input:text(Rows:value(Setting) or "");
+        end
+    end;
+
+    return Input;
+end
+
+---@param Row table
+---@param Setting table
+---@return table
+function Controls.button(Row, Setting)
+    return UI.Button(Row.Line):text(Setting.buttonText or Setting.label):onClick(function ()
+        if (not Setting.confirm) then
+            Setting.action();
+            return;
+        end
+
+        GL.Interface.Dialogs.PopupDialog:open({
+            question = Setting.confirm,
+            OnYes = Setting.action,
+        });
+    end);
+end
+
+--[[ ROW ]]
+
+---@class SettingsRow
+local Row = {};
+
+--- Read the setting again and show or hide what depends on it
+---
+---@return nil
+function Row:refresh()
+    local Setting = self.Setting;
+    local available = Rows:isAvailable(Setting);
+
+    if (self.inSearch) then
+        local Parent = not available and Setting.parent and SettingsWindow:findSetting(Setting.parent);
+
+        self.Hint:text(Parent and L["Turn on \"%s\" to use this"]:format(Parent.label) or "");
+        self.Hint:shown(Parent and true or false);
+    else
+        self:shown(available);
+    end
+
+    if (self.fill) then
+        self.fill();
+    end
+
+    if (self.ResetButton) then
+        self.ResetButton:shown(not Rows:isDefault(Setting));
+    end
+end
+
+--- Briefly light up the row, e.g. after jumping to it from the search
+---
+---@return nil
+function Row:highlight()
+    local Style = UI:theme().Settings;
+    local startedAt = GetTime();
+    local r, g, b, a = unpack(Style.highlight);
+
+    self.Highlight:shown(true);
+    self:SetScript("OnUpdate", function ()
+        local progress = (GetTime() - startedAt) / Style.highlightDuration;
+
+        if (progress >= 1) then
+            self.Highlight:shown(false);
+            self:SetScript("OnUpdate", nil);
+            return;
+        end
+
+        self.Highlight:colors({ r, g, b, a * (1 - progress * progress), });
+    end);
+end
+
+---@param Theme table
+---@return nil
+function Row:applyStyle(Theme)
+    local Style = Theme.Settings;
+
+    self.Label:size(Style.labelSize);
+    self.Description:size(Style.descriptionSize):color(Style.descriptionColor);
+    self.Highlight:apply();
+end
+
+--- A row for one setting
+---
+---@param Parent table A container
+---@param Setting table
+---@param Options? table inSearch: always shown (a hint says what turns it on), custom rows get an Open button
+---@return table
+function Rows:build(Parent, Setting, Options)
+    Options = Options or {};
+
+    local Frame = UI.Stack(Parent):gap("xs");
+    UI:mix(Frame, Row);
+    Frame.Setting = Setting;
+    Frame.inSearch = Options.inSearch;
+    Frame.Highlight = UI:surface(Frame, "sm", {
+        noRing = true,
+        subLevel = 0,
+        Insets = { left = -6, right = -6, top = -4, bottom = -4, },
+    });
+    Frame.Highlight:shown(false);
+
+    local Line = UI.Row(Frame):gap("lg");
+    Frame.Line = Line;
+
+    local Info = UI.Stack(Line):gap("xxs"):grow();
+    Frame.Info = Info;
+
+    Frame.Label = UI.Text(Info):text(Setting.label):font("bold"):fitHeight();
+    Frame.Description = UI.Text(Info):text(Setting.description or ""):fitHeight();
+    Frame.Description:shown(not GL:empty(Setting.description));
+
+    Frame.Hint = UI.Text(Info):size("sm"):color("accent"):fitHeight();
+    Frame.Hint:shown(false);
+
+    if (self:hasValue(Setting) and not Setting.noReset) then
+        Frame.ResetButton = UI.Button(Line):text(L["Reset"]):variant("link"):onClick(function ()
+            self:reset(Setting);
+        end):tooltip(function (_, Tooltip)
+            Tooltip:AddLine(L["Back to the default: %s"]:format(self:describeValue(Setting, self:default(Setting))), 1, 1, 1, true);
+        end);
+    end
+
+    if (Setting.type == "custom") then
+        if (Options.inSearch) then
+            UI.Button(Line):text(L["Open"]):onClick(function ()
+                SettingsWindow:showSetting(Setting.id);
+            end);
+        else
+            Frame.Custom = Setting.build(Frame, Frame);
+        end
+    elseif (Controls[Setting.type]) then
+        Frame.Control = Controls[Setting.type](Frame, Setting);
+    end
+
+    Frame:restyle();
+    Frame:refresh();
+
+    return Frame;
+end

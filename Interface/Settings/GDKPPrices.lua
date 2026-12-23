@@ -32,21 +32,14 @@ function GDKPPrices:draw(Parent)
     Parent:AddChild(ImportPerItemSettings);
 
     local SettingPrioExplanation = GL.AceGUI:Create("Label");
-    SettingPrioExplanation:SetText([[
-
-An item's price and increment are determined in the following order:
-1: Item specific (if remember minimum bid/increment setting below is enabled)
-2: Item level specific settings
-3: Default minimum bid and increment
-
-]]);
+    SettingPrioExplanation:SetText("\n" .. L["An item's minimum and increment come from, in this order:\n1: Your price for this exact item (set or imported)\n2: Your price for all versions of the item\n3: The last price used for it (when remembering is on)\n4: Its item level price\n5: The default minimum and increment"] .. "\n\n");
     SettingPrioExplanation:SetFullWidth(true);
     Parent:AddChild(SettingPrioExplanation);
 
     Overview:drawCheckboxes({
         {
             label = L["Remember minimum bid and increment for each item"],
-            description = L["If enabled, minimum and increment are remembered for each item. If not, the last minimum/increment you used will remain in place"],
+            description = L["Auctions remember the minimum and increment they used for each item. Prices you set or import yourself are always used and never overwritten"],
             setting = "GDKP.storeMinimumAndIncrementPerItem",
         },
     }, Parent);
