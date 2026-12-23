@@ -5,10 +5,7 @@ local _, GL = ...;
 
 local UI = GL.UI; ---@type UI
 
---[[ CONSTANTS ]]
-local WIDTH = 440;
-
---- A paste, preview and import window for CSV style data
+--- A window to paste data in, preview it and import it
 ---@class TextImporter
 ---@field Window table|nil
 ---@field Input table|nil
@@ -16,9 +13,12 @@ local TextImporter = {};
 
 GL.Interface.TextImporter = TextImporter; ---@type TextImporter
 
---- Definition: identifier, globalName, title, description, placeholder, hasData(), confirmation, import(text),
---- preview(text) returning the number of entries, skipped lines, preview data and what's wrong.
---- Optional: readyMessage, keep(text) (answering no imports too), buildPreview(Body) and fillPreview(Widget, Data)
+--- Definition: identifier, globalName, title, description, placeholder, import(text)
+--- Optional:
+---     preview(text) returning the number of entries, skipped lines, preview data and what's wrong. Without it
+---     anything can be imported and import(text) reports what's wrong through setStatus
+---     hasData() and confirmation, to ask before replacing data. keep(text) makes answering no import too
+---     readyMessage, buildPreview(Body), fillPreview(Widget, Data), buildIntro(Body) (below the description) and width
 ---
 ---@param Definition table
 ---@return table
@@ -34,8 +34,8 @@ function TextImporter:window()
         return self.Window;
     end
 
-    local Definition = self.Definition;
-    local Window = UI.Window(Definition.identifier, Definition.globalName):title(Definition.title):width(WIDTH);
+    local Definition, Style = self.Definition, UI:theme().TextImporter;
+    local Window = UI.Window(Definition.identifier, Definition.globalName):title(Definition.title):width(Definition.width or Style.width);
     Window.ownedByGargul = true;
     self.Window = Window;
 
@@ -48,8 +48,9 @@ function TextImporter:window()
 
     self.Description = UI.Text(Body):wrap(true):color("muted");
     self.Description:text(strtrim(Definition.description));
+    self.Intro = Definition.buildIntro and Definition.buildIntro(Body);
 
-    self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(170):placeholder(Definition.placeholder);
+    self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(Style.inputHeight):placeholder(Definition.placeholder);
     self.Input.EditBox:SetMaxLetters(0);
     self.Input:onChange(function (_, text)
         self:update(text);
@@ -101,6 +102,12 @@ function TextImporter:update(text)
         return;
     end
 
+    if (not self.Definition.preview) then
+        self:setStatus("");
+        self.ImportButton:enabled(true);
+        return;
+    end
+
     local count, skipped, Data, problem = self.Definition.preview(text);
     self:fillPreview(Data);
 
@@ -142,7 +149,7 @@ function TextImporter:confirm()
         self.Definition.import(text);
     end
 
-    if (not self.Definition.hasData()) then
+    if (not self.Definition.hasData or not self.Definition.hasData()) then
         return import();
     end
 

@@ -260,10 +260,10 @@ Interface/GDKP/MultiAuction/Auctioneer.lua
 Interface/GDKP/MultiAuction/Client.lua
 Interface/GDKP/MultiAuction/FillFromInventory.lua
 Interface/GDKP/MultiAuction/AddItem.lua
+Interface/TextImporter.lua
 Interface/TMB/Importer.lua
 Interface/TMB/Overview.lua
 Interface/LootPriority/Editor.lua
-Interface/TextImporter.lua
 Interface/GDKP/ImportPrices.lua
 Interface/TextExport.lua
 Interface/RaidGroups.lua

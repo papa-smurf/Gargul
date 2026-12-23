@@ -672,9 +672,14 @@ UI:registerTheme("Obsidian", {
                 missing = C.danger,
                 emptyAlpha = .55,
 
-                -- The importers and the loot priority editor
-                importHeight = 170,
+                -- The loot priority editor
                 editorHeight = 300,
+            },
+
+            -- The windows that import pasted text (TMB, plus ones, boosted rolls, GDKP prices)
+            TextImporter = {
+                width = 440,
+                inputHeight = 170,
             },
 
             -- The award history (/gl ah): dates on the left, what was awarded on them on the right
