@@ -17,7 +17,6 @@ GL.Interface.Settings.Overview = {
     previousSection = nil,
     defaultSection = "PackMule",
     Sections = {
-        { L["Softres"], "SoftRes", },
         { L["TMB and DFT"], "TMB", },
         { L["Exporting Loot"], "ExportingLoot", },
         { L["Loot trade timers"], "LootTradeTimers", },

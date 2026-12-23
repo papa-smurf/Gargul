@@ -200,7 +200,6 @@ Interface/Settings/PackMuleIgnores.lua
 Interface/Settings/TMB.lua
 Interface/Settings/LootTradeTimers.lua
 Interface/Settings/AutoRollRules.lua
-Interface/Settings/SoftRes.lua
 Interface/Settings/BoostedRolls.lua
 Interface/Settings/PlusOnes.lua
 Interface/Settings/ExportingLoot.lua
@@ -212,6 +211,7 @@ Interface/Settings/Pages/GDKPMutators.lua
 Interface/Settings/Pages/Rolling.lua
 Interface/Settings/Pages/MasterLooting.lua
 Interface/Settings/Pages/GargulMasterLoot.lua
+Interface/Settings/Pages/Reserves.lua
 Interface/Settings/Sections.lua
 Interface/Settings/Window.lua
 Interface/SoftRes/Importer.lua

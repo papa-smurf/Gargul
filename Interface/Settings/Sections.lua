@@ -83,7 +83,7 @@ SettingsWindow.Sections = {
         id = "reserves",
         title = L["Reserves and priorities"],
         Pages = {
-            legacy("softRes", L["Softres"], "SoftRes", L["soft reserve"]),
+            Pages.softRes,
             legacy("tmb", L["TMB and DFT"], "TMB", L["thatsmybis wishlist priority"]),
             legacy("boostedRolls", L["Boosted rolls"], "BoostedRolls", L["points"]),
             legacy("plusOnes", L["Plus ones"], "PlusOnes", L["+1"]),
@@ -133,6 +133,7 @@ SettingsWindow.SectionRoutes = {
     Rolling = "rollWindow",
     ShortcutKeys = "hotkeys",
     SlashCommands = "slashCommands",
+    SoftRes = "softRes",
     Welcome = "gettingStarted",
 };
 
