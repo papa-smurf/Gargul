@@ -55,6 +55,7 @@ L["After the auction"] = "경매 후";
 L["Alerts"] = "알림";
 L["All"] = "전체";
 L["All dates"] = "모든 날짜";
+L["All settings"] = "모든 설정";
 L["All versions"] = "모든 버전";
 L["Already on the council"] = "이미 위원회에 있습니다";
 L["Also during combat"] = "전투 중에도";

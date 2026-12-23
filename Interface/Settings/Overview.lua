@@ -22,7 +22,6 @@ GL.Interface.Settings.Overview = {
         { "    " .. L["Ignored Items"], "PackMuleIgnores", },
         { "", "", },
         { L["Auto Roll Rules"], "AutoRollRules", },
-        { "", "", },
     },
     SectionIndexes = false,
 };
@@ -153,79 +152,13 @@ function Overview:draw(section, onCloseCallback)
     HorizontalSpacer:SetHeight(20);
     SecondColumn:AddChild(HorizontalSpacer);
 
-    local ResetUIButton = GL.AceGUI:Create("Button");
-    ResetUIButton:SetText(L["Reset Gargul UI"]);
-    ResetUIButton:SetCallback("OnClick", function ()
-        GL.Interface.Dialogs.PopupDialog:open({
-            question = L["Are you sure you want to reset all of Gargul's window sizes, positions and scale? This can't be undone!"],
-            OnYes = function ()
-                GL.Commands:call("resetui");
-            end,
-        });
+    local AllSettingsButton = GL.AceGUI:Create("Button");
+    AllSettingsButton:SetText(L["All settings"]);
+    AllSettingsButton:SetCallback("OnClick", function ()
+        GL.Interface.SettingsWindow:open();
     end);
-    ResetUIButton:SetWidth(136);
-    SecondColumn:AddChild(ResetUIButton);
-
-    local ResetSettingsButton = GL.AceGUI:Create("Button");
-    ResetSettingsButton:SetText(L["Reset Settings"]);
-    ResetSettingsButton:SetCallback("OnClick", function ()
-        GL.Interface.Dialogs.PopupDialog:open({
-            question = L["Are you sure you want to reset all of Gargul's settings? This can't be undone!"],
-            OnYes = function ()
-                GL.Commands:call("resetsettings");
-            end,
-        });
-    end);
-    ResetSettingsButton:SetWidth(136);
-    SecondColumn:AddChild(ResetSettingsButton);
-
-    local SponsorContainer = CreateFrame("Frame", nil, Window.frame);
-    SponsorContainer:SetSize(180, 60);
-    SponsorContainer:SetPoint("BOTTOMLEFT", Window.frame, "BOTTOMLEFT", 25, 4);
-
-    local sponsorPlatforms = {
-        {
-            icon = "Interface/AddOns/Gargul/Assets/Icons/kofi",
-            url = "ko-fi.com/gargul",
-            description = L["Thanks for considering supporting Gargul on Ko-fi!"],
-        },
-        {
-            icon = "Interface/AddOns/Gargul/Assets/Icons/patreon",
-            url = "patreon.com/gargul",
-            description = L["Thanks for considering becoming a Patron of Gargul!"],
-        },
-    };
-
-    local prevRow = SponsorContainer;
-    for i, platform in ipairs(sponsorPlatforms) do
-        local Row = CreateFrame("Button", nil, SponsorContainer);
-        Row:SetHeight(28);
-        Row:SetPoint("TOPLEFT", prevRow, i == 1 and "TOPLEFT" or "BOTTOMLEFT", 0, i == 1 and 0 or 3);
-        Row:SetPoint("RIGHT", SponsorContainer, "RIGHT", 0, 0);
-        Row:EnableMouse(true);
-
-        local HighlightTex = Row:CreateTexture(nil, "HIGHLIGHT");
-        HighlightTex:SetAllPoints();
-        HighlightTex:SetColorTexture(1, 1, 1, .06);
-
-        local Logo = Row:CreateTexture(nil, "ARTWORK");
-        Logo:SetSize(20, 20);
-        Logo:SetPoint("LEFT", Row, "LEFT", 0, 0);
-        Logo:SetTexture(platform.icon);
-
-        local URLText = GL.Interface:createFontString(Row, ("|c00%s%s|r"):format(GL.Data.Constants.addonHexColor, platform.url));
-        URLText:SetPoint("LEFT", Logo, "RIGHT", 8, 0);
-        URLText:SetFont(1.4, "");
-
-        Row:SetScript("OnClick", function ()
-            GL.Interface.Dialogs.HyperlinkDialog:open({
-                description = platform.description,
-                hyperlink = platform.url,
-            });
-        end);
-
-        prevRow = Row;
-    end
+    AllSettingsButton:SetWidth(136);
+    SecondColumn:AddChild(AllSettingsButton);
 
     self:showSection(section);
 end

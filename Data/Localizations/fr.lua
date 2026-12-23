@@ -58,6 +58,7 @@ L["After the auction"] = "Après l'enchère";
 L["Alerts"] = "Alertes";
 L["All"] = "Tous";
 L["All dates"] = "Toutes les dates";
+L["All settings"] = "Tous les paramètres";
 L["All versions"] = "Toutes les versions";
 L["Already on the council"] = "Déjà dans le conseil";
 L["Also during combat"] = "Aussi en combat";

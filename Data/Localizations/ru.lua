@@ -59,6 +59,7 @@ L["After the auction"] = "После аукциона";
 L["Alerts"] = "Оповещения";
 L["All"] = "Все";
 L["All dates"] = "Все даты";
+L["All settings"] = "Все настройки";
 L["All versions"] = "Все версии";
 L["Already on the council"] = "Уже в совете";
 L["Also during combat"] = "Также в бою";

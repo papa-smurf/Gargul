@@ -58,6 +58,7 @@ L["After the auction"] = "拍賣結束後";
 L["Alerts"] = "提醒";
 L["All"] = "全部";
 L["All dates"] = "所有日期";
+L["All settings"] = "所有設定";
 L["All versions"] = "所有版本";
 L["Already on the council"] = "已在議會中";
 L["Also during combat"] = "戰鬥中也進行";
