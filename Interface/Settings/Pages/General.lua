@@ -227,3 +227,107 @@ Pages.alerts = {
         },
     },
 };
+
+--[[ MINIMAP ICON ]]
+
+local MINIMAP_ACTIONS = {
+    "DISABLED",
+    "GARGUL",
+    "SOFTRES",
+    "GDKP",
+    "GDKP_LEDGER",
+    "GDKP_CUTS",
+    "MULTIAUCTION",
+    "IMPORT",
+    "EXPORT",
+    "AWARDHISTORY",
+    "PLUS_ONE",
+    "BOOSTED_ROLLS",
+    "BONUS_FEATURES",
+};
+
+---@return table
+local function minimapActions()
+    local Names = {
+        DISABLED = L["Do nothing"],
+        GARGUL = L["Open Gargul"],
+        SOFTRES = L["Softres"],
+        GDKP = L["GDKP"],
+        GDKP_LEDGER = L["GDKP Ledger"],
+        GDKP_CUTS = L["GDKP Cuts"],
+        MULTIAUCTION = L["GDKP Multiauction"],
+        IMPORT = L["Import data"],
+        EXPORT = L["Export data"],
+        AWARDHISTORY = L["Loot history"],
+        PLUS_ONE = L["Manage +1"],
+        BOOSTED_ROLLS = L["Boosted rolls"],
+        BONUS_FEATURES = L["Bonus Features"],
+    };
+
+    local Options = {};
+    for _, action in ipairs(MINIMAP_ACTIONS) do
+        table.insert(Options, { value = action, text = Names[action], });
+    end
+
+    return Options;
+end
+
+--- A card per mouse button, a dropdown per modifier key
+---
+---@return table
+local function minimapGroups()
+    local Groups = {
+        {
+            title = L["Minimap icon"],
+            Settings = {
+                {
+                    id = "MinimapButton.enabled",
+                    type = "checkbox",
+                    label = L["Show the minimap icon"],
+                    onChange = function ()
+                        GL.MinimapButton:drawOrHide();
+                    end,
+                },
+            },
+        },
+    };
+
+    local Modifiers = {
+        { "", nil, },
+        { "SHIFT_", L["Shift"], },
+        { "ALT_", L["Alt"], },
+        { "CTRL_", L["Ctrl"], },
+        { "ALT_SHIFT_", L["Alt + Shift"], },
+        { "CTRL_SHIFT_", L["Ctrl + Shift"], },
+    };
+
+    for _, Button in ipairs({
+        { "CLICK", L["Left-click"], },
+        { "RIGHTCLICK", L["Right-click"], },
+        { "MIDDLECLICK", L["Middle-click"], },
+    }) do
+        local Settings = {};
+
+        for _, Modifier in ipairs(Modifiers) do
+            table.insert(Settings, {
+                id = "MinimapButton.Actions." .. Modifier[1] .. Button[1],
+                type = "select",
+                label = Modifier[2] and ("%s + %s"):format(Modifier[2], Button[2]) or Button[2],
+                keywords = L["mouse modifier shortcut"],
+                parent = "MinimapButton.enabled",
+                options = minimapActions,
+            });
+        end
+
+        table.insert(Groups, { title = Button[2], Settings = Settings, });
+    end
+
+    return Groups;
+end
+
+Pages.minimap = {
+    id = "minimap",
+    title = L["Minimap icon"],
+    keywords = L["minimap button click"],
+    Groups = minimapGroups(),
+};

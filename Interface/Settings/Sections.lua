@@ -32,7 +32,7 @@ SettingsWindow.Sections = {
             Pages.gettingStarted,
             Pages.language,
             Pages.alerts,
-            legacy("minimap", L["Minimap icon"], "MinimapButton"),
+            Pages.minimap,
             legacy("hotkeys", L["Hotkeys"], "ShortcutKeys", L["shortcut keybind modifier"]),
             legacy("slashCommands", L["Slash commands"], "SlashCommands"),
             legacy("troubleshooting", L["Troubleshooting"], "Advanced", L["debug reset"]),
@@ -120,6 +120,7 @@ SettingsWindow.SectionRoutes = {
     GDKPPrices = "gdkpPrices",
     GDKPQueues = "gdkpQueue",
     General = "alerts",
+    MinimapButton = "minimap",
     Rolling = "rollWindow",
     Welcome = "gettingStarted",
 };
