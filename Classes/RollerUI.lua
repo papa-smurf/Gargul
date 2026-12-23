@@ -284,15 +284,6 @@ function RollerUI:toggleRollTracker()
     self:refreshResizeGrip();
 end
 
---- How many rolls (below the winner) the expanded tracker shows at once
----
----@return number
-function RollerUI:trackerRows()
-    local rows = math.floor(tonumber(GL.Settings:get("Rolling.trackerRows", MIN_TRACKER_ROWS)) or MIN_TRACKER_ROWS);
-
-    return math.max(MIN_TRACKER_ROWS, rows);
-end
-
 --- Show this many rolls below the winner. Beyond the minimum the room is kept for future rolls,
 --- at the minimum the tracker only takes the room its rolls need
 ---
@@ -305,38 +296,6 @@ end
 ---@return nil
 function RollerUI:refreshResizeGrip()
     self.Frame:resizable(self.showTracker and self.rollTrackerExpanded and self.Tracker:IsShown());
-end
-
---- Dragging the bottom edge of the window shows more or fewer rolls, one row at a time
----
----@param delta number How far the cursor moved down since the drag started
----@param finished boolean
----@return nil
-function RollerUI:resizeRollTracker(delta, finished)
-    local rowHeight = self.Tracker:currentRowHeight();
-
-    -- Grow until the window would leave the screen
-    if (not self.ResizeStart) then
-        local Window = self.Frame;
-        local rows = self:trackerRows();
-        local rowsOnScreen = rows > MIN_TRACKER_ROWS and rows or math.min(rows, #(self.Tracker.Items or {}) - 1);
-        local screenHeight = UIParent:GetHeight() * UIParent:GetEffectiveScale() / Window:GetEffectiveScale();
-
-        self.ResizeStart = {
-            rows = rows,
-            max = math.max(MIN_TRACKER_ROWS, rowsOnScreen + math.floor((screenHeight - Window:GetHeight()) / rowHeight)),
-        };
-    end
-
-    local Start = self.ResizeStart;
-    local rows = math.max(MIN_TRACKER_ROWS, math.min(Start.max, Start.rows + math.floor(delta / rowHeight + .5)));
-
-    self:applyTrackerRows(rows);
-
-    if (finished) then
-        self.ResizeStart = nil;
-        GL.Settings:set("Rolling.trackerRows", rows);
-    end
 end
 
 --- Show what the vote buttons do, how many votes are left and the current tallies
@@ -541,7 +500,7 @@ function RollerUI:drawRollTracker()
     end
 
     self.Tracker.offset = 0;
-    self:applyTrackerRows(self:trackerRows());
+    self:applyTrackerRows(self.Frame:savedRows() or MIN_TRACKER_ROWS);
     self.Tracker:collapsed(not self.rollTrackerExpanded);
     self:refreshToggle();
 end
@@ -828,9 +787,6 @@ function RollerUI:build()
         end)
         :onCompact(function (_, compact)
             self:applyCompact(compact);
-        end)
-        :onResize(function (_, delta, finished)
-            self:resizeRollTracker(delta, finished);
         end);
     Window.ownedByGargul = true;
     self.Frame = Window;
@@ -916,6 +872,12 @@ function RollerUI:build()
         :onControlsPlaced(function (List, Row)
             self:placeGearArrows(List, Row);
         end);
+    Window:resizeRows(self.Tracker, "Rolling.trackerRows", {
+        min = MIN_TRACKER_ROWS,
+        apply = function (rows)
+            self:applyTrackerRows(rows);
+        end,
+    });
 
     local Toggle = CreateFrame("Button", nil, self.Tracker.Controls);
     Toggle:SetSize(16, 16);

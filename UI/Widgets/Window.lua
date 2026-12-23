@@ -114,6 +114,64 @@ function Window:onResize(handler)
     return self;
 end
 
+--- The bottom grip shows more or fewer rows of a list, never more than fit on the screen. Applies the saved rows
+--- right away, turn the grip on with resizable(true)
+---
+---@param List table
+---@param key string The setting that holds the rows
+---@param Options? table min and max rows, apply(rows) to show them (default: that many rows, also with fewer items)
+---@return table
+function Window:resizeRows(List, key, Options)
+    Options = Options or {};
+
+    local min, max = Options.min or 1, Options.max or math.huge;
+    local apply = Options.apply or function (rows)
+        List:maxRows(rows):minRows(rows);
+    end;
+    local Start;
+
+    self.RowResize = { key = key, min = min, max = max, };
+
+    local saved = self:savedRows();
+    if (saved) then
+        apply(saved);
+    end
+
+    return self:onResize(function (_, delta, finished)
+        local rowHeight = List:currentRowHeight();
+
+        if (not Start) then
+            -- There can be fewer rows on the screen than we make room for
+            local shown = math.floor((List:GetHeight() - UI:theme().List.padding * 2) / rowHeight + .5) - List.pinnedCount;
+            local screenHeight = UIParent:GetHeight() * UIParent:GetEffectiveScale() / self:GetEffectiveScale();
+            local fits = shown + math.floor((screenHeight - self:GetHeight()) / rowHeight);
+
+            Start = {
+                rows = math.max(min, self:savedRows() or shown),
+                max = math.max(min, math.min(max, fits)),
+            };
+        end
+
+        local rows = math.max(min, math.min(Start.max, Start.rows + math.floor(delta / rowHeight + .5)));
+        apply(rows);
+
+        if (finished) then
+            Start = nil;
+            GL.Settings:set(key, rows);
+        end
+    end);
+end
+
+--- The rows the player sized the window to, nil until they do
+---
+---@return number|nil
+function Window:savedRows()
+    local Resize = self.RowResize;
+    local rows = Resize and tonumber(GL.Settings:get(Resize.key));
+
+    return rows and math.max(Resize.min, math.min(Resize.max, math.floor(rows))) or nil;
+end
+
 --- Show or hide the bottom grip that calls the onResize handler
 ---
 ---@param enable boolean

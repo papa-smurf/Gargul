@@ -1429,13 +1429,6 @@ function ClientInterface:applyCompact(compact)
     self:refreshIdentity();
 end
 
----@return number|nil
-function ClientInterface:rows()
-    local rows = tonumber(Settings:get("GDKP.MultiAuction.rows"));
-
-    return rows and math.max(UI:theme().GDKP.multiAuctionMinRows, math.floor(rows)) or nil;
-end
-
 --- Always the same height, so the window doesn't jump while filtering or when auctions finish
 ---
 ---@param rows number
@@ -1444,38 +1437,6 @@ function ClientInterface:applyRows(rows)
     local Theme = UI:theme();
 
     self.List:maxRows(rows):minHeight(Theme.List.padding * 2 + rows * Theme.GDKP.multiAuctionRowHeight);
-end
-
---- Dragging the bottom edge of the window shows more or fewer items, one row at a time
----
----@param delta number How far the cursor moved down since the drag started
----@param finished boolean
----@return nil
-function ClientInterface:resize(delta, finished)
-    local Style = UI:theme().GDKP;
-    local rowHeight = self.List:currentRowHeight();
-
-    -- Grow until the window would leave the screen
-    if (not self.ResizeStart) then
-        local Window = self.Window;
-        local rows = self.List.maxRowsValue;
-        local screenHeight = UIParent:GetHeight() * UIParent:GetEffectiveScale() / Window:GetEffectiveScale();
-
-        self.ResizeStart = {
-            rows = rows,
-            max = math.max(Style.multiAuctionMinRows, rows + math.floor((screenHeight - Window:GetHeight()) / rowHeight)),
-        };
-    end
-
-    local Start = self.ResizeStart;
-    local rows = math.max(Style.multiAuctionMinRows, math.min(Start.max, Start.rows + math.floor(delta / rowHeight + .5)));
-
-    self:applyRows(rows);
-
-    if (finished) then
-        self.ResizeStart = nil;
-        Settings:set("GDKP.MultiAuction.rows", rows);
-    end
 end
 
 --[[ CONSTRUCTION ]]
@@ -1533,11 +1494,7 @@ function ClientInterface:build()
         :minimizable(true)
         :onCompact(function (_, compact)
             self:applyCompact(compact);
-        end)
-        :onResize(function (_, delta, finished)
-            self:resize(delta, finished);
-        end)
-        :resizable(true);
+        end);
     Window.ownedByGargul = true;
     Window:scaleSetting("GDKP.MultiAuction.scale", function (_, scale)
         local AddItem = MultiAuction.AddItem;
@@ -1614,10 +1571,16 @@ function ClientInterface:build()
         end)
         :emptyText(L["No items match your search"]);
     self.List:items(self.Visible);
+    Window:resizeRows(self.List, "GDKP.MultiAuction.rows", {
+        min = Style.multiAuctionMinRows,
+        apply = function (rows)
+            self:applyRows(rows);
+        end,
+    }):resizable(true);
 
     -- The default number of rows comes from the theme
     Toolbar.applyStyle = function (_, Theme)
-        self:applyRows(self:rows() or Theme.GDKP.multiAuctionRows);
+        self:applyRows(Window:savedRows() or Theme.GDKP.multiAuctionRows);
     end;
     Toolbar:restyle();
 

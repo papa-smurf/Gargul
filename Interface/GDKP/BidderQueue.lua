@@ -330,54 +330,13 @@ end
 
 --[[ RESIZING ]]
 
---- The rows the player sized the window to, nil until they resize it
----
----@return number|nil
-function BidderQueue:rows()
-    local rows = tonumber(Settings:get("GDKP.bidderQueueRows"));
-
-    return rows and math.max(MIN_ROWS, math.floor(rows)) or nil;
-end
-
 --- Until the player resizes it, the window only takes the room its items need
 ---
 ---@return nil
 function BidderQueue:applyRows()
-    local rows = self:rows();
+    local rows = self.Window:savedRows();
 
     self.List:maxRows(rows or UI:theme().GDKP.bidderQueueRows):minRows(rows);
-end
-
---- Dragging the bottom edge of the window shows more or fewer items, one row at a time
----
----@param delta number How far the cursor moved down since the drag started
----@param finished boolean
----@return nil
-function BidderQueue:resize(delta, finished)
-    local List = self.List;
-    local rowHeight = List:currentRowHeight();
-
-    -- Grow until the window would leave the screen
-    if (not self.ResizeStart) then
-        local Window = self.Window;
-        local rows = self:rows() or math.max(MIN_ROWS, math.min(#(List.Items or {}), List.maxRowsValue));
-        local screenHeight = UIParent:GetHeight() * UIParent:GetEffectiveScale() / Window:GetEffectiveScale();
-
-        self.ResizeStart = {
-            rows = rows,
-            max = math.max(MIN_ROWS, rows + math.floor((screenHeight - Window:GetHeight()) / rowHeight)),
-        };
-    end
-
-    local Start = self.ResizeStart;
-    local rows = math.max(MIN_ROWS, math.min(Start.max, Start.rows + math.floor(delta / rowHeight + .5)));
-
-    List:maxRows(rows):minRows(rows);
-
-    if (finished) then
-        self.ResizeStart = nil;
-        Settings:set("GDKP.bidderQueueRows", rows);
-    end
 end
 
 --[[ CONSTRUCTION ]]
@@ -408,11 +367,7 @@ function BidderQueue:build()
         :minimizable(true)
         :onCompact(function (_, compact)
             self:applyCompact(compact);
-        end)
-        :onResize(function (_, delta, finished)
-            self:resize(delta, finished);
-        end)
-        :resizable(true);
+        end);
     Window.ownedByGargul = true;
     Window:scaleSetting("GDKP.bidderQueueScale");
     self.Window = Window;
@@ -455,6 +410,7 @@ function BidderQueue:build()
             end
         end);
     self.List:items({});
+    Window:resizeRows(self.List, "GDKP.bidderQueueRows", { min = MIN_ROWS, }):resizable(true);
 
     -- The default number of rows comes from the theme
     self.CompactHeader.applyStyle = function ()

@@ -7,7 +7,6 @@ GL.Interface.Award = GL.Interface.Award or {};
 
 local UI = GL.UI; ---@type UI
 local DB = GL.DB; ---@type DB
-local Settings = GL.Settings; ---@type Settings
 local Constants = GL.Data.Constants; ---@type Data
 
 --[[ CONSTANTS ]]
@@ -325,11 +324,14 @@ function Overview:window()
         GL.Interface.Award.Export:toggle();
     end);
 
-    Window:onResize(function (_, delta, finished)
-        self:resizeRows(delta, finished);
-    end):resizable(true);
-
-    self:applyRows(tonumber(Settings:get("AwardHistory.rows")) or Style.rows);
+    self:applyRows(Style.rows);
+    Window:resizeRows(self.ItemList, "AwardHistory.rows", {
+        min = Style.minRows,
+        max = Style.maxRows,
+        apply = function (rows)
+            self:applyRows(rows);
+        end,
+    }):resizable(true);
 
     return Window;
 end
@@ -403,32 +405,12 @@ function Overview:applyRows(rows)
     local Style = UI:theme().AwardHistory;
     local padding = UI:theme().List.padding;
 
-    rows = math.max(Style.minRows, math.min(Style.maxRows, math.floor(rows)));
-
     local height = rows * Style.itemRowHeight + padding * 2;
 
-    self.rows = rows;
     self.DateHolder:height(height);
     self.ItemHolder:height(height);
     self.DateList:maxRows(math.floor((height - padding * 2) / Style.dateRowHeight)):minHeight(height);
     self.ItemList:maxRows(rows):minHeight(height);
-end
-
---- The bottom grip shows more or fewer awards
----
----@param delta number
----@param finished boolean
----@return nil
-function Overview:resizeRows(delta, finished)
-    self.resizeStartRows = self.resizeStartRows or self.rows;
-
-    local rows = self.resizeStartRows + math.floor(delta / UI:theme().AwardHistory.itemRowHeight + .5);
-    self:applyRows(rows);
-
-    if (finished) then
-        Settings:set("AwardHistory.rows", self.rows);
-        self.resizeStartRows = nil;
-    end
 end
 
 --[[ DATES ]]

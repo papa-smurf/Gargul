@@ -5,9 +5,6 @@ local _, GL = ...;
 
 local UI = GL.UI; ---@type UI
 
----@type Settings
-local Settings = GL.Settings;
-
 --[[ CONSTANTS ]]
 local GLOBAL_NAME = "GargulUI_GearOverview_Window";
 
@@ -487,49 +484,6 @@ function GearOverview:fillRow(Row, Player)
     end
 end
 
---[[ RESIZING ]]
-
---- The rows the player sized the window to, nil until they resize it
----
----@return number|nil
-function GearOverview:rows()
-    local rows = tonumber(Settings:get("GearOverview.rows"));
-
-    return rows and math.max(MIN_ROWS, math.floor(rows)) or nil;
-end
-
---- Dragging the bottom edge of the window shows more or fewer players, one row at a time
----
----@param delta number How far the cursor moved down since the drag started
----@param finished boolean
----@return nil
-function GearOverview:resize(delta, finished)
-    local List = self.List;
-    local rowHeight = List:currentRowHeight();
-
-    -- Grow until the window would leave the screen
-    if (not self.ResizeStart) then
-        local Window = self.Window;
-        local rows = self:rows() or math.max(MIN_ROWS, math.min(#self.Players, List.maxRowsValue));
-        local screenHeight = UIParent:GetHeight() * UIParent:GetEffectiveScale() / Window:GetEffectiveScale();
-
-        self.ResizeStart = {
-            rows = rows,
-            max = math.max(MIN_ROWS, rows + math.floor((screenHeight - Window:GetHeight()) / rowHeight)),
-        };
-    end
-
-    local Start = self.ResizeStart;
-    local rows = math.max(MIN_ROWS, math.min(Start.max, Start.rows + math.floor(delta / rowHeight + .5)));
-
-    List:maxRows(rows):minRows(rows);
-
-    if (finished) then
-        self.ResizeStart = nil;
-        Settings:set("GearOverview.rows", rows);
-    end
-end
-
 --[[ CONSTRUCTION ]]
 
 --- Wide enough for every slot column plus the scrollbar
@@ -673,14 +627,9 @@ function GearOverview:build()
     end
 
     local Style = UI:theme().GearOverview;
-    local rows = self:rows();
 
     local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
-        :title(L["Gear"])
-        :onResize(function (_, delta, finished)
-            self:resize(delta, finished);
-        end)
-        :resizable(true);
+        :title(L["Gear"]);
     Window.ownedByGargul = true;
     Window:scaleSetting("GearOverview.scale");
     self.Window = Window;
@@ -699,8 +648,7 @@ function GearOverview:build()
 
     self.List = UI.List(Section)
         :rowHeight(Style.rowHeight)
-        :maxRows(rows or Style.rows)
-        :minRows(rows)
+        :maxRows(Style.rows)
         :rowBuilder(function (Row)
             self:buildRow(Row);
         end)
@@ -710,6 +658,7 @@ function GearOverview:build()
         :onRowClick(function (_, Player)
             self:togglePanel(Player);
         end);
+    Window:resizeRows(self.List, "GearOverview.rows", { min = MIN_ROWS, }):resizable(true);
 
     self.Summary = UI.Text(Window.Body):size("sm"):color("muted"):fitHeight();
 
