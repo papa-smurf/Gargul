@@ -120,3 +120,157 @@ Pages.softRes = {
         },
     },
 };
+
+--[[ TMB ]]
+
+Pages.tmb = {
+    id = "tmb",
+    title = L["TMB and DFT"],
+    description = L["These settings apply to everything imported from TMB and DFT. Type /gl tmb or /gl dft to import."],
+    keywords = L["thatsmybis wishlist priority"],
+    Actions = {
+        openAction(L["Open TMB"], "thatsmybis"),
+    },
+    Groups = {
+        {
+            title = L["Who you see"],
+            Settings = {
+                {
+                    id = "TMB.hideInfoOfPeopleNotInGroup",
+                    type = "checkbox",
+                    label = L["Show players in group only"],
+                    description = L["Makes sure you only see the names of players who are actually in your group"],
+                },
+                {
+                    id = "TMB.showEntriesWhenSolo",
+                    type = "checkbox",
+                    label = L["Show everything when solo"],
+                    description = L["Make sure that you see all TMB/DFT data when not in a group, perfect for testing!"],
+                    parent = "TMB.hideInfoOfPeopleNotInGroup",
+                },
+                {
+                    id = "TMB.showEntriesWhenUsingPrio3",
+                    type = "checkbox",
+                    label = L["Show everything when using prio3/classicpr.io"],
+                    description = L["Show all entries when you're in a group and have prio3 or classicpr.io data (/gl prio3 or /gl cpr)"],
+                    parent = "TMB.hideInfoOfPeopleNotInGroup",
+                },
+                {
+                    id = "TMB.hideWishListInfoIfPriorityIsPresent",
+                    type = "checkbox",
+                    label = L["Hide wishlist info when priority is set"],
+                    description = L["You will only see an item's wishlist details if no priority (LC) is set for it"],
+                },
+                {
+                    id = "TMB.OSHasLowerPriority",
+                    type = "checkbox",
+                    label = L["Give OS items a lower priority"],
+                    description = L["Items marked as OS on wishlist or priolist will be put at the bottom of the list"],
+                },
+                {
+                    id = "MasterLooting.linkNormalAndHardModeItems",
+                    type = "checkbox",
+                    label = L["Link normal and hard mode ( Heroic ) items"],
+                    description = L["Enabling this makes sure that TMB/DFT entries on normal mode TOGC/ICC items also show up on their hardmode counterpart (and vice versa!)"],
+                    showIf = function ()
+                        return GL.isClassic;
+                    end,
+                },
+            },
+        },
+        {
+            title = L["Tooltips"],
+            Settings = {
+                {
+                    id = "TMB.showWishListInfoOnTooltips",
+                    type = "checkbox",
+                    label = L["Show wishlist details"],
+                    description = L["See the names of those who have an item on their list on tooltips"],
+                },
+                {
+                    id = "TMB.showPrioListInfoOnTooltips",
+                    type = "checkbox",
+                    label = L["Show item priority details"],
+                    description = L["See the names of those who have an item prioritized to them (LC) on tooltips"],
+                },
+                {
+                    id = "TMB.showItemInfoOnTooltips",
+                    type = "checkbox",
+                    label = L["Show item tier and note"],
+                    description = L["An item's guild note and item tier are shown on its tooltip"],
+                },
+                {
+                    id = "TMB.showRaidGroup",
+                    type = "checkbox",
+                    label = L["Show raid group"],
+                    description = L["When more than one raid group is present, show a player's raid group on tooltips"],
+                },
+                {
+                    id = "TMB.maximumNumberOfTooltipEntries",
+                    type = "slider",
+                    label = L["Maximum number of tooltip entries"],
+                    min = 1,
+                    max = 50,
+                    step = 1,
+                },
+            },
+        },
+        {
+            title = L["Announcing"],
+            Settings = {
+                {
+                    id = "TMB.includeWishListInfoInLootAnnouncement",
+                    type = "checkbox",
+                    label = L["Announce wishlist details of dropped loot"],
+                    description = L["Wishlist details of dropped loot are announced in the chat"],
+                },
+                {
+                    id = "TMB.includePrioListInfoInLootAnnouncement",
+                    type = "checkbox",
+                    label = L["Announce priolist details of dropped loot"],
+                    description = L["Item priolist details (LC) of dropped loot are announced in the chat"],
+                },
+                {
+                    id = "TMB.maximumNumberOfAnnouncementEntries",
+                    type = "slider",
+                    label = L["Maximum number of dropped loot announcement entries"],
+                    min = 1,
+                    max = 50,
+                    step = 1,
+                },
+                {
+                    id = "TMB.announceWishlistInfoWhenRolling",
+                    type = "checkbox",
+                    label = L["Announce wishlist details when rolling out loot"],
+                    description = L["TMB wishlist details will also be included whenever you roll out an item"],
+                },
+                {
+                    id = "TMB.announcePriolistInfoWhenRolling",
+                    type = "checkbox",
+                    label = L["Announce priolist details when rolling out loot"],
+                    description = L["TMB/DFT priolist details will also be included whenever you roll out an item"],
+                },
+            },
+        },
+        {
+            title = L["Sharing"],
+            Settings = {
+                {
+                    id = "TMB.automaticallyShareData",
+                    type = "checkbox",
+                    label = L["Automatically share data"],
+                    description = L["Automatically share data with players (all players or if specified, those listed below) who join your raid or when you import new data"],
+                },
+                {
+                    id = "TMB.shareWhitelist",
+                    type = "text",
+                    label = L["Only share with"],
+                    description = L["Player names separated by commas. Leave empty to share with everyone"],
+                    keywords = L["whitelist"],
+                    parent = "TMB.automaticallyShareData",
+                    parse = nameList,
+                },
+            },
+        },
+    },
+};

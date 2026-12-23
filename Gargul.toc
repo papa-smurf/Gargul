@@ -197,7 +197,6 @@ Interface/Settings/TradeAnnouncements.lua
 Interface/Settings/PackMule.lua
 Interface/Settings/PackMuleRules.lua
 Interface/Settings/PackMuleIgnores.lua
-Interface/Settings/TMB.lua
 Interface/Settings/LootTradeTimers.lua
 Interface/Settings/AutoRollRules.lua
 Interface/Settings/BoostedRolls.lua
