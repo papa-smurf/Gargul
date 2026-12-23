@@ -4,7 +4,6 @@ local L = Gargul_L;
 local _, GL = ...;
 
 local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
 
 ---@class ExportingLootSettings
 GL.Interface.Settings.ExportingLoot = {
