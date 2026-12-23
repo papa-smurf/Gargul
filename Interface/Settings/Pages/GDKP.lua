@@ -9,24 +9,8 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 SettingsWindow.Pages = SettingsWindow.Pages or {};
 
 local Pages = SettingsWindow.Pages;
-
----@param value number
----@return string
-local function seconds(value)
-    return L["%ss"]:format(value);
-end
-
----@param value number
----@return string
-local function secondsOrOff(value)
-    return value == 0 and L["Off"] or seconds(value);
-end
-
----@param value number
----@return string
-local function percentage(value)
-    return ("%d%%"):format(math.floor(value * 100 + .5));
-end
+local Format = SettingsWindow.Rows.Format;
+local seconds, secondsOrOff, percentage = Format.seconds, Format.secondsOrOff, Format.percentage;
 
 ---@return nil
 local function refreshBidderQueue()

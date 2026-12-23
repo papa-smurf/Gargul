@@ -248,6 +248,23 @@ function SettingsWindow:view(Page)
     local hasValues = false;
 
     for _, Group in ipairs(Page.Groups or {}) do
+        for _, Setting in ipairs(Group.Settings or {}) do
+            hasValues = hasValues or (SettingsWindow.Rows:hasValue(Setting) and not Setting.noReset);
+        end
+    end
+
+    if (hasValues) then
+        UI.Button(Header):text(L["Reset this page"]):onClick(function ()
+            GL.Interface.Dialogs.PopupDialog:open({
+                question = L["Set everything on \"%s\" back to its default?"]:format(Page.title),
+                OnYes = function ()
+                    self:resetPage(Page);
+                end,
+            });
+        end);
+    end
+
+    for _, Group in ipairs(Page.Groups or {}) do
         local Card = UI.Card(View, "vertical"):padding(Style.cardPadding):gap(Style.rowGap);
 
         if (Group.title) then
@@ -263,21 +280,7 @@ function SettingsWindow:view(Page)
             local Row = SettingsWindow.Rows:build(Card, Setting);
             Row.Card = Card;
             table.insert(View.Rows, Row);
-            hasValues = hasValues or (SettingsWindow.Rows:hasValue(Setting) and not Setting.noReset);
         end
-    end
-
-    if (hasValues) then
-        local Footer = UI.Row(View);
-        UI.Spacer(Footer);
-        UI.Button(Footer):text(L["Reset this page"]):onClick(function ()
-            GL.Interface.Dialogs.PopupDialog:open({
-                question = L["Set everything on \"%s\" back to its default?"]:format(Page.title),
-                OnYes = function ()
-                    self:resetPage(Page);
-                end,
-            });
-        end);
     end
 
     self.Views[Page.id] = View;

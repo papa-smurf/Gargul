@@ -18,6 +18,7 @@ local BAR_GLYPHS = {
 -- Drawn from a texture in the theme's Button style
 local TEXTURE_GLYPHS = {
     settings = "settingsTexture",
+    undo = "undoTexture",
 };
 local LABEL_INSET = 4;
 
@@ -90,7 +91,7 @@ function Button:enableOnHover(enable)
     return self;
 end
 
---- Show a glyph instead of text: close, menu, minimize, restore, plus, minus or settings
+--- Show a glyph instead of text: close, menu, minimize, restore, plus, minus, settings or undo
 ---
 ---@param name string
 ---@return table

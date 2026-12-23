@@ -44,6 +44,28 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 local Rows = {};
 SettingsWindow.Rows = Rows;
 
+--[[ SLIDER TEXTS ]]
+
+Rows.Format = {};
+
+---@param value number
+---@return string
+function Rows.Format.seconds(value)
+    return L["%ss"]:format(value);
+end
+
+---@param value number
+---@return string
+function Rows.Format.secondsOrOff(value)
+    return value == 0 and L["Off"] or Rows.Format.seconds(value);
+end
+
+---@param value number
+---@return string
+function Rows.Format.percentage(value)
+    return ("%d%%"):format(math.floor(value * 100 + .5));
+end
+
 --[[ VALUES ]]
 
 ---@param Setting table
@@ -370,7 +392,7 @@ end
 ---@param Setting table
 ---@return table
 function Controls.button(Row, Setting)
-    return UI.Button(Row.Line):text(Setting.buttonText or Setting.label):onClick(function ()
+    local function run()
         if (not Setting.confirm) then
             Setting.action();
             return;
@@ -380,7 +402,17 @@ function Controls.button(Row, Setting)
             question = Setting.confirm,
             OnYes = Setting.action,
         });
-    end);
+    end
+
+    local Button = UI.Button(Row.Line):text(Setting.buttonText or Setting.label);
+
+    if (Row.inSearch) then
+        Row:clickable(Button, run);
+    else
+        Button:onClick(run);
+    end
+
+    return Button;
 end
 
 --[[ ROW ]]
@@ -438,18 +470,18 @@ function Row:highlight()
     end);
 end
 
---- Search results for custom rows: clicking anywhere on the row opens the setting on its page
+--- Search results with a button: clicking anywhere on the row does what the button does
 ---
+---@param Button table
+---@param onClick function
 ---@return nil
-function Row:openOnClick()
-    local Open = UI.Button(self.Line):text(L["Open"]);
-
+function Row:clickable(Button, onClick)
     -- The row takes the clicks, so hovering the button doesn't clear the row's hover
-    Open:EnableMouse(false);
+    Button:EnableMouse(false);
 
     local function hoverButton()
-        Open.isHovered = self.isHovered;
-        Open:restyle();
+        Button.isHovered = self.isHovered;
+        Button:restyle();
     end
 
     self.hoverStyle = true;
@@ -460,7 +492,7 @@ function Row:openOnClick()
     self:onLeave(hoverButton);
     self:SetScript("OnMouseUp", function (_, mouseButton)
         if (mouseButton == "LeftButton" and self:IsMouseOver()) then
-            SettingsWindow:showSetting(self.Setting.id);
+            onClick();
         end
     end);
     self:SetScript("OnHide", function ()
@@ -481,6 +513,10 @@ function Row:applyStyle(Theme)
         self.Label:size(Style.labelSize);
         self.Description:size(Style.descriptionSize):color(Style.descriptionColor);
         self.Highlight:apply();
+
+        if (self.ResetButton) then
+            self.ResetButton:variant(Style.resetVariant);
+        end
     end
 
     if (self.Background) then
@@ -522,16 +558,23 @@ function Rows:build(Parent, Setting, Options)
     Frame.Hint:shown(false);
 
     if (self:hasValue(Setting) and not Setting.noReset) then
-        Frame.ResetButton = UI.Button(Line):text(L["Reset"]):variant("link"):onClick(function ()
+        local resetSize = UI:theme().Settings.resetSize;
+
+        Frame.ResetButton = UI.Button(Line):glyph("undo"):size(resetSize, resetSize):onClick(function ()
             self:reset(Setting);
-        end):tooltip(function (_, Tooltip)
-            Tooltip:AddLine(L["Back to the default: %s"]:format(self:describeValue(Setting, self:default(Setting))), 1, 1, 1, true);
+        end):tooltip(function (Owner)
+            UI:showTooltip(Owner, {
+                L["Reset"],
+                L["Back to the default: %s"]:format(self:describeValue(Setting, self:default(Setting))),
+            });
         end);
     end
 
     if (Setting.type == "custom") then
         if (Options.inSearch) then
-            Frame:openOnClick();
+            Frame:clickable(UI.Button(Line):text(L["Open"]), function ()
+                SettingsWindow:showSetting(Setting.id);
+            end);
         else
             Frame.Custom = Setting.build(Frame, Frame);
         end

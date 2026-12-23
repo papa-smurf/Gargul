@@ -129,6 +129,11 @@ UI:registerTheme("Azeroth", {
                 },
             },
 
+            -- The undo button of a changed setting, red like the close button
+            Settings = {
+                resetVariant = "ghost",
+            },
+
             -- The game's own yellow check on a stone box
             Checkbox = {
                 texture = "Bevel",

@@ -153,6 +153,7 @@ UI:registerTheme("Obsidian", {
                 glyphGap = 2,
 
                 settingsTexture = "Interface\\AddOns\\Gargul\\Assets\\Icons\\cogwheel-white",
+                undoTexture = "Interface\\AddOns\\Gargul\\Assets\\Icons\\undo-white",
                 glyphTextureSize = 12,
 
                 default = {
@@ -408,6 +409,8 @@ UI:registerTheme("Obsidian", {
 
                 -- Right side of a setting row
                 controlWidth = 190,
+                resetSize = 22, -- The undo button of a changed setting
+                resetVariant = "outline",
                 numberWidth = 90,
                 sliderWidth = 150,
 

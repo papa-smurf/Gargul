@@ -228,6 +228,7 @@ Interface/Settings/Rows.lua
 Interface/Settings/Pages/GDKP.lua
 Interface/Settings/Pages/GDKPPrices.lua
 Interface/Settings/Pages/GDKPMutators.lua
+Interface/Settings/Pages/Rolling.lua
 Interface/Settings/Sections.lua
 Interface/Settings/Window.lua
 Interface/SoftRes/Importer.lua

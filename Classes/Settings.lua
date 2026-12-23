@@ -236,7 +236,8 @@ function Settings:overrideDefaultsWithUserSettings()
     end
 
     -- Combine default and user settings to a unified settings table
-    UserSettings = GL:tableMerge(self.Defaults, UserSettings);
+    -- Merged into a copy: Defaults has to keep the real defaults (reset buttons, Settings:get fallback)
+    UserSettings = GL:tableMerge(GL:cloneTable(self.Defaults), UserSettings);
 
     -- Restore user preferences on DefaultsToIgnoreWhenUserDataIsPresent
     for setting, Value in pairs(IgnoredSettingValues) do

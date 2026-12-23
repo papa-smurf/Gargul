@@ -171,6 +171,7 @@ GL.Data.DefaultSettings = {
     },
     Rolling = {
         closeAfterRoll = false,
+        dontShowOnUnusableItems = false,
         itemOfInterestSound = "Gargul: cheer",
         notifyOnItemOfInterest = true,
         scale = 1,

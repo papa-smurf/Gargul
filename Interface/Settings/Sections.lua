@@ -41,7 +41,7 @@ SettingsWindow.Sections = {
         id = "rolling",
         title = L["Rolling"],
         Pages = {
-            legacy("rollWindow", L["Roll window"], "Rolling"),
+            Pages.rollWindow,
             legacy("autoRoll", L["Auto roll rules"], "AutoRollRules", L["pass need greed"]),
             legacy("highlighting", L["Loot highlighting"], "LootHighlighting"),
         },

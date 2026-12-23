@@ -15,3 +15,4 @@ English is the base. Locales: `Data/Localizations/{cn,de,es,fr,it,ko,pt,ru,tw}.l
 3. Use `%s` placeholders instead of concatenation so word order can vary. Keep `%s`, `%d`, `\n`, `|c...|r` color codes and links intact, and the same placeholder count as English.
 4. Mind length in fixed-width UI (buttons, tabs, column headers, checkboxes, dropdowns, short labels). Keep the translation about as long as English; use shorter synonyms or accepted abbreviations if needed. CJK is naturally shorter, European languages (de, ru, fr) need extra care.
 5. Place new entries in the file's existing alphabetical order.
+6. Moving a settings page to the new `/gl settings` window: every text on it (labels, descriptions, card titles, page and button texts, confirmations, search `keywords`) is translated into all locales as part of that migration, also when it reuses or rewords text from the old page. Search keywords get words players of that locale would actually type.
