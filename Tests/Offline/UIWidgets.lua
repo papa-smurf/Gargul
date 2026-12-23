@@ -436,6 +436,41 @@ test("Windows save their scale and scale others along", function ()
     GL.Settings.get, GL.Settings.set = get, set;
 end);
 
+test("Docked windows stick to their host", function ()
+    local Host = UI.Window("G");
+    local Docked = UI.Window("H"):dock(function () return Host; end);
+    local moved, anchored = 0, 0;
+    Host.StartMoving = function () moved = moved + 1; end;
+    Docked.SetPoint = function (_, point, Target)
+        anchored = anchored + (point == "TOPLEFT" and Target == Host and 1 or 0);
+    end;
+
+    Host:rescale(.7);
+    equals(Docked:GetScale(), 1, "hidden windows wait until they're shown");
+    Docked:Show();
+    equals(Docked:GetScale(), .7, "the host's scale on show");
+    check(anchored > 0, "next to the host");
+
+    Host:rescale(1.3);
+    equals(Docked:GetScale(), 1.3, "scales along");
+
+    anchored = 0;
+    Docked:fitToBody(300);
+    equals(anchored, 1, "still docked after a height change");
+
+    run(Docked, "OnDragStart");
+    equals(moved, 1, "dragging it moves the host");
+
+    local Fixed = UI.Window("I"):dock(Host, true);
+    Fixed:Show();
+    equals(Fixed:GetScale(), 1, "fixed windows keep their own scale");
+    check(not Fixed:GetScript("OnDragStart"), "and stay put");
+
+    local Orphan = UI.Window("J"):dock(function () return nil; end);
+    Orphan:Show();
+    run(Orphan, "OnDragStart");
+end);
+
 test("The menu button builds, opens and closes the menu", function ()
     local Menu;
     local builds = 0;
