@@ -463,6 +463,25 @@ test("The menu button builds, opens and closes the menu", function ()
     check(not Menu:IsShown(), "closes along with the window");
 end);
 
+test("Tooltips of menu rows show beside the menu", function ()
+    local anchor, offset, wraps;
+    local setOwner, setText = rawget(GameTooltip, "SetOwner"), rawget(GameTooltip, "SetText");
+    GameTooltip.SetOwner = function (_, _, point, x) anchor, offset = point, x; end;
+    GameTooltip.SetText = function (_, _, _, _, _, _, wrap) wraps = wrap; end;
+
+    local Menu = UI.Menu();
+    local Row = Menu:check("Option", function () return true; end, function () end):tooltip("A long explanation");
+    run(Row, "OnEnter");
+    equals(anchor, "ANCHOR_LEFT", "on the left");
+    equals(offset, -UI:theme().Menu.tooltipGap, "with a gap");
+    check(wraps, "wrapped");
+
+    run(UI.Button(Window):text("Button"):tooltip("Short"), "OnEnter");
+    check(anchor == "ANCHOR_TOP" and offset == 0 and not wraps, "others stay above their widget");
+
+    GameTooltip.SetOwner, GameTooltip.SetText = setOwner, setText;
+end);
+
 test("The bottom grip shows more or fewer rows", function ()
     local Saved = {};
     local get, set = GL.Settings.get, GL.Settings.set;
