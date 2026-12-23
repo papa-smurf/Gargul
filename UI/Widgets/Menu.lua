@@ -93,6 +93,7 @@ end
 function Menu:check(text, isChecked, onChange)
     local Row = createItem(self);
     local Checkbox = UI.Checkbox(Row):text(text);
+    Row.Checkbox = Checkbox;
 
     -- The row takes the clicks, so hovering the checkbox doesn't clear the row's hover
     Checkbox:EnableMouse(false);

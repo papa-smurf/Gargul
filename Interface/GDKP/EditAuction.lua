@@ -37,10 +37,6 @@ function EditAuction:window()
     local Window = Overview:panel("GDKPEditAuction", GLOBAL_NAME, function ()
         self.sessionID = nil;
         self.auctionID = nil;
-
-        if (self.Session.Popup) then
-            self.Session.Popup:Hide();
-        end
     end):title(L["Edit"]);
     self.Window = Window;
 

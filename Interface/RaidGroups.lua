@@ -577,19 +577,11 @@ function Board:refresh()
     local inGroup = RaidGroups:inGroup();
     local Lookup = RaidGroups:memberLookup(RaidGroups:members());
 
-    local Options, Names = {}, {};
+    local Options = {};
     for index, Entry in ipairs(RaidGroups:rosters()) do
         table.insert(Options, { value = index, text = Entry.name, });
-        table.insert(Names, Entry.name);
     end
-
-    -- New options rebuild the dropdown, only do that when they changed
-    local signature = table.concat(Names, "\n");
-    if (signature ~= self.rosterSignature) then
-        self.rosterSignature = signature;
-        self.RosterSelect:options(Options);
-    end
-    self.RosterSelect:value(RaidGroups:activeIndex());
+    self.RosterSelect:options(Options):value(RaidGroups:activeIndex());
 
     local total, here, missing, offline = 0, 0, 0, 0;
     for index, Widget in ipairs(self.Slots) do

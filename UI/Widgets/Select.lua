@@ -6,18 +6,28 @@ local UI = GL.UI; ---@type UI
 ---@class UISelect
 local Select = {};
 
---- The choices as an ordered list of { value = 1, text = "Group", }
+--- The choices as an ordered list of { value = 1, text = "Group", }, can be set again at any time
 ---
 ---@param Options table
 ---@return table
 function Select:options(Options)
     self.Options = Options or {};
 
-    -- The menu is rebuilt on the next open
-    if (self.Popup) then
-        self.Popup:Hide();
-        self.Popup = nil;
+    if (self.isOpen) then
+        self:fillMenu();
     end
+
+    return self:refreshLabel();
+end
+
+--- Let the player pick more than one option, value and getValue then use a set: { [value] = true, }
+---
+---@param emptyText? string Shown while nothing is picked
+---@return table
+function Select:multiple(emptyText)
+    self.isMultiple = true;
+    self.emptyText = emptyText;
+    self.selected = type(self.selected) == "table" and self.selected or {};
 
     return self:refreshLabel();
 end
@@ -25,6 +35,16 @@ end
 ---@param value any
 ---@return table
 function Select:value(value)
+    if (self.isMultiple) then
+        local Picked = {};
+
+        for key, isPicked in pairs(value or {}) do
+            Picked[key] = isPicked and true or nil;
+        end
+
+        value = Picked;
+    end
+
     self.selected = value;
 
     return self:refreshLabel();
@@ -45,18 +65,31 @@ function Select:onChange(handler)
     return self;
 end
 
+---@param value any
+---@return boolean
+function Select:isSelected(value)
+    if (self.isMultiple) then
+        return self.selected[value] == true;
+    end
+
+    return value == self.selected;
+end
+
 ---@return table
 function Select:refreshLabel()
-    local text = "";
+    local Texts = {};
 
     for _, Option in ipairs(self.Options) do
-        if (Option.value == self.selected) then
-            text = Option.text;
-            break;
+        if (self:isSelected(Option.value)) then
+            table.insert(Texts, Option.text);
+
+            if (not self.isMultiple) then
+                break;
+            end
         end
     end
 
-    self.Label:SetText(text);
+    self.Label:SetText(Texts[1] and table.concat(Texts, ", ") or self.emptyText or "");
 
     return self;
 end
@@ -64,12 +97,19 @@ end
 ---@param value any
 ---@return nil
 function Select:choose(value)
-    self:value(value);
+    if (self.isMultiple) then
+        self.selected[value] = not self.selected[value] or nil;
+        self:refreshLabel();
+    else
+        self:value(value);
+    end
 
     if (self.onChangeHandler) then
-        self.onChangeHandler(self, value);
+        self.onChangeHandler(self, self.selected);
     end
 end
+
+--[[ MENU ]]
 
 ---@return table
 function Select:menu()
@@ -78,91 +118,184 @@ function Select:menu()
     end
 
     local Popup = UI.Menu();
-    local Items = {};
     self.Popup = Popup;
+    self.Items = {};
 
-    -- Long lists (like sounds) scroll instead of running off the screen
-    local maxItems = UI:theme().Select.maxItems;
-    if (#self.Options > maxItems) then
-        return self:scrollingMenu(Popup, maxItems);
-    end
-
-    for _, Option in ipairs(self.Options) do
-        Items[Option.value] = Popup:item(Option.text, function ()
-            self:choose(Option.value);
-        end);
-    end
-
-    -- Match the width of the select and mark what's picked
-    Popup:onOpen(function ()
-        Popup.MinWidth:width(self:GetWidth() - UI:space(UI:theme().Menu.padding) * 2);
-
-        for value, Item in pairs(Items) do
-            Item.Label:color(value == self.selected and "accent" or "text");
-        end
+    Popup:HookScript("OnUpdate", function ()
+        self:trackHover();
     end);
     Popup:HookScript("OnHide", function ()
         self.isOpen = false;
+
+        if (self.isHovered) then
+            self:dispatchLeave();
+        end
+
         self:restyle();
     end);
 
     return Popup;
 end
 
----@param Popup table UI.Menu
----@param maxItems number
+--- An open menu catches the mouse everywhere, so hovering the select itself has to be checked by hand
+---
+---@return nil
+function Select:trackHover()
+    if (not self.isOpen) then
+        return;
+    end
+
+    local isOver = self:IsMouseOver() and not self.Popup:IsMouseOver();
+
+    if (isOver and not self.isHovered) then
+        self:dispatchEnter();
+    elseif (not isOver and self.isHovered) then
+        self:dispatchLeave();
+    end
+end
+
+---@param index number
 ---@return table
-function Select:scrollingMenu(Popup, maxItems)
+function Select:item(index)
+    if (self.Items[index]) then
+        return self.Items[index];
+    end
+
+    local Item;
+    if (self.isMultiple) then
+        Item = self.Popup:check("", function ()
+            local Option = self.Options[index];
+
+            return Option ~= nil and self:isSelected(Option.value);
+        end, function ()
+            self:choose(self.Options[index].value);
+        end);
+    else
+        Item = self.Popup:item("", function ()
+            self:choose(self.Options[index].value);
+        end);
+    end
+
+    self.Items[index] = Item;
+
+    return Item;
+end
+
+--- Long lists (like sounds) scroll instead of running off the screen
+---
+---@return table
+function Select:list()
+    if (self.List) then
+        return self.List;
+    end
+
     local MenuStyle = UI:theme().Menu;
 
-    local List = UI.List(Popup.Body)
+    self.List = UI.List(self.Popup.Body)
         :rowHeight(MenuStyle.itemHeight)
-        :maxRows(maxItems)
         :rowBuilder(function (Row)
             Row.Label = UI.Text(Row):size(MenuStyle.size):point("LEFT", Row, "LEFT", UI:space(MenuStyle.itemPaddingX), 0);
             Row.Label:SetPoint("RIGHT", Row, "RIGHT", -UI:space(MenuStyle.itemPaddingX), 0);
         end)
         :rowFiller(function (Row, Option)
-            Row.Label:text(Option.text):color(Option.value == self.selected and "accent" or "text");
+            Row.Label:text(Option.text):color(self:isSelected(Option.value) and "accent" or "text");
         end)
         :onRowClick(function (_, Option)
-            Popup:Hide();
+            self.Popup:Hide();
             self:choose(Option.value);
-        end)
-        :items(self.Options);
+        end);
 
-    Popup:onOpen(function ()
-        Popup.MinWidth:width(self:GetWidth() - UI:space(MenuStyle.padding) * 2);
+    return self.List;
+end
 
-        for index, Option in ipairs(self.Options) do
-            if (Option.value == self.selected) then
-                List:reveal(index, true);
-                return;
-            end
+--- Put the current options in the menu, reusing what's there
+---
+---@return nil
+function Select:fillMenu()
+    local Popup = self:menu();
+    local maxItems = UI:theme().Select.maxItems;
+    local scrolls = not self.isMultiple and #self.Options > maxItems;
+    local itemCount = scrolls and 0 or #self.Options;
+
+    for index = 1, itemCount do
+        local Option = self.Options[index];
+        local Item = self:item(index);
+
+        if (self.isMultiple) then
+            Item.Checkbox:text(Option.text):checked(self:isSelected(Option.value));
+        else
+            Item.Label:text(Option.text):color(self:isSelected(Option.value) and "accent" or "text");
         end
 
-        List:refresh();
-    end);
-    Popup:HookScript("OnHide", function ()
-        self.isOpen = false;
-        self:restyle();
-    end);
+        Item:shown(true);
+    end
 
-    return Popup;
+    for index = itemCount + 1, #self.Items do
+        self.Items[index]:shown(false);
+    end
+
+    if (scrolls) then
+        self:list():maxRows(maxItems):items(self.Options);
+    end
+
+    if (self.List) then
+        self.List:shown(scrolls);
+    end
+
+    -- As wide as the select
+    Popup.MinWidth:width(self:GetWidth() - UI:space(UI:theme().Menu.padding) * 2);
+end
+
+--- Scroll the picked option into view
+---
+---@return nil
+function Select:revealSelected()
+    if (not self.List or not self.List:IsShown()) then
+        return;
+    end
+
+    for index, Option in ipairs(self.Options) do
+        if (self:isSelected(Option.value)) then
+            self.List:reveal(index, true);
+            return;
+        end
+    end
 end
 
 ---@return nil
 function Select:toggle()
-    local Popup = self:menu();
-
-    if (Popup:IsShown()) then
-        Popup:Hide();
+    if (self.isOpen) then
+        self.Popup:Hide();
         return;
     end
 
+    self:fillMenu();
+    self:revealSelected();
     self.isOpen = true;
-    Popup:open(self);
+    self.Popup:open(self);
     self:restyle();
+end
+
+--[[ RENDERING ]]
+
+--- Picking several options easily gets too long for the label, then it shows in full on hover
+---
+---@return nil
+function Select:handleEnter()
+    local textWidth = (self.Label.GetUnboundedStringWidth or self.Label.GetStringWidth)(self.Label);
+
+    if (not self.tooltipContent and textWidth > self.Label:GetWidth() + .5) then
+        self.showsFullText = true;
+        UI:showTooltip(self, self.Label:GetText());
+    end
+end
+
+---@return nil
+function Select:handleLeave()
+    if (self.showsFullText) then
+        self.showsFullText = false;
+        UI:hideTooltip(self);
+    end
 end
 
 ---@return string

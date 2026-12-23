@@ -263,17 +263,12 @@ end
 ---@param Setting table
 ---@return table
 function Controls.select(Row, Setting)
-    local Select = UI.Select(Row.Line):width(UI:theme().Settings.controlWidth):onChange(function (_, value)
+    local Select = UI.Select(Row.Line):width(UI:theme().Settings.controlWidth):options(Rows:options(Setting));
+    Select:onChange(function (_, value)
         Rows:save(Setting, value);
     end);
 
     Row.fill = function ()
-        -- New options rebuild the menu, so only once
-        if (not Select.hasOptions) then
-            Select.hasOptions = true;
-            Select:options(Rows:options(Setting));
-        end
-
         Select:value(Rows:value(Setting));
     end;
 
@@ -287,7 +282,8 @@ function Controls.sound(Row, Setting)
     local LSM = LibStub("LibSharedMedia-3.0");
     local Wrapper = UI.Row(Row.Line):gap("xs");
 
-    local Select = UI.Select(Wrapper):width(UI:theme().Settings.controlWidth):onChange(function (_, value)
+    local Select = UI.Select(Wrapper):width(UI:theme().Settings.controlWidth):options(Rows:options(Setting));
+    Select:onChange(function (_, value)
         Rows:save(Setting, value);
         GL:playSound(LSM:Fetch("sound", value));
     end);
@@ -297,12 +293,6 @@ function Controls.sound(Row, Setting)
     end);
 
     Row.fill = function ()
-        -- New options rebuild the menu, so only once
-        if (not Select.hasOptions) then
-            Select.hasOptions = true;
-            Select:options(Rows:options(Setting));
-        end
-
         Select:value(Rows:value(Setting));
     end;
 

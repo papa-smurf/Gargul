@@ -111,7 +111,7 @@ function Mutators:commit(Line)
         name = name,
         percentage = Valid.percentage or Saved.percentage or "",
         flat = Valid.flat or Saved.flat or "",
-        autoApplyTo = self:joinRoles(Line.Roles),
+        autoApplyTo = self:joinRoles(Line.Roles:getValue()),
     };
 end
 
@@ -145,37 +145,6 @@ function Mutators:save(Edited)
     self.saving = false;
 end
 
----@param Line table
----@return nil
-function Mutators:refreshRolesButton(Line)
-    local text = self:joinRoles(Line.Roles):gsub(",", ", ");
-
-    Line.RolesButton:text(text ~= "" and text or L["Nobody"]);
-end
-
----@param Line table
----@return table
-function Mutators:rolesMenu(Line)
-    if (Line.Menu) then
-        return Line.Menu;
-    end
-
-    local Menu = UI.Menu();
-    Line.Menu = Menu;
-    Menu:label(L["Apply to"]);
-
-    for _, role in ipairs(GL.GDKP.Pot.ValidAutoApplyPlaceholders) do
-        Menu:check(role, function ()
-            return Line.Roles[role] and true or false;
-        end, function (checked)
-            Line.Roles[role] = checked or nil;
-            self:refreshRolesButton(Line);
-            self:save(Line);
-        end);
-    end
-
-    return Menu;
-end
 
 ---@param index number
 ---@return table
@@ -208,8 +177,13 @@ function Mutators:line(index)
         end);
     end
 
-    Line.RolesButton = UI.Button(Line):grow():onClick(function ()
-        self:rolesMenu(Line):toggle(Line.RolesButton);
+    local Roles = {};
+    for _, role in ipairs(GL.GDKP.Pot.ValidAutoApplyPlaceholders) do
+        table.insert(Roles, { value = role, text = role, });
+    end
+
+    Line.Roles = UI.Select(Line):multiple(L["Nobody"]):options(Roles):grow():onChange(function ()
+        self:save(Line);
     end);
 
     UI.Button(Line):glyph("close"):variant("ghost"):tooltip(L["Remove"]):onClick(function ()
@@ -267,7 +241,7 @@ function Mutators:refresh()
                 name = Line.Name:getText(),
                 percentage = Line.Percentage:getText(),
                 flat = Line.Flat:getText(),
-                Roles = Line.Roles,
+                Roles = Line.Roles:getValue(),
             });
         end
     end
@@ -282,16 +256,10 @@ function Mutators:fillLine(index, Entry)
     local Line = self:line(index);
     Line.index = index;
     Line.Saved = Entry.Saved;
-    Line.Roles = {};
-
-    for role in pairs(Entry.Roles or {}) do
-        Line.Roles[role] = true;
-    end
-
     Line.Name:text(Entry.name);
     Line.Percentage:text(Entry.percentage);
     Line.Flat:text(Entry.flat);
-    self:refreshRolesButton(Line);
+    Line.Roles:value(Entry.Roles);
     Line:shown(true);
 
     self.Lines[index] = Line;
