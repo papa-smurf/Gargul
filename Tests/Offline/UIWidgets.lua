@@ -573,6 +573,24 @@ test("Import dates get the theme's color in every language", function ()
     equals(select(2, UI:importedText(1, 2):gsub("|r", "")), 4, "every value is closed");
 end);
 
+test("Windows hear about theme switches, hidden ones once they're shown", function ()
+    local original = UI.themeName or UI:theme().name;
+    local other = original == "Azeroth" and "Obsidian" or "Azeroth";
+    local calls = 0;
+    local Themed = UI.Window("K"):onThemeChange(function () calls = calls + 1; end);
+
+    Themed:Show();
+    equals(calls, 0, "nothing changed yet");
+    UI:activateTheme(other);
+    equals(calls, 1, "while shown");
+
+    Themed:Hide();
+    UI:activateTheme(original);
+    equals(calls, 1, "not while hidden");
+    Themed:Show();
+    equals(calls, 2, "but as soon as it's back");
+end);
+
 test("Both themes can style everything", function ()
     UI:activateTheme("Azeroth");
     UI:activateTheme("Obsidian");
