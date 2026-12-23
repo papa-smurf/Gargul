@@ -1053,25 +1053,23 @@ function BoostedRolls:deletePoints(name, dontBroadcast)
     end
 end
 
---- Modify a player's points
+--- Charge the winner of an item and remember the cost as the default for the next award
 ---
 ---@param name string
----@param change number
----@return nil
-function BoostedRolls:modifyPoints(name, change)
-    if (type(name) ~= "string") then
+---@param cost number|string|nil
+---@return number|nil What they paid, less than the cost when they didn't have enough points. Store this with the award
+function BoostedRolls:payForAward(name, cost)
+    cost = self:toPoints(cost);
+
+    if (not cost) then
         return;
     end
 
-    local normalizedName = self:normalizedName(name);
-    if (not self.MaterializedData.DetailsByPlayerName[normalizedName]) then
-        return;
+    if (cost > 0) then
+        GL.Settings:set("BoostedRolls.defaultCost", cost);
     end
 
-    local points = self.MaterializedData.DetailsByPlayerName[normalizedName].points;
-    points = self:toPoints(points + change);
-
-    self:queueUpdate(normalizedName, points);
+    return self:subtractPoints(name, cost);
 end
 
 --- Add points to a give user's balance
@@ -1091,15 +1089,20 @@ end
 ---
 ---@param playerName string
 ---@param points number
+---@return number The points they lost, they can't go below zero
 function BoostedRolls:subtractPoints(playerName, points)
-    if (points <= 0) then
-        return;
+    if (points <= 0 or not self:hasPoints(playerName)) then
+        return 0;
     end
 
     playerName = self:normalizedName(playerName);
-    local currentPoints = self:getPoints(playerName) or 0;
+    local currentPoints = self:getPoints(playerName);
+    local paid = math.min(currentPoints, points);
 
-    self:queueUpdate(playerName, currentPoints - points);
+    self:queueUpdate(playerName, currentPoints - paid);
+    GL.Interface.BoostedRolls.Overview:refreshTable();
+
+    return paid;
 end
 
 --- Adds missing raiders with default points

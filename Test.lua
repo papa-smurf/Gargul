@@ -3932,8 +3932,10 @@ do
         stub(GL.PlusOnes, "addPlusOnes", function (_, winner)
             GL:success(("Award preview: %s would get a +1"):format(tostring(winner)));
         end);
-        stub(GL.BoostedRolls, "modifyPoints", function (_, winner, points)
-            GL:success(("Award preview: %s would get %s boosted roll points"):format(tostring(winner), tostring(points)));
+        stub(GL.BoostedRolls, "payForAward", function (_, winner, cost)
+            GL:success(("Award preview: %s would pay %s boosted roll points"):format(tostring(winner), tostring(cost)));
+
+            return GL.BoostedRolls:toPoints(cost);
         end);
         -- Everyone has a bonus on the item, so the award dialog asks to use it up
         stub(GL.BoostedRolls, "enabled", function () return true; end);

@@ -928,8 +928,8 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
         if ((IsShiftKeyDown() and not GL.Settings:get("AwardingLoot.skipAwardConfirmationDialog"))
             or (not IsShiftKeyDown() and GL.Settings:get("AwardingLoot.skipAwardConfirmationDialog"))
         ) then
+            BRCost = GL.BoostedRolls:payForAward(roller, BRCost);
             local Spent = consumeOnWin(roller, true);
-            BRCost = BRCost or Spent.BRCost;
 
             -- Add a +1 if that's expected for this roll bracket
             if (addPlusOne) then
@@ -941,7 +941,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 winner = roller,
                 itemLink = itemLink,
                 isOS = isOS,
-                BRCost = BRCost,
+                BRCost = BRCost or Spent.BRCost,
                 BRBonus = Spent.BRBonus,
                 BRBoost = Spent.BRBoost,
                 Rolls = Rolls,
@@ -949,15 +949,6 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 LootCouncil = GL.LootCouncil:awardDetails(roller),
             });
             GL.LootCouncil:endSession();
-
-            -- Deduct Boosted Roll points if needed
-            if (not softresBR) then
-                BRCost = tonumber(BRCost);
-                if (BRCost and GL:gt(BRCost, 0)) then
-                    GL.BoostedRolls:modifyPoints(roller, -BRCost);
-                    GL.Interface.BoostedRolls.Overview:refreshTable();
-                end
-            end
 
             if (GL.Settings:get("UI.RollOff.closeOnAward")) then
                 GL.MasterLooterUI:close();
@@ -985,15 +976,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 end
 
                 -- Not asked with Softres data, the roll itself tells what it cost
-                local boostedRollCostText = AwardDialog:boostedRollCost();
-                if (boostedRollCostText ~= nil) then
-                    BRCost = GL.BoostedRolls:toPoints(boostedRollCostText);
-
-                    if (BRCost) then
-                        GL.BoostedRolls:modifyPoints(roller, -BRCost);
-                        GL.Interface.BoostedRolls.Overview:refreshTable();
-                    end
-                end
+                BRCost = GL.BoostedRolls:payForAward(roller, AwardDialog:boostedRollCost());
 
                 local Spent = consumeOnWin(roller, AwardDialog:usesItemBoost());
 
@@ -1050,15 +1033,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 end
 
                 -- Not asked with Softres data, the roll itself tells what it cost
-                local boostedRollCostText = AwardDialog:boostedRollCost();
-                if (boostedRollCostText ~= nil) then
-                    BRCost = GL.BoostedRolls:toPoints(boostedRollCostText);
-
-                    if (BRCost) then
-                        GL.BoostedRolls:modifyPoints(player, -BRCost);
-                        GL.Interface.BoostedRolls.Overview:refreshTable();
-                    end
-                end
+                BRCost = GL.BoostedRolls:payForAward(player, AwardDialog:boostedRollCost());
 
                 local Spent = consumeOnWin(player, AwardDialog:usesItemBoost());
 

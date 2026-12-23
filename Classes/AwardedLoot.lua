@@ -379,7 +379,7 @@ function AwardedLoot:editWinner(checksum, winner, announce)
     if (self:refundBoostedRoll(AwardEntry)) then
         AwardEntry.BRBonus, AwardEntry.BRCost = nil, nil;
     elseif (AwardEntry.BRCost and GL:higherThanZero(AwardEntry.BRCost) and not GL.BoostedRolls:importedFromSoftres()) then
-        GL.BoostedRolls:subtractPoints(winner, AwardEntry.BRCost);
+        AwardEntry.BRCost = GL.BoostedRolls:subtractPoints(winner, AwardEntry.BRCost);
     end
 
     AwardEntry.BRBoost = nil; -- Given back above, the new winner didn't use theirs
@@ -664,11 +664,6 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
         LCVotes = LootCouncilDetails and LootCouncilDetails.votes or nil,
         LCVoters = LootCouncilDetails and LootCouncilDetails.Voters or nil,
     };
-
-    if (not BRBonus and AwardEntry.BRCost and GL:gt(AwardEntry.BRCost, 0)) then
-        --- Make sure the cost is stored as the (new) default item cost
-        GL.Settings:set("BoostedRolls.defaultCost", AwardEntry.BRCost);
-    end
 
     -- Insert the award in the more permanent AwardHistory table (for export / audit purposes)
     DB:set("AwardHistory." .. AwardEntry.checksum, AwardEntry);

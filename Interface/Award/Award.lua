@@ -251,15 +251,7 @@ function Award:award(itemLink, winner, random)
             GL.PlusOnes:addPlusOnes(winner);
         end
 
-        local boostedRollCostText = AwardDialog:boostedRollCost();
-        if (boostedRollCostText ~= nil) then
-            boostedRollCost = GL.BoostedRolls:toPoints(boostedRollCostText);
-
-            if (boostedRollCost) then
-                GL.BoostedRolls:modifyPoints(winner, -boostedRollCost);
-            end
-        end
-
+        boostedRollCost = GL.BoostedRolls:payForAward(winner, AwardDialog:boostedRollCost());
         usesItemBonus = AwardDialog:usesItemBoost();
         GDKPPrice = AwardDialog:gdkpPrice();
     end
