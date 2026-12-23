@@ -113,7 +113,7 @@ function Import:open(sessionID)
     self.sessionID = sessionID;
     self.isVisible = true;
     Window:Show();
-    UI:remeasureWhenShown(Window, self.Intro);
+    UI:flush();
     self.Input:focus();
 end
 

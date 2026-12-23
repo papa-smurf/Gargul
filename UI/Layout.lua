@@ -219,6 +219,37 @@ function Container:measureLines(limit)
     return limit, self.fixedHeight or height + top + bottom;
 end
 
+--- Measure a row's growing children again with the width they end up with, wrapped text inside them needs it for its height
+---
+---@param innerWidth number
+---@return number The height of the tallest child
+function Container:measureGrowers(innerWidth)
+    local growers, tallest = 0, 0;
+
+    for _, Child in ipairs(self.Children) do
+        if (Child.growFactor and Child:IsShown()) then
+            growers = growers + 1;
+        end
+    end
+
+    local share = growers > 0 and math.floor((innerWidth - self.contentMain) / growers) or 0;
+
+    for _, Child in ipairs(self.Children) do
+        if (Child:IsShown()) then
+            local width = Child.layoutWidth;
+
+            if (Child.growFactor and width + share > 0) then
+                measureChild(Child, width + share);
+                Child.layoutWidth = width; -- arrange adds the share itself
+            end
+
+            tallest = math.max(tallest, Child.layoutHeight);
+        end
+    end
+
+    return tallest;
+end
+
 --- The size this container needs for its visible children
 ---
 ---@param maxWidth? number The width a parent stack will stretch us to
@@ -259,6 +290,10 @@ function Container:measure(maxWidth)
 
     main = main + math.max(0, count - 1) * UI:space(self.gapValue);
     self.contentMain = main;
+
+    if (not vertical and limit) then
+        cross = self:measureGrowers(limit - left - right);
+    end
 
     local width = (vertical and cross or main) + left + right;
     local height = (vertical and main or cross) + top + bottom;

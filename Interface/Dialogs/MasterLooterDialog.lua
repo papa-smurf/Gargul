@@ -121,7 +121,7 @@ function MasterLooterDialog:window()
     tinsert(UISpecialFrames, "GargulUI_MasterLooterDialog_Window");
     self.Window = Window;
 
-    UI.Text(Window.Body):text(L["You were given the role of Master Looter"]):size("lg"):justify("CENTER");
+    UI.Text(Window.Body):text(L["You were given the role of Master Looter"]):size("lg"):justify("CENTER"):fitHeight();
 
     local Buttons = UI.Row(Window.Body):gap("sm");
 

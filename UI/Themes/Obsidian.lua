@@ -367,6 +367,15 @@ UI:registerTheme("Obsidian", {
                 warning = C.barWarn,
             },
 
+            -- The suggestions under item inputs and the item database progress bar, both on the Menu's surface
+            ItemSearch = {
+                width = 300,
+                rows = 7,
+                rowHeight = 36,
+                iconSize = 26,
+                progressHeight = 38,
+            },
+
             Menu = {
                 fill = C.background,
                 ring = C.border,
@@ -432,6 +441,39 @@ UI:registerTheme("Obsidian", {
                 missing = C.danger,
                 reserved = C.success,
                 emptyAlpha = .55,
+            },
+
+            -- The boosted rolls window: players on the left, the selected player or all item bonuses on the right
+            BoostedRolls = {
+                listWidth = 220,
+                listRows = 14,
+                rowHeight = 24,
+                nameSize = "md",
+                countSize = "sm",
+                countColumnWidth = 44,
+                itemRows = 6,
+                manualItemRows = 4, -- Below these are the item input and aliases
+                itemRowHeight = 38,
+                itemIconSize = 30,
+                itemNoteSize = "sm",
+                valueWidth = 34,
+                stepSize = 18,
+                stepButtonWidth = 52,
+                bonus = C.success,
+                emptyAlpha = .55,
+            },
+
+            -- The plus ones window: a row per player
+            PlusOnes = {
+                rows = 14,
+                rowHeight = 26,
+                nameSize = "md",
+                countSize = "md",
+                countWidth = 30,
+                stepSize = 18,
+                counted = C.accent,
+                emptyAlpha = .55,
+                latestAwards = 5,
             },
 
             -- The TMB overview: players on the left, their entries on the right

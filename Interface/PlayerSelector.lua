@@ -77,7 +77,7 @@ function PlayerSelector:draw(description, PlayerNames, callback)
     Window:Show();
     Window:Raise();
     self.isVisible = true;
-    UI:remeasureWhenShown(Window, self.Description);
+    UI:flush();
 
     self.Search:focus();
 end

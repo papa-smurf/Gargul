@@ -116,41 +116,36 @@ end
 ---@return nil
 function ItemDataManager:promptSetup()
     local needsEnable = not self:isEnabled();
-    local needsReload = needsEnable;
 
-    GL.Dialog("ItemDataSetup")
-        :setMessage(L["Enable item search?\n\nThis lets you search for items by name in Gargul's item rules. The first scan takes a few minutes while item data is downloaded. You can keep playing normally during this process, as it will be paused during combat."])
-        :setButtons({
-            {
-                label = needsReload and L["Enable & Reload"] or L["Start Scan"],
-                onClick = function ()
-                    if (needsEnable) then
-                        self:enable();
-                        GL.ReloadUI();
-                        return;
-                    end
+    -- Its own window: the buttons get their own labels
+    self.SetupDialog = self.SetupDialog or GL.UI.Dialog("PopupDialog", "GargulUI_ItemDataSetup_Window", 380);
 
-                    -- Already enabled, just load and populate
-                    local wasLoaded = self:isLoaded();
-                    if (not wasLoaded) then
-                        self:load();
-                    end
+    local Window = self.SetupDialog;
+    Window.Yes:text(needsEnable and L["Enable & Reload"] or L["Start Scan"]);
+    Window.No:text(L["No Thanks"]);
+    Window:question(L["Enable item search?\n\nThis lets you search for items by name in Gargul's item rules. The first scan takes a few minutes while item data is downloaded. You can keep playing normally during this process, as it will be paused during combat."]);
+    Window:handlers({
+        OnYes = function ()
+            if (needsEnable) then
+                self:enable();
+                GL.ReloadUI();
+                return;
+            end
 
-                    local nowLoaded = self:isLoaded();
-                    if (nowLoaded) then
-                        local ItemData = _G.Gargul_ItemData;
-                        -- Always re-init to pick up any external DB reset
-                        ItemData:_init();
-                        ItemData:populate();
-                    end
-                end,
-            },
-            {
-                label = L["No Thanks"],
-            },
-        })
-        :setCloseOnEscape(true)
-        :show();
+            -- Already enabled, just load and populate
+            if (not self:isLoaded()) then
+                self:load();
+            end
+
+            if (self:isLoaded()) then
+                local ItemData = _G.Gargul_ItemData;
+                -- Always re-init to pick up any external DB reset
+                ItemData:_init();
+                ItemData:populate();
+            end
+        end,
+    });
+    Window:open();
 end
 
 --- Start populating Gargul_ItemData with item links
@@ -217,6 +212,89 @@ function ItemDataManager:itemIDsNamed(name)
     end
 
     return itemIDs;
+end
+
+--[[ ITEMS PICKED BY NAME
+
+    Items sharing a name are usually versions of the same item, so anything a player picks through the
+    item search (ItemPicker) covers every item with that name. Keep the picked ID in a table keyed by
+    item ID, and find it again with the functions below instead of indexing the table yourself.
+]]
+
+--- The keys of an item ID keyed table that belong to itemID: its own first, then those of items with the same
+--- name from the lowest ID up. Everyone in a group has to end up with the same first key
+---
+---@param Table table
+---@param itemID number|string
+---@return table
+function ItemDataManager:keysByName(Table, itemID)
+    local Keys = {};
+    itemID = tonumber(itemID);
+    if (not itemID) then
+        return Keys;
+    end
+
+    -- SavedVariables may turn numeric keys into strings
+    if (Table[itemID] ~= nil) then
+        tinsert(Keys, itemID);
+    end
+    if (Table[tostring(itemID)] ~= nil) then
+        tinsert(Keys, tostring(itemID));
+    end
+
+    local name = GL.GetItemInfo(itemID);
+    if (not name) then
+        return Keys;
+    end
+
+    local Others = {};
+    for key in pairs(Table) do
+        local otherID = tonumber(key);
+        if (otherID and otherID ~= itemID and GL.GetItemInfo(otherID) == name) then
+            tinsert(Others, key);
+        end
+    end
+
+    table.sort(Others, function (a, b)
+        local aID, bID = tonumber(a), tonumber(b);
+        if (aID ~= bID) then
+            return aID < bID;
+        end
+
+        return type(a) == "number" and type(b) ~= "number";
+    end);
+
+    for _, key in ipairs(Others) do
+        tinsert(Keys, key);
+    end
+
+    return Keys;
+end
+
+--- The value an item ID keyed table has for itemID, or else for an item with the same name
+---
+---@param Table table
+---@param itemID number|string
+---@return any
+function ItemDataManager:valueByName(Table, itemID)
+    local key = self:keysByName(Table, itemID)[1];
+
+    if (key ~= nil) then
+        return Table[key];
+    end
+end
+
+--- Matching by name only works for items the game has loaded, call this when a table is read from storage
+---
+---@param Table table Keyed by item ID
+---@return nil
+function ItemDataManager:preloadNames(Table)
+    for key in pairs(Table) do
+        local itemID = tonumber(key);
+        if (itemID) then
+            GL.GetItemInfo(itemID);
+        end
+    end
 end
 
 --- Get the number of cached items

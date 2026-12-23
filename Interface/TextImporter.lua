@@ -1,0 +1,160 @@
+local L = Gargul_L;
+
+---@type GL
+local _, GL = ...;
+
+local UI = GL.UI; ---@type UI
+
+--[[ CONSTANTS ]]
+local WIDTH = 440;
+
+--- A paste, preview and import window for CSV style data
+---@class TextImporter
+---@field Window table|nil
+---@field Input table|nil
+local TextImporter = {};
+
+GL.Interface.TextImporter = TextImporter; ---@type TextImporter
+
+--- Definition: identifier, globalName, title, description, placeholder,
+--- preview(text) returning the number of players and skipped lines, hasData(), confirmation, import(text)
+---
+---@param Definition table
+---@return table
+function TextImporter.new(Definition)
+    return setmetatable({ Definition = Definition, isVisible = false, }, { __index = TextImporter, });
+end
+
+--- Build the window once, it's hidden and shown from then on
+---
+---@return table
+function TextImporter:window()
+    if (self.Window) then
+        return self.Window;
+    end
+
+    local Definition = self.Definition;
+    local Window = UI.Window(Definition.identifier, Definition.globalName):title(Definition.title):width(WIDTH);
+    Window.ownedByGargul = true;
+    self.Window = Window;
+
+    tinsert(UISpecialFrames, Definition.globalName);
+    Window:HookScript("OnHide", function ()
+        self.isVisible = false;
+    end);
+
+    local Body = Window.Body;
+
+    self.Description = UI.Text(Body):wrap(true):color("muted");
+    self.Description:text(strtrim(Definition.description));
+
+    self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(170):placeholder(Definition.placeholder);
+    self.Input.EditBox:SetMaxLetters(0);
+    self.Input:onChange(function (_, text)
+        self:update(text);
+    end);
+
+    self.Status = UI.Text(Body):wrap(true):color("danger"):shown(false);
+
+    local Buttons = UI.Row(Body):gap("sm");
+    self.ImportButton = UI.Button(Buttons):text(L["Import"]):variant("primary"):enabled(false):grow(true, 0):onClick(function ()
+        self:confirm();
+    end);
+    UI.Button(Buttons):text(L["Cancel"]):grow(true, 0):onClick(function ()
+        self:close();
+    end);
+
+    return Window;
+end
+
+--- Show a message below the input, errors are red
+---
+---@param message? string
+---@param color? string A theme color key, danger by default
+---@return nil
+function TextImporter:setStatus(message, color)
+    if (not self.Window) then
+        return;
+    end
+
+    message = message or "";
+
+    self.Status:color(color or "danger");
+    self.Status:shown(message ~= "");
+    self.Status:text(message);
+    UI:flush();
+end
+
+--- Tell what the pasted data would import before anything happens
+---
+---@param text string
+---@return nil
+function TextImporter:update(text)
+    text = strtrim(text or "");
+    self.ImportButton:enabled(false);
+
+    if (text == "") then
+        self:setStatus("");
+        return;
+    end
+
+    local players, skipped = self.Definition.preview(text);
+
+    if (players < 1) then
+        self:setStatus(L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"]);
+        return;
+    end
+
+    local message = (L["Players ready to import: %s"]):format(players);
+    if (skipped > 0) then
+        message = ("%s\n%s"):format(message, (L["Lines skipped because of their format: %s"]):format(skipped));
+    end
+
+    self:setStatus(message, skipped > 0 and "text" or "success");
+    self.ImportButton:enabled(true);
+end
+
+--- Ask before replacing data, saying no keeps what was pasted
+---
+---@return nil
+function TextImporter:confirm()
+    local function import()
+        self.Definition.import(self.Input:getText());
+    end
+
+    if (not self.Definition.hasData()) then
+        return import();
+    end
+
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = self.Definition.confirmation,
+        OnYes = import,
+    });
+end
+
+---@return nil
+function TextImporter:draw()
+    local Window = self:window();
+
+    if (self.isVisible) then
+        return;
+    end
+
+    self.isVisible = true;
+    self.Input:text("");
+    self:update("");
+    Window:Show();
+    self.Input:focus();
+    UI:flush();
+end
+
+---@return nil
+function TextImporter:close()
+    if (self.Window) then
+        self.Window:Hide();
+        self.Input:text("");
+        self:update("");
+    end
+
+    self.isVisible = false;
+end

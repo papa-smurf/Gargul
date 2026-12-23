@@ -199,6 +199,7 @@ function Award:confirmAward(winner)
 
     GL.Interface.Dialogs.AwardDialog:open({
         question = (L["Award %s to %s?"]):format(itemLink, GL:formatPlayerName(winner, { colorize = true, })),
+        itemBoost = GL.BoostedRolls:itemBonusOnWin(winner, GL:getItemIDFromLink(itemLink)),
         OnYes = function ()
             self:award(itemLink, winner);
         end,
@@ -226,7 +227,7 @@ function Award:confirmRandom()
     });
 end
 
---- Random awards skip the award dialog, so they don't read its options
+--- Random awards skip the award dialog, so they don't read its options and always use up the winner's item bonus
 ---
 ---@param itemLink string
 ---@param winner string
@@ -238,6 +239,8 @@ function Award:award(itemLink, winner, random)
     local isOS = false;
     local boostedRollCost = nil;
     local GDKPPrice = nil;
+
+    local usesItemBonus = random;
 
     if (not random) then
         local AwardDialog = GL.Interface.Dialogs.AwardDialog;
@@ -257,12 +260,17 @@ function Award:award(itemLink, winner, random)
             end
         end
 
+        usesItemBonus = AwardDialog:usesItemBoost();
         GDKPPrice = AwardDialog:gdkpPrice();
     end
+
+    local Spent = GL.BoostedRolls:consumeOnWin(winner, GL:getItemIDFromLink(itemLink), usesItemBonus);
 
     if (GL:higherThanZero(GDKPPrice) and GL.GDKP.Session:activeSessionID()) then
         local awardChecksum = GL.AwardedLoot:addWinner({
             BRCost = boostedRollCost,
+            BRBonus = Spent.BRBonus,
+            BRBoost = Spent.BRBoost,
             gdkpCost = GDKPPrice,
             isOS = isOS,
             itemLink = itemLink,
@@ -274,6 +282,8 @@ function Award:award(itemLink, winner, random)
         -- Add the player we awarded the item to to the item's tooltip
         GL.AwardedLoot:addWinner({
             BRCost = boostedRollCost,
+            BRBonus = Spent.BRBonus,
+            BRBoost = Spent.BRBoost,
             isOS = isOS,
             itemLink = itemLink,
             winner = winner,

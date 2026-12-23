@@ -222,6 +222,7 @@ GL.Data.DefaultSettings = {
         maxmimumPoints = nil,
         priority = 1,
         reserveThreshold = 180,
+        scale = 1,
         system = 0, -- See Constants.BoostedRollSystems.INCREASED_BOTH
     },
     PlusOnes = {
@@ -229,6 +230,7 @@ GL.Data.DefaultSettings = {
         automaticallyShareData = false,
         blockShareData = false,
         enableWhisperCommand = true,
+        scale = 1,
     },
     GDKP = {
         ItemLevelDetails = {},

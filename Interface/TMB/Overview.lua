@@ -47,19 +47,6 @@ GL.Interface.TMB.Overview = Overview; ---@type TMBOverview
 
 --[[ HELPERS ]]
 
---- Give a wrapped text a width and the height its text needs, a layout can't measure wrapped text
----
----@param Text table
----@param width number
----@param value string
----@return nil
-local function fitText(Text, width, value)
-    Text:width(width);
-    Text:SetHeight(0); -- A previous height would cut the text off and make it measure as that height
-    Text:text(value);
-    Text:height(math.max(Text.lineHeight or 0, math.ceil(Text:GetStringHeight())));
-end
-
 ---@return number
 local function innerWidth()
     return WIDTH - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;

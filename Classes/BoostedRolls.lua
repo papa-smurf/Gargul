@@ -190,6 +190,41 @@ function BoostedRolls:importedFromSoftres()
     return DB:get("BoostedRolls.MetaData.source") == GL.Data.Constants.BoostedRollSources.softres;
 end
 
+--- Check whether changes made by hand are sent to the group, Softres bonuses never are (the broadcast has no room for them)
+---
+---@return boolean
+function BoostedRolls:sharesChanges()
+    return not self:importedFromSoftres()
+        and GL:toboolean(GL.Settings:get("BoostedRolls.automaticallyShareData"))
+        and GL:toboolean(self:userIsAllowedToBroadcast());
+end
+
+--- The points an award's undo gives back
+---
+---@param AwardEntry table
+---@return number
+function BoostedRolls:refundFor(AwardEntry)
+    local uuid = DB:get("BoostedRolls.MetaData.uuid");
+    local SoftresBonus, ItemBoost = AwardEntry.BRBonus, AwardEntry.BRBoost;
+
+    -- With Softres data the cost is a roll total, only the bonus itself comes back
+    if (type(SoftresBonus) == "table") then
+        if (not self:importedFromSoftres() or SoftresBonus.uuid ~= uuid) then
+            return 0;
+        end
+
+        return (SoftresBonus.itemBonus or 0) + (SoftresBonus.sharedBonus or 0);
+    end
+
+    if (self:importedFromSoftres() or not self:hasPoints(AwardEntry.awardedTo)) then
+        return 0;
+    end
+
+    local boost = type(ItemBoost) == "table" and ItemBoost.uuid == uuid and ItemBoost.bonus or 0;
+
+    return math.max(0, tonumber(AwardEntry.BRCost) or 0) + boost;
+end
+
 --- Check whether a bonus roll is consumed the moment it's used, as opposed to only on a win
 ---
 ---@return boolean
@@ -292,6 +327,67 @@ function BoostedRolls:softresRollOptionForRange(name, itemID, low, high)
             return Option;
         end
     end
+end
+
+--- The item a player's boost for itemID is stored under: itself, or another with the same name. Without
+--- Softres data only, that has options of its own (see softresRollOptions) and reserves specific item IDs
+---
+---@param name string
+---@param itemID number|string
+---@return number|nil
+function BoostedRolls:boostedItemID(name, itemID)
+    if (self:importedFromSoftres() or not self:hasPoints(name)) then
+        return;
+    end
+
+    local Boosts = self.MaterializedData.DetailsByPlayerName[self:normalizedName(name)].ItemBonuses;
+
+    for _, boostedID in ipairs(GL.ItemDataManager:keysByName(Boosts, itemID)) do
+        if (Boosts[boostedID] > 0) then
+            return boostedID;
+        end
+    end
+end
+
+--- The extra points a player gets on one item, without Softres data
+---
+---@param name string
+---@param itemID number|string
+---@return number
+function BoostedRolls:itemBoost(name, itemID)
+    local boostedID = self:boostedItemID(name, itemID);
+
+    if (not boostedID) then
+        return 0;
+    end
+
+    return self.MaterializedData.DetailsByPlayerName[self:normalizedName(name)].ItemBonuses[boostedID];
+end
+
+--- The points a player rolls with on an item, item boost included
+---
+---@param name string
+---@param itemID number|string
+---@return number
+function BoostedRolls:pointsForItem(name, itemID)
+    return self:getPoints(name) + self:itemBoost(name, itemID);
+end
+
+--- The boosted roll buttons a player with an entry gets for an item
+---
+---@param name string
+---@param itemID number|string
+---@return table[] See softresRollOptions
+function BoostedRolls:rollOptions(name, itemID)
+    if (self:importedFromSoftres()) then
+        return self:softresRollOptions(name, itemID);
+    end
+
+    if (not self:hasPoints(name)) then
+        return {};
+    end
+
+    return { { suffix = "", points = self:pointsForItem(name, itemID), }, };
 end
 
 --[[ ROLL MATH ]]
@@ -457,6 +553,7 @@ function BoostedRolls:clear(redraw)
         self:restorePreviousSettings();
     end
 
+    self.QueuedUpdates = {};
     DB.BoostedRolls = {
         Points = {},
         ItemBonuses = {},
@@ -467,6 +564,7 @@ function BoostedRolls:clear(redraw)
         DetailsByPlayerName = {},
     };
 
+    GL.Events:fire("GL.BOOSTEDROLLS_CLEARED");
     GL.Interface.BoostedRolls.Overview:close();
 
     if (redraw) then
@@ -561,6 +659,7 @@ function BoostedRolls:importFromSoftres(BonusRolls, PlayerMap, Options)
             return false;
         end
 
+        self.QueuedUpdates = {};
         DB.BoostedRolls = {
             Points = Points,
             ItemBonuses = ItemBonuses,
@@ -599,30 +698,85 @@ function BoostedRolls:importFromSoftres(BonusRolls, PlayerMap, Options)
     return apply();
 end
 
---- Consume the Softres bad luck protection a player rolled with: the item's bonus, the shared pool, or both.
+--- The bonus a player loses by winning an item, whatever they rolled with
+---
+---@param name string
+---@param itemID number|string
+---@return number
+function BoostedRolls:itemBonusOnWin(name, itemID)
+    if (not self:enabled() or not self:hasPoints(name)) then
+        return 0;
+    end
+
+    if (not self:importedFromSoftres()) then
+        return self:itemBoost(name, itemID);
+    end
+
+    itemID = tonumber(itemID);
+
+    return GL.SoftRes:itemIDIsReservedByPlayer(itemID, name)
+        and self.MaterializedData.DetailsByPlayerName[self:normalizedName(name)].ItemBonuses[itemID]
+        or 0;
+end
+
+--- Use up what a player spends by winning an item
+---
+---@param name string
+---@param itemID number|string
+---@param usesItemBonus boolean Whether they lose their bonus on this item, see itemBonusOnWin
+---@param low? number The minimum of their boosted roll, if that's what they won with
+---@param high? number The maximum of their boosted roll
+---@return table { BRCost = number|nil, BRBonus = table|nil, BRBoost = table|nil } To store with the award, BRCost is only set for Softres rolls
+function BoostedRolls:consumeOnWin(name, itemID, usesItemBonus, low, high)
+    local Spent = {};
+    usesItemBonus = GL:toboolean(usesItemBonus);
+
+    if (not self:enabled()) then
+        return Spent;
+    end
+
+    if (self:importedFromSoftres()) then
+        Spent.BRCost, Spent.BRBonus = self:consumeSoftresBonus(name, itemID, low, high, usesItemBonus);
+    elseif (usesItemBonus) then
+        Spent.BRBoost = self:consumeItemBoost(name, itemID);
+    end
+
+    return Spent;
+end
+
+--- Consume a player's Softres bad luck protection: the item's bonus, the shared pool, or both.
 --- The roll range tells which one was used.
 ---
 ---@param playerName string
 ---@param itemID number|string
----@param low number The minimum of the boosted roll
----@param high number The maximum of the boosted roll
+---@param low? number The minimum of the boosted roll
+---@param high? number The maximum of the boosted roll
+---@param usesItemBonus? boolean Whether the item's bonus is used up, defaults to what the roll used
 ---@return number|nil The points that were consumed, or nil if nothing was consumed
-function BoostedRolls:consumeSoftresBonus(playerName, itemID, low, high)
-    if (not self:importedFromSoftres()) then
+---@return table|nil What was consumed, see restoreSoftresBonus
+function BoostedRolls:consumeSoftresBonus(playerName, itemID, low, high, usesItemBonus)
+    if (not self:importedFromSoftres() or not self:hasPoints(playerName)) then
         return;
     end
 
     local Option = self:softresRollOptionForRange(playerName, itemID, low, high);
-
-    if (not Option) then
-        return;
-    end
-
     local normalizedName = self:normalizedName(playerName);
     local Details = self.MaterializedData.DetailsByPlayerName[normalizedName];
     itemID = tonumber(itemID);
 
-    if (Option.kind ~= "shared") then
+    if (usesItemBonus == nil) then
+        usesItemBonus = Option ~= nil and Option.kind ~= "shared";
+    end
+    usesItemBonus = usesItemBonus and GL:higherThanZero(Details.ItemBonuses[itemID]);
+
+    if (not Option and not usesItemBonus) then
+        return;
+    end
+
+    local Consumed = { uuid = DB:get("BoostedRolls.MetaData.uuid"), };
+
+    if (usesItemBonus) then
+        Consumed.itemID, Consumed.itemBonus = itemID, Details.ItemBonuses[itemID];
         Details.ItemBonuses[itemID] = nil;
 
         if (DB.BoostedRolls.ItemBonuses and DB.BoostedRolls.ItemBonuses[normalizedName]) then
@@ -630,7 +784,8 @@ function BoostedRolls:consumeSoftresBonus(playerName, itemID, low, high)
         end
     end
 
-    if (Option.kind ~= "item") then
+    if (Option and Option.kind ~= "item") then
+        Consumed.sharedBonus = math.max(0, Details.points - SOFTRES_BASE_POINTS);
         Details.points = SOFTRES_BASE_POINTS;
         DB.BoostedRolls.Points[normalizedName] = SOFTRES_BASE_POINTS;
     end
@@ -639,15 +794,155 @@ function BoostedRolls:consumeSoftresBonus(playerName, itemID, low, high)
 
     -- Bonuses on items the player didn't reserve can never be spent
     local hasBonusLeft = Details.points > SOFTRES_BASE_POINTS;
-    for bonusItemID in pairs(Details.ItemBonuses) do
-        hasBonusLeft = hasBonusLeft or GL.SoftRes:itemIDIsReservedByPlayer(bonusItemID, playerName);
+    for bonusItemID, bonus in pairs(Details.ItemBonuses) do
+        hasBonusLeft = hasBonusLeft or (bonus > 0 and GL.SoftRes:itemIDIsReservedByPlayer(bonusItemID, playerName));
     end
 
     if (not hasBonusLeft) then
         self:deletePoints(normalizedName);
     end
 
-    return Option.points;
+    GL.Interface.BoostedRolls.Overview:refreshTable();
+
+    return Option and Option.points, Consumed;
+end
+
+--- Give back bad luck protection that was used on an award which got undone
+---
+---@param playerName string
+---@param Consumed table Returned by consumeSoftresBonus
+---@return nil
+function BoostedRolls:restoreSoftresBonus(playerName, Consumed)
+    -- A newer import already holds the right numbers
+    if (type(playerName) ~= "string"
+        or type(Consumed) ~= "table"
+        or not self:importedFromSoftres()
+        or Consumed.uuid ~= DB:get("BoostedRolls.MetaData.uuid")
+    ) then
+        return;
+    end
+
+    local normalizedName = self:normalizedName(playerName);
+
+    if (not self.MaterializedData.DetailsByPlayerName[normalizedName]) then
+        self:addPlayer(normalizedName, true);
+    end
+
+    local Details = self.MaterializedData.DetailsByPlayerName[normalizedName];
+
+    if (Consumed.sharedBonus) then
+        self:setPoints(normalizedName, Details.points + Consumed.sharedBonus, true);
+    end
+
+    if (Consumed.itemID and Consumed.itemBonus) then
+        self:setItemBonus(normalizedName, Consumed.itemID, (Details.ItemBonuses[Consumed.itemID] or 0) + Consumed.itemBonus, true);
+    end
+
+    GL.Interface.BoostedRolls.Overview:refreshTable();
+end
+
+--- Use up a player's item boost once they won the item, whatever they rolled with. Without Softres data only
+---
+---@param name string
+---@param itemID number|string
+---@return table|nil What was used up, see restoreItemBoost
+function BoostedRolls:consumeItemBoost(name, itemID)
+    local boost = self:itemBoost(name, itemID);
+
+    if (boost <= 0) then
+        return;
+    end
+
+    local normalizedName = self:normalizedName(name);
+    itemID = self:boostedItemID(name, itemID);
+
+    self:queueUpdate(normalizedName, nil, { itemID = itemID, bonus = 0, });
+    self.MaterializedData.DetailsByPlayerName[normalizedName].ItemBonuses[itemID] = nil;
+    GL.Interface.BoostedRolls.Overview:refreshTable();
+
+    return { uuid = DB:get("BoostedRolls.MetaData.uuid"), itemID = itemID, bonus = boost, };
+end
+
+--- Give back an item boost that was used on an award which got undone
+---
+---@param name string
+---@param Consumed table Returned by consumeItemBoost
+---@return nil
+function BoostedRolls:restoreItemBoost(name, Consumed)
+    -- A newer import already holds the right numbers
+    if (type(name) ~= "string"
+        or type(Consumed) ~= "table"
+        or self:importedFromSoftres()
+        or Consumed.uuid ~= DB:get("BoostedRolls.MetaData.uuid")
+        or not self:hasPoints(name)
+    ) then
+        return;
+    end
+
+    local normalizedName = self:normalizedName(name);
+    local current = self.MaterializedData.DetailsByPlayerName[normalizedName].ItemBonuses[Consumed.itemID] or 0;
+
+    self:queueUpdate(normalizedName, nil, { itemID = Consumed.itemID, bonus = current + Consumed.bonus, });
+    GL.Interface.BoostedRolls.Overview:refreshTable();
+end
+
+--- Set a player's bonus for one item
+---
+---@param name string
+---@param itemID number
+---@param bonus number
+---@param dontBroadcast? boolean
+---@return nil
+function BoostedRolls:setItemBonus(name, itemID, bonus, dontBroadcast)
+    local normalizedName = self:normalizedName(name);
+    local Details = self.MaterializedData.DetailsByPlayerName[normalizedName];
+    itemID = tonumber(itemID);
+    bonus = self:toPoints(bonus);
+
+    if (not Details or not itemID or not bonus) then
+        return;
+    end
+
+    -- Zero stays in memory so it can be raised again until the next reload
+    Details.ItemBonuses[itemID] = bonus;
+
+    DB.BoostedRolls.ItemBonuses = DB.BoostedRolls.ItemBonuses or {};
+    DB.BoostedRolls.ItemBonuses[normalizedName] = DB.BoostedRolls.ItemBonuses[normalizedName] or {};
+    DB.BoostedRolls.ItemBonuses[normalizedName][itemID] = bonus > 0 and bonus or nil;
+    DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
+
+    if (not dontBroadcast and self:sharesChanges()) then
+        self:shareUpdate({ playerName = normalizedName, itemBonus = { itemID = itemID, bonus = bonus, }, });
+    end
+end
+
+--- Add one player with the default points
+---
+---@param name string
+---@param dontBroadcast? boolean
+---@return nil
+function BoostedRolls:addPlayer(name, dontBroadcast)
+    local normalizedName = self:normalizedName(name);
+
+    if (self.MaterializedData.DetailsByPlayerName[normalizedName]) then
+        return;
+    end
+
+    local default = GL.Settings:get("BoostedRolls.defaultPoints", 0);
+
+    DB:set("BoostedRolls.Points." .. normalizedName, default);
+    DB:set("BoostedRolls.MetaData.importedAt", DB:get("BoostedRolls.MetaData.importedAt") or GetServerTime());
+    DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
+
+    if (not DB:get("BoostedRolls.MetaData.uuid")) then
+        DB:set("BoostedRolls.MetaData.uuid", GL:uuid());
+    end
+
+    self:materializeData();
+
+    if (not dontBroadcast and self:sharesChanges()) then
+        self:shareUpdate({ playerName = normalizedName, points = default, });
+    end
 end
 
 --- Set aliases
@@ -686,10 +981,8 @@ function BoostedRolls:setAliases(name, aliases, dontBroadcast)
         self.MaterializedData.DetailsByPlayerName[mainGUID].Aliases = cleanAliases;
         DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
 
-        if (not dontBroadcast
-            and GL.Settings:get("BoostedRolls.automaticallyShareData")
-        ) then
-            self:broadcastUpdate(mainGUID, nil, aliases);
+        if (not dontBroadcast and self:sharesChanges()) then
+            self:shareUpdate({ playerName = mainGUID, aliases = aliases, });
         end
     end
 end
@@ -718,10 +1011,8 @@ function BoostedRolls:setPoints(name, points, dontBroadcast)
     DB:set("BoostedRolls.Points." .. normalizedName, points);
     DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
 
-    if (not dontBroadcast
-        and GL.Settings:get("BoostedRolls.automaticallyShareData")
-    ) then
-        self:broadcastUpdate(normalizedName, points);
+    if (not dontBroadcast and self:sharesChanges()) then
+        self:shareUpdate({ playerName = normalizedName, points = points, });
     end
 
     return points;
@@ -757,10 +1048,8 @@ function BoostedRolls:deletePoints(name, dontBroadcast)
     end
     DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
 
-    if (not dontBroadcast
-        and GL.Settings:get("BoostedRolls.automaticallyShareData")
-    ) then
-        self:broadcastUpdate(normalizedName, nil, nil, true);
+    if (not dontBroadcast and self:sharesChanges()) then
+        self:shareUpdate({ playerName = normalizedName, delete = true, });
     end
 end
 
@@ -852,9 +1141,7 @@ function BoostedRolls:addMissingRaiders()
     self:materializeData();
 
     -- Let the rest of the group know about the newly added players
-    if (GL.Settings:get("BoostedRolls.automaticallyShareData")
-        and self:userIsAllowedToBroadcast()
-    ) then
+    if (self:sharesChanges()) then
         for _, playerName in pairs(AddedPlayers) do
             table.insert(self.QueuedUpdates, {
                 playerName = playerName,
@@ -890,7 +1177,7 @@ function BoostedRolls:materializeData()
         end
     end
 
-    --- Add Softres item bonuses
+    --- Add item bonuses
     for name, ItemBonuses in pairs(DB:get("BoostedRolls.ItemBonuses", {})) do
         name = self:playerGUID(name);
 
@@ -903,6 +1190,8 @@ function BoostedRolls:materializeData()
                     DetailsByPlayerName[name].ItemBonuses[itemID] = bonus;
                 end
             end
+
+            GL.ItemDataManager:preloadNames(DetailsByPlayerName[name].ItemBonuses);
         end
     end
 
@@ -925,61 +1214,52 @@ end
 
 --[[ IMPORT & EXPORT ]]
 
---- Set the importer's status message, if the importer is open.
----@param message string
----@return nil
-local function setImporterStatus(message)
-    local Label = GL.Interface:get("BoostedRolls.Importer", "Label.StatusMessage");
-
-    if (Label) then
-        Label:SetText(message);
-    end
-end
-
---- Import a CSV or TSV data string
+--- Read a CSV or TSV string without importing it
 ---
 ---@param data string
----@param openOverview? boolean Defaults to false
----@param MetaData? table Defaults to freshly generated metadata
----@return boolean
-function BoostedRolls:import(data, openOverview, MetaData)
-    -- Make sure all the required properties are available and of the correct type
-    if (GL:empty(data)) then
-        setImporterStatus(L["Invalid data supplied"]);
-        return false;
-    end
-
+---@return table Points
+---@return table Aliases
+---@return number totalLines
+---@return number skippedLines
+---@return table<string, table<number, number>> ItemBonuses
+function BoostedRolls:parseImport(data)
     local Points = {};
     local Aliases = {};
+    local ItemBonuses = {};
     local totalLines = 0;
     local skippedLines = 0;
 
     -- If the user copy/pasted from google sheets there will be addition quotes that need to be removed
-    data = data:gsub("\"", "");
+    data = tostring(data or ""):gsub("\"", "");
 
     for line in data:gmatch("[^\n]+") do
         totalLines = totalLines + 1;
 
         --- We expect lines to be in the form,
         --- where the individual variables are comma, tab, or spaces separated:
-        --- PlayerName,Points,Alias1,Alias2...
-        --- e.g., "Foobar,240,Barfoo"
+        --- PlayerName,Points,Alias1,Alias2...,ItemID+Bonus...
+        --- e.g., "Foobar,240,Barfoo,19019+20"
         --- This facilitates imports from CSV, TSV files or pasting from Google Docs
         local Segments = GL:separateValues(line);
 
-        local playerName = tostring(Segments[1]);
-        playerName = self:playerGUID(playerName);
+        local playerName = Segments[1] and self:playerGUID(Segments[1]);
         local points = self:toPoints(Segments[2]);
 
         if (not GL:empty(playerName) and not Points[playerName] and points) then
             Points[playerName] = points;
 
-            --- Import further segments as aliases (alts)
+            --- Further segments are item boosts or aliases (alts)
             for i = 3, #Segments do
-                local alias = tostring(Segments[i]);
-                alias = self:playerGUID(alias);
-                if (not GL:empty(alias) and not Points[alias] and not Aliases[alias]) then
-                    Aliases[alias] = playerName;
+                local itemID, bonus = strmatch(Segments[i], "^(%d+)%s*%+%s*(%d+)$");
+
+                if (itemID) then
+                    ItemBonuses[playerName] = ItemBonuses[playerName] or {};
+                    ItemBonuses[playerName][tonumber(itemID)] = tonumber(bonus);
+                else
+                    local alias = self:playerGUID(tostring(Segments[i]));
+                    if (not GL:empty(alias) and not Points[alias] and not Aliases[alias]) then
+                        Aliases[alias] = playerName;
+                    end
                 end
             end
         else
@@ -987,8 +1267,21 @@ function BoostedRolls:import(data, openOverview, MetaData)
         end
     end
 
+    return Points, Aliases, totalLines, skippedLines, ItemBonuses;
+end
+
+--- Import a CSV or TSV data string
+---
+---@param data string
+---@param openOverview? boolean Defaults to false
+---@param MetaData? table Defaults to freshly generated metadata
+---@param ItemBoosts? table<string, table<number, number>> Item boosts that came next to the data, see broadcastContent
+---@return boolean
+function BoostedRolls:import(data, openOverview, MetaData, ItemBoosts)
+    local Points, Aliases, totalLines, skippedLines, ItemBonuses = self:parseImport(data);
+
     if (GL:empty(Points)) then
-        setImporterStatus(L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"]);
+        GL.Interface.BoostedRolls.Importer:setStatus(L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"]);
 
         return false;
     end
@@ -1000,9 +1293,24 @@ function BoostedRolls:import(data, openOverview, MetaData)
 
     MetaData = MetaData or {};
 
+    for name, Boosts in pairs(type(ItemBoosts) == "table" and ItemBoosts or {}) do
+        name = self:playerGUID(tostring(name));
+
+        for itemID, bonus in pairs(Points[name] and type(Boosts) == "table" and Boosts or {}) do
+            itemID, bonus = tonumber(itemID), self:toPoints(bonus);
+
+            if (itemID and GL:higherThanZero(bonus)) then
+                ItemBonuses[name] = ItemBonuses[name] or {};
+                ItemBonuses[name][itemID] = bonus;
+            end
+        end
+    end
+
+    self.QueuedUpdates = {}; -- Those belong to the data we're replacing
     DB.BoostedRolls = {
         Points = Points,
         Aliases = Aliases,
+        ItemBonuses = ItemBonuses,
         MetaData = {
             importedAt = MetaData.importedAt or GetServerTime(),
             updatedAt = MetaData.updatedAt or GetServerTime(),
@@ -1015,9 +1323,8 @@ function BoostedRolls:import(data, openOverview, MetaData)
     else
         GL:success(L["Import of boosted roll data successful"]);
     end
-    GL.Events:fire("GL.BOOSTEDROLLS_IMPORTED");
-
     self:materializeData();
+    GL.Events:fire("GL.BOOSTEDROLLS_IMPORTED");
     GL.Interface.BoostedRolls.Importer:close();
 
     if (openOverview) then
@@ -1035,11 +1342,36 @@ function BoostedRolls:import(data, openOverview, MetaData)
     return true;
 end
 
+--- Every player's item boosts, empty with Softres data (those come with the soft-reserves)
+---
+---@return table<string, table<number, number>>
+function BoostedRolls:itemBoosts()
+    local Boosts = {};
+
+    if (self:importedFromSoftres()) then
+        return Boosts;
+    end
+
+    for name, Entry in pairs(self.MaterializedData.DetailsByPlayerName) do
+        for itemID, bonus in pairs(Entry.ItemBonuses) do
+            if (bonus > 0) then
+                Boosts[name] = Boosts[name] or {};
+                Boosts[name][itemID] = bonus;
+            end
+        end
+    end
+
+    return Boosts;
+end
+
 --- Export to CSV
 ---
 ---@param displayFrame boolean
+---@param withoutItemBoosts? boolean
 ---@return string
-function BoostedRolls:export(displayFrame)
+function BoostedRolls:export(displayFrame, withoutItemBoosts)
+    local Boosts = withoutItemBoosts and {} or self:itemBoosts();
+
     -- Calculate max aliases to output a CSV compliant string
     local numAliases = 0;
     for _, Entry in pairs(self.MaterializedData.DetailsByPlayerName) do
@@ -1058,6 +1390,17 @@ function BoostedRolls:export(displayFrame)
                 csv = ("%s%s"):format(csv, Entry.Aliases[i]);
             end
         end
+
+        local ItemIDs = {};
+        for itemID in pairs(Boosts[name] or {}) do
+            table.insert(ItemIDs, itemID);
+        end
+        table.sort(ItemIDs);
+
+        for _, itemID in ipairs(ItemIDs) do
+            csv = ("%s,%d+%d"):format(csv, itemID, Boosts[name][itemID]);
+        end
+
         csv = csv .. "\n";
     end
 
@@ -1104,37 +1447,22 @@ function BoostedRolls:broadcast()
     local Broadcast = function ()
         GL:message(L["Broadcasting..."]);
 
-        local Label = GL.Interface:get(GL.BoostedRolls, "Label.BroadcastProgress");
-
-        if (Label) then
-            Label:SetText(L["Broadcasting..."]);
-        end
+        GL.Interface.BoostedRolls.Overview:setBroadcastProgress(L["Broadcasting..."]);
 
         GL.CommMessage.new({
             action = CommActions.broadcastBoostedRollsData,
-            content = {
-                importString = self:export(false),
-                MetaData = DB:get("BoostedRolls.MetaData", {}),
-            },
+            content = self:broadcastContent(),
             channel = "GROUP",
         }):send(function ()
             GL:success(L["Broadcast finished!"]);
 
-            --- Broadcast updates before we reset the flag.
-            self:broadcastQueuedUpdates();
-
             self.broadcastInProgress = false;
+            self:broadcastQueuedUpdates();
             GL.Events:fire("GL.BOOSTEDROLLS_BROADCAST_ENDED");
 
-            Label = GL.Interface:get(GL.BoostedRolls, "Label.BroadcastProgress");
-            if (Label) then
-                Label:SetText(L["Broadcast finished!"]);
-            end
+            GL.Interface.BoostedRolls.Overview:setBroadcastProgress(L["Broadcast finished!"]);
         end, function (sent, total)
-            Label = GL.Interface:get(GL.BoostedRolls, "Label.BroadcastProgress");
-            if (Label) then
-                Label:SetText((L["Sent %s of %s bytes"]):format(sent, total));
-            end
+            GL.Interface.BoostedRolls.Overview:setBroadcastProgress((L["Sent %s of %s bytes"]):format(sent, total));
         end);
     end
 
@@ -1145,6 +1473,17 @@ function BoostedRolls:broadcast()
     end);
 
     return true;
+end
+
+--- Item boosts travel next to the import string, older versions would read them as aliases
+---
+---@return table
+function BoostedRolls:broadcastContent()
+    return {
+        importString = self:export(false, true),
+        itemBoosts = self:itemBoosts(),
+        MetaData = DB:get("BoostedRolls.MetaData", {}),
+    };
 end
 
 --- Process an incoming boosted roll broadcast
@@ -1168,12 +1507,7 @@ function BoostedRolls:receiveBroadcast(CommMessage)
 
         GL:warning((L["Attempting to process incoming BoostedRolls data from %s"]):format(CommMessage.Sender.name));
 
-        local result = self:import(importString, false, MetaData);
-        if (result) then
-            GL.Interface.BoostedRolls.Overview:refreshTable();
-        end
-
-        return result;
+        return self:import(importString, false, MetaData, CommMessage.content.itemBoosts);
     end;
 
     --- Check whether we can trust this sender (and as such immediately accept the incoming broadcast)
@@ -1331,50 +1665,94 @@ function BoostedRolls:replyToDataRequest(CommMessage)
     -- Looks like you need my data, here it is!
     GL.CommMessage.new({
         action = CommActions.broadcastBoostedRollsData,
-        content = {
-            importString = self:export(false),
-            MetaData = DB:get("BoostedRolls.MetaData", {}),
-        },
+        content = self:broadcastContent(),
         channel = "WHISPER",
         recipient = CommMessage.senderFqn,
     }):send();
 end
 
---- Queue an update until broadcast is finished
+--- Change a player's points or item bonus and always share it, whatever the "Automatically share data" setting says.
+--- Meant for awards, changes made by hand follow the setting (see sharesChanges)
 ---
 ---@param playerName string
 ---@param points? number
----@param aliases? table
----@param delete? boolean
+---@param ItemBonus? table { itemID = number, bonus = number }
 ---@return number
-function BoostedRolls:queueUpdate(playerName, points, aliases, delete)
+function BoostedRolls:queueUpdate(playerName, points, ItemBonus)
     local dontBroadcast = true;
-    if (aliases) then
-        self:setAliases(playerName, aliases, dontBroadcast);
-    end
+    playerName = self:normalizedName(playerName);
 
     if (points) then
-        self:setPoints(playerName, points, dontBroadcast);
+        points = self:setPoints(playerName, points, dontBroadcast);
+
+        -- Nil when we don't have this player
+        if (points) then
+            self:shareUpdate({ playerName = playerName, points = points, });
+        end
     end
 
-    if (delete) then
-        self:deletePoints(playerName, dontBroadcast);
+    if (ItemBonus) then
+        self:setItemBonus(playerName, ItemBonus.itemID, ItemBonus.bonus, dontBroadcast);
+        self:shareUpdate({ playerName = playerName, itemBonus = ItemBonus, });
     end
-
-    local Update = {
-        playerName = playerName,
-        points = points or nil,
-        aliases = aliases or nil,
-        delete = delete or false,
-    };
-
-    table.insert(self.QueuedUpdates, Update);
-
-    -- Fire an event to let the application know that an update was queued
-    GL.Events:fire("GL.BOOSTED_ROLLS_UPDATE_QUEUED");
 
     -- Return the BR points after sanitation
     return self:getPoints(playerName);
+end
+
+--- What an update changes, two of the same kind for the same player can be merged
+---
+---@param Update table
+---@return string
+local function updateKind(Update)
+    if (Update.itemBonus) then
+        return "item" .. tostring(Update.itemBonus.itemID);
+    end
+
+    return Update.aliases and "aliases" or "points";
+end
+
+--- Queue an update for the group. A newer update replaces the queued one it makes obsolete, so clicking
+--- +/- ten times still sends a single update
+---
+---@param Update table { playerName = string, points? = number, aliases? = table, delete? = boolean, itemBonus? = table }
+---@return nil
+function BoostedRolls:shareUpdate(Update)
+    local kind = updateKind(Update);
+    local replaced = false;
+    Update.playerName = self:playerGUID(Update.playerName);
+
+    for i = #self.QueuedUpdates, 1, -1 do
+        local Queued = self.QueuedUpdates[i];
+
+        if (Queued.playerName == Update.playerName) then
+            if (Update.delete) then
+                table.remove(self.QueuedUpdates, i);
+
+            -- Whatever was queued before a delete is about a previous entry
+            elseif (Queued.delete) then
+                break;
+
+            elseif (updateKind(Queued) == kind) then
+                -- An alias can move between players, so those have to stay in the order they were made
+                if (Update.aliases) then
+                    table.remove(self.QueuedUpdates, i);
+                else
+                    self.QueuedUpdates[i] = Update;
+                    replaced = true;
+                end
+
+                break;
+            end
+        end
+    end
+
+    if (not replaced) then
+        table.insert(self.QueuedUpdates, Update);
+    end
+
+    -- Fire an event to let the application know that an update was queued
+    GL.Events:fire("GL.BOOSTED_ROLLS_UPDATE_QUEUED");
 end
 
 --- Send out the queued updates
@@ -1382,6 +1760,12 @@ end
 ---@return boolean|nil
 function BoostedRolls:broadcastQueuedUpdates()
     if (not GL.User.isInGroup) then
+        self.QueuedUpdates = {};
+        return false;
+    end
+
+    -- A full broadcast sends what's queued when it's done, receivers would overwrite anything that arrives before it
+    if (self.broadcastInProgress or #self.QueuedUpdates == 0) then
         return false;
     end
 
@@ -1404,44 +1788,6 @@ end
 
 --- Process an incoming boosted roll update
 ---
----@param playerName string
----@param points? number
----@param aliases? table
----@param delete? boolean
----@return boolean
-function BoostedRolls:broadcastUpdate(playerName, points, aliases, delete)
-    if (not self:userIsAllowedToBroadcast()) then
-        GL:warning(L["You need to be the master looter or have an assist / lead role!"]);
-        return false;
-    end
-
-    if (self.broadcastInProgress) then
-        GL:error(L["Broadcast still in progress"]);
-        self:queueUpdate(playerName, points, aliases, delete);
-        return false;
-    end
-
-    GL:message(L["Broadcasting..."]);
-
-    GL.CommMessage.new({
-        action = CommActions.broadcastBoostedRollsMutation,
-        content = {
-            updates = {{
-                playerName = playerName,
-                points = points or nil,
-                aliases = aliases or nil,
-                delete = delete or false,
-            }},
-            uuid = DB:get("BoostedRolls.MetaData.uuid", ""),
-        },
-        channel = "GROUP",
-    }):send();
-
-    return true;
-end
-
---- Process an incoming boosted roll update
----
 ---@param CommMessage CommMessage
 ---@return boolean|nil
 function BoostedRolls:receiveUpdate(CommMessage)
@@ -1457,33 +1803,50 @@ function BoostedRolls:receiveUpdate(CommMessage)
     local updates = CommMessage.content.updates or {};
 
     local importBroadcast = (function (update)
-        if (type(update) ~= "table") then
+        if (type(update) ~= "table" or type(update.playerName) ~= "string" or update.playerName == "") then
             return;
         end
 
-        local playerName = update.playerName or "";
+        local playerName = update.playerName;
         local aliases = update.aliases or nil;
         local points = update.points or nil;
         local delete = update.delete or false;
         local dontBroadcast = true;
 
-        if (aliases) then
-            self:setAliases(playerName, aliases, dontBroadcast);
+        if (points) then
+            -- The sender added this player
+            if (not self:hasPoints(playerName)) then
+                self:addPlayer(playerName, dontBroadcast);
+            end
+
+            self:setPoints(playerName, points, dontBroadcast);
         end
 
-        if (points) then
-            self:setPoints(playerName, points, dontBroadcast);
+        if (aliases) then
+            self:setAliases(playerName, aliases, dontBroadcast);
         end
 
         if (delete) then
             self:deletePoints(playerName, dontBroadcast);
         end
 
+        if (type(update.itemBonus) == "table") then
+            local itemID = tonumber(update.itemBonus.itemID);
+            self:setItemBonus(playerName, itemID, update.itemBonus.bonus, dontBroadcast);
+
+            -- The item needs a name to show and to match others with the same name
+            if (itemID) then
+                GL:onItemLoadDo(itemID, function ()
+                    GL.Interface.BoostedRolls.Overview:refreshTable();
+                end);
+            end
+        end
+
         GL.Interface.BoostedRolls.Overview:refreshTable();
     end);
 
     --- We only update if we have the same source data.
-    if (importUuid == uuid) then
+    if (not GL:empty(uuid) and importUuid == uuid) then
         for _, update in pairs(updates) do
             importBroadcast(update);
         end

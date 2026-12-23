@@ -890,9 +890,11 @@ function Overview:disenchant(Entry)
     local Award = Entry.Award;
     local checksum = Award.checksum or Entry.key;
 
-    if (GL:higherThanZero(Award.BRCost)) then
+    local refund = GL.BoostedRolls:refundFor(Award);
+
+    if (refund > 0) then
         GL.Interface.Dialogs.PopupDialog:open({
-            question = (L["Are you sure you want to disenchant %s? %s boosted roll points will be refunded!"]):format(Award.itemLink, tostring(Award.BRCost)),
+            question = (L["Are you sure you want to disenchant %s? %s boosted roll points will be refunded!"]):format(Award.itemLink, refund),
             OnYes = function ()
                 GL.AwardedLoot:deleteWinner(checksum);
                 GL.PackMule:disenchant(Award.itemLink, true);
@@ -915,10 +917,11 @@ function Overview:delete(Entry)
     end
 
     local Award = Entry.Award;
+    local refundedPoints = GL.BoostedRolls:refundFor(Award);
     local refund = "";
 
-    if (GL:higherThanZero(Award.BRCost)) then
-        refund = " " .. (L["%s boosted roll points will be refunded!"]):format(tostring(Award.BRCost));
+    if (refundedPoints > 0) then
+        refund = " " .. (L["%s boosted roll points will be refunded!"]):format(refundedPoints);
     end
 
     GL.Interface.Dialogs.PopupDialog:open({

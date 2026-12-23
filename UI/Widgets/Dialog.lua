@@ -96,7 +96,7 @@ function Dialog:open()
     UI:restorePosition(self, self.positionIdentifier);
     self:Show();
     self:Raise();
-    UI:remeasureWhenShown(self, self.Question);
+    UI:flush();
 end
 
 --- A question with room for custom content (Dialog.Content) and Yes, No and (optional) Cancel buttons

@@ -3935,6 +3935,16 @@ do
         stub(GL.BoostedRolls, "modifyPoints", function (_, winner, points)
             GL:success(("Award preview: %s would get %s boosted roll points"):format(tostring(winner), tostring(points)));
         end);
+        -- Everyone has a bonus on the item, so the award dialog asks to use it up
+        stub(GL.BoostedRolls, "enabled", function () return true; end);
+        stub(GL.BoostedRolls, "itemBonusOnWin", function () return 20; end);
+        stub(GL.BoostedRolls, "consumeOnWin", function (_, winner, _, usesItemBonus)
+            if (usesItemBonus) then
+                GL:success(("Award preview: %s's item bonus would be used up"):format(tostring(winner)));
+            end
+
+            return {};
+        end);
         stub(GL.GDKP.Auction, "create", function (_, itemLink, price, winner)
             GL:success(("Award preview: %s would be sold to %s for %sg"):format(itemLink, tostring(winner), tostring(price)));
         end);
@@ -5377,6 +5387,522 @@ do
 
         if (Harness) then
             Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
+--[[ BOOSTED ROLLS AND PLUS ONES TEST HARNESSES
+
+Open the real boosted rolls (Interface/BoostedRolls/Overview.lua) and plus ones (Interface/PlusOnes/OverView.lua)
+windows with fake data for a simulated group, next to a panel that opens the importers and switches scenarios.
+Your own data and settings are put away and come back on close (and on logout), nothing is broadcast.
+
+/run Gargul.Test:themeBoostedRolls()
+/run Gargul.Test:themeBoostedRollsClose()
+/run Gargul.Test:themePlusOnes()
+/run Gargul.Test:themePlusOnesClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+    local BoostedRolls = GL.BoostedRolls; ---@type BoostedRolls
+    local PlusOnes = GL.PlusOnes; ---@type PlusOnes
+
+    local ITEM_IDS = { 19019, 19364, 17076, 18814, 19137, 16922, 19347, 21126, 18832, 19348, };
+    local GROUP_SIZES = { 10, 25, 40, };
+    local OUTSIDERS = { "Zhorax", "Lunaria", "Kaelthos", };
+    local BOOSTED_SCENARIOS = { "Softres, used on win", "Softres, any item, used on roll", "Imported points", "Nothing imported", };
+    local PLUSONE_SCENARIOS = { "Plus ones", "Nothing imported", };
+
+    local BOOSTED_SETTINGS = {
+        "BoostedRolls.automaticallyShareData",
+        "BoostedRolls.defaultPoints",
+        "BoostedRolls.enabled",
+        "BoostedRolls.enableWhisperCommand",
+        "BoostedRolls.reserveThreshold",
+    };
+    local PLUSONE_SETTINGS = {
+        "AwardingLoot.announcePlusOnes",
+        "PlusOnes.automaticallyShareData",
+        "PlusOnes.blockShareData",
+        "PlusOnes.enableWhisperCommand",
+        "UI.PlusOnes.showRaidOnly",
+    };
+
+    --- Replace a method until the harness closes
+    ---
+    ---@param State table
+    ---@param Owner table
+    ---@param key string
+    ---@param replacement function
+    ---@return nil
+    local function stub(State, Owner, key, replacement)
+        table.insert(State.Stubs, { Owner = Owner, key = key, original = rawget(Owner, key), });
+        Owner[key] = replacement;
+    end
+
+    --- Remember what every harness changes, and put a simulated group in place
+    ---
+    ---@param settings string[]
+    ---@return table State
+    local function newState(settings)
+        local State = {
+            Stubs = {},
+            Settings = {},
+            settings = settings,
+            scenarioIndex = 1,
+            sizeIndex = 2,
+            startedSimulation = not groupMembersOverridden,
+            OriginalIsInGroup = GL.User.isInGroup,
+        };
+
+        for _, setting in ipairs(settings) do
+            State.Settings[setting] = GL.Settings:get(setting);
+        end
+
+        GL.User.isInGroup = true;
+
+        if (State.startedSimulation) then
+            Test:simulateGroup(GROUP_SIZES[State.sizeIndex]);
+        end
+
+        return State;
+    end
+
+    ---@param State table
+    ---@return nil
+    local function restoreState(State)
+        for _, Stub in ipairs(State.Stubs) do
+            Stub.Owner[Stub.key] = Stub.original;
+        end
+
+        for _, setting in ipairs(State.settings) do
+            GL.Settings:set(setting, State.Settings[setting]);
+        end
+
+        GL.User.isInGroup = State.OriginalIsInGroup;
+
+        if (State.startedSimulation) then
+            Test:stopGroupSimulation();
+        end
+    end
+
+    ---@return string[] FQNs of the group, then a few players who aren't in it
+    local function playerNames()
+        local Names = {};
+
+        for _, Member in ipairs(GL.User:groupMembers()) do
+            table.insert(Names, Member.fqn);
+        end
+
+        for _, name in ipairs(OUTSIDERS) do
+            table.insert(Names, (GL:addRealm(name))); -- Parentheses: addRealm returns two values
+        end
+
+        return Names;
+    end
+
+    ---@param title string
+    ---@param Scenarios string[]
+    ---@param State function
+    ---@param close function
+    ---@param show function
+    ---@return table Harness
+    ---@return function button
+    local function buildHarness(title, Scenarios, State, close, show)
+        local Window = UI.Window(title:gsub("%s", "") .. "TestHarness"):title(title):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(close);
+
+        local function button(label, onClick)
+            return UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("Open window", function () show(); end);
+
+        local Scenario = button("", function ()
+            State().scenarioIndex = State().scenarioIndex % #Scenarios + 1;
+            show(true);
+            Window:refreshLabels();
+        end);
+        local Size = button("", function ()
+            State().sizeIndex = State().sizeIndex % #GROUP_SIZES + 1;
+            Test:simulateGroup(GROUP_SIZES[State().sizeIndex]);
+            show(true);
+            Window:refreshLabels();
+        end);
+
+        function Window:refreshLabels()
+            Scenario:text(Scenarios[State().scenarioIndex]);
+            Size:text(("Group size: %d"):format(GROUP_SIZES[State().sizeIndex]));
+        end
+
+        return Window, button;
+    end
+
+    --[[ BOOSTED ROLLS ]]
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local Boosted;
+    local BoostedHarness;
+    local BOOSTED_LOGOUT_LISTENER = "BoostedRollsTestHarnessLogoutListener";
+
+    --- Put fake boosted roll data in place
+    ---
+    ---@return nil
+    local function applyBoostedData()
+        local scenario = Boosted.scenarioIndex;
+        local softres = scenario <= 2;
+        local Points, ItemBonuses, Aliases, Reserved = {}, {}, {}, {};
+
+        if (scenario ~= 4) then
+            for index, fqn in ipairs(playerNames()) do
+                local key = BoostedRolls:playerGUID(fqn);
+                local itemID = ITEM_IDS[(index % #ITEM_IDS) + 1];
+                local otherID = ITEM_IDS[((index * 3) % #ITEM_IDS) + 1];
+
+                -- Every fifth player has no data
+                if (index % 5 ~= 0) then
+                    if (softres) then
+                        Points[key] = 100 + (index % 3 == 0 and 0 or (index % 4) * 10 + 5);
+                        Reserved[key] = { [itemID] = true, };
+
+                        if (index % 2 == 1) then
+                            ItemBonuses[key] = { [itemID] = 15 + (index % 3) * 5, };
+                        end
+
+                        -- A bonus on an item that isn't reserved anymore
+                        if (index % 7 == 1) then
+                            ItemBonuses[key] = ItemBonuses[key] or {};
+                            ItemBonuses[key][otherID] = 10;
+                        end
+                    else
+                        Points[key] = 60 + (index * 37) % 200;
+
+                        if (index % 4 == 1) then
+                            Aliases[strlower(GL:addRealm("Alt" .. index))] = key;
+                        end
+
+                        if (index % 3 == 1) then
+                            ItemBonuses[key] = { [itemID] = 10 + (index % 4) * 5, [otherID] = 20, };
+                        end
+                    end
+                end
+            end
+        end
+
+        Boosted.Reserved = Reserved;
+
+        GL.Settings:set("BoostedRolls.enabled", true);
+        GL.Settings:set("BoostedRolls.reserveThreshold", softres and 0 or 180);
+        GL.Settings:set("BoostedRolls.defaultPoints", 100);
+
+        local MetaData = {};
+        if (scenario ~= 4) then
+            MetaData = { importedAt = GetServerTime() - 7200, updatedAt = GetServerTime() - 600, uuid = "THEMETEST", };
+        end
+
+        if (softres) then
+            MetaData.source = GL.Data.Constants.BoostedRollSources.softres;
+            MetaData.softresID = "THEMETEST";
+            MetaData.consumedOnUse = scenario == 2;
+            MetaData.reservedOnly = scenario == 1;
+            MetaData.PreviousSettings = {
+                enabled = true,
+                automaticallyShareData = false,
+                reserveThreshold = 180,
+                defaultPoints = 100,
+            };
+        end
+
+        GL.DB.BoostedRolls = { Points = Points, ItemBonuses = ItemBonuses, Aliases = Aliases, MetaData = MetaData, };
+        BoostedRolls:materializeData();
+    end
+
+    ---@param reset? boolean Replace the data with that of the current scenario
+    ---@return nil
+    local function showBoosted(reset)
+        GL:onItemLoadDo(ITEM_IDS, function ()
+            if (not Boosted) then
+                return;
+            end
+
+            if (reset) then
+                GL.Interface.BoostedRolls.Overview:close();
+                applyBoostedData();
+            end
+
+            GL.Interface.BoostedRolls.Overview:draw();
+            Test:linkHarness(BoostedHarness, GL.Interface.BoostedRolls.Overview.Window);
+            UI:flush();
+        end);
+    end
+
+    ---@param text? string
+    ---@return nil
+    local function openBoostedImporter(text)
+        local Importer = GL.Interface.BoostedRolls.Importer;
+
+        Importer:close();
+        Importer:draw();
+
+        if (text) then
+            Importer.Input:text(text);
+            Importer:update(text);
+        end
+    end
+
+    --- Open the real window with a simulated group (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeBoostedRolls()
+    ---@return nil
+    function Test:themeBoostedRolls()
+        self:themeBoostedRollsClose();
+
+        Boosted = newState(BOOSTED_SETTINGS);
+        Boosted.OriginalData = GL.DB.BoostedRolls;
+        Boosted.OriginalQueue = BoostedRolls.QueuedUpdates;
+        BoostedRolls.QueuedUpdates = {};
+
+        GL.Events:register(BOOSTED_LOGOUT_LISTENER, "PLAYER_LOGOUT", function ()
+            if (not Boosted) then
+                return;
+            end
+
+            GL.DB.BoostedRolls = Boosted.OriginalData;
+            GargulDB.BoostedRolls = Boosted.OriginalData;
+
+            for _, setting in ipairs(BOOSTED_SETTINGS) do
+                GL.Settings:set(setting, Boosted.Settings[setting]);
+            end
+        end);
+
+        stub(Boosted, BoostedRolls, "userIsAllowedToBroadcast", function () return true; end);
+        stub(Boosted, BoostedRolls, "broadcast", function ()
+            GL:success("Boosted rolls preview: the data would be broadcast");
+            GL.Interface.BoostedRolls.Overview:setBroadcastProgress("Broadcast finished!");
+        end);
+        stub(Boosted, BoostedRolls, "broadcastQueuedUpdates", function ()
+            GL:success(("Boosted rolls preview: %d changes would be shared in one message"):format(#BoostedRolls.QueuedUpdates));
+            BoostedRolls.QueuedUpdates = {};
+        end);
+        stub(Boosted, BoostedRolls, "replyToDataRequest", function () end);
+        stub(Boosted, GL.SoftRes, "itemIDIsReservedByPlayer", function (_, itemID, name)
+            local Items = Boosted and Boosted.Reserved[strlower(GL:addRealm(name))];
+
+            return Items and Items[tonumber(itemID)] or false;
+        end);
+
+        ITEM_IDS = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+
+        if (not BoostedHarness) then
+            local button;
+            BoostedHarness, button = buildHarness("Boosted rolls test", BOOSTED_SCENARIOS, function () return Boosted; end, function ()
+                Test:themeBoostedRollsClose();
+            end, showBoosted);
+
+            button("Enable / disable boosted rolls", function ()
+                GL.Settings:set("BoostedRolls.enabled", not BoostedRolls:enabled());
+                GL.Interface.BoostedRolls.Overview:refreshTable();
+            end);
+            button("Open importer", function () openBoostedImporter(); end);
+            button("Importer with fake data", function () openBoostedImporter("Foobar,240,Barfoo\nZhorax,120\nnot a line"); end);
+            button("Importer with broken data", function () openBoostedImporter("Name;Points"); end);
+        end
+
+        BoostedHarness:refreshLabels();
+        BoostedHarness:Show();
+        showBoosted(true);
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeBoostedRollsClose()
+    ---@return nil
+    function Test:themeBoostedRollsClose()
+        if (not Boosted) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = Boosted;
+        Boosted = nil;
+        GL.Events:unregister(BOOSTED_LOGOUT_LISTENER);
+
+        -- A queued update must never be sent with fake data in it
+        GL:cancelTimer(BoostedRolls.QueuedUpdateBroadcastTimer);
+        BoostedRolls.QueuedUpdateFirstQueuedAt = false;
+        BoostedRolls.QueuedUpdates = Saved.OriginalQueue;
+
+        GL.Interface.BoostedRolls.Overview:close();
+        GL.Interface.BoostedRolls.Importer:close();
+        GL.Interface.TextExport:close();
+
+        GL.DB.BoostedRolls = Saved.OriginalData;
+        restoreState(Saved);
+        BoostedRolls:materializeData();
+
+        if (BoostedHarness) then
+            BoostedHarness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+
+    --[[ PLUS ONES ]]
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local Plus;
+    local PlusHarness;
+    local PLUSONE_LOGOUT_LISTENER = "PlusOnesTestHarnessLogoutListener";
+
+    --- Put fake plus ones and awards in place
+    ---
+    ---@return nil
+    local function applyPlusOneData()
+        local Totals, History, MetaData = {}, {}, {};
+
+        if (Plus.scenarioIndex == 1) then
+            for index, fqn in ipairs(playerNames()) do
+                local total = (index % 3 == 0) and 0 or index % 4;
+
+                if (index % 5 ~= 0) then
+                    Totals[PlusOnes:playerGUID(fqn)] = total;
+                end
+
+                for award = 1, total do
+                    local itemID = ITEM_IDS[((index + award) % #ITEM_IDS) + 1];
+                    History["THEMETEST" .. index .. "-" .. award] = {
+                        awardedTo = fqn,
+                        itemID = itemID,
+                        itemLink = select(2, GL.GetItemInfo(itemID)) or ("item:%s"):format(itemID),
+                        timestamp = GetServerTime() - award * 86400 - index * 60,
+                        OS = award == 3 or nil,
+                    };
+                end
+            end
+
+            MetaData = { importedAt = GetServerTime() - 7200, updatedAt = GetServerTime() - 600, uuid = "THEMETEST", };
+        end
+
+        GL.DB.PlusOnes = { Totals = Totals, MetaData = MetaData, };
+        GL.DB.AwardHistory = History;
+        PlusOnes:materializeData();
+    end
+
+    ---@param reset? boolean Replace the data with that of the current scenario
+    ---@return nil
+    local function showPlusOnes(reset)
+        GL:onItemLoadDo(ITEM_IDS, function ()
+            if (not Plus) then
+                return;
+            end
+
+            if (reset) then
+                GL.Interface.PlusOnes.Overview:close();
+                applyPlusOneData();
+            end
+
+            GL.Interface.PlusOnes.Overview:draw();
+            Test:linkHarness(PlusHarness, GL.Interface.PlusOnes.Overview.Window);
+            UI:flush();
+        end);
+    end
+
+    ---@param text? string
+    ---@return nil
+    local function openPlusOneImporter(text)
+        local Importer = GL.Interface.PlusOnes.Importer;
+
+        Importer:close();
+        Importer:draw();
+
+        if (text) then
+            Importer.Input:text(text);
+            Importer:update(text);
+        end
+    end
+
+    --- Open the real window with a simulated group (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themePlusOnes()
+    ---@return nil
+    function Test:themePlusOnes()
+        self:themePlusOnesClose();
+
+        Plus = newState(PLUSONE_SETTINGS);
+        Plus.OriginalData = GL.DB.PlusOnes;
+        Plus.OriginalHistory = GL.DB.AwardHistory;
+        Plus.OriginalQueue = PlusOnes.QueuedUpdates;
+        PlusOnes.QueuedUpdates = {};
+
+        GL.Events:register(PLUSONE_LOGOUT_LISTENER, "PLAYER_LOGOUT", function ()
+            if (not Plus) then
+                return;
+            end
+
+            GL.DB.PlusOnes, GL.DB.AwardHistory = Plus.OriginalData, Plus.OriginalHistory;
+            GargulDB.PlusOnes, GargulDB.AwardHistory = Plus.OriginalData, Plus.OriginalHistory;
+
+            for _, setting in ipairs(PLUSONE_SETTINGS) do
+                GL.Settings:set(setting, Plus.Settings[setting]);
+            end
+        end);
+
+        stub(Plus, PlusOnes, "userIsAllowedToBroadcast", function () return true; end);
+        stub(Plus, PlusOnes, "broadcast", function ()
+            GL:success("Plus ones preview: the data would be broadcast");
+            GL.Interface.PlusOnes.Overview:setBroadcastProgress("Broadcast finished!");
+        end);
+        stub(Plus, PlusOnes, "broadcastUpdate", function () return true; end);
+        stub(Plus, PlusOnes, "broadcastQueuedUpdates", function () PlusOnes.QueuedUpdates = {}; end);
+        stub(Plus, PlusOnes, "replyToDataRequest", function () end);
+
+        ITEM_IDS = self:realItemIDs(#ITEM_IDS, ITEM_IDS);
+
+        if (not PlusHarness) then
+            local button;
+            PlusHarness, button = buildHarness("Plus ones test", PLUSONE_SCENARIOS, function () return Plus; end, function ()
+                Test:themePlusOnesClose();
+            end, showPlusOnes);
+
+            button("Open importer", function () openPlusOneImporter(); end);
+            button("Importer with fake data", function () openPlusOneImporter("Foobar,2\nZhorax,1\nnot a line"); end);
+            button("Importer with broken data", function () openPlusOneImporter("Name;Points"); end);
+        end
+
+        PlusHarness:refreshLabels();
+        PlusHarness:Show();
+        showPlusOnes(true);
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themePlusOnesClose()
+    ---@return nil
+    function Test:themePlusOnesClose()
+        if (not Plus) then
+            return;
+        end
+
+        -- Cleared first so a late item load does nothing
+        local Saved = Plus;
+        Plus = nil;
+        GL.Events:unregister(PLUSONE_LOGOUT_LISTENER);
+
+        -- A queued update must never be sent with fake data in it
+        GL:cancelTimer(PlusOnes.QueuedUpdateBroadcastTimer);
+        PlusOnes.QueuedUpdates = Saved.OriginalQueue;
+
+        GL.Interface.PlusOnes.Overview:close();
+        GL.Interface.PlusOnes.Importer:close();
+        GL.Interface.TextExport:close();
+
+        GL.DB.PlusOnes, GL.DB.AwardHistory = Saved.OriginalData, Saved.OriginalHistory;
+        restoreState(Saved);
+        PlusOnes:materializeData();
+
+        if (PlusHarness) then
+            PlusHarness:Hide();
         end
 
         Test:themeRestore();
@@ -7154,6 +7680,8 @@ Test.Harnesses = {
     { label = "Roll off", description = "The /gl ro window with an item from your bags and fake rolls, votes and gear. Nothing is announced, awarded or shared", open = function () Test:themeRollOff(); end, close = function () Test:themeRollOffClose(); end, },
     { label = "Soft-reserves", description = "The soft-reserve overview, importer and name fix dialog with fake reserves, nothing is saved", open = function () Test:themeSoftRes(); end, close = function () Test:themeSoftResClose(); end, },
     { label = "TMB", description = "The TMB overview, importers, /gl import window and loot priority editor with fake wishlists and prio entries. Your own data comes back on close, nothing is broadcast", open = function () Test:themeTMB(); end, close = function () Test:themeTMBClose(); end, },
+    { label = "Boosted rolls", description = "The boosted rolls window and importer with fake points and softres.it bonuses. Your own data comes back on close, nothing is broadcast", open = function () Test:themeBoostedRolls(); end, close = function () Test:themeBoostedRollsClose(); end, },
+    { label = "Plus ones", description = "The plus ones window and importer with fake totals and awards. Your own data comes back on close, nothing is broadcast", open = function () Test:themePlusOnes(); end, close = function () Test:themePlusOnesClose(); end, },
     { label = "Award history", description = "The award history (/gl ah) and its export with fake awards over several raid nights. Editing, disenchanting and deleting only touch the fake awards, your own history comes back on close", open = function () Test:themeAwardHistory(); end, close = function () Test:themeAwardHistoryClose(); end, },
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },

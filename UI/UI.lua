@@ -670,8 +670,10 @@ local PlainItemTooltip;
 ---
 ---@param Owner Frame
 ---@param itemLink string|nil
+---@param note? string An extra line below the item
+---@param noteColor? table|string See UI:color
 ---@return nil
-function UI:plainItemTooltip(Owner, itemLink)
+function UI:plainItemTooltip(Owner, itemLink, note, noteColor)
     if (GL:empty(itemLink)) then
         return;
     end
@@ -691,6 +693,14 @@ function UI:plainItemTooltip(Owner, itemLink)
 
     PlainItemTooltip:SetOwner(Owner, Owner.tooltipAnchor or DEFAULT_TOOLTIP_ANCHOR);
     PlainItemTooltip:SetHyperlink(itemLink);
+
+    if (not GL:empty(note)) then
+        local r, g, b = unpack(self:color(noteColor));
+
+        PlainItemTooltip:AddLine(" ");
+        PlainItemTooltip:AddLine(note, r, g, b, true);
+    end
+
     PlainItemTooltip:Show();
 end
 

@@ -30,6 +30,8 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
    alerts: `/run Gargul.Test:themeAlerts()` and `/run Gargul.Test:themeAlertsClose()`
    soft-reserves: `/run Gargul.Test:themeSoftRes()` and `/run Gargul.Test:themeSoftResClose()`
    TMB (overview, importers, `/gl import`, loot priority editor): `/run Gargul.Test:themeTMB()` and `/run Gargul.Test:themeTMBClose()`
+   boosted rolls (`/gl br`, importer, export): `/run Gargul.Test:themeBoostedRolls()` and `/run Gargul.Test:themeBoostedRollsClose()`
+   plus ones (`/gl po`, importer, export): `/run Gargul.Test:themePlusOnes()` and `/run Gargul.Test:themePlusOnesClose()`
    award history (`/gl ah`, `/gl export`): `/run Gargul.Test:themeAwardHistory()` and `/run Gargul.Test:themeAwardHistoryClose()`
    GDKP overview: `/run Gargul.Test:themeGDKP()` and `/run Gargul.Test:themeGDKPClose()`
    GDKP cuts: `/run Gargul.Test:themeGDKPCuts()` and `/run Gargul.Test:themeGDKPCutsClose()`

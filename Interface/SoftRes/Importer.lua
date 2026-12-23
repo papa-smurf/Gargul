@@ -27,21 +27,6 @@ local Importer = {
 
 GL.Interface.SoftRes.Importer = Importer; ---@type SoftResImporter
 
---- Give a wrapped text a width and the height its text needs, a layout can't measure wrapped text
----
----@param Text table
----@param value string
----@return nil
-local function fitText(Text, value)
-    local width = WIDTH - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
-
-    Text:width(width);
-    Text:SetWidth(width);
-    Text:SetHeight(0); -- A previous height would cut the text off and make it measure as that height
-    Text:text(value);
-    Text:height(math.max(Text.lineHeight or 0, math.ceil(Text:GetStringHeight())));
-end
-
 --- Build the window once, it's hidden and shown from then on
 ---
 ---@return table
@@ -62,7 +47,7 @@ function Importer:window()
     local Body = Window.Body;
 
     self.Description = UI.Text(Body):wrap(true):color("muted");
-    fitText(self.Description, L["To get started, create a raid on softres.it. Then click \"Gargul\" and \"Copy to Clipboard\". Paste it in the form below."]);
+    self.Description:text(L["To get started, create a raid on softres.it. Then click \"Gargul\" and \"Copy to Clipboard\". Paste it in the form below."]);
 
     self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(170):placeholder(L["Paste your softres.it Gargul export here"]);
     self.Input.EditBox:SetMaxLetters(0);
@@ -114,7 +99,7 @@ function Importer:setStatus(message, color)
 
     self.Status:color(color or "danger");
     self.Status:shown(message ~= "");
-    fitText(self.Status, message);
+    self.Status:text(message);
     UI:flush();
 end
 

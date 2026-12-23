@@ -3,13 +3,14 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
+local UI = GL.UI; ---@type UI
+
 --[[ CONSTANTS ]]
 local SEARCH_TIMER_ID = "ItemPickerSearch";
 local HIDE_SUGGESTIONS_TIMER_ID = "ItemPickerHideSuggestions";
 local HIDE_PROGRESS_TIMER_ID = "ItemPickerHideProgress";
 local SEARCH_DELAY = .7;
 local MAX_RESULTS = 10;
-local ROW_HEIGHT = 20;
 
 -- Blizzard's item data still holds test and placeholder items. Their names are rarely translated, case matters.
 local PLACEHOLDER_NAME_PATTERNS = {
@@ -35,6 +36,8 @@ local PLACEHOLDER_NAME_PATTERNS = {
 ---
 ---@class ItemPicker
 ---@field EditBox table AceGUI EditBox
+---@field Anchor Frame The visible input box, suggestions open below it
+---@field anchorOffset number Horizontal offset of the suggestions to Anchor
 ---@field Options table
 ---@field lastQuery string
 ---@field _itemDataPromptShown boolean Shared by every picker: we only ask once per play session
@@ -65,6 +68,10 @@ hooksecurefunc("HandleModifiedItemClick", function (link)
     -- Another editbox (e.g. chat) has focus, Blizzard already inserted the link there
     local focus = GetCurrentKeyBoardFocus();
     if (focus and focus ~= Picker.EditBox.editbox) then
+        return;
+    end
+
+    if (Picker.Options.requireFocus and not focus) then
         return;
     end
 
@@ -129,6 +136,8 @@ end
 
 --- Create a picker and add it to Parent
 ---
+--- Suggestions show one item per name, so whatever a pick is used for must cover every item with that name:
+--- look picked items up with ItemDataManager:keysByName or valueByName
 --- Options:
 ---   label         Label above the input
 ---   width         Width of the input, defaults to 200
@@ -136,7 +145,7 @@ end
 ---                 Otherwise the item link is put in the input, like typing it.
 ---   onSelect      fun(itemID, itemLink)
 ---   progressAnchor Frame the item data progress bar shows above, defaults to the input
----   groupByName   Show one suggestion per item name, for when picking an item covers every item with its name
+---   requireFocus  Only take shift-clicks while the input has focus, for when picking an item changes data
 ---
 ---@param Parent table AceGUI container
 ---@param Options table
@@ -153,6 +162,7 @@ function ItemPicker:create(Parent, Options)
     EditBox:SetLabel(Picker.Options.label or L["Item link, ID, or type to search"]);
     EditBox.label:SetTextColor(1, .95686, .40784);
     Picker.EditBox = EditBox;
+    Picker.Anchor, Picker.anchorOffset = EditBox.editbox, -6; -- AceGUI draws its border left of the editbox
 
     EditBox:SetCallback("OnTextChanged", function ()
         Picker:onTextChanged();
@@ -163,20 +173,68 @@ function ItemPicker:create(Parent, Options)
         Picker:onEnterPressed(text);
     end);
 
+    Parent:AddChild(EditBox);
+    Picker:activate();
+
+    return Picker;
+end
+
+--- Use a UI.Input as the picker's input. Call release when its window closes, focusing the input picks it up again
+---
+---@param Input table UI.Input
+---@param Options table See create
+---@return ItemPicker
+function ItemPicker:attach(Input, Options)
+    local Picker = setmetatable({
+        Options = Options or {},
+        lastQuery = "",
+    }, ItemPicker);
+
+    -- Stands in for the AceGUI EditBox the rest of the picker talks to
+    local editbox = Input.EditBox;
+    Picker.EditBox = {
+        editbox = editbox,
+        frame = Input,
+        GetText = function () return Input:getText(); end,
+        SetText = function (_, text) Input:text(text); end,
+    };
+    Picker.Anchor, Picker.anchorOffset = Input, 0;
+
+    editbox:SetMaxLetters(0); -- Item links are long
+    editbox:HookScript("OnTextChanged", function ()
+        Picker:onTextChanged();
+    end);
+    editbox:HookScript("OnEditFocusGained", function ()
+        Picker:activate();
+    end);
+    Input:onSubmit(function (_, text)
+        Picker:onEnterPressed(text);
+    end);
+    ItemPicker.acceptDrops(editbox, function (itemID, itemLink)
+        Picker:receive(itemLink or tostring(itemID));
+    end);
+
+    return Picker;
+end
+
+--- Make this the picker that receives shift-clicks, suggestions and arrow keys
+---
+---@return nil
+function ItemPicker:activate()
     -- Pooled AceGUI widgets keep their scripts, so hook every editbox once and look up its current picker
-    local editbox = EditBox.editbox;
-    editbox.gargulItemPicker = Picker;
+    local editbox = self.EditBox.editbox;
+    editbox.gargulItemPicker = self;
     if (not editbox.gargulItemPickerHooked) then
         editbox.gargulItemPickerHooked = true;
 
-        editbox:HookScript("OnKeyDown", function (self, key)
-            if (self.gargulItemPicker) then
-                self.gargulItemPicker:onKeyDown(key);
+        editbox:HookScript("OnKeyDown", function (Box, key)
+            if (Box.gargulItemPicker) then
+                Box.gargulItemPicker:onKeyDown(key);
             end
         end);
 
-        editbox:HookScript("OnEditFocusLost", function (self)
-            if (self.gargulItemPicker) then
+        editbox:HookScript("OnEditFocusLost", function (Box)
+            if (Box.gargulItemPicker) then
                 GL:after(.2, HIDE_SUGGESTIONS_TIMER_ID, function ()
                     ItemPicker:hideSuggestions();
                 end);
@@ -184,24 +242,20 @@ function ItemPicker:create(Parent, Options)
         end);
     end
 
-    Parent:AddChild(EditBox);
+    ItemPicker._Active = self;
 
-    ItemPicker._Active = Picker;
-
-    if (not self._progressCallback) then
-        self._progressCallback = function (progress, done)
-            self:updateProgress(progress);
+    if (not ItemPicker._progressCallback) then
+        ItemPicker._progressCallback = function (progress, done)
+            ItemPicker:updateProgress(progress);
 
             if (done) then
                 GL:after(3, HIDE_PROGRESS_TIMER_ID, function ()
-                    self:hideProgress();
+                    ItemPicker:hideProgress();
                 end);
             end
         end;
-        GL.ItemDataManager:onProgress(self._progressCallback);
+        GL.ItemDataManager:onProgress(ItemPicker._progressCallback);
     end
-
-    return Picker;
 end
 
 --- Call when the parent gets closed
@@ -278,10 +332,10 @@ end
 function ItemPicker:onEnterPressed(text)
     -- The highlighted suggestion wins over whatever is typed
     local Suggestions = ItemPicker._Suggestions;
-    if (ItemPicker:suggestionsVisible() and Suggestions.selectedIndex > 0) then
-        local Button = Suggestions.Buttons[Suggestions.selectedIndex];
-        if (Button and Button.result) then
-            self:receive(Button.result.itemLink);
+    if (ItemPicker:suggestionsVisible()) then
+        local Result = Suggestions.Results[Suggestions.selectedIndex];
+        if (Result) then
+            self:receive(Result.itemLink);
             return;
         end
     end
@@ -304,7 +358,7 @@ function ItemPicker:onKeyDown(key)
         return;
     end
 
-    local count = #Suggestions.Buttons;
+    local count = #Suggestions.Results;
     if (key == "DOWN") then
         Suggestions.selectedIndex = Suggestions.selectedIndex % count + 1;
         ItemPicker:highlightSuggestion();
@@ -433,19 +487,32 @@ end
 ---@param Results table
 ---@return table
 function ItemPicker:filterResults(Results)
-    local Filtered, SeenNames = {}, {};
+    local Filtered, IndexByName = {}, {};
+
+    -- One suggestion per name, picking an item covers every item that has it (see ItemDataManager:keysByName)
+    local requiresLevel = function (Result)
+        local minLevel = Result.itemID and select(5, GL.GetItemInfo(Result.itemID));
+        return (minLevel or 0) > 0;
+    end;
 
     for _, Result in ipairs(Results or {}) do
         local name = Result.itemName;
-        if (#Filtered >= MAX_RESULTS) then
-            break;
-        end
 
-        if (not ItemPicker.isPlaceholderName(name)
-            and not (self.Options.groupByName and name and SeenNames[name])
-        ) then
-            SeenNames[name or ""] = true;
-            tinsert(Filtered, Result);
+        if (not ItemPicker.isPlaceholderName(name)) then
+            local index = name and IndexByName[name];
+
+            if (index) then
+                -- Of the items sharing a name, show one with a level requirement
+                if (not requiresLevel(Filtered[index]) and requiresLevel(Result)) then
+                    Filtered[index] = Result;
+                end
+            elseif (#Filtered < MAX_RESULTS) then
+                tinsert(Filtered, Result);
+
+                if (name) then
+                    IndexByName[name] = #Filtered;
+                end
+            end
         end
     end
 
@@ -454,11 +521,98 @@ end
 
 --[[ SUGGESTIONS ]]
 
+--- A floating panel above everything, on the themed popup menu surface
+---@class UIItemPickerPopup
+local Popup = {};
+
+---@param Theme table
+---@return nil
+function Popup:applyStyle(Theme)
+    local Style = Theme.Menu;
+
+    self.Surface:shape(Style.radius, Style.texture);
+    self.Surface:colors(Style.fill, Style.ring);
+end
+
+---@param globalName string
+---@param level number
+---@return table
+local function createPopup(globalName, level)
+    local Frame = CreateFrame("Frame", globalName, UIParent);
+
+    Frame:Hide();
+    Frame:SetFrameStrata("TOOLTIP");
+    Frame:SetFrameLevel(level);
+    Frame:SetClampedToScreen(true);
+    Frame:EnableMouse(true);
+    Frame.Surface = UI:surface(Frame, "card");
+
+    UI:adopt(Frame, nil, Popup);
+    Frame:restyle();
+
+    return Frame;
+end
+
+--- The hovered row is what Enter picks, its item tooltip shows next to the list
+---
+---@param Row table
+---@return nil
+local function hoverSuggestion(Row)
+    local Frame = ItemPicker._Suggestions;
+
+    Frame.selectedIndex = Row.itemIndex;
+    Frame.List:refresh();
+
+    Frame.tooltipAnchor = "ANCHOR_RIGHT";
+    UI:plainItemTooltip(Frame, Row.Item.itemLink);
+end
+
+---@param Row table
+---@return nil
+local function buildSuggestion(Row)
+    local size = UI:theme().ItemSearch.iconSize;
+
+    Row.Icon = UI.ItemIcon(Row):size(size, size):point("LEFT", 10, 0);
+    Row.Name = UI.Text(Row):point("TOPLEFT", Row.Icon, "TOPRIGHT", 8, 0);
+    Row.Name:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
+    Row.Summary = UI.Text(Row):size("sm"):color("muted"):point("BOTTOMLEFT", Row.Icon, "BOTTOMRIGHT", 8, 0);
+    Row.Summary:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
+
+    Row:HookScript("OnEnter", hoverSuggestion);
+    Row:HookScript("OnLeave", function ()
+        local Frame = ItemPicker._Suggestions;
+
+        Frame.selectedIndex = 0;
+        Frame.List:refresh();
+        UI:hideTooltip(Frame);
+    end);
+end
+
+---@param Row table
+---@param Result table { itemID, itemLink, itemName, }
+---@param index number
+---@return nil
+local function fillSuggestion(Row, Result, index)
+    local _, link, quality, level, _, _, _, _, equipLocation = GL.GetItemInfo(Result.itemID);
+
+    Row.itemIndex = index;
+    Row.selected = index == ItemPicker._Suggestions.selectedIndex;
+
+    -- Setting the same item again would make its quality border flicker
+    if (Row.Icon.shownItemID ~= Result.itemID) then
+        Row.Icon.shownItemID = Result.itemID;
+        Row.Icon:item(Result.itemID);
+    end
+
+    Row.Name:text(Result.itemName):color(UI:qualityColor(quality) or "text");
+    Row.Summary:text(UI:itemSummary({ link = link or Result.itemLink, inventoryType = equipLocation, level = level, }));
+end
+
 ---@return boolean
 function ItemPicker:suggestionsVisible()
     local Suggestions = ItemPicker._Suggestions;
 
-    return Suggestions ~= nil and Suggestions:IsShown() and #Suggestions.Buttons > 0;
+    return Suggestions ~= nil and Suggestions:IsShown() and #Suggestions.Results > 0;
 end
 
 ---@return table
@@ -467,32 +621,32 @@ function ItemPicker:suggestionsFrame()
         return ItemPicker._Suggestions;
     end
 
-    local Frame = CreateFrame("Frame", "GargulItemPickerSuggestions", UIParent, "BackdropTemplate");
-    Frame:SetSize(240, 200);
-    Frame:SetFrameStrata("TOOLTIP");
-    Frame:SetFrameLevel(100);
-    Frame:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        tile = true,
-        tileSize = 32,
-        edgeSize = 32,
-        insets = { left = 11, right = 12, top = 12, bottom = 11, },
-    });
-    Frame:SetBackdropColor(0, 0, 0, 1);
-    Frame:Hide();
+    local Style = UI:theme().ItemSearch;
+    local Frame = createPopup("GargulItemPickerSuggestions", 100);
+    local inset = UI:space(UI:theme().Menu.padding);
 
-    local ScrollFrame = CreateFrame("ScrollFrame", "GargulItemPickerSuggestionsScroll", Frame, "UIPanelScrollFrameTemplate");
-    ScrollFrame:SetPoint("TOPLEFT", 10, -10);
-    ScrollFrame:SetPoint("BOTTOMRIGHT", -30, 10);
-
-    local Content = CreateFrame("Frame", nil, ScrollFrame);
-    Content:SetSize(200, 1);
-    ScrollFrame:SetScrollChild(Content);
-
-    Frame.Content = Content;
-    Frame.Buttons = {};
+    Frame.Results = {};
     Frame.selectedIndex = 0;
+    Frame.List = UI.List(Frame)
+        :rowHeight(Style.rowHeight)
+        :maxRows(Style.rows)
+        :rowBuilder(buildSuggestion)
+        :rowFiller(fillSuggestion)
+        :onRowClick(function (_, Result)
+            Frame.picker:receive(Result.itemLink);
+        end);
+    Frame.List:SetPoint("TOPLEFT", Frame, "TOPLEFT", inset, -inset);
+    Frame.List:SetPoint("TOPRIGHT", Frame, "TOPRIGHT", -inset, -inset);
+
+    -- Scrolling moves another item under the mouse without it entering a new row
+    Frame.List:HookScript("OnMouseWheel", function (List)
+        for _, Row in ipairs(List.Rows) do
+            if (Row:IsShown() and Row.isHovered) then
+                hoverSuggestion(Row);
+                return;
+            end
+        end
+    end);
 
     ItemPicker._Suggestions = Frame;
 
@@ -508,68 +662,24 @@ function ItemPicker:showSuggestions(Results)
     end
 
     local Frame = ItemPicker:suggestionsFrame();
-    local Content = Frame.Content;
+    local Anchor = self.Anchor;
 
-    for _, Button in ipairs(Frame.Buttons) do
-        Button:Hide();
-        Button:SetParent(nil);
-    end
-    Frame.Buttons = {};
+    Frame.picker = self;
+    Frame.Results = Results;
     Frame.selectedIndex = 0;
 
-    for i, Result in ipairs(Results) do
-        local Button = CreateFrame("Button", nil, Content);
-        Button:SetSize(200, ROW_HEIGHT);
-        Button:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_HEIGHT);
-        Button.result = Result;
-
-        local Icon = Button:CreateTexture(nil, "ARTWORK");
-        Icon:SetSize(16, 16);
-        Icon:SetPoint("LEFT", 2, 0);
-        Icon:SetTexture(Result.itemID and select(5, GL.GetItemInfoInstant(Result.itemID)) or nil);
-
-        local Text = Button:CreateFontString(nil, "OVERLAY", "GameFontNormal");
-        Text:SetPoint("LEFT", Icon, "RIGHT", 4, 0);
-        Text:SetPoint("RIGHT", -2, 0);
-        Text:SetJustifyH("LEFT");
-        Text:SetWordWrap(false);
-        Text:SetText(Result.itemLink or Result.itemName);
-
-        local Highlight = Button:CreateTexture(nil, "BACKGROUND");
-        Highlight:SetAllPoints();
-        Highlight:SetColorTexture(1, 1, 1, .2);
-        Highlight:Hide();
-        Button.Highlight = Highlight;
-
-        Button:SetScript("OnClick", function ()
-            self:receive(Result.itemLink);
-        end);
-
-        Button:SetScript("OnEnter", function ()
-            Frame.selectedIndex = i;
-            ItemPicker:highlightSuggestion();
-
-            if (Result.itemLink) then
-                GameTooltip:SetOwner(Frame, "ANCHOR_RIGHT");
-                GameTooltip:SetHyperlink(Result.itemLink);
-                GameTooltip:Show();
-            end
-        end);
-
-        Button:SetScript("OnLeave", function ()
-            Frame.selectedIndex = 0;
-            ItemPicker:highlightSuggestion();
-            GameTooltip:Hide();
-        end);
-
-        tinsert(Frame.Buttons, Button);
+    for _, Row in ipairs(Frame.List.Rows) do
+        Row.isHovered = false;
     end
 
-    Content:SetHeight(math.max(1, #Results * ROW_HEIGHT));
-
+    Frame:SetScale(Anchor:GetEffectiveScale() / UIParent:GetEffectiveScale());
+    Frame:SetWidth(math.max(UI:theme().ItemSearch.width, Anchor:GetWidth()));
     Frame:ClearAllPoints();
-    Frame:SetPoint("TOPLEFT", self.EditBox.editbox, "BOTTOMLEFT", -6, -2);
+    Frame:SetPoint("TOPLEFT", Anchor, "BOTTOMLEFT", self.anchorOffset, -UI:space("xs"));
     Frame:Show();
+
+    Frame.List:items(Results):reveal(1, true);
+    Frame:SetHeight(Frame.List.contentHeight + UI:space(UI:theme().Menu.padding) * 2);
 end
 
 ---@return nil
@@ -581,8 +691,11 @@ function ItemPicker:hideSuggestions()
 
     Frame:Hide();
     Frame.selectedIndex = 0;
+    UI:hideTooltip(Frame);
 end
 
+--- Show the selected suggestion, scrolling to it when needed
+---
 ---@return nil
 function ItemPicker:highlightSuggestion()
     local Frame = ItemPicker._Suggestions;
@@ -590,71 +703,61 @@ function ItemPicker:highlightSuggestion()
         return;
     end
 
-    for i, Button in ipairs(Frame.Buttons) do
-        Button.Highlight:SetShown(i == Frame.selectedIndex);
+    if (Frame.selectedIndex > 0) then
+        Frame.List:reveal(Frame.selectedIndex);
+    else
+        Frame.List:refresh();
     end
 end
 
 --[[ ITEM DATA POPULATION PROGRESS ]]
 
---- Plain frame + texture instead of BackdropTemplate, whose async OnBackdropLoaded delays rendering.
---- See https://warcraft.wiki.gg/wiki/UIOBJECT_StatusBar
----
+---@return table
+local function progressFrame()
+    if (ItemPicker._Progress) then
+        return ItemPicker._Progress;
+    end
+
+    local Frame = createPopup("GargulItemDataProgressBar", 200);
+    Frame:SetHeight(UI:theme().ItemSearch.progressHeight);
+
+    Frame.Text = UI.Text(Frame):size("sm"):point("TOPLEFT", 10, -8);
+    Frame.Bar = UI.ProgressBar(Frame):tone("fill");
+    Frame.Bar:SetPoint("BOTTOMLEFT", Frame, "BOTTOMLEFT", 10, 9);
+    Frame.Bar:SetPoint("BOTTOMRIGHT", Frame, "BOTTOMRIGHT", -10, 9);
+
+    ItemPicker._Progress = Frame;
+
+    return Frame;
+end
+
 ---@param progress number 0-100
 ---@return nil
 function ItemPicker:updateProgress(progress)
-    if (not ItemPicker._Progress) then
-        local Frame = CreateFrame("Frame", "GargulItemDataProgressBar", UIParent);
-        Frame:SetSize(400, 20);
-        Frame:SetFrameStrata("TOOLTIP");
-        Frame:SetFrameLevel(200);
-
-        local Background = Frame:CreateTexture(nil, "BACKGROUND");
-        Background:SetAllPoints();
-        Background:SetColorTexture(0, 0, 0, .8);
-
-        local Border = Frame:CreateTexture(nil, "BORDER");
-        Border:SetPoint("TOPLEFT", -1, 1);
-        Border:SetPoint("BOTTOMRIGHT", 1, -1);
-        Border:SetColorTexture(0, 0, 0, 1);
-
-        local Bar = CreateFrame("StatusBar", nil, Frame);
-        Bar:SetPoint("TOPLEFT", 1, -1);
-        Bar:SetPoint("BOTTOMRIGHT", -1, 1);
-        Bar:SetStatusBarTexture("Interface/AddOns/Gargul/Assets/Textures/timer-bar");
-        Bar:SetStatusBarColor(.3, .6, 1, .9);
-        Bar:SetMinMaxValues(0, 100);
-        Bar:SetValue(0);
-
-        local Text = Bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline");
-        Text:SetPoint("CENTER", Bar, "CENTER", 0, 0);
-
-        Frame.Bar = Bar;
-        Frame.Text = Text;
-        ItemPicker._Progress = Frame;
-    end
-
-    local Frame = ItemPicker._Progress;
+    local Frame = progressFrame();
     GL:cancelTimer(HIDE_PROGRESS_TIMER_ID);
 
     -- Above the active picker's anchor, top-center of the screen when there's nothing to anchor to
     local Picker = ItemPicker._Active;
     local Anchor = Picker and (Picker.Options.progressAnchor or Picker.EditBox.frame);
-    local left = Anchor and Anchor:IsVisible() and Anchor:GetLeft();
-    local top = Anchor and Anchor:IsVisible() and Anchor:GetTop();
+    Anchor = Anchor and Anchor:IsVisible() and Anchor or nil;
+
+    -- At the anchor's scale, so its coordinates can be used as they are
+    Frame:SetScale(Anchor and Anchor:GetEffectiveScale() / UIParent:GetEffectiveScale() or 1);
+    local left, top = Anchor and Anchor:GetLeft(), Anchor and Anchor:GetTop();
 
     Frame:ClearAllPoints();
     if (left and top) then
-        Frame:SetWidth(math.max(200, Anchor:GetWidth()));
+        Frame:SetWidth(math.max(UI:theme().ItemSearch.width, Anchor:GetWidth()));
         Frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left, top + 4);
     else
         Frame:SetWidth(400);
         Frame:SetPoint("TOP", UIParent, "TOP", 0, -20);
     end
 
-    Frame.Bar:SetValue(progress);
-    Frame.Text:SetText((L["Populating item database... %d%%"]):format(progress));
+    Frame.Text:text((L["Populating item database... %d%%"]):format(progress));
     Frame:Show();
+    Frame.Bar:value(progress / 100);
 end
 
 ---@return nil

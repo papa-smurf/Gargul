@@ -124,7 +124,6 @@ Classes/JSON.lua
 Classes/Base64.lua
 Classes/LegacyUI.lua
 Classes/DB.lua
-Classes/Dialog.lua
 Classes/Settings.lua
 Classes/Profiles.lua
 Classes/Profiler.lua
@@ -251,6 +250,8 @@ Interface/GDKP/MultiAuction/AddItem.lua
 Interface/TMB/Importer.lua
 Interface/TMB/Overview.lua
 Interface/LootPriority/Editor.lua
+Interface/TextImporter.lua
+Interface/TextExport.lua
 Interface/PlusOnes/OverView.lua
 Interface/PlusOnes/Importer.lua
 Interface/TradeTime/Overview.lua

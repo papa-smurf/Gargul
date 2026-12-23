@@ -170,8 +170,8 @@ function RollOff:announceStart(itemLink, time, note)
         local identifier = strsub(GL.Settings:get("BoostedRolls.identifier", "BR"), 1, 3);
         local RangePerPlayer = {};
 
-        -- Softres bad luck protection depends on the item, players can have up to three ranges for it
-        local softresItemID = GL.BoostedRolls:importedFromSoftres() and GL:getItemIDFromLink(itemLink) or nil;
+        -- Ranges depend on the item (item boosts, Softres bad luck protection with up to three ranges)
+        local itemID = GL:getItemIDFromLink(itemLink);
 
         for _, Player in pairs(GL.User:groupMembers()) do
             (function ()
@@ -180,13 +180,8 @@ function RollOff:announceStart(itemLink, time, note)
                     return;
                 end
 
-                local Options = { { suffix = "", points = GL.BoostedRolls:getPoints(normalizedName), }, };
-                if (softresItemID) then
-                    Options = GL.BoostedRolls:softresRollOptions(Player.fqn, softresItemID);
-                end
-
                 -- Older clients only read the player's own key, extra options get their own key
-                for _, Option in ipairs(Options) do
+                for _, Option in ipairs(GL.BoostedRolls:rollOptions(Player.fqn, itemID)) do
                     RangePerPlayer[normalizedName .. (BOOSTED_RANGE_KEY_SUFFIXES[Option.suffix] or "")] = ("%d-%d"):format(
                         GL.BoostedRolls:minBoostedRoll(Option.points),
                         GL.BoostedRolls:maxBoostedRoll(Option.points)
@@ -902,17 +897,23 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
     local isOS, addPlusOne = GL:toboolean(RollBracket[5]), GL:toboolean(RollBracket[6]);
     local Rolls = type(RollOff.CurrentRollOff.Rolls) == "table" and GL:cloneTable(RollOff.CurrentRollOff.Rolls) or {};
 
-    -- The winner's boosted roll range tells which Softres bad luck protection they used
-    local consumeSoftresBonus = function (player)
+    local consumeOnWin = function (player, usesItemBonus)
+        local low, high;
+
+        -- The winner's boosted roll range tells which Softres bad luck protection they used
         for i = #Rolls, 1, -1 do
             local Roll = Rolls[i];
 
-            if (GL:iEquals(Roll.classification, rollIdentifier)
+            if (softresBR
+                and GL:iEquals(Roll.classification, rollIdentifier)
                 and GL:playerNamesMatch(Roll.player, player)
             ) then
-                return GL.BoostedRolls:consumeSoftresBonus(player, GL:getItemIDFromLink(itemLink), Roll.min, Roll.max);
+                low, high = Roll.min, Roll.max;
+                break;
             end
         end
+
+        return GL.BoostedRolls:consumeOnWin(player, GL:getItemIDFromLink(itemLink), usesItemBonus, low, high);
     end;
 
     local identicalRollDetectedString = "";
@@ -927,10 +928,8 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
         if ((IsShiftKeyDown() and not GL.Settings:get("AwardingLoot.skipAwardConfirmationDialog"))
             or (not IsShiftKeyDown() and GL.Settings:get("AwardingLoot.skipAwardConfirmationDialog"))
         ) then
-            -- A Softres bonus roll consumes whatever's left of the player's reservation bonus, no manual cost involved
-            if (softresBR) then
-                BRCost = consumeSoftresBonus(roller);
-            end
+            local Spent = consumeOnWin(roller, true);
+            BRCost = BRCost or Spent.BRCost;
 
             -- Add a +1 if that's expected for this roll bracket
             if (addPlusOne) then
@@ -943,6 +942,8 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 itemLink = itemLink,
                 isOS = isOS,
                 BRCost = BRCost,
+                BRBonus = Spent.BRBonus,
+                BRBoost = Spent.BRBoost,
                 Rolls = Rolls,
                 RollBracket = RollBracket,
                 LootCouncil = GL.LootCouncil:awardDetails(roller),
@@ -950,11 +951,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
             GL.LootCouncil:endSession();
 
             -- Deduct Boosted Roll points if needed
-            if (softresBR) then
-                if (BRCost) then
-                    GL.Interface.BoostedRolls.Overview:refreshTable();
-                end
-            else
+            if (not softresBR) then
                 BRCost = tonumber(BRCost);
                 if (BRCost and GL:gt(BRCost, 0)) then
                     GL.BoostedRolls:modifyPoints(roller, -BRCost);
@@ -976,6 +973,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 itemLink,
                 GL:formatPlayerName(roller, { colorize = true, })
             ),
+            itemBoost = GL.BoostedRolls:itemBonusOnWin(roller, GL:getItemIDFromLink(itemLink)),
             OnYes = function ()
                 local AwardDialog = GL.Interface.Dialogs.AwardDialog;
 
@@ -986,30 +984,27 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                     GL.PlusOnes:addPlusOnes(roller);
                 end
 
-                if (softresBR) then
-                    BRCost = consumeSoftresBonus(roller);
+                -- Not asked with Softres data, the roll itself tells what it cost
+                local boostedRollCostText = AwardDialog:boostedRollCost();
+                if (boostedRollCostText ~= nil) then
+                    BRCost = GL.BoostedRolls:toPoints(boostedRollCostText);
 
                     if (BRCost) then
+                        GL.BoostedRolls:modifyPoints(roller, -BRCost);
                         GL.Interface.BoostedRolls.Overview:refreshTable();
                     end
-                else
-                    local boostedRollCostText = AwardDialog:boostedRollCost();
-                    if (boostedRollCostText ~= nil) then
-                        BRCost = GL.BoostedRolls:toPoints(boostedRollCostText);
-
-                        if (BRCost) then
-                            GL.BoostedRolls:modifyPoints(roller, -BRCost);
-                            GL.Interface.BoostedRolls.Overview:refreshTable();
-                        end
-                    end
                 end
+
+                local Spent = consumeOnWin(roller, AwardDialog:usesItemBoost());
 
                 -- Add the player we awarded the item to to the item's tooltip
                 GL.AwardedLoot:addWinner({
                     winner = roller,
                     itemLink = itemLink,
                     isOS = isOS,
-                    BRCost = BRCost,
+                    BRCost = BRCost or Spent.BRCost,
+                    BRBonus = Spent.BRBonus,
+                    BRBoost = Spent.BRBoost,
                     Rolls = Rolls,
                     RollBracket = RollBracket,
                     LootCouncil = GL.LootCouncil:awardDetails(roller),
@@ -1041,6 +1036,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 itemLink,
                 GL:formatPlayerName(player, { colorize = true, })
             ),
+            itemBoost = GL.BoostedRolls:itemBonusOnWin(player, GL:getItemIDFromLink(itemLink)),
             OnYes = function ()
                 player = GL:addRealm(player);
 
@@ -1053,30 +1049,27 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                     GL.PlusOnes:addPlusOnes(player);
                 end
 
-                if (softresBR) then
-                    BRCost = consumeSoftresBonus(player);
+                -- Not asked with Softres data, the roll itself tells what it cost
+                local boostedRollCostText = AwardDialog:boostedRollCost();
+                if (boostedRollCostText ~= nil) then
+                    BRCost = GL.BoostedRolls:toPoints(boostedRollCostText);
 
                     if (BRCost) then
+                        GL.BoostedRolls:modifyPoints(player, -BRCost);
                         GL.Interface.BoostedRolls.Overview:refreshTable();
                     end
-                else
-                    local boostedRollCostText = AwardDialog:boostedRollCost();
-                    if (boostedRollCostText ~= nil) then
-                        BRCost = GL.BoostedRolls:toPoints(boostedRollCostText);
-
-                        if (BRCost) then
-                            GL.BoostedRolls:modifyPoints(player, -BRCost);
-                            GL.Interface.BoostedRolls.Overview:refreshTable();
-                        end
-                    end
                 end
+
+                local Spent = consumeOnWin(player, AwardDialog:usesItemBoost());
 
                 -- Add the player we awarded the item to to the item's tooltip
                 GL.AwardedLoot:addWinner({
                     winner = player,
                     itemLink = itemLink,
                     isOS = isOS,
-                    BRCost = BRCost,
+                    BRCost = BRCost or Spent.BRCost,
+                    BRBonus = Spent.BRBonus,
+                    BRBoost = Spent.BRBoost,
                     Rolls = Rolls,
                     RollBracket = RollBracket,
                     LootCouncil = GL.LootCouncil:awardDetails(player),
@@ -1173,7 +1166,7 @@ function RollOff:processRoll(message)
             if (GL.BoostedRolls:importedFromSoftres()) then
                 isAllowedRange = GL.BoostedRolls:softresRollOptionForRange(rollerName, self.CurrentRollOff.itemID, low, high) ~= nil;
             else
-                local points = GL.BoostedRolls:getPoints(rollerName);
+                local points = GL.BoostedRolls:pointsForItem(rollerName, self.CurrentRollOff.itemID);
                 isAllowedRange = low == GL.BoostedRolls:minBoostedRoll(points) and high == GL.BoostedRolls:maxBoostedRoll(points);
             end
 

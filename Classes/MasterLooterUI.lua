@@ -636,7 +636,7 @@ function MasterLooterUI:rollTooltip(Row)
 
             section(unpack(Points));
         else
-            section((L["%s points: %d"]):format(identifier, GL.BoostedRolls:getPoints(normalizedRoller)));
+            section((L["%s points: %d"]):format(identifier, GL.BoostedRolls:pointsForItem(normalizedRoller, itemID)));
         end
     end
 

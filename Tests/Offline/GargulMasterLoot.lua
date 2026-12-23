@@ -390,6 +390,7 @@ load("Utils/Shims.lua");
 GL.GetLootMethod = function () return lootMethod; end;
 GL.PackMule.itemClassIDsToIgnore = { GL.LE_ITEM_CLASS_RECIPE, GL.LE_ITEM_CLASS_QUESTITEM, };
 load("Classes/GroupLoot.lua");
+load("Classes/ItemDataManager.lua");
 load("Classes/GargulMasterLoot/Mode.lua");
 load("Classes/GargulMasterLoot/Monitor.lua");
 
@@ -1628,6 +1629,40 @@ test("An item rule beats the quality and Recipes actions, not legendary or untra
     equals(Mode:itemAction({ quality = 2, untradable = true, }, 25), "assign", "untradable");
     equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_QUESTITEM, }, 25), nil, "quest item");
     equals(Mode:itemAction({ quality = 1, }, 25), nil, "below the threshold");
+end);
+
+test("An item rule covers other items with the same name, a rule of their own comes first", function ()
+    local GetItemInfo = GL.GetItemInfo;
+    local Names = { [25] = "Benediction", [26] = "Benediction", [27] = "Anathema", };
+    GL.GetItemInfo = function (itemID) return Names[itemID]; end;
+
+    setAction("uncommon", "assign");
+    setItemRules({ [25] = "random", });
+    equals(Mode:itemAction({ quality = 2, }, 26), "random", "same name");
+    equals(Mode:itemAction({ quality = 2, }, 27), "assign", "other name");
+
+    setItemRules({ [25] = "random", [26] = "self", });
+    equals(Mode:itemAction({ quality = 2, }, 26), "self", "its own rule");
+
+    GL.GetItemInfo = GetItemInfo;
+end);
+
+test("With different rules for the same name the lowest item ID decides, so everyone picks the same action", function ()
+    local GetItemInfo = GL.GetItemInfo;
+    GL.GetItemInfo = function () return "Benediction"; end;
+
+    setItemRules({ [900] = "assign", [31] = "self", [4000] = "assign", [30] = "random", [77] = "self", });
+    equals(Mode:itemAction({ quality = 2, }, 5000), "random", "lowest ID");
+
+    local Keys = GL.ItemDataManager:keysByName({ [900] = true, ["31"] = true, [31] = true, [5000] = true, ["30"] = true, }, 5000);
+    equals(#Keys, 5, "keys");
+    equals(Keys[1], 5000, "its own key");
+    equals(Keys[2], "30", "lowest ID, stored as a string");
+    equals(Keys[3], 31, "number before string");
+    equals(Keys[4], "31", "string after number");
+    equals(Keys[5], 900, "highest ID");
+
+    GL.GetItemInfo = GetItemInfo;
 end);
 
 test("Item rules keep whole positive item IDs with an action we know, past the cap the highest IDs go", function ()

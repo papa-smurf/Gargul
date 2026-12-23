@@ -27,21 +27,6 @@ local Importer = {
 
 GL.Interface.TMB.Importer = Importer; ---@type TMBImporter
 
---- Give a wrapped text a width and the height its text needs, a layout can't measure wrapped text
----
----@param Text table
----@param value string
----@return nil
-local function fitText(Text, value)
-    local width = WIDTH - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
-
-    Text:width(width);
-    Text:SetWidth(width);
-    Text:SetHeight(0); -- A previous height would cut the text off and make it measure as that height
-    Text:text(value);
-    Text:height(math.max(Text.lineHeight or 0, math.ceil(Text:GetStringHeight())));
-end
-
 --- What to tell the player for the kind of data we're about to receive
 ---
 ---@param source? string
@@ -119,7 +104,7 @@ function Importer:setStatus(message, color)
 
     self.Status:color(color or "danger");
     self.Status:shown(message ~= "");
-    fitText(self.Status, message);
+    self.Status:text(message);
     UI:flush();
 end
 
@@ -154,7 +139,7 @@ function Importer:draw(source)
 
     self.source = source;
     Window:title(title);
-    fitText(self.Description, description);
+    self.Description:text(description);
     self.Guide:text(GL:printfn(L["How to use Gargul with ${source}"], { source = title, })):shown(withGuide);
 
     if (self.isVisible) then

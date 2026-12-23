@@ -17,7 +17,8 @@ local AwardDialog = GL.Interface.Dialogs.AwardDialog; ---@type AwardDialogInterf
 
 --[[ PUBLIC API ]]
 
---- Ask to confirm an award. Dialog: question, OnYes, OnNo, checkPlusOne, checkOS, isBR, boostedRollCost
+--- Ask to confirm an award. Dialog: question, OnYes, OnNo, checkPlusOne, checkOS, isBR, boostedRollCost,
+--- itemBoost (the winner's bonus on this item, asks whether to use it up)
 ---
 ---@param Dialog table
 ---@return nil
@@ -45,6 +46,13 @@ function AwardDialog:open(Dialog)
         self.Cost:text(cost);
     end
 
+    local hasBoost = GL:higherThanZero(Dialog.itemBoost);
+    self.UseBoost:shown(hasBoost):checked(hasBoost);
+
+    if (hasBoost) then
+        self.UseBoost:text((L["Use up item bonus (+%d)"]):format(Dialog.itemBoost));
+    end
+
     local showPrice = GL.GDKP.Session:activeSessionID() and not GL.GDKP.Session:getActive().lockedAt;
     self.PriceRow:shown(showPrice and true or false);
 
@@ -54,7 +62,7 @@ function AwardDialog:open(Dialog)
 
     Window:Show();
     Window:Raise();
-    UI:remeasureWhenShown(Window, self.Question);
+    UI:flush();
 
     if (showPrice) then
         self.Price:focus();
@@ -73,6 +81,13 @@ end
 ---@return boolean
 function AwardDialog:plusOne()
     return self.PlusOne ~= nil and self.PlusOne:isChecked();
+end
+
+--- Whether the last dialog asked to use up the winner's item boost and had it checked
+---
+---@return boolean
+function AwardDialog:usesItemBoost()
+    return self.UseBoost ~= nil and self.UseBoost:IsShown() and self.UseBoost:isChecked();
 end
 
 --- The boosted roll cost as typed, nil when the last dialog didn't ask for one
@@ -174,6 +189,7 @@ function AwardDialog:build()
     local Checks = UI.Row(Options):gap("xl");
     self.PlusOne = UI.Checkbox(Checks):text(L["Add a +1"]);
     self.OffSpec = UI.Checkbox(Checks):text(L["OS"]);
+    self.UseBoost = UI.Checkbox(Options):alignSelf("start"):shown(false);
 
     local submit = function ()
         self:yes();

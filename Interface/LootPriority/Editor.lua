@@ -22,21 +22,6 @@ local Editor = {
 
 GL.Interface.LootPriority.Editor = Editor; ---@type LootPriorityEditor
 
---- Give a wrapped text a width and the height its text needs, a layout can't measure wrapped text
----
----@param Text table
----@param value string
----@return nil
-local function fitText(Text, value)
-    local width = WIDTH - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
-
-    Text:width(width);
-    Text:SetWidth(width);
-    Text:SetHeight(0); -- A previous height would cut the text off and make it measure as that height
-    Text:text(value);
-    Text:height(math.max(Text.lineHeight or 0, math.ceil(Text:GetStringHeight())));
-end
-
 --- Build the window once, it's hidden and shown from then on
 ---
 ---@return table
@@ -57,7 +42,7 @@ function Editor:window()
     local Body = Window.Body;
 
     self.Description = UI.Text(Body):wrap(true):color("muted");
-    fitText(self.Description, L["Provide a prio CSV in the following format (1 line per item): id or name > prio1, equalprio > prio2 > etc"]);
+    self.Description:text(L["Provide a prio CSV in the following format (1 line per item): id or name > prio1, equalprio > prio2 > etc"]);
 
     self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(UI:theme().TMB.editorHeight);
     self.Input.EditBox:SetMaxLetters(0);

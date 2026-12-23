@@ -102,7 +102,6 @@ function ItemRules:draw(Parent)
     self._ItemPicker = GL.Interface.ItemPicker:create(AddRuleRow, {
         width = 300,
         autoSelect = true,
-        groupByName = true,
         progressAnchor = AddRuleRow.frame,
         onSelect = function (itemID)
             self:addRule(itemID);

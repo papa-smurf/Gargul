@@ -85,7 +85,6 @@ function OptIn:show(Request, callback)
     self.Dialogs[sessionID] = Window;
 
     Window:open();
-    UI:remeasureWhenShown(Window, Window.Explanation);
     PlaySound((SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPEN) or 850);
 end
 

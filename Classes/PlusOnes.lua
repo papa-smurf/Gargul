@@ -324,6 +324,38 @@ function PlusOnes:deletePlusOnes(name, dontBroadcast)
     self:triggerChangeEvent();
 end
 
+--- Read a CSV or TSV string without importing it
+---
+---@param data string
+---@return table Totals
+---@return number skippedLines
+function PlusOnes:parseImport(data)
+    local Totals = {};
+    local skippedLines = 0;
+
+    -- If the user copy/pasted from google sheets there will be additional quotes that need to be removed
+    data = tostring(data or ""):gsub("\"", "");
+
+    for line in data:gmatch("[^\n]+") do
+        --- We expect lines to be in the form,
+        --- where the individual variables are comma, tab, or spaces separated:
+        --- PlayerName,Points
+        --- This facilitates imports from CSV, TSV files or pasting from Google Docs
+        local Segments = GL:separateValues(line);
+
+        local playerName = Segments[1] and self:playerGUID(Segments[1]);
+        local plusOne = self:toPlusOne(Segments[2]);
+
+        if (not GL:empty(playerName) and not Totals[playerName] and plusOne) then
+            Totals[playerName] = plusOne;
+        else
+            skippedLines = skippedLines + 1;
+        end
+    end
+
+    return Totals, skippedLines;
+end
+
 --- Import a CSV or TSV data string
 ---
 ---@param data string
@@ -335,34 +367,15 @@ function PlusOnes:import(data, openOverview, MetaData)
     if (type(data) ~= "string"
         or GL:empty(data)
     ) then
-        GL.Interface:get("PlusOnes.Importer", "Label.StatusMessage"):SetText(L["Invalid data supplied"]);
+        GL.Interface.PlusOnes.Importer:setStatus(L["Invalid data supplied"]);
         return false;
     end
 
     MetaData = MetaData or {};
-    local Totals = {};
-
-    -- If the user copy/pasted from google sheets there will be additional quotes that need to be removed
-    data = data:gsub("\"", "");
-
-    for line in data:gmatch("[^\n]+") do
-        --- We expect lines to be in the form,
-        --- where the individual variables are comma, tab, or spaces separated:
-        --- PlayerName,Points
-        --- This facilitates imports from CSV, TSV files or pasting from Google Docs
-        local Segments = GL:separateValues(line);
-
-        local playerName = tostring(Segments[1]);
-        local plusOne = self:toPlusOne(Segments[2]);
-
-        if (not GL:empty(playerName) and not Totals[playerName] and plusOne) then
-            Totals[self:playerGUID(playerName)] = plusOne;
-        end
-    end
+    local Totals = self:parseImport(data);
 
     if (GL:empty(Totals)) then
-        local errorMessage = L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"];
-        GL.Interface:get("PlusOnes.Importer", "Label.StatusMessage"):SetText(errorMessage);
+        GL.Interface.PlusOnes.Importer:setStatus(L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"]);
 
         return false;
     end
@@ -376,10 +389,10 @@ function PlusOnes:import(data, openOverview, MetaData)
         },
     });
 
-    GL:success(L["Import of boosted roll data successful"]);
-    GL.Events:fire("GL.PLUSONES_IMPORTED");
+    GL:success(L["Import of plus one data successful"]);
 
     self:materializeData();
+    GL.Events:fire("GL.PLUSONES_IMPORTED");
     GL.Interface.PlusOnes.Importer:close();
 
     if (openOverview) then
@@ -444,11 +457,7 @@ function PlusOnes:broadcast()
     local Broadcast = function ()
         GL:message(L["Broadcasting..."]);
 
-        local Label = GL.Interface:get(GL.PlusOnes, "Label.BroadcastProgress");
-
-        if (Label) then
-            Label:SetText(L["Broadcasting..."]);
-        end
+        GL.Interface.PlusOnes.Overview:setBroadcastProgress(L["Broadcasting..."]);
 
         GL.CommMessage.new({
             action = CommActions.broadcastPlusOnesData,
@@ -463,15 +472,9 @@ function PlusOnes:broadcast()
             self.broadcastInProgress = false;
             GL.Events:fire("GL.PLUSONES_BROADCAST_ENDED");
 
-            Label = GL.Interface:get(GL.PlusOnes, "Label.BroadcastProgress");
-            if (Label) then
-                Label:SetText(L["Broadcast finished!"]);
-            end
-        end, function (sent, plusOne)
-            Label = GL.Interface:get(GL.PlusOnes, "Label.BroadcastProgress");
-            if (Label) then
-                Label:SetText((L["Sent %s of %s bytes"]):format(sent, plusOne));
-            end
+            GL.Interface.PlusOnes.Overview:setBroadcastProgress(L["Broadcast finished!"]);
+        end, function (sent, total)
+            GL.Interface.PlusOnes.Overview:setBroadcastProgress((L["Sent %s of %s bytes"]):format(sent, total));
         end);
     end
 

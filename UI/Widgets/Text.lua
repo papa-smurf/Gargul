@@ -71,12 +71,12 @@ function Text:justify(justify)
     return self;
 end
 
+--- Same as fitHeight, wrapped text without the height for its lines would be cut off
+---
 ---@param wrap boolean
 ---@return table
 function Text:wrap(wrap)
-    self:SetWordWrap(wrap);
-
-    return self:invalidate();
+    return self:fitHeight(wrap and true or false);
 end
 
 ---@param Theme table
@@ -136,6 +136,17 @@ function Text:linkTooltips()
     return self;
 end
 
+--- The height all lines need at the current width. Always measure through this, not GetStringHeight
+---
+---@return number
+function Text:wrappedHeight()
+    -- A font string cuts off what doesn't fit its height and then measures as what's left, so an
+    -- earlier (too small) height would stick forever. Zero lets it take what it needs
+    self:SetHeight(0);
+
+    return math.max(self.lineHeight or 0, math.ceil(self:GetStringHeight()));
+end
+
 ---@param maxWidth? number The width a parent stack will stretch us to
 ---@return number, number
 function Text:naturalSize(maxWidth)
@@ -144,29 +155,12 @@ function Text:naturalSize(maxWidth)
     if (self.fitsHeight and limit) then
         self:SetWidth(limit);
 
-        return limit, self.fixedHeight or math.max(self.lineHeight or 0, math.ceil(self:GetStringHeight()));
+        return limit, self.fixedHeight or self:wrappedHeight();
     end
 
     local width = self.fixedWidth or math.ceil((self.GetUnboundedStringWidth or self.GetStringWidth)(self));
 
     return width, self.fixedHeight or self.lineHeight;
-end
-
---- Wrapped text measured while hidden (or before its font loaded) can come out a line high, measure again once shown
----
----@param Window table
----@param Text table
----@return nil
-function UI:remeasureWhenShown(Window, Text)
-    Text:invalidate();
-    UI:flush();
-
-    C_Timer.After(0, function ()
-        if (Window:IsShown()) then
-            Text:invalidate();
-            UI:flush();
-        end
-    end);
 end
 
 --- A themed font string: UI.Text(Parent):text("Hi"):size("sm"):color("muted")

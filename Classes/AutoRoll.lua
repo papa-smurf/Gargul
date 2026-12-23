@@ -26,6 +26,10 @@ function AutoRoll:_init()
         Profiles:setActiveProfile(Profiles.NAMESPACE_AUTOROLL, next(profiles));
     end
 
+    for _, profile in pairs(Profiles:getProfiles(Profiles.NAMESPACE_AUTOROLL)) do
+        GL.ItemDataManager:preloadNames(profile.data or {});
+    end
+
     local function onItemWon(_, AwardEntry)
         if (AwardEntry and GL:playerNamesMatch(AwardEntry.awardedTo, GL.User.fqn)) then
             local itemID = AwardEntry.itemID or GL:getItemIDFromLink(AwardEntry.itemLink);
@@ -70,17 +74,12 @@ function AutoRoll:enabled()
     return GL.Settings:get("AutoRoll.enabled", false);
 end
 
+--- The rule for an item, which may be stored under another item with the same name
+---
 ---@param itemID number|string
 ---@return string|nil "need"|"greed"|"pass"
 function AutoRoll:getRule(itemID)
-    itemID = tonumber(itemID);
-    if (not itemID) then
-        return nil;
-    end
-
-    local data = Profiles:getProfileData(Profiles.NAMESPACE_AUTOROLL);
-    -- SavedVariables may serialize numeric keys as strings; check both
-    return data[itemID] or data[tostring(itemID)] or nil;
+    return GL.ItemDataManager:valueByName(Profiles:getProfileData(Profiles.NAMESPACE_AUTOROLL), itemID);
 end
 
 ---@param itemID number|string
@@ -93,22 +92,25 @@ function AutoRoll:setRule(itemID, action)
     end
 
     local data = Profiles:getProfileData(Profiles.NAMESPACE_AUTOROLL);
+
+    -- One rule per item name
+    for _, key in ipairs(GL.ItemDataManager:keysByName(data, itemID)) do
+        data[key] = nil;
+    end
+
     data[itemID] = action;
-    data[tostring(itemID)] = nil; -- Remove string key to avoid duplicates from SavedVariables
     Profiles:setProfileData(Profiles.NAMESPACE_AUTOROLL, data);
 end
 
 ---@param itemID number|string
 ---@return nil
 function AutoRoll:removeRule(itemID)
-    itemID = tonumber(itemID);
-    if (not itemID) then
-        return;
+    local data = Profiles:getProfileData(Profiles.NAMESPACE_AUTOROLL);
+
+    for _, key in ipairs(GL.ItemDataManager:keysByName(data, itemID)) do
+        data[key] = nil;
     end
 
-    local data = Profiles:getProfileData(Profiles.NAMESPACE_AUTOROLL);
-    data[itemID] = nil;
-    data[tostring(itemID)] = nil;
     Profiles:setProfileData(Profiles.NAMESPACE_AUTOROLL, data);
 end
 

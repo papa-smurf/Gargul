@@ -51,9 +51,8 @@ GL.Interface.SoftRes.Overview = Overview; ---@type SoftResOverview
 ---@return nil
 local function fitText(Text, width, value)
     Text:width(width);
-    Text:SetHeight(0); -- A previous height would cut the text off and make it measure as that height
     Text:text(value);
-    Text:height(math.max(Text.lineHeight or 0, math.ceil(Text:GetStringHeight())));
+    Text:height(Text:wrappedHeight());
 end
 
 ---@return number
@@ -497,6 +496,10 @@ function Overview:window()
         });
     end);
 
+    self.BoostedButton = UI.Button(SecondFooter):text(L["Boosted Rolls"]):grow(true, 0):onClick(function ()
+        self:openBoostedRolls();
+    end);
+
     self.BroadcastButton = UI.Button(SecondFooter):text(L["Broadcast"]):variant("primary"):grow(true, 0):onClick(function ()
         GL.Interface.Dialogs.PopupDialog:open({
             question = L["Are you sure you want to broadcast your softres data to everyone in your party/raid?"],
@@ -651,7 +654,7 @@ function Overview:buildDetailRow(Row)
 
     Row:HookScript("OnEnter", function ()
         if (Row.Item) then
-            UI:itemTooltip(Row, Row.Item.link);
+            UI:plainItemTooltip(Row, Row.Item.link);
         end
     end);
     Row:HookScript("OnLeave", function ()
@@ -818,6 +821,18 @@ function Overview:draw()
         end);
     end);
 
+    -- Boosted rolls can arrive or disappear separately from the soft-reserves
+    for listener, event in pairs({
+        SoftResOverviewBoostedImportedListener = "GL.BOOSTEDROLLS_IMPORTED",
+        SoftResOverviewBoostedClearedListener = "GL.BOOSTEDROLLS_CLEARED",
+    }) do
+        GL.Events:register(listener, event, function ()
+            if (self.isVisible) then
+                self:refresh();
+            end
+        end);
+    end
+
     -- Imports (e.g. a broadcast) can replace the data while we're open
     GL.Events:register("SoftResOverviewImportedListener", "GL.SOFTRES_IMPORTED", function ()
         GL:onItemLoadDo(SoftRes.MaterializedData.ReservedItemIDs or {}, function ()
@@ -869,7 +884,24 @@ function Overview:refresh()
     self.PostLinkButton:shown(SoftRes:userIsAllowedToPostLink());
     self:refreshPostLinkButton();
     self.BroadcastButton:enabled(SoftRes:userIsAllowedToBroadcast());
+    self.BoostedButton:shown(GL.BoostedRolls:enabled() and GL.BoostedRolls:available());
     UI:flush();
+end
+
+--- Open the Boosted Rolls window, on the player we're looking at if they have points
+---
+---@return nil
+function Overview:openBoostedRolls()
+    local key = self.mode == MODE_PLAYER and self.selectedKey;
+    local BoostedOverview = GL.Interface.BoostedRolls.Overview;
+
+    BoostedOverview:draw();
+    BoostedOverview.Window:Raise(); -- It may already be open behind this window
+
+    key = key and GL.BoostedRolls:normalizedName(key);
+    if (key and GL.BoostedRolls:hasPoints(key)) then
+        BoostedOverview:select(key);
+    end
 end
 
 --- Sharing the link has a cooldown, count it down on the button
@@ -899,6 +931,8 @@ function Overview:handleHide()
     self.isVisible = false;
     GL.Events:unregister("SoftResOverviewRosterUpdatedListener");
     GL.Events:unregister("SoftResOverviewImportedListener");
+    GL.Events:unregister("SoftResOverviewBoostedImportedListener");
+    GL.Events:unregister("SoftResOverviewBoostedClearedListener");
     self.Menu:Hide();
     UI:hideTooltip();
 end

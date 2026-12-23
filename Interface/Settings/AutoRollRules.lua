@@ -15,7 +15,7 @@ local LibDD = LibStub:GetLibrary("LibUIDropDownMenu-4.0");
 ---@field _ItemPicker ItemPicker|nil
 ---@field onClose fun(): nil
 local AutoRollRules = {
-    description = L["Add item rules to automatically roll need, greed or pass when a Gargul roll is announced (does not work with group loot rolls). Rules are stored per item ID. When you win an item, its rule is automatically set to pass. Shift-click items, drag them into the box below or just start typing to search."],
+    description = L["Add item rules to automatically roll need, greed or pass when a Gargul roll is announced (does not work with group loot rolls). Rules go by item name: every item with that name gets the action. When you win an item, its rule is removed. Shift-click items, drag them into the box below or just start typing to search."],
     _profileDropdown = nil,
     _profileBarFrame = nil,
     _profileDeleteBtn = nil,
@@ -463,11 +463,18 @@ function AutoRollRules:refreshRulesList(RulesList)
             list = {};
         end
 
+        -- One row per name, for the lowest item ID: that's the rule other items with the name follow
+        local LowestID = {};
+        for _, detail in ipairs(list) do
+            local name = detail.name or detail.id;
+            LowestID[name] = math.min(LowestID[name] or detail.id, detail.id);
+        end
+
         for _, detail in ipairs(list) do
             local ruleItemID = detail.id;
             local action = rules[ruleItemID] or rules[tostring(ruleItemID)];
-            if (not action) then
-                -- Rule was removed or key mismatch; skip
+            if (not action or LowestID[detail.name or detail.id] ~= ruleItemID) then
+                -- Rule was removed, key mismatch or another row covers this name; skip
             else
                 local idForRemove = ruleItemID;
                 local itemLink = detail.link or select(2, GL.GetItemInfo(ruleItemID)) or ("[%d]"):format(ruleItemID);

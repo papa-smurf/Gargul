@@ -293,8 +293,8 @@ function AwardedLoot:deleteWinner(checksum, adjustPoints, broadcast)
     local AwardEntry = GL.DB.AwardHistory[checksum];
 
     -- Refund BR cost
-    if (adjustPoints and AwardEntry.BRCost and GL:higherThanZero(AwardEntry.BRCost)) then
-        GL.BoostedRolls:addPoints(AwardEntry.awardedTo, AwardEntry.BRCost);
+    if (adjustPoints) then
+        self:refundBoostedRoll(AwardEntry);
     end
 
     -- Remove the itemGUID from the list of recently awarded items
@@ -313,6 +313,28 @@ function AwardedLoot:deleteWinner(checksum, adjustPoints, broadcast)
     if (GL.User.isInGroup and broadcast) then
         self:queueDeleteMutation(checksum);
     end
+end
+
+--- Give the winner back what they spent on a boosted roll
+---
+---@param AwardEntry table
+---@return boolean refundedSoftres
+function AwardedLoot:refundBoostedRoll(AwardEntry)
+    if (AwardEntry.BRBonus) then
+        GL.BoostedRolls:restoreSoftresBonus(AwardEntry.awardedTo, AwardEntry.BRBonus);
+        return true;
+    end
+
+    if (AwardEntry.BRBoost) then
+        GL.BoostedRolls:restoreItemBoost(AwardEntry.awardedTo, AwardEntry.BRBoost);
+    end
+
+    -- With Softres data the cost is a roll total, adding it back would inflate the shared bonus
+    if (AwardEntry.BRCost and GL:higherThanZero(AwardEntry.BRCost) and not GL.BoostedRolls:importedFromSoftres()) then
+        GL.BoostedRolls:addPoints(AwardEntry.awardedTo, AwardEntry.BRCost);
+    end
+
+    return false;
 end
 
 --- Append the winner's +1 total to an award message when enabled and above 0
@@ -353,12 +375,14 @@ function AwardedLoot:editWinner(checksum, winner, announce)
         return;
     end
 
-    -- Redistribute BR cost
-    if (AwardEntry.BRCost and GL:higherThanZero(AwardEntry.BRCost)) then
-        GL.BoostedRolls:addPoints(AwardEntry.awardedTo, AwardEntry.BRCost);
+    -- Redistribute BR cost, the new winner didn't use any Softres bonus
+    if (self:refundBoostedRoll(AwardEntry)) then
+        AwardEntry.BRBonus, AwardEntry.BRCost = nil, nil;
+    elseif (AwardEntry.BRCost and GL:higherThanZero(AwardEntry.BRCost) and not GL.BoostedRolls:importedFromSoftres()) then
         GL.BoostedRolls:subtractPoints(winner, AwardEntry.BRCost);
     end
 
+    AwardEntry.BRBoost = nil; -- Given back above, the new winner didn't use theirs
     AwardEntry.received = false;
     AwardEntry.awardedTo = winner;
     AwardEntry.awardedBy = GL.User.fqn;
@@ -475,6 +499,8 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
     isOS = winner.isOS == true;
     itemLink = winner.itemLink;
     BRCost = winner.BRCost;
+    local BRBonus = winner.BRBonus;
+    local BRBoost = winner.BRBoost;
     RollBracket = winner.RollBracket;
     Rolls = winner.Rolls;
     local LootCouncilDetails = type(winner.LootCouncil) == "table" and winner.LootCouncil or nil;
@@ -623,6 +649,8 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
         received = automaticallyAwarded or GL:playerNamesMatch(winner, GL.User.name) or GL:playerNamesMatch(winner, GL.User.fqn),
         winnerClass = Constants.UnitClasses[class],
         BRCost = tonumber(BRCost),
+        BRBonus = BRBonus,
+        BRBoost = BRBoost,
         GDKPCost = tonumber(gdkpCost),
         GDKPSession = GL.GDKP.Session:activeSessionID() or nil,
         OS = isOS,
@@ -637,7 +665,7 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
         LCVoters = LootCouncilDetails and LootCouncilDetails.Voters or nil,
     };
 
-    if (AwardEntry.BRCost and GL:gt(AwardEntry.BRCost, 0)) then
+    if (not BRBonus and AwardEntry.BRCost and GL:gt(AwardEntry.BRCost, 0)) then
         --- Make sure the cost is stored as the (new) default item cost
         GL.Settings:set("BoostedRolls.defaultCost", AwardEntry.BRCost);
     end

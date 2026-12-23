@@ -390,6 +390,8 @@ function Mode.sanitizeItemRules(Rules)
         end
     end
 
+    GL.ItemDataManager:preloadNames(Clean); -- itemAction matches them by name
+
     if (#itemIDs <= Config.maximumItemRules) then
         return Clean;
     end
@@ -541,7 +543,7 @@ function Mode:itemAction(Details, itemID)
         return ItemActions.ASSIGN;
     end
 
-    local ruleAction = self:itemRules()[tonumber(itemID)];
+    local ruleAction = GL.ItemDataManager:valueByName(self:itemRules(), itemID);
     if (ruleAction) then
         return ruleAction;
     end

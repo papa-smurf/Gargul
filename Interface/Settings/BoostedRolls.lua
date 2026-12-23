@@ -26,13 +26,8 @@ function BoostedRolls:draw(Parent)
         },
         {
             label = L["Automatically share data"],
-            description = L["Automatically share BoostedRolls data with players who join your raid, or when you import new BoostedRolls data"],
+            description = L["Automatically share BoostedRolls data with players who join your raid, when you import new data and when you make changes"],
             setting = "BoostedRolls.automaticallyShareData",
-        },
-        {
-            label = L["Fixed rolls"],
-            description = L["A player with 140 points will /roll 140-140 instead of the default 41-140"],
-            setting = "BoostedRolls.fixedRolls",
         },
         {
             label = L["Whisper command"],
@@ -111,9 +106,7 @@ function BoostedRolls:draw(Parent)
     SortingPriority:SetCallback("OnTextChanged", function (self)
         local value = tonumber(strtrim(self:GetText()));
 
-        if (type(value) ~= "string"
-            or GL:empty(value)
-        ) then
+        if (not value or value < 1) then
             return;
         end
 

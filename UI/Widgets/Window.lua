@@ -254,6 +254,20 @@ local function handleDragStop(self)
     UI:savePosition(self, self.identifier);
 end
 
+--- Wrapped text measured while hidden (or before its font loaded) can come out too small, so lay out
+--- again once shown and on the frame after
+---
+---@return nil
+local function handleShow(self)
+    self.Body:invalidate();
+
+    C_Timer.After(0, function ()
+        if (self:IsShown()) then
+            self.Body:invalidate();
+        end
+    end);
+end
+
 --[[ RESIZE GRIP ]]
 
 ---@class UIWindowGrip
@@ -397,6 +411,7 @@ function UI.Window(identifier, globalName)
     Frame:SetScript("OnDragStart", Frame.StartMoving);
     Frame:SetScript("OnDragStop", handleDragStop);
     Frame:SetScript("OnMouseUp", handleMouseUp);
+    Frame:HookScript("OnShow", handleShow);
 
     Frame.Shadows = {};
     for i = 1, 3 do

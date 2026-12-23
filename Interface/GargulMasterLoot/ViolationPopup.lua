@@ -71,7 +71,7 @@ function ViolationPopup:window()
     for index = 1, MAXIMUM_VISIBLE_LINES do
         Window.Lines[index] = UI.Text(Window.Content):justify("CENTER"):fitHeight(true):linkTooltips();
     end
-    Window.Earlier = UI.Text(Window.Content):size("sm"):color("muted"):justify("CENTER");
+    Window.Earlier = UI.Text(Window.Content):size("sm"):color("muted"):justify("CENTER"):fitHeight();
 
     Window.Yes:text(L["Acknowledge"]):onClick(function ()
         self.Violations = {};
