@@ -1021,6 +1021,8 @@ L["No softres.it URL available, make sure you exported using the 'Gargul Export'
 L["No sounds"] = "无声音";
 L["No worn gear available to share"] = "没有可共享的已穿戴装备";
 L["No worn gear to compare with this item"] = "没有可与此物品比较的已穿戴装备";
+L["Nobody accepted yet, inviting the next players"] = "还没有人接受邀请，正在邀请下一批玩家";
+L["Nobody accepted your invites"] = "没有人接受你的邀请";
 L["Not enough gold"] = "金币不足";
 L["Not everyone is up-to-date. If you're experiencing issues, tell your raiders to update!"] = "并非所有人都是最新版本。如果遇到问题，请告诉团员更新！";
 L["Not everyone is using Gargul, are you sure you want to start the auction?"] = "并非所有人都在使用 Gargul，确定要开始拍卖吗？";
@@ -1574,6 +1576,7 @@ L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago a
 L["Your bid was lowered to %sg to match the auction's increment"] = "你的出价已降至 %sg，以匹配拍卖的加价幅度";
 L["Your custom format"] = "你的自定义格式";
 L["Your custom header"] = "你的自定义表头";
+L["Your party couldn't be turned into a raid, try inviting again"] = "无法将你的小队转换为团队，请重新邀请";
 L["Your rules"] = "你的规则";
 L["Your rules (%d)"] = "你的规则（%d）";
 L["\\t is replaced by a tab"] = "\\t 会被替换为制表符";

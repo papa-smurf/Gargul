@@ -1017,6 +1017,8 @@ L["No softres.it URL available, make sure you exported using the 'Gargul Export'
 L["No sounds"] = "Keine Sounds";
 L["No worn gear available to share"] = "Keine getragene Ausrüstung zum Teilen verfügbar";
 L["No worn gear to compare with this item"] = "Keine getragene Ausrüstung zum Vergleichen mit diesem Gegenstand";
+L["Nobody accepted yet, inviting the next players"] = "Noch niemand hat angenommen, die nächsten Spieler werden eingeladen";
+L["Nobody accepted your invites"] = "Niemand hat deine Einladungen angenommen";
 L["Not enough gold"] = "Nicht genug Gold";
 L["Not everyone is up-to-date. If you're experiencing issues, tell your raiders to update!"] = "Nicht alle sind auf dem neuesten Stand. Bei Problemen sag deinen Raidern, sie sollen aktualisieren!";
 L["Not everyone is using Gargul, are you sure you want to start the auction?"] = "Nicht alle benutzen Gargul, bist du sicher, dass du die Auktion starten willst?";
@@ -1570,6 +1572,7 @@ L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago a
 L["Your bid was lowered to %sg to match the auction's increment"] = "Dein Gebot wurde auf %sg gesenkt, um zum Schritt der Auktion zu passen";
 L["Your custom format"] = "Dein eigenes Format";
 L["Your custom header"] = "Deine eigene Kopfzeile";
+L["Your party couldn't be turned into a raid, try inviting again"] = "Deine Gruppe konnte nicht in einen Raid umgewandelt werden, versuche erneut einzuladen";
 L["Your rules"] = "Deine Regeln";
 L["Your rules (%d)"] = "Deine Regeln (%d)";
 L["\\t is replaced by a tab"] = "\\t wird durch einen Tabulator ersetzt";

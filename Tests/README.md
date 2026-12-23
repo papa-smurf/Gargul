@@ -38,6 +38,7 @@ Tests/
     GDKPMultiAuction.lua -- MultiAuction E2E (GL.Tests.E2E.GDKPMultiAuction)
   Offline/
     GargulMasterLoot.lua -- Gargul Master Loot tests that run outside the game (not in the TOC)
+    RaidGroups.lua -- /gl groups sorting, invites, kicks and pasted rosters, outside the game (not in the TOC)
     WhisperTransport.lua -- Whisper transport chunking and reassembly, outside the game (not in the TOC)
 ```
 
@@ -61,6 +62,7 @@ Run from the addon folder with the bundled Lua 5.1, no game needed. Exits non-ze
 ```bash
 Scripts/bin/lua5.1 Tests/Offline/GargulMasterLoot.lua      # macOS
 Scripts\bin\lua5.1.exe Tests\Offline\GargulMasterLoot.lua  # Windows
+Scripts\bin\lua5.1.exe Tests\Offline\RaidGroups.lua        # Windows, raid groups
 Scripts\bin\lua5.1.exe Tests\Offline\WhisperTransport.lua  # Windows, whisper transport
 ```
 

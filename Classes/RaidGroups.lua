@@ -7,9 +7,7 @@ local L = Gargul_L;
 local _, GL = ...;
 
 ---@class RaidGroups
-local RaidGroups = {
-    migrationInProgress = false,
-};
+local RaidGroups = {};
 GL.RaidGroups = RaidGroups; ---@type RaidGroups
 
 --[[ CONSTANTS ]]
@@ -17,8 +15,15 @@ local GROUPS, GROUP_SIZE = 8, 5;
 local TANK_GROUP = 9;
 local PARTY_SIZE = 5;
 local ROSTERS_KEY, ACTIVE_KEY = "Utility.RaidRosters", "Utility.RaidRosterActive";
-local CONVERT_LISTENER = "RaidGroupsConvertListener";
-local CONVERT_TIMER = "RaidGroups.convertTimeout";
+local INVITE_LISTENER = "RaidGroupsInviteListener";
+local INVITE_TIMER = "RaidGroups.inviteTimeout";
+local INVITE_TIMEOUT, CONVERT_TIMEOUT = 60, 10;
+local SORT_TIMER = "RaidGroups.sort";
+-- The game throttles moves in quick succession
+local MOVE_INTERVAL, CHECKS_PER_MOVE = .5, 4;
+local MAX_MOVE_FAILURES = 3;
+-- Sorting a full raid takes 40 moves at most, more means someone else keeps moving people
+local MAX_MOVES = 80;
 
 --[[ ROSTERS ]]
 
@@ -372,6 +377,40 @@ function RaidGroups:toCSV()
     GL:frameMessage(strsub(csv, 1, -2));
 end
 
+--- Forever names have a space in them, put the first and last names of a space separated line back together
+---
+---@param Words string[]
+---@return string[]
+local function joinLastNames(Words)
+    local Names = {};
+    local firstName;
+
+    for _, word in ipairs(Words) do
+        -- "-" is an empty spot, "Cline-Gloomhaunt" is already complete
+        if (strfind(word, "-", 1, true)) then
+            if (firstName) then
+                table.insert(Names, firstName);
+                firstName = nil;
+            end
+
+            table.insert(Names, word);
+        elseif (word ~= "") then
+            if (firstName) then
+                table.insert(Names, firstName .. " " .. word);
+                firstName = nil;
+            else
+                firstName = word;
+            end
+        end
+    end
+
+    if (firstName) then
+        table.insert(Names, firstName);
+    end
+
+    return Names;
+end
+
 --- Transform the raid helper comp tool format to something Gargul can use
 ---
 ---@param input string
@@ -384,6 +423,8 @@ function RaidGroups:normalizeRaidHelperInput(input)
         playerDelimiter = ", ";
     elseif (GL:strContains(input, "; ")) then
         playerDelimiter = "; ";
+    elseif (GL.isForever and GL:strContains(input, ",")) then
+        playerDelimiter = ",";
     end
 
     local group = 1;
@@ -398,6 +439,10 @@ function RaidGroups:normalizeRaidHelperInput(input)
         output = output .. group .. ":";
 
         local Players = GL:explode(line, playerDelimiter);
+
+        if (GL.isForever and playerDelimiter == " ") then
+            Players = joinLastNames(Players);
+        end
 
         local PlayerNames = {};
         for _, playerName in pairs(Players) do
@@ -510,7 +555,15 @@ function RaidGroups:members()
     return self:inGroup() and GL.User:groupMembers() or {};
 end
 
---- Group members by name and by name-realm, rosters can use either
+--- Whether we're allowed to invite and kick
+---
+---@return boolean
+function RaidGroups:canManage()
+    return (GL.User.hasAssist or UnitIsGroupLeader("player")) and true or false;
+end
+
+--- Group members by name and by name-realm, rosters can use either.
+--- A name without a realm is the player on our own realm when there are several.
 ---
 ---@param Members table[]
 ---@return table<string, table>
@@ -518,7 +571,11 @@ function RaidGroups:memberLookup(Members)
     local Lookup = {};
 
     for _, Member in ipairs(Members) do
-        Lookup[self:key(Member.name)] = Lookup[self:key(Member.name)] or Member;
+        local key = self:key(Member.name);
+
+        if (not Lookup[key] or GL:iEquals(Member.realm, GL.User.realm)) then
+            Lookup[key] = Member;
+        end
     end
 
     for _, Member in ipairs(Members) do
@@ -622,9 +679,9 @@ function RaidGroups:convertToRaid()
 end
 
 ---@return nil
-function RaidGroups:stopWaitingToConvert()
-    GL.Events:unregister(CONVERT_LISTENER);
-    GL:cancelTimer(CONVERT_TIMER);
+function RaidGroups:stopInviting()
+    GL.Events:unregister(INVITE_LISTENER);
+    GL:cancelTimer(INVITE_TIMER);
 end
 
 --- Invite everyone who's missing, turning the party into a raid when they don't fit
@@ -632,16 +689,17 @@ end
 ---@param Roster? string[] Who should be in the group, defaults to the active roster
 ---@return nil
 function RaidGroups:invite(Roster)
-    local Names = self:missing(Roster);
+    self:stopInviting();
 
-    self:stopWaitingToConvert();
+    Roster = Roster or self:names();
+    local Names = self:missing(Roster);
 
     if (not Names[1]) then
         return;
     end
 
     -- The game would answer every single invite with an error
-    if (self:inGroup() and not GL.User.hasAssist and not UnitIsGroupLeader("player")) then
+    if (self:inGroup() and not self:canManage()) then
         return GL:warning(L["You need to be the master looter or have an assist / lead role!"]);
     end
 
@@ -651,46 +709,105 @@ function RaidGroups:invite(Roster)
         return inviteAll(Names);
     end
 
+    if (self:inGroup() and not UnitIsGroupLeader("player")) then
+        return GL:warning(L["Only the group leader can turn your party into a raid"]);
+    end
+
+    local Waiting = { Roster = Roster, Invited = {}, Latest = {}, };
+    GL.Events:register(INVITE_LISTENER, "GL.GROUP_ROSTER_UPDATE_THROTTLED", function ()
+        self:continueInviting(Waiting);
+    end);
+
     if (self:inGroup()) then
-        if (not UnitIsGroupLeader("player")) then
-            return GL:warning(L["Only the group leader can turn your party into a raid"]);
+        self:waitForRaid();
+    else
+        -- There's no raid to convert until someone accepts
+        self:inviteNextBatch(Waiting);
+    end
+end
+
+--- Invite as many players as fit in a party, and the next ones if none of them accept
+---
+---@param Waiting table
+---@return nil
+function RaidGroups:inviteNextBatch(Waiting)
+    local isFirstBatch = next(Waiting.Invited) == nil;
+    local Batch, Latest = {}, {};
+
+    for _, name in ipairs(self:missing(Waiting.Roster)) do
+        local key = self:key(name);
+
+        if (#Batch < PARTY_SIZE - 1 and not Waiting.Invited[key]) then
+            table.insert(Batch, name);
+            Waiting.Invited[key], Latest[key] = true, true;
         end
+    end
 
-        self:convertToRaid();
-        GL:after(1, nil, function ()
-            inviteAll(Names);
-        end);
+    if (not Batch[1]) then
+        self:stopInviting();
+        return GL:warning(L["Nobody accepted your invites"]);
+    end
 
+    if (not isFirstBatch) then
+        GL:message(L["Nobody accepted yet, inviting the next players"]);
+    end
+
+    Waiting.Latest = Latest;
+    GL:after(INVITE_TIMEOUT, INVITE_TIMER, function ()
+        -- Someone accepted just now, the roster update takes it from here
+        if (not IsInGroup()) then
+            self:inviteNextBatch(Waiting);
+        end
+    end);
+
+    inviteAll(Batch);
+end
+
+--- Turn the party into a raid, the roster update continues the invites
+---
+---@return nil
+function RaidGroups:waitForRaid()
+    GL:after(CONVERT_TIMEOUT, INVITE_TIMER, function ()
+        self:stopInviting();
+        GL:warning(L["Your party couldn't be turned into a raid, try inviting again"]);
+    end);
+
+    self:convertToRaid();
+end
+
+--- The group changed while we still have players to invite
+---
+---@param Waiting table
+---@return nil
+function RaidGroups:continueInviting(Waiting)
+    if (not self:inGroup()) then
         return;
     end
 
-    -- There's no raid to convert until someone accepts
-    local First, Rest = {}, {};
-    for index, name in ipairs(Names) do
-        table.insert(index < PARTY_SIZE and First or Rest, name);
+    -- We joined someone else's group or gave lead away
+    if (not UnitIsGroupLeader("player")) then
+        self:stopInviting();
+
+        return GL:warning(GL.User.isInRaid
+            and L["You need to be the master looter or have an assist / lead role!"]
+            or L["Only the group leader can turn your party into a raid"]);
     end
 
-    GL.Events:register(CONVERT_LISTENER, "GL.GROUP_ROSTER_UPDATE_THROTTLED", function ()
-        if (not GL.User.isInGroup) then
-            return;
+    if (not GL.User.isInRaid) then
+        return self:waitForRaid();
+    end
+
+    self:stopInviting();
+
+    -- The latest invites can still be accepted
+    local Names = {};
+    for _, name in ipairs(self:missing(Waiting.Roster)) do
+        if (not Waiting.Latest[self:key(name)]) then
+            table.insert(Names, name);
         end
+    end
 
-        if (not GL.User.isInRaid) then
-            if (UnitIsGroupLeader("player")) then
-                self:convertToRaid();
-            end
-
-            return;
-        end
-
-        self:stopWaitingToConvert();
-        inviteAll(Rest);
-    end);
-    GL:after(120, CONVERT_TIMER, function ()
-        self:stopWaitingToConvert();
-    end);
-
-    inviteAll(First);
+    inviteAll(Names);
 end
 
 --[[ REMOVING ]]
@@ -699,6 +816,10 @@ end
 ---
 ---@return nil
 function RaidGroups:removeExtras()
+    if (not self:canManage()) then
+        return GL:warning(L["You need to be the master looter or have an assist / lead role!"]);
+    end
+
     -- An empty roster would remove everyone
     if (not self:names()[1]) then
         return GL:warning(L["This roster is empty: paste one, copy your raid or click a slot"]);
@@ -727,6 +848,10 @@ end
 
 ---@return nil
 function RaidGroups:disband()
+    if (not self:canManage()) then
+        return GL:warning(L["You need to be the master looter or have an assist / lead role!"]);
+    end
+
     GL.Interface.Dialogs.PopupDialog:open({
         question = L["Are you sure?"],
         OnYes = function ()
@@ -746,12 +871,16 @@ end
 ---@return string[]
 function RaidGroups:unassignedTanks()
     local Names = {};
+    local Members = self:members();
+    local Lookup = self:memberLookup(Members);
 
-    for _, Member in ipairs(self:members()) do
-        local name = self:unitName(Member);
+    for _, Member in ipairs(Members) do
+        -- Someone from another realm can have the same name as our tank
+        local isTank = self:isTank(Member.fqn)
+            or (Lookup[self:key(Member.name)] == Member and self:isTank(Member.name));
 
-        if (Member.role ~= "MAINTANK" and (self:isTank(name) or self:isTank(Member.name))) then
-            table.insert(Names, name);
+        if (isTank and Member.role ~= "MAINTANK") then
+            table.insert(Names, self:unitName(Member));
         end
     end
 
@@ -760,32 +889,25 @@ end
 
 --[[ SORTING ]]
 
---- Work out the moves that put everyone in their group, anyone not on the roster goes wherever there's room
+--- The next move that brings everyone closer to their group, anyone not on the roster goes wherever there's room
 ---
----@param Members table[] { name, subgroup, role, desired, }, subgroup is updated along the way
+---@param Members table[] { name, index, subgroup, role, desired, }
 ---@param Planned table<number, number> Roster names per group, present or not
----@return table[]|nil Migrations
+---@return table|nil Move { Member, group, Other, }, Other trades places with Member. Nil when everyone is in place
 ---@return table|nil The member there's no place for
-function RaidGroups:planSort(Members, Planned)
-    local Migrations, Count = {}, {};
+function RaidGroups:nextMove(Members, Planned)
+    local Count, Extras = {}, {};
 
     for group = 1, GROUPS do
-        Count[group] = 0;
+        Count[group], Extras[group] = 0, 0;
     end
 
     for _, Member in ipairs(Members) do
         Count[Member.subgroup] = Count[Member.subgroup] + 1;
 
-        if (Member.role == "MAINTANK" or Member.role == "MAINASSIST") then
-            table.insert(Migrations, { "stripRole", Member.role, Member.name, });
+        if (not Member.desired) then
+            Extras[Member.subgroup] = Extras[Member.subgroup] + 1;
         end
-    end
-
-    local function move(Member, group)
-        table.insert(Migrations, { "set", Member.name, group, });
-        Count[Member.subgroup] = Count[Member.subgroup] - 1;
-        Count[group] = Count[group] + 1;
-        Member.subgroup = group;
     end
 
     for _, Member in ipairs(Members) do
@@ -793,166 +915,206 @@ function RaidGroups:planSort(Members, Planned)
 
         if (target and Member.subgroup ~= target) then
             if (Count[target] < GROUP_SIZE) then
-                move(Member, target);
-            else
-                -- Trade with someone who doesn't belong there, ideally one who belongs where we are
-                local Other, best = nil, 0;
+                return { Member = Member, group = target, };
+            end
 
-                for _, Candidate in ipairs(Members) do
-                    if (Candidate.subgroup == target and Candidate.desired ~= target) then
-                        local score = Candidate.desired == Member.subgroup and 3 or (not Candidate.desired and 2 or 1);
+            -- Trade with someone who doesn't belong there, ideally one who belongs where we are
+            local Other, best = nil, 0;
 
-                        if (score > best) then
-                            Other, best = Candidate, score;
-                        end
+            for _, Candidate in ipairs(Members) do
+                if (Candidate.subgroup == target and Candidate.desired ~= target) then
+                    local score = Candidate.desired == Member.subgroup and 3 or (not Candidate.desired and 2 or 1);
+
+                    if (score > best) then
+                        Other, best = Candidate, score;
                     end
                 end
-
-                if (not Other) then
-                    return nil, Member;
-                end
-
-                table.insert(Migrations, { "swap", Member.name, Other.name, });
-                Member.subgroup, Other.subgroup = target, Member.subgroup;
             end
+
+            if (not Other) then
+                return nil, Member;
+            end
+
+            return { Member = Member, group = target, Other = Other, };
         end
     end
 
     -- Keep the places of people who aren't here yet free
-    local Extras = {};
-    for group = 1, GROUPS do
-        Extras[group] = 0;
-    end
-
     for _, Member in ipairs(Members) do
-        if (not Member.desired) then
-            Extras[Member.subgroup] = Extras[Member.subgroup] + 1;
-        end
-    end
-
-    local function crowded(group)
-        return (Planned[group] or 0) + Extras[group] > GROUP_SIZE;
-    end
-
-    for _, Member in ipairs(Members) do
-        if (not Member.desired and crowded(Member.subgroup)) then
+        if (not Member.desired and (Planned[Member.subgroup] or 0) + Extras[Member.subgroup] > GROUP_SIZE) then
             for group = GROUPS, 1, -1 do
                 if ((Planned[group] or 0) + Extras[group] < GROUP_SIZE and Count[group] < GROUP_SIZE) then
-                    Extras[Member.subgroup] = Extras[Member.subgroup] - 1;
-                    Extras[group] = Extras[group] + 1;
-                    move(Member, group);
-                    break;
+                    return { Member = Member, group = group, };
                 end
             end
         end
     end
-
-    return Migrations;
 end
 
 --- Sort the raid like the active roster
 ---
 ---@return nil
 function RaidGroups:sort()
-    if (not GL.User.isInRaid) then
-        return GL:warning(L["You need to be in a raid!"]);
-    end
-
-    if (not GL.User.hasAssist) then
-        return GL:warning(L["You need to be the master looter or have an assist / lead role!"]);
-    end
-
-    if (self.migrationInProgress) then
+    if (GL.Timers[SORT_TIMER]) then
         return GL:warning(L["Sorting is still in progress, wait a bit!"]);
     end
 
+    -- Keep the roster, a different one can be opened while we're sorting
+    self:sortStep({ Roster = self:roster(), moves = 0, failures = 0, RolesCleared = {}, });
+end
+
+---@return string|nil Why we can't sort right now
+function RaidGroups:sortProblem()
+    if (not GL.User.isInRaid or not IsInRaid()) then
+        return L["You need to be in a raid!"];
+    end
+
+    if (not GL.User.hasAssist) then
+        return L["You need to be the master looter or have an assist / lead role!"];
+    end
+
+    for _, Member in ipairs(self:members()) do
+        if (UnitAffectingCombat("raid" .. Member.index)) then
+            return (L["Can't sort groups while %s is in combat!"]):format(GL:formatPlayerName(Member.name, { colorize = true, }));
+        end
+    end
+end
+
+--- The raid as it is now and where the roster wants everyone, see nextMove
+---
+---@param Roster table
+---@return table[] Members
+---@return table<number, number> Planned
+function RaidGroups:sortState(Roster)
     local Present = self:members();
     local Lookup = self:memberLookup(Present);
     local Desired, Planned = {}, {};
 
-    for slot, name in pairs(self:roster().Slots) do
-        local group = math.ceil(slot / GROUP_SIZE);
-        local Member = Lookup[self:key(name)];
-        Planned[group] = (Planned[group] or 0) + 1;
+    for slot = 1, GROUPS * GROUP_SIZE do
+        local name = Roster.Slots[slot];
 
-        if (Member) then
-            Desired[Member] = group;
+        if (name) then
+            local group = math.ceil(slot / GROUP_SIZE);
+            local Member = Lookup[self:key(name)];
+            Planned[group] = (Planned[group] or 0) + 1;
+
+            if (Member) then
+                Desired[Member] = Desired[Member] or group;
+            end
         end
     end
 
     local Members = {};
     for _, Member in ipairs(Present) do
-        if (UnitAffectingCombat("raid" .. Member.index)) then
-            return GL:warning((L["Can't sort groups while %s is in combat!"]):format(GL:formatPlayerName(Member.name, { colorize = true, })));
-        end
-
         table.insert(Members, {
             name = GetRaidRosterInfo(Member.index),
+            index = Member.index,
             subgroup = Member.subgroup,
             role = Member.role,
             desired = Desired[Member],
         });
     end
 
-    local Migrations, Stuck = self:planSort(Members, Planned);
+    return Members, Planned;
+end
 
-    if (not Migrations) then
+--- Make one move and plan again once it's done: people join, leave and get moved by others in the meantime
+---
+---@param Sort table
+---@return nil
+function RaidGroups:sortStep(Sort)
+    local problem = self:sortProblem();
+
+    if (problem) then
+        return GL:warning(problem);
+    end
+
+    local Move, Stuck = self:nextMove(self:sortState(Sort.Roster));
+
+    if (Stuck) then
         return GL:warning((L["Can't find a place for %s, are you trying to put more than 5 people in 1 group?"]):format(Stuck.name));
     end
 
-    if (Migrations[1]) then
-        GL:message(L["Sorting groups"]);
-        self.migrationInProgress = true;
-        self:processMigrations(Migrations, 1);
-    else
-        GL:success(L["Finished applying raid roster"]);
+    if (not Move) then
+        return GL:success(L["Finished applying raid roster"]);
     end
+
+    if (Sort.failures >= MAX_MOVE_FAILURES or Sort.moves >= MAX_MOVES) then
+        return GL:warning((L["Something went wrong while moving %s"]):format(GL:formatPlayerName(Move.Member.name, { colorize = true, })));
+    end
+
+    -- Only take someone's main tank or assist role when they won't move with it
+    if (Sort.failures > 0 and self:clearRoles(Move, Sort)) then
+        GL:after(MOVE_INTERVAL, SORT_TIMER, function ()
+            self:sortStep(Sort);
+        end);
+
+        return;
+    end
+
+    if (Sort.moves == 0) then
+        GL:message(L["Sorting groups"]);
+    end
+
+    Sort.moves = Sort.moves + 1;
+
+    if (Move.Other) then
+        SwapRaidSubgroup(Move.Member.index, Move.Other.index);
+    else
+        SetRaidSubgroup(Move.Member.index, Move.group);
+    end
+
+    self:checkMove(Sort, Move, 1);
+end
+
+---@param Move table
+---@param Sort table
+---@return boolean Whether there was a role to clear
+function RaidGroups:clearRoles(Move, Sort)
+    local cleared = false;
+
+    for _, Member in ipairs({ Move.Member, Move.Other, }) do
+        if ((Member.role == "MAINTANK" or Member.role == "MAINASSIST") and not Sort.RolesCleared[Member.name]) then
+            Sort.RolesCleared[Member.name] = true;
+            ClearPartyAssignment(Member.role, Member.name);
+            cleared = true;
+        end
+    end
+
+    return cleared;
+end
+
+--- Continue sorting when the move is done or when it takes too long
+---
+---@param Sort table
+---@param Move table
+---@param check number
+---@return nil
+function RaidGroups:checkMove(Sort, Move, check)
+    GL:after(MOVE_INTERVAL, SORT_TIMER, function ()
+        local group = self:subgroupOf(Move.Member.name);
+
+        -- No group means they left
+        if (not group or group == Move.group) then
+            Sort.failures = 0;
+        elseif (check < CHECKS_PER_MOVE) then
+            return self:checkMove(Sort, Move, check + 1);
+        else
+            Sort.failures = Sort.failures + 1;
+        end
+
+        self:sortStep(Sort);
+    end);
 end
 
 ---@param name string As returned by GetRaidRosterInfo
 ---@return number|nil
-function RaidGroups:raidIndex(name)
+function RaidGroups:subgroupOf(name)
     for index = 1, _G.MAX_RAID_MEMBERS do
-        if (GetRaidRosterInfo(index) == name) then
-            return index;
+        local memberName, _, subgroup = GetRaidRosterInfo(index);
+
+        if (memberName == name) then
+            return subgroup;
         end
-    end
-end
-
--- One move at a time: the game throttles moves in quick succession and raid indexes change after each one
----@param Migrations table[]
----@param step number
----@return nil
-function RaidGroups:processMigrations(Migrations, step)
-    local action, first, second = unpack(Migrations[step]);
-
-    if (action == "stripRole") then
-        ClearPartyAssignment(first, second);
-    else
-        local index = self:raidIndex(first);
-        local otherIndex = action == "swap" and self:raidIndex(second);
-
-        -- Someone left while we were sorting
-        if (not index or (action == "swap" and not otherIndex)) then
-            self.migrationInProgress = false;
-            return GL:warning((L["Something went wrong while moving %s"]):format(GL:formatPlayerName(first, { colorize = true, })));
-        end
-
-        if (action == "set") then
-            SetRaidSubgroup(index, second);
-        else
-            SwapRaidSubgroup(index, otherIndex);
-        end
-    end
-
-    if (step < #Migrations) then
-        GL:after(.5, nil, function ()
-            self:processMigrations(Migrations, step + 1);
-        end);
-    else
-        GL:after(2, nil, function ()
-            self.migrationInProgress = false;
-            GL:success(L["Finished applying raid roster"]);
-        end);
     end
 end

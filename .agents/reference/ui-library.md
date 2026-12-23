@@ -345,7 +345,9 @@ The multi-auction can hold hundreds of items, so every list is a pooled `UI.List
 - `Classes/RaidGroups.lua` (`GL.RaidGroups`) is the data, `Interface/RaidGroups.lua` (`GL.Interface.RaidGroups`, `/gl groups`) the board: `open`, `close`, `refresh`, `openImport`, `previewImport(text)`. Globals `GargulUI_RaidGroups_Window`, `GargulUI_RaidGroupsImport_Window`, scale `UI.RaidGroups.scale`, style `Theme.RaidGroups`.
 - Named rosters live in `DB Utility.RaidRosters` (`{ name, Slots, Tanks, Classes, }`, `Slots[(group - 1) * 5 + position]`, `Tanks` keyed by `RaidGroups:key(name)`) with `Utility.RaidRosterActive` as the index. `rosters()` moves the old `Utility.RaidGroupsString` over once. `parse(text)` takes a Wowhead comp link, a Raid-Helper export or a Gargul CSV (group 9 = tanks) and changes nothing, `exportRoster()` writes the CSV.
 - `missing(Names?)` and `invite(Names?)` default to the active roster. The soft-reserve overview's Invite button passes `SoftRes:playerNames()`.
-- `sort()` uses `planSort(Members, Planned)`: players not on the roster stay put unless their group needs the room.
+- `sort()` makes one move at a time: `nextMove(Members, Planned)` picks it from the raid as it is now, `checkMove` waits until it's done. Players not on the roster stay put unless their group needs the room, main tank/assist roles are only cleared when a move fails.
+- `invite()` from solo sends 4 invites at a time until someone accepts, then converts to a raid and invites the rest. Kick, disband and invite need `canManage()` (lead or assist).
+- Offline tests: `Tests/Offline/RaidGroups.lua`.
 - Only a `SecureActionButtonTemplate` button can set main tanks. It's parented over `Board.TankButton` out of combat only and leaves on `PLAYER_REGEN_DISABLED`, a protected child would lock the window in combat.
 - Test harness: `Test:themeRaidGroups()` / `Test:themeRaidGroupsClose()` stubs invite, sort, kick, disband and tank assigning, your rosters come back on close and on logout.
 

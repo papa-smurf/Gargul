@@ -1017,6 +1017,8 @@ L["No softres.it URL available, make sure you exported using the 'Gargul Export'
 L["No sounds"] = "소리 없음";
 L["No worn gear available to share"] = "공유할 착용 장비가 없습니다";
 L["No worn gear to compare with this item"] = "이 아이템과 비교할 착용 장비가 없습니다";
+L["Nobody accepted yet, inviting the next players"] = "아직 아무도 수락하지 않아 다음 플레이어를 초대합니다";
+L["Nobody accepted your invites"] = "아무도 초대를 수락하지 않았습니다";
 L["Not enough gold"] = "골드가 부족합니다";
 L["Not everyone is up-to-date. If you're experiencing issues, tell your raiders to update!"] = "모두가 최신 버전은 아닙니다. 문제가 있으면 공격대원에게 업데이트를 요청하세요!";
 L["Not everyone is using Gargul, are you sure you want to start the auction?"] = "모두가 Gargul을 사용하는 것은 아닙니다. 경매를 시작할까요?";
@@ -1570,6 +1572,7 @@ L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago a
 L["Your bid was lowered to %sg to match the auction's increment"] = "경매의 입찰 단위에 맞춰 입찰가가 %sg로 낮춰졌습니다";
 L["Your custom format"] = "사용자 정의 형식";
 L["Your custom header"] = "사용자 정의 헤더";
+L["Your party couldn't be turned into a raid, try inviting again"] = "파티를 공격대로 전환하지 못했습니다. 다시 초대해 보세요";
 L["Your rules"] = "내 규칙";
 L["Your rules (%d)"] = "내 규칙 (%d)";
 L["\\t is replaced by a tab"] = "\\t은(는) 탭으로 대체됩니다";

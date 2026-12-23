@@ -643,7 +643,7 @@ function Board:refresh()
 
     local canManage = GL.User.isInRaid and GL.User.hasAssist and true or false;
     self.SortButton:enabled(canManage and total > 0);
-    self.MoreButton:enabled(inGroup);
+    self.MoreButton:enabled(inGroup and RaidGroups:canManage());
 
     local Tanks = RaidGroups:unassignedTanks();
     local canAssign = canManage and not self.inCombat and #Tanks > 0;
