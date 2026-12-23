@@ -549,6 +549,7 @@ L["Create a session with |c00FFF569/gdkp|r"] = "|c00FFF569/gdkp|r로 세션 만�
 L["Create profile"] = "프로필 만들기";
 L["Create your first GDKP session, it will show up in the list on the left"] = "첫 GDKP 세션을 만드세요. 왼쪽 목록에 표시됩니다";
 L["Created by"] = "생성자";
+L["Currently worn"] = "현재 착용 중";
 L["Custom (create your own format)"] = "사용자 정의 (직접 형식 만들기)";
 L["Cut"] = "몫";
 L["Cuts"] = "몫";

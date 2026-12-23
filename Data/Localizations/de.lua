@@ -549,6 +549,7 @@ L["Create a session with |c00FFF569/gdkp|r"] = "Erstelle eine Sitzung mit |c00FF
 L["Create profile"] = "Profil erstellen";
 L["Create your first GDKP session, it will show up in the list on the left"] = "Erstelle deine erste GDKP-Sitzung, sie erscheint links in der Liste";
 L["Created by"] = "Erstellt von";
+L["Currently worn"] = "Derzeit getragen";
 L["Custom (create your own format)"] = "Benutzerdefiniert (eigenes Format erstellen)";
 L["Cut"] = "Anteil";
 L["Cuts"] = "Anteile";

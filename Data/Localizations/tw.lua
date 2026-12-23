@@ -552,6 +552,7 @@ L["Create a session with |c00FFF569/gdkp|r"] = "使用 |c00FFF569/gdkp|r 建立�
 L["Create profile"] = "建立設定檔";
 L["Create your first GDKP session, it will show up in the list on the left"] = "建立你的第一個 GDKP 場次，它會顯示在左側列表中";
 L["Created by"] = "建立者";
+L["Currently worn"] = "目前穿戴";
 L["Custom (create your own format)"] = "自訂（自行建立格式）";
 L["Cut"] = "分成";
 L["Cuts"] = "分成";

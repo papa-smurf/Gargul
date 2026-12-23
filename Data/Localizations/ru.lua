@@ -553,6 +553,7 @@ L["Create a session with |c00FFF569/gdkp|r"] = "Создай сессию чер
 L["Create profile"] = "Создать профиль";
 L["Create your first GDKP session, it will show up in the list on the left"] = "Создай первую сессию GDKP, она появится в списке слева";
 L["Created by"] = "Создал";
+L["Currently worn"] = "Сейчас надето";
 L["Custom (create your own format)"] = "Свой (создай собственный формат)";
 L["Cut"] = "Доля";
 L["Cuts"] = "ДОЛИ";

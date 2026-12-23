@@ -493,7 +493,7 @@ local function gearIcon(Row)
 
         GL:hydrateItemLink(Owner.dehydratedLink, function (itemLink)
             if (itemLink and Owner.isHovered) then
-                UI:itemTooltip(Owner, itemLink);
+                UI:wornItemTooltip(Owner, itemLink, Owner.slot);
             end
         end);
     end);
@@ -503,11 +503,13 @@ end
 
 ---@param Icon table
 ---@param dehydratedLink string|nil
+---@param slot number|nil
 ---@param placeholder boolean
 ---@param alpha number
 ---@return nil
-local function fillGearIcon(Icon, dehydratedLink, placeholder, alpha)
+local function fillGearIcon(Icon, dehydratedLink, slot, placeholder, alpha)
     Icon.dehydratedLink = dehydratedLink;
+    Icon.slot = slot;
     Icon:SetShown(dehydratedLink ~= nil or placeholder);
 
     if (not Icon:IsShown()) then
@@ -573,8 +575,8 @@ function MasterLooterUI:fillRow(Row, Entry)
     Row.NoteText:SetPoint("RIGHT", showVotes and Row.VoteText or Row.GearIcon1, "LEFT", -6, 0);
     Row.VoteText:text(showVotes and (Entry.votes or 0) > 0 and Entry.votes or ""):shown(showVotes);
 
-    fillGearIcon(Row.GearIcon1, Gear.leftLink, false, Gear.alpha);
-    fillGearIcon(Row.GearIcon2, Gear.rightLink, Gear.placeholder, Gear.alpha);
+    fillGearIcon(Row.GearIcon1, Gear.leftLink, Gear.leftSlot, false, Gear.alpha);
+    fillGearIcon(Row.GearIcon2, Gear.rightLink, Gear.rightSlot, Gear.placeholder, Gear.alpha);
     Row.GearArrow:shown(Gear.hasGear and Gear.playerKey ~= nil);
 end
 

@@ -664,7 +664,42 @@ function UI:itemTooltip(Owner, itemLink)
     TooltipWatcher:RegisterEvent("MODIFIER_STATE_CHANGED");
 end
 
-local PlainItemTooltip;
+local PlainItemTooltip, ComparedItemTooltip;
+
+---@param globalName string
+---@return table
+local function createPlainTooltip(globalName)
+    local Tooltip = CreateFrame("GameTooltip", globalName, UIParent, "GameTooltipTemplate");
+    Tooltip:SetFrameStrata("TOOLTIP");
+    Tooltip:SetClampedToScreen(true);
+
+    -- Without TooltipDataProcessor our own lines (soft reserves, prio etc) need a hook per tooltip
+    if (not (C_TooltipInfo and TooltipDataProcessor)) then
+        Tooltip:HookScript("OnTooltipSetItem", function (Self)
+            GL.onTooltipSetItemFunc(Self);
+        end);
+    end
+
+    return Tooltip;
+end
+
+---@param Tooltip table
+---@param itemLink string
+---@param note? string
+---@param noteColor? table|string
+---@return nil
+local function fillPlainTooltip(Tooltip, itemLink, note, noteColor)
+    Tooltip:SetHyperlink(itemLink);
+
+    if (not GL:empty(note)) then
+        local r, g, b = unpack(UI:color(noteColor));
+
+        Tooltip:AddLine(" ");
+        Tooltip:AddLine(note, r, g, b, true);
+    end
+
+    Tooltip:Show();
+end
 
 --- Show an item tooltip that never compares with what we're wearing. The game only compares on its own GameTooltip
 ---
@@ -679,29 +714,47 @@ function UI:plainItemTooltip(Owner, itemLink, note, noteColor)
     end
 
     if (not PlainItemTooltip) then
-        PlainItemTooltip = CreateFrame("GameTooltip", "GargulPlainItemTooltip", UIParent, "GameTooltipTemplate");
-        PlainItemTooltip:SetFrameStrata("TOOLTIP");
-        PlainItemTooltip:SetClampedToScreen(true);
+        PlainItemTooltip = createPlainTooltip("GargulPlainItemTooltip");
+        PlainItemTooltip:HookScript("OnHide", function ()
+            if (ComparedItemTooltip) then
+                ComparedItemTooltip:Hide();
+            end
+        end);
+    end
 
-        -- Without TooltipDataProcessor our own lines (soft reserves, prio etc) need a hook per tooltip
-        if (not (C_TooltipInfo and TooltipDataProcessor)) then
-            PlainItemTooltip:HookScript("OnTooltipSetItem", function (Tooltip)
-                GL.onTooltipSetItemFunc(Tooltip);
-            end);
-        end
+    if (ComparedItemTooltip) then
+        ComparedItemTooltip:Hide();
     end
 
     PlainItemTooltip:SetOwner(Owner, Owner.tooltipAnchor or DEFAULT_TOOLTIP_ANCHOR);
-    PlainItemTooltip:SetHyperlink(itemLink);
+    fillPlainTooltip(PlainItemTooltip, itemLink, note, noteColor);
+end
 
-    if (not GL:empty(note)) then
-        local r, g, b = unpack(self:color(noteColor));
-
-        PlainItemTooltip:AddLine(" ");
-        PlainItemTooltip:AddLine(note, r, g, b, true);
+--- Show an item tooltip with another item next to it, instead of what we're wearing
+---
+---@param Owner Frame
+---@param itemLink string|nil
+---@param comparedLink string|nil
+---@param note? string An extra line below the compared item
+---@param noteColor? table|string See UI:color
+---@return nil
+function UI:comparedItemTooltip(Owner, itemLink, comparedLink, note, noteColor)
+    if (GL:empty(itemLink) or GL:empty(comparedLink)) then
+        return;
     end
 
-    PlainItemTooltip:Show();
+    self:plainItemTooltip(Owner, itemLink);
+
+    ComparedItemTooltip = ComparedItemTooltip or createPlainTooltip("GargulComparedItemTooltip");
+    ComparedItemTooltip:SetOwner(PlainItemTooltip, "ANCHOR_NONE");
+    ComparedItemTooltip:SetPoint("TOPLEFT", PlainItemTooltip, "TOPRIGHT", 2, 0);
+    fillPlainTooltip(ComparedItemTooltip, comparedLink, note, noteColor);
+
+    -- No room on the right, use the left side
+    if ((PlainItemTooltip:GetRight() or 0) + ComparedItemTooltip:GetWidth() > UIParent:GetRight()) then
+        ComparedItemTooltip:ClearAllPoints();
+        ComparedItemTooltip:SetPoint("TOPRIGHT", PlainItemTooltip, "TOPLEFT", -2, 0);
+    end
 end
 
 --- Hide the tooltip, but only when this owner is the one showing it

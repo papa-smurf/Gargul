@@ -1797,6 +1797,56 @@ function RollOff:onInspectReady(guid)
     self:processInspectQueue();
 end
 
+--- The slots an item can be worn in.
+---
+---@param itemLink string|nil
+---@return number[]
+function RollOff:itemSlots(itemLink)
+    if (GL:empty(itemLink)) then
+        return {};
+    end
+
+    local itemID = GL:getItemIDFromLink(itemLink) or GL:itemIDFromDehydratedLink(itemLink);
+    if (not itemID) then
+        return {};
+    end
+
+    local _, _, _, inventoryType = GL.GetItemInfoInstant(itemID);
+
+    return inventoryType and GL.Data.Constants.ItemSlotTable[inventoryType] or {};
+end
+
+--- The slots worth showing next to a roll on this item.
+---
+---@param itemLink string|nil
+---@return number[]
+function RollOff:relevantSlots(itemLink)
+    local slots = self:itemSlots(itemLink);
+
+    -- For any weapon-slot item always show both mainhand and offhand
+    for _, slot in ipairs(slots) do
+        if (slot == 16 or slot == 17) then
+            return { 16, 17, };
+        end
+    end
+
+    return slots;
+end
+
+--- Whether the item being rolled off can be worn in this slot.
+---
+---@param slot number|nil
+---@return boolean
+function RollOff:rolledItemFitsSlot(slot)
+    for _, itemSlot in ipairs(self:itemSlots(self.CurrentRollOff.itemLink)) do
+        if (itemSlot == slot) then
+            return true;
+        end
+    end
+
+    return false;
+end
+
 --- Up to two worn items relevant to the item being rolled off.
 ---
 ---@param player string
@@ -1811,28 +1861,7 @@ function RollOff:getRelevantGearForPlayer(player, itemLink)
         return relevantGear;
     end
 
-    local itemID = GL:getItemIDFromLink(itemLink) or GL:itemIDFromDehydratedLink(itemLink);
-    if (not itemID) then
-        return relevantGear;
-    end
-
-    local _, _, _, inventoryType = GL.GetItemInfoInstant(itemID);
-    if (not inventoryType) then
-        return relevantGear;
-    end
-
-    local slots = GL.Data.Constants.ItemSlotTable[inventoryType];
-    if (not slots) then
-        return relevantGear;
-    end
-
-    -- For any weapon-slot item always show both mainhand and offhand
-    for _, s in ipairs(slots) do
-        if (s == 16 or s == 17) then
-            slots = { 16, 17, };
-            break;
-        end
-    end
+    local slots = self:relevantSlots(itemLink);
 
     for i = 1, math.min(2, #slots) do
         relevantGear[i] = gear[slots[i]];
@@ -1846,14 +1875,16 @@ end
 --- Used by both the MasterLooterUI roll list and the RollerUI roll tracker so the two stay in sync.
 ---
 ---@param Entry table An entry produced by buildSortedRollData
----@return table { leftLink, rightLink, placeholder, hasGear, alpha, playerKey }
+---@return table { leftLink, leftSlot, rightLink, rightSlot, placeholder, hasGear, alpha, playerKey }
 function RollOff:gearDisplayForRollEntry(Entry)
     local RelevantGear = Entry.relevantGear or {};
     local leftLink, rightLink = RelevantGear[1], RelevantGear[2];
+    local leftSlot, rightSlot = unpack(self:relevantSlots(self.CurrentRollOff.itemLink));
 
     -- Single item: show it in the right slot so it sits next to the "..." toggle
     if (leftLink and not rightLink) then
         leftLink, rightLink = nil, leftLink;
+        leftSlot, rightSlot = nil, leftSlot;
     end
 
     local playerKey = self:gearPlayerKey(Entry.player);
@@ -1871,7 +1902,9 @@ function RollOff:gearDisplayForRollEntry(Entry)
 
     return {
         leftLink = leftLink,
+        leftSlot = leftSlot,
         rightLink = rightLink,
+        rightSlot = rightSlot,
 
         -- We know what they're wearing, the rolled item just has nothing to compare
         -- against (crafting patterns, recipes, or an empty slot on their end)

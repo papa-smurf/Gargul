@@ -8,6 +8,21 @@ local UI = GL.UI; ---@type UI
 ---@class UIGearPanel
 local GearPanel = {};
 
+--- Show what a roller wears, next to the item being rolled off if that goes in the same slot
+---
+---@param Owner Frame
+---@param itemLink string|nil
+---@param slot number|nil
+---@return nil
+function UI:wornItemTooltip(Owner, itemLink, slot)
+    if (GL.RollOff:rolledItemFitsSlot(slot)) then
+        self:comparedItemTooltip(Owner, GL.RollOff.CurrentRollOff.itemLink, itemLink, L["Currently worn"], "accent");
+        return;
+    end
+
+    self:plainItemTooltip(Owner, itemLink);
+end
+
 --[[ ROWS ]]
 
 local GearRow = {};
@@ -24,7 +39,7 @@ end
 
 ---@return nil
 function GearRow:showItemTooltip()
-    UI:itemTooltip(self, self.itemLink);
+    UI:wornItemTooltip(self, self.itemLink, self.slot);
 end
 
 ---@return nil
@@ -121,6 +136,7 @@ function GearPanel:showPlayer(playerKey, Anchor)
         self.Rows[i] = Row;
 
         Row.itemLink = nil;
+        Row.slot = slot;
         Row.Icon:item(nil);
         Row.Name:text("...");
         Row:shown(true);
