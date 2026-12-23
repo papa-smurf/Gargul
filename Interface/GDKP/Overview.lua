@@ -308,7 +308,7 @@ function Overview:window()
         end)
         :rowTooltip(function (Row, Entry)
             if (not Entry.isAdjustment) then
-                UI:itemTooltip(Row, Entry.Auction.itemLink);
+                UI:plainItemTooltip(Row, Entry.Auction.itemLink);
             end
         end);
     self.LedgerList:SetPoint("TOPLEFT", LedgerHolder, "TOPLEFT");

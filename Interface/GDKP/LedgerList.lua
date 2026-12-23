@@ -515,7 +515,7 @@ function LedgerList:buildRow(Block)
 
     Row:SetScript("OnEnter", function ()
         Row.Hover:Show();
-        UI:itemTooltip(Row, Row.itemLink);
+        UI:plainItemTooltip(Row, Row.itemLink);
     end);
     Row:SetScript("OnLeave", function ()
         Row.Hover:Hide();
