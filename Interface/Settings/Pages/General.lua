@@ -515,3 +515,86 @@ Pages.slashCommands = {
         },
     },
 };
+
+--[[ TROUBLESHOOTING ]]
+
+Pages.troubleshooting = {
+    id = "troubleshooting",
+    title = L["Troubleshooting"],
+    keywords = L["debug reset problem bug"],
+    Groups = {
+        {
+            title = L["Reporting a problem"],
+            help = L["Only turn these on when you're looking into a problem, or when we ask you to on Discord"],
+            Settings = {
+                {
+                    id = "commTraceEnabled",
+                    type = "checkbox",
+                    label = L["Record add-on communication"],
+                    description = L["Records Gargul's messages this session. Reproduce your issue, then type /gl commtrace to get a report you can share on Discord. Turns itself off after a while"],
+                    keywords = L["comm trace recorder support"],
+                    onChange = function (enabled)
+                        GL.CommRecorder:setEnabled(enabled);
+                    end,
+                },
+                {
+                    id = "profilerEnabled",
+                    type = "checkbox",
+                    label = L["Show add-on usage"],
+                    description = L["Shows Gargul's CPU and memory usage. This can lower your FPS"],
+                    keywords = L["cpu memory profiler performance fps"],
+                    onChange = function (enabled)
+                        if (enabled) then
+                            GL.Profiler:draw();
+                        else
+                            GL.Profiler:close();
+                        end
+                    end,
+                },
+                {
+                    id = "commDebugEnabled",
+                    type = "checkbox",
+                    label = L["Comm debug messages"],
+                    description = L["Prints add-on message traffic in your chat"],
+                    keywords = L["communication"],
+                },
+                {
+                    id = "debugModeEnabled",
+                    type = "checkbox",
+                    label = L["Debug mode"],
+                    description = L["Prints debug info in your chat. Meant for people working on Gargul"],
+                    keywords = L["developer"],
+                },
+            },
+        },
+        {
+            title = L["Reset"],
+            Settings = {
+                {
+                    id = "troubleshooting.resetUI",
+                    type = "button",
+                    label = L["Reset Gargul UI"],
+                    description = L["Puts every window back in its default size, position and scale. Reloads your UI"],
+                    keywords = L["window position size scale offscreen"],
+                    buttonText = L["Reset"],
+                    confirm = L["Are you sure you want to reset all of Gargul's window sizes, positions and scale? This can't be undone!"],
+                    action = function ()
+                        GL.Commands:call("resetui");
+                    end,
+                },
+                {
+                    id = "troubleshooting.resetSettings",
+                    type = "button",
+                    label = L["Reset all settings"],
+                    description = L["Every setting goes back to its default, item prices and item rules included. Reloads your UI"],
+                    keywords = L["default"],
+                    buttonText = L["Reset"],
+                    confirm = L["Are you sure you want to reset all of Gargul's settings? This can't be undone!"],
+                    action = function ()
+                        GL.Commands:call("resetsettings");
+                    end,
+                },
+            },
+        },
+    },
+};

@@ -35,7 +35,7 @@ SettingsWindow.Sections = {
             Pages.minimap,
             Pages.hotkeys,
             Pages.slashCommands,
-            legacy("troubleshooting", L["Troubleshooting"], "Advanced", L["debug reset"]),
+            Pages.troubleshooting,
         },
     },
     {
@@ -114,6 +114,7 @@ SettingsWindow.Sections = {
     Settings:draw("<old section>") opens these pages. Sections that aren't listed open the old window
 ]]
 SettingsWindow.SectionRoutes = {
+    Advanced = "troubleshooting",
     GDKP = "gdkpBidding",
     GDKPCommunication = "gdkpAnnouncements",
     GDKPMutators = "gdkpCuts",

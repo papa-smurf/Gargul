@@ -26,7 +26,6 @@ GL.Interface.Settings.Overview = {
         { "    " .. L["Item Rules"], "PackMuleRules", },
         { "    " .. L["Ignored Items"], "PackMuleIgnores", },
         { "", "", },
-        { "|c00A79EFF" .. L["ADVANCED"] .. "|r", "Advanced", },
         { L["Master Looting"], "MasterLooting", },
         { "    " .. L["Roll Tracking"], "RollTracking", },
         { "    " .. L["Awarding Loot"], "AwardingLoot", },
