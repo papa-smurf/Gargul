@@ -205,7 +205,6 @@ Interface/Settings/RollTracking.lua
 Interface/Settings/SoftRes.lua
 Interface/Settings/BoostedRolls.lua
 Interface/Settings/PlusOnes.lua
-Interface/Settings/LootHighlighting.lua
 Interface/Settings/AwardingLoot.lua
 Interface/Settings/LootCouncil.lua
 Interface/Settings/GargulMasterLoot.lua

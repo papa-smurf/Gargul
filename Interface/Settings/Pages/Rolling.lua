@@ -110,3 +110,70 @@ Pages.rollWindow = {
         },
     },
 };
+
+--[[ LOOT HIGHLIGHTING ]]
+
+Pages.highlighting = {
+    id = "highlighting",
+    title = L["Loot highlighting"],
+    description = L["Items you or your raid care about get a glowing border in the loot window and on group loot rolls."],
+    keywords = L["glow border highlight"],
+    Groups = {
+        {
+            title = L["Loot highlighting"],
+            Settings = {
+                {
+                    id = "highlightsEnabled",
+                    type = "checkbox",
+                    label = L["Highlight items"],
+                    description = L["Turn this off to never highlight anything"],
+                    keywords = L["glow border"],
+                },
+                {
+                    id = "highlightMyItemsOnly",
+                    type = "checkbox",
+                    label = L["Only my own items"],
+                    description = L["Only highlight items you reserved or have on your TMB or DFT lists"],
+                    parent = "highlightsEnabled",
+                },
+            },
+        },
+        {
+            title = L["What to highlight"],
+            Settings = {
+                {
+                    id = "highlightSoftReservedItems",
+                    type = "checkbox",
+                    label = L["Soft-reserved items"],
+                    description = L["Yellow glow"],
+                    keywords = L["softres sr"],
+                    parent = "highlightsEnabled",
+                },
+                {
+                    id = "highlightHardReservedItems",
+                    type = "checkbox",
+                    label = L["Hard-reserved items"],
+                    description = L["Red glow"],
+                    keywords = L["softres hr"],
+                    parent = "highlightsEnabled",
+                },
+                {
+                    id = "highlightWishlistedItems",
+                    type = "checkbox",
+                    label = L["Wishlisted items"],
+                    description = L["White glow, from TMB or DFT"],
+                    keywords = L["tmb dft wishlist"],
+                    parent = "highlightsEnabled",
+                },
+                {
+                    id = "highlightPriolistedItems",
+                    type = "checkbox",
+                    label = L["Items with a loot priority"],
+                    description = L["Orange glow, for items with a character priority (LC) in TMB or DFT"],
+                    keywords = L["tmb dft prio lc"],
+                    parent = "highlightsEnabled",
+                },
+            },
+        },
+    },
+};

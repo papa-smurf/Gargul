@@ -44,7 +44,7 @@ SettingsWindow.Sections = {
         Pages = {
             Pages.rollWindow,
             legacy("autoRoll", L["Auto roll rules"], "AutoRollRules", L["pass need greed"]),
-            legacy("highlighting", L["Loot highlighting"], "LootHighlighting"),
+            Pages.highlighting,
         },
     },
     {
@@ -121,6 +121,7 @@ SettingsWindow.SectionRoutes = {
     GDKPPrices = "gdkpPrices",
     GDKPQueues = "gdkpQueue",
     General = "alerts",
+    LootHighlighting = "highlighting",
     MinimapButton = "minimap",
     Rolling = "rollWindow",
     ShortcutKeys = "hotkeys",

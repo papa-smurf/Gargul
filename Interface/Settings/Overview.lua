@@ -34,7 +34,6 @@ GL.Interface.Settings.Overview = {
         { "        " .. L["Item Rules"], "GargulMasterLootItemRules", },
         { L["Trade Announcements"], "TradeAnnouncements", },
         { L["Auto Roll Rules"], "AutoRollRules", },
-        { L["Loot Highlighting"], "LootHighlighting", },
         { L["Boosted Rolls"], "BoostedRolls", },
         { L["Plus Ones"], "PlusOnes", },
         { "", "", },
