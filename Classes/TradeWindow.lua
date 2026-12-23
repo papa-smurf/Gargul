@@ -193,6 +193,9 @@ local fitAnnounceCheckboxLabel = function ()
 
     -- SetWidth(0) means unbounded, never go below 1
     Label:SetWidth(math.max(1, available));
+
+    -- Clicking the label ticks the box too
+    CheckBox:SetHitRectInsets(0, -Label:GetWidth(), 0, 0);
 end;
 
 --- Add the "Announce Trade" checkbox and its settings cogwheel to the trade window
@@ -212,27 +215,30 @@ local createAnnounceTradeCheckbox = function ()
     CheckBox:SetScript("OnClick", function ()
         self.manuallyChangedAnnounceCheckbox = true;
     end);
-    CheckBox.tooltipText = L["Announce trade details to group or in /say when not in a group"];
+    CheckBox:SetScript("OnEnter", function ()
+        GameTooltip:SetOwner(CheckBox, "ANCHOR_TOPLEFT");
+        GameTooltip:SetText(L["Announce Trade"]);
+        GameTooltip:AddLine(L["Posts what changed hands to your group, or whispers your trade partner when you're not in one"], 1, 1, 1, true);
+        GameTooltip:Show();
+    end);
+    CheckBox:SetScript("OnLeave", function ()
+        GL.UI:hideTooltip(CheckBox);
+    end);
     self.AnnouncementCheckBox = CheckBox;
 
     -- Create the cogwheel that links to the announcement settings
     local Cogwheel = CreateFrame("Button", "TradeWindowAnnouncementBox", TradeFrame, nil);
-    Cogwheel:Show();
-    Cogwheel:SetClipsChildren(true);
-    Cogwheel:SetSize(13, 13);
+    Cogwheel:SetSize(16, 16);
     Cogwheel:SetPoint("LEFT", _G.GargulAnnounceTradeDetailsText, "RIGHT", 4, 0);
-
-    local CogwheelTexture = Cogwheel:CreateTexture();
-    CogwheelTexture:SetPoint("BOTTOMRIGHT", 0, 0);
-    CogwheelTexture:SetSize(16, 16);
-    CogwheelTexture:SetTexture("interface/cursor/unableinteract");
-    Cogwheel.texture = CogwheelTexture;
+    Cogwheel:SetNormalTexture("Interface/AddOns/Gargul/Assets/Buttons/panel-cogwheel-up");
+    Cogwheel:SetPushedTexture("Interface/AddOns/Gargul/Assets/Buttons/panel-cogwheel-down");
+    Cogwheel:SetHighlightTexture("Interface/Buttons/ButtonHilight-Square", "ADD");
 
     Cogwheel:SetScript("OnEnter", function ()
-        CogwheelTexture:SetTexture("interface/cursor/interact");
+        GL.UI:showTooltip(Cogwheel, L["Trade announcement settings"]);
     end);
     Cogwheel:SetScript("OnLeave", function ()
-        CogwheelTexture:SetTexture("interface/cursor/unableinteract");
+        GL.UI:hideTooltip(Cogwheel);
     end);
 
     Cogwheel:SetScript("OnClick", function (_, button)
