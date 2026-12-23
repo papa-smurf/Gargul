@@ -65,6 +65,18 @@ function Select:onChange(handler)
     return self;
 end
 
+---@param enabled boolean
+---@return table
+function Select:enabled(enabled)
+    self:SetEnabled(enabled ~= false);
+
+    if (self.isOpen and not self:IsEnabled()) then
+        self.Popup:Hide();
+    end
+
+    return self:restyle();
+end
+
 ---@param value any
 ---@return boolean
 function Select:isSelected(value)
@@ -300,6 +312,10 @@ end
 
 ---@return string
 function Select:state()
+    if (not self:IsEnabled()) then
+        return "disabled";
+    end
+
     if (self.isOpen) then
         return "open";
     end
@@ -334,10 +350,10 @@ function Select:applyStyle(Theme)
     end
 
     self.Surface:colors(State.fill, State.ring);
-    self.Label:SetTextColor(unpack(Style.text));
+    self.Label:SetTextColor(unpack(self:IsEnabled() and Style.text or Style.disabledText));
 
     for _, Row in ipairs(self.Arrow.Rows) do
-        Row:SetColorTexture(unpack(Style.arrow));
+        Row:SetColorTexture(unpack(self:IsEnabled() and Style.arrow or Style.disabledText));
     end
 end
 
@@ -371,6 +387,7 @@ function UI.Select(Parent)
 
     UI:adopt(Frame, Parent, Select);
     UI:enableWidgetScripts(Frame);
+    Frame:SetMotionScriptsWhileDisabled(true);
     Frame:onClick(function ()
         Frame:toggle();
     end);

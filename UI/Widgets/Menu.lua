@@ -24,13 +24,11 @@ function Item:applyStyle(Theme)
     -- Sizes only change with the theme, hovering only recolors
     if (self.styledTheme ~= Theme) then
         self.styledTheme = Theme;
-        self.Surface.Fill.radiusKey = Style.itemRadius;
-        self.Surface:apply();
         self:padding(0, Style.itemPaddingX):height(Style.itemHeight);
         self.tooltipOffset = -Style.tooltipGap;
     end
 
-    self.Surface:colors(self.isHovered and Style.itemHover or Theme.color.clear);
+    UI:styleRow(self);
 end
 
 ---@param mouseButton string
@@ -52,7 +50,7 @@ local function createItem(Owner)
     -- The menu shares the tooltip strata and would cover a tooltip above the row, so it goes beside the menu
     Row.tooltipAnchor = "ANCHOR_LEFT";
     Row.tooltipWraps = true;
-    Row.Surface = UI:surface(Row, "sm", { noRing = true, });
+    UI:rowBackground(Row);
     Row:EnableMouse(true);
     UI:enableWidgetScripts(Row);
     Row:SetScript("OnMouseUp", Item.handleMouseUp);

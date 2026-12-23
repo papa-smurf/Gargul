@@ -8,20 +8,51 @@ local List = {};
 
 --[[ ROWS ]]
 
+--- The background of a clickable row: lists, menus, the settings navigation and gear rows all look the same
+---
+---@param Row table
+---@param markerLeft? number Distance to the marker of a picked row, nil for rows that can't be picked
+---@param Insets? table
+---@return nil
+function UI:rowBackground(Row, markerLeft, Insets)
+    Row.Background = self:surface(Row, self:theme().List.rowRadius, { noRing = true, Insets = Insets, });
+
+    if (markerLeft) then
+        Row.Marker = Row:CreateTexture(nil, "ARTWORK");
+        Row.Marker:SetSize(2, 14);
+        Row.Marker:SetPoint("LEFT", Row, "LEFT", markerLeft, 0);
+    end
+end
+
+--- Color a row with a rowBackground after it's hovered, picked or the theme changed
+---
+---@param Row table
+---@param isPicked? boolean
+---@return nil
+function UI:styleRow(Row, isPicked)
+    local Style = self:theme().List;
+
+    -- Textures only change with the theme
+    if (Row.styledRow ~= Style) then
+        Row.styledRow = Style;
+        Row.Background:shape(Style.rowRadius);
+
+        if (Row.Marker) then
+            Row.Marker:SetColorTexture(unpack(Style.marker));
+        end
+    end
+
+    Row.Background:colors((Row.isHovered and Style.rowHover) or (isPicked and Style.rowSelected) or Style.rowClear);
+
+    if (Row.Marker) then
+        Row.Marker:SetShown(isPicked and true or false);
+    end
+end
+
 ---@param Row table
 ---@return nil
 local function styleRow(Row)
-    local Style = UI:theme().List;
-    local Color = Style.rowClear;
-
-    if (Row.isHovered) then
-        Color = Style.rowHover;
-    elseif (Row.selected) then
-        Color = Style.rowSelected;
-    end
-
-    Row.Background:colors(Color);
-    Row.Marker:SetShown(Row.selected and true or false);
+    UI:styleRow(Row, Row.selected);
 end
 
 ---@param Row table
@@ -66,13 +97,7 @@ function List:row(index)
     Row = CreateFrame("Button", nil, self);
     Row.List = self;
     Row.index = index;
-    Row.Background = UI:surface(Row, UI:theme().List.rowRadius, {
-        noRing = true,
-        Insets = { left = 3, right = 3, top = 1, bottom = 1, },
-    });
-    Row.Marker = Row:CreateTexture(nil, "ARTWORK");
-    Row.Marker:SetSize(2, 14);
-    Row.Marker:SetPoint("LEFT", Row, "LEFT", 5, 0);
+    UI:rowBackground(Row, 5, { left = 3, right = 3, top = 1, bottom = 1, });
     Row:SetScript("OnEnter", rowEnter);
     Row:SetScript("OnLeave", rowLeave);
     Row:SetScript("OnClick", rowClick);
@@ -83,21 +108,9 @@ function List:row(index)
     end
 
     self.Rows[index] = Row;
-    self:styleRows();
+    styleRow(Row);
 
     return Row;
-end
-
----@return nil
-function List:styleRows()
-    local Style = UI:theme().List;
-
-    for _, Row in ipairs(self.Rows) do
-        Row.Background.Fill.radiusKey = Style.rowRadius;
-        Row.Background:apply();
-        Row.Marker:SetColorTexture(unpack(Style.marker));
-        styleRow(Row);
-    end
 end
 
 --[[ CONFIGURATION ]]
@@ -477,7 +490,10 @@ function List:applyStyle(Theme)
     self.Surface:shape(Style.radius, Style.texture);
     self.Surface:colors(Style.fill, Style.ring);
     self.Divider:SetColorTexture(unpack(Style.divider));
-    self:styleRows();
+
+    for _, Row in ipairs(self.Rows) do
+        styleRow(Row);
+    end
 
     if (self.Empty) then
         self:placeEmptyText();

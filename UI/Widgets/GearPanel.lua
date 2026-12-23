@@ -27,14 +27,9 @@ end
 
 local GearRow = {};
 
----@param Theme table
 ---@return nil
-function GearRow:applyStyle(Theme)
-    local List = Theme.List;
-
-    self.Surface.Fill.radiusKey = List.rowRadius;
-    self.Surface:apply();
-    self.Surface:colors(self.isHovered and List.rowHover or List.rowClear);
+function GearRow:applyStyle()
+    UI:styleRow(self);
 end
 
 ---@return nil
@@ -57,7 +52,7 @@ local function createRow(Parent)
 
     UI:mix(Row, GearRow);
     Row.hoverStyle = true;
-    Row.Surface = UI:surface(Row, "sm", { noRing = true, });
+    UI:rowBackground(Row);
     Row.Icon = UI.ItemIcon(Row):size(Style.iconSize, Style.iconSize);
     Row.Name = UI.Text(Row):size("sm"):grow();
     Row:EnableMouse(true);

@@ -64,6 +64,18 @@ function Slider:onChange(handler)
     return self;
 end
 
+---@param enabled boolean
+---@return table
+function Slider:enabled(enabled)
+    self.isDisabled = enabled == false;
+
+    if (self.isDisabled and self.isDragging) then
+        self:setDragging(false);
+    end
+
+    return self:restyle();
+end
+
 --- Move the fill and the thumb to the current value
 ---
 ---@return table
@@ -144,10 +156,10 @@ function Slider:applyStyle(Theme)
         UI:applyFont(self.ValueText, "regular", Style.size);
     end
 
-    self.FillBox:color(Style.fill);
-    self.ValueText:SetTextColor(unpack(Style.text));
+    self.FillBox:color(self.isDisabled and Style.disabledFill or Style.fill);
+    self.ValueText:SetTextColor(unpack(self.isDisabled and Style.disabledText or Style.text));
 
-    local State = (self.isDragging and Style.thumbDrag) or (self.isHovered and Style.thumbHover) or Style.thumbNormal;
+    local State = (self.isDisabled and Style.thumbDisabled) or (self.isDragging and Style.thumbDrag) or (self.isHovered and Style.thumbHover) or Style.thumbNormal;
     self.Thumb.Surface:colors(State.fill, State.ring);
 end
 
@@ -190,7 +202,7 @@ function UI.Slider(Parent)
         Frame:place();
     end);
     Frame:SetScript("OnMouseDown", function (_, mouseButton)
-        if (mouseButton == "LeftButton") then
+        if (mouseButton == "LeftButton" and not Frame.isDisabled) then
             Frame:setDragging(true);
         end
     end);

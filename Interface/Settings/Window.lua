@@ -41,10 +41,7 @@ end
 function NavItem:applyStyle(Theme)
     local Style = Theme.Settings;
 
-    self.Surface:shape(Style.navRadius);
-    self.Surface:colors((self.isSelected and Style.navSelected) or (self.isHovered and Style.navHover) or UI:color("clear"));
-    self.Marker:SetColorTexture(unpack(Style.navMarker));
-    self.Marker:SetShown(self.isSelected and true or false);
+    UI:styleRow(self, self.isSelected);
 
     UI:applyFont(self.Label, "regular", Style.navSize);
     self.Label:SetTextColor(unpack(self.isLegacy and not self.isHovered and Style.legacy or Style.navText));
@@ -66,10 +63,7 @@ local function createNavItem(Parent, Page)
 
     Frame.hoverStyle = true;
     Frame.isLegacy = Page.legacy ~= nil;
-    Frame.Surface = UI:surface(Frame, "sm", { noRing = true, });
-    Frame.Marker = Frame:CreateTexture(nil, "ARTWORK");
-    Frame.Marker:SetSize(2, 14);
-    Frame.Marker:SetPoint("LEFT", Frame, "LEFT", 2, 0);
+    UI:rowBackground(Frame, 2);
     Frame.Label = Frame:CreateFontString(nil, "OVERLAY");
     Frame.Label:SetJustifyH("LEFT");
     Frame.Label:SetWordWrap(false);
