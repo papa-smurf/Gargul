@@ -3,7 +3,7 @@
         Scripts/bin/lua5.1 Tests/Offline/UIWidgets.lua
 
     Loads the real UI library against fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long
-    lists and picking several options), the editable table and what windows share. Not part of the TOC.
+    lists and picking several options), lists, the editable table and what windows share. Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -118,6 +118,60 @@ test("Pasted text doesn't jump to the end", function ()
     run(Area.Scroll, "OnScrollRangeChanged", 0, 300);
 
     equals(Area.Scroll.scroll, 100, "stays where it was");
+end);
+
+--[[ LIST ]]
+
+test("Empty lists say so", function ()
+    local List = UI.List(Window):rowFiller(function () end):emptyText("Nothing here");
+    check(not List.Empty:IsShown(), "not before there are items to show");
+
+    List:items({});
+    check(List.Empty:IsShown() and List.Empty:getText() == "Nothing here", "shown without items");
+
+    List:items(numbers(2));
+    check(not List.Empty:IsShown(), "hidden with items");
+
+    List:items({}):emptyText(nil);
+    equals(List.Empty:getText(), "", "no text");
+end);
+
+test("Row tooltips follow the item under the mouse", function ()
+    local Shown = {};
+    local List = UI.List(Window):rowFiller(function () end):maxRows(2):items(numbers(5))
+        :rowTooltip(function (_, Item) table.insert(Shown, Item); end);
+
+    run(List.Rows[1], "OnEnter");
+    equals(Shown[1], 1, "on hover");
+
+    List:scrollBy(-1);
+    equals(Shown[2], 2, "scrolled to another item");
+
+    run(List.Rows[1], "OnLeave");
+    List:scrollBy(-1);
+    equals(#Shown, 2, "not after leaving");
+end);
+
+test("A name and its sub line are centered on the row", function ()
+    local function text()
+        local Text = newFrame("FontString", Window);
+        Text.SetPoint = function (_, point, _, _, x, y) Text[point] = { x, y, }; end;
+
+        return Text;
+    end
+
+    local Style = UI:theme().List;
+    local Row = newFrame("Button", Window);
+    Row.Name, Row.Sub = text(), text();
+
+    UI:placeLines(Row, true, { After = Window, });
+    equals(Row.Name.LEFT[1], Style.lineGap, "next to a region");
+    equals(Row.Name.RIGHT[1], -Style.lineInset, "up to the edge");
+    equals(Row.Name.LEFT[2], Style.lineShift, "the name above");
+    equals(Row.Sub.LEFT[2], -Style.lineShift, "the sub line below");
+
+    UI:placeLines(Row, false);
+    check(Row.Name.LEFT[2] == 0 and not Row.Sub:IsShown(), "only the name");
 end);
 
 --[[ TABS ]]
