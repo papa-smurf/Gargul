@@ -564,6 +564,15 @@ test("The bottom grip shows more or fewer rows", function ()
     GL.Settings.get, GL.Settings.set = get, set;
 end);
 
+test("Import dates get the theme's color in every language", function ()
+    local accent = UI:hex(UI:color("accent"));
+    _G.date = function (format, timestamp) return format .. timestamp; end;
+
+    equals(UI:importedText(1), ("Imported on |c%s%%Y-%%m-%%d1|r at |c%s%%H:%%M1|r"):format(accent, accent), "imported only");
+    check(UI:importedText(1, 2):find("Updated on |c" .. accent .. "%Y-%m-%d2|r", 1, true), "and updated");
+    equals(select(2, UI:importedText(1, 2):gsub("|r", "")), 4, "every value is closed");
+end);
+
 test("Both themes can style everything", function ()
     UI:activateTheme("Azeroth");
     UI:activateTheme("Obsidian");
