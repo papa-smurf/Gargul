@@ -385,6 +385,9 @@ end
 
 --[[ ROW ]]
 
+-- The highlight and hover color stick out a bit, the text stays lined up with the card's title
+local ROW_INSETS = { left = -6, right = -6, top = -4, bottom = -4, };
+
 ---@class SettingsRow
 local Row = {};
 
@@ -435,21 +438,61 @@ function Row:highlight()
     end);
 end
 
+--- Search results for custom rows: clicking anywhere on the row opens the setting on its page
+---
+---@return nil
+function Row:openOnClick()
+    local Open = UI.Button(self.Line):text(L["Open"]);
+
+    -- The row takes the clicks, so hovering the button doesn't clear the row's hover
+    Open:EnableMouse(false);
+
+    local function hoverButton()
+        Open.isHovered = self.isHovered;
+        Open:restyle();
+    end
+
+    self.hoverStyle = true;
+    UI:rowBackground(self, nil, ROW_INSETS);
+    self:EnableMouse(true);
+    UI:enableWidgetScripts(self);
+    self:onEnter(hoverButton);
+    self:onLeave(hoverButton);
+    self:SetScript("OnMouseUp", function (_, mouseButton)
+        if (mouseButton == "LeftButton" and self:IsMouseOver()) then
+            SettingsWindow:showSetting(self.Setting.id);
+        end
+    end);
+    self:SetScript("OnHide", function ()
+        if (self.isHovered) then
+            self:dispatchLeave();
+        end
+    end);
+end
+
 ---@param Theme table
 ---@return nil
 function Row:applyStyle(Theme)
     local Style = Theme.Settings;
 
-    self.Label:size(Style.labelSize);
-    self.Description:size(Style.descriptionSize):color(Style.descriptionColor);
-    self.Highlight:apply();
+    -- Sizes only change with the theme, hovering only recolors
+    if (self.styledTheme ~= Theme) then
+        self.styledTheme = Theme;
+        self.Label:size(Style.labelSize);
+        self.Description:size(Style.descriptionSize):color(Style.descriptionColor);
+        self.Highlight:apply();
+    end
+
+    if (self.Background) then
+        UI:styleRow(self);
+    end
 end
 
 --- A row for one setting
 ---
 ---@param Parent table A container
 ---@param Setting table
----@param Options? table inSearch: always shown (a hint says what turns it on), custom rows get an Open button
+---@param Options? table inSearch: always shown (a hint says what turns it on), custom rows open their page when clicked
 ---@return table
 function Rows:build(Parent, Setting, Options)
     Options = Options or {};
@@ -461,7 +504,7 @@ function Rows:build(Parent, Setting, Options)
     Frame.Highlight = UI:surface(Frame, "sm", {
         noRing = true,
         subLevel = 0,
-        Insets = { left = -6, right = -6, top = -4, bottom = -4, },
+        Insets = ROW_INSETS,
     });
     Frame.Highlight:shown(false);
 
@@ -488,9 +531,7 @@ function Rows:build(Parent, Setting, Options)
 
     if (Setting.type == "custom") then
         if (Options.inSearch) then
-            UI.Button(Line):text(L["Open"]):onClick(function ()
-                SettingsWindow:showSetting(Setting.id);
-            end);
+            Frame:openOnClick();
         else
             Frame.Custom = Setting.build(Frame, Frame);
         end
