@@ -247,7 +247,7 @@ GL.Commands = GL.Commands or {
         gdkp = function () GL.Interface.GDKP.Overview:open(); end,
 
         -- Open the raid groups window
-        groups = function () GL.RaidGroups:drawImporter(); end,
+        groups = function () GL.Interface.RaidGroups:open(); end,
 
         -- Open the GDKP minimum price / increment importer
         importprices = function ()

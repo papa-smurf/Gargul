@@ -252,6 +252,7 @@ Interface/TMB/Overview.lua
 Interface/LootPriority/Editor.lua
 Interface/TextImporter.lua
 Interface/TextExport.lua
+Interface/RaidGroups.lua
 Interface/PlusOnes/OverView.lua
 Interface/PlusOnes/Importer.lua
 Interface/TradeTime/Overview.lua

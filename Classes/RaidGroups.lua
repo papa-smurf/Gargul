@@ -1,27 +1,364 @@
 local L = Gargul_L;
 
 --[[
-    This class allows us to quickly change
-    raid group compositions via a predefined csv format
+    Saved raid rosters: invite them, sort the raid into their groups and assign their tanks
 ]]
 
 local _, GL = ...;
 
-GL.RaidGroups = GL.RaidGroups or {
-    isVisible = false,
-    rosterString = "",
+---@class RaidGroups
+local RaidGroups = {
     migrationInProgress = false,
-    raidGroupsWindowIsActive = false,
-    UIComponents = {
-        Frame = nil,
-        TankAssignmentButton = nil,
-    },
 };
+GL.RaidGroups = RaidGroups; ---@type RaidGroups
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
+--[[ CONSTANTS ]]
+local GROUPS, GROUP_SIZE = 8, 5;
+local TANK_GROUP = 9;
+local PARTY_SIZE = 5;
+local ROSTERS_KEY, ACTIVE_KEY = "Utility.RaidRosters", "Utility.RaidRosterActive";
+local CONVERT_LISTENER = "RaidGroupsConvertListener";
+local CONVERT_TIMER = "RaidGroups.convertTimeout";
 
-local AceGUI = GL.AceGUI;
-local RaidGroups = GL.RaidGroups;
+--[[ ROSTERS ]]
+
+---@param name string
+---@param Parsed? table As returned by parse()
+---@return table
+local function newRoster(name, Parsed)
+    return {
+        name = name,
+        Slots = Parsed and Parsed.Slots or {},
+        Tanks = Parsed and Parsed.Tanks or {},
+        Classes = {},
+    };
+end
+
+---@param name string
+---@return string
+function RaidGroups:key(name)
+    return GL:playerNameKey(name);
+end
+
+--- The saved rosters, there's always at least one
+---
+---@return table[]
+function RaidGroups:rosters()
+    local Rosters = GL.DB:get(ROSTERS_KEY);
+
+    if (not Rosters or not Rosters[1]) then
+        -- The old window kept a single roster as text
+        local Parsed = self:parse(GL.DB:get("Utility.RaidGroupsString", ""));
+
+        Rosters = { newRoster((L["Roster %d"]):format(1), Parsed), };
+        GL.DB:set(ROSTERS_KEY, Rosters);
+    end
+
+    return Rosters;
+end
+
+---@return number
+function RaidGroups:activeIndex()
+    return math.max(1, math.min(GL.DB:get(ACTIVE_KEY, 1), #self:rosters()));
+end
+
+---@return table
+function RaidGroups:roster()
+    local Roster = self:rosters()[self:activeIndex()];
+
+    Roster.Slots, Roster.Tanks, Roster.Classes = Roster.Slots or {}, Roster.Tanks or {}, Roster.Classes or {};
+
+    return Roster;
+end
+
+--- An empty slot, in the same group as the given one if there's room
+---
+---@param near number
+---@return number|nil
+function RaidGroups:freeSlot(near)
+    local Slots = self:roster().Slots;
+    local first = (math.ceil(near / GROUP_SIZE) - 1) * GROUP_SIZE + 1;
+
+    for slot = first, first + GROUP_SIZE - 1 do
+        if (not Slots[slot]) then
+            return slot;
+        end
+    end
+
+    for slot = 1, GROUPS * GROUP_SIZE do
+        if (not Slots[slot]) then
+            return slot;
+        end
+    end
+end
+
+---@param index number
+---@return nil
+function RaidGroups:activate(index)
+    GL.DB:set(ACTIVE_KEY, index);
+end
+
+--- Add a roster and switch to it
+---
+---@param name? string
+---@param Parsed? table
+---@return table
+function RaidGroups:createRoster(name, Parsed)
+    local Rosters = self:rosters();
+    local Roster = newRoster(name or (L["Roster %d"]):format(#Rosters + 1), Parsed);
+
+    table.insert(Rosters, Roster);
+    self:activate(#Rosters);
+
+    return Roster;
+end
+
+---@param name string
+---@return nil
+function RaidGroups:renameRoster(name)
+    name = strtrim(name or "");
+
+    if (name ~= "") then
+        self:roster().name = name;
+    end
+end
+
+--- Delete the active roster, the last one is emptied instead
+---
+---@return nil
+function RaidGroups:deleteRoster()
+    local Rosters = self:rosters();
+    local index = self:activeIndex();
+
+    table.remove(Rosters, index);
+
+    if (not Rosters[1]) then
+        Rosters[1] = newRoster((L["Roster %d"]):format(1));
+    end
+
+    self:activate(math.max(1, index - 1));
+end
+
+---@param Parsed table
+---@return nil
+function RaidGroups:replaceRoster(Parsed)
+    local Roster = self:roster();
+
+    Roster.Slots, Roster.Tanks = Parsed.Slots, Parsed.Tanks;
+end
+
+---@param name string
+---@return number|nil
+function RaidGroups:slotOf(name)
+    local key = self:key(name);
+
+    for slot, player in pairs(self:roster().Slots) do
+        if (self:key(player) == key) then
+            return slot;
+        end
+    end
+end
+
+--- Put a player in a slot. Someone already on the roster trades places with whoever is there,
+--- a newcomer moves whoever is there to a free slot (nothing happens when the roster is full)
+---
+---@param slot number
+---@param name string
+---@return nil
+function RaidGroups:place(slot, name)
+    name = GL:storedPlayerName(strtrim((gsub(name or "", "[,:]", ""))));
+
+    if (name == "") then
+        return;
+    end
+
+    local Slots = self:roster().Slots;
+    local from = self:slotOf(name);
+
+    if (from) then
+        Slots[from] = Slots[slot];
+    elseif (Slots[slot]) then
+        local free = self:freeSlot(slot);
+
+        if (not free) then
+            return;
+        end
+
+        Slots[free] = Slots[slot];
+    end
+
+    Slots[slot] = name;
+end
+
+---@param from number
+---@param to number
+---@return nil
+function RaidGroups:swapSlots(from, to)
+    local Slots = self:roster().Slots;
+
+    Slots[from], Slots[to] = Slots[to], Slots[from];
+end
+
+---@param slot number
+---@return nil
+function RaidGroups:clearSlot(slot)
+    local Roster = self:roster();
+    local name = Roster.Slots[slot];
+
+    if (name) then
+        Roster.Tanks[self:key(name)] = nil;
+        Roster.Slots[slot] = nil;
+    end
+end
+
+--- Change the name in a slot, keeping the tank mark
+---
+---@param slot number
+---@param name string
+---@return nil
+function RaidGroups:rename(slot, name)
+    local isTank = self:isTank(self:roster().Slots[slot]);
+
+    if (strtrim(name or "") == "") then
+        return;
+    end
+
+    self:clearSlot(slot);
+    self:place(slot, name);
+
+    if (isTank) then
+        self:setTank(self:roster().Slots[self:slotOf(name) or slot], true);
+    end
+end
+
+---@param name? string
+---@return boolean
+function RaidGroups:isTank(name)
+    return name ~= nil and self:roster().Tanks[self:key(name)] == true;
+end
+
+---@param name? string
+---@param isTank boolean
+---@return nil
+function RaidGroups:setTank(name, isTank)
+    if (name) then
+        self:roster().Tanks[self:key(name)] = isTank or nil;
+    end
+end
+
+---@return string[] Names in group order
+function RaidGroups:names()
+    local Names = {};
+    local Slots = self:roster().Slots;
+
+    for slot = 1, GROUPS * GROUP_SIZE do
+        if (Slots[slot]) then
+            table.insert(Names, Slots[slot]);
+        end
+    end
+
+    return Names;
+end
+
+--[[ IMPORT / EXPORT ]]
+
+--- Read a Wowhead comp link, a Raid-Helper export or a Gargul group CSV
+---
+---@param input? string
+---@return table|nil Parsed { Slots, Tanks, players, Skipped, }
+---@return string|nil error
+function RaidGroups:parse(input)
+    local invalid = L["Invalid group data provided, check your format!"];
+    input = strtrim((gsub(tostring(input or ""), "\r", "")));
+
+    if (input == "") then
+        return nil, invalid;
+    end
+
+    if (strfind(input, "/raid%-composition")) then
+        input = self:normalizeWowheadInput(input);
+    elseif (not strfind(input, ":", 1, true)) then
+        input = self:normalizeRaidHelperInput(input);
+    end
+
+    local Parsed = { Slots = {}, Tanks = {}, Skipped = {}, players = 0, };
+    local Seen, Filled = {}, {};
+
+    for line in input:gmatch("[^\n]+") do
+        local Segments = GL:explode(strtrim(line), ":");
+        local group = tonumber(Segments[1]);
+
+        if (strtrim(line) ~= "") then
+            if (not group or group < 1 or group > TANK_GROUP or group % 1 ~= 0) then
+                return nil, invalid;
+            end
+
+            for _, name in ipairs(GL:explode(Segments[2] or "", ",")) do
+                name = GL:storedPlayerName(strtrim(name));
+
+                if (name ~= "" and name ~= "-") then
+                    local key = self:key(name);
+
+                    if (group == TANK_GROUP) then
+                        Parsed.Tanks[key] = true;
+                    elseif (Seen[key]) then
+                        return nil, (L["%s is listed twice on the roster!"]):format(name);
+                    else
+                        Seen[key] = true;
+                        Filled[group] = (Filled[group] or 0) + 1;
+
+                        if (Filled[group] > GROUP_SIZE) then
+                            table.insert(Parsed.Skipped, name);
+                        else
+                            Parsed.Slots[(group - 1) * GROUP_SIZE + Filled[group]] = name;
+                            Parsed.players = Parsed.players + 1;
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if (Parsed.players == 0) then
+        return nil, invalid;
+    end
+
+    return Parsed;
+end
+
+--- The active roster as a Gargul group CSV, tanks are listed as group 9
+---
+---@return string
+function RaidGroups:exportRoster()
+    local Slots = self:roster().Slots;
+    local Lines, Tanks = {}, {};
+
+    for group = 1, GROUPS do
+        local Names = {};
+
+        for position = 1, GROUP_SIZE do
+            local name = Slots[(group - 1) * GROUP_SIZE + position];
+
+            if (name) then
+                table.insert(Names, name);
+
+                if (self:isTank(name)) then
+                    table.insert(Tanks, name);
+                end
+            end
+        end
+
+        if (Names[1]) then
+            table.insert(Lines, ("%d:%s"):format(group, table.concat(Names, ",")));
+        end
+    end
+
+    if (Tanks[1]) then
+        table.insert(Lines, ("%d:%s"):format(TANK_GROUP, table.concat(Tanks, ",")));
+    end
+
+    return table.concat(Lines, "\n");
+end
 
 --- Output everyone currently in the group in a CSV format
 ---
@@ -33,253 +370,6 @@ function RaidGroups:toCSV()
     end
 
     GL:frameMessage(strsub(csv, 1, -2));
-end
-
---- Draw the ui that allows us to import/write a raid roster
-function RaidGroups:drawImporter()
-    -- Check to make sure the raid groups window isn't active already
-    if (self.isVisible) then
-        return;
-    end
-
-    self.isVisible = true;
-    local Spacer;
-
-    -- Create a container/parent frame
-    local Window = AceGUI:Create("Frame");
-    Window:SetTitle((L["Gargul v%s"]):format(GL.version));
-    Window:SetStatusText(L["v"] .. GL.version);
-    Window:SetLayout("Flow");
-    Window:EnableResize(false);
-    Window:SetWidth(600);
-    Window:SetHeight(500);
-    Window.statustext:GetParent():Hide(); -- Hide the statustext bar
-    Window:SetCallback("OnClose", function ()
-        self:close();
-    end);
-    GL.Interface:set(self, "Window", Window);
-
-    -- Make sure the window can be closed by pressing the escape button
-    _G.GARGUL_RAID_GROUP_WINDOW = Window.frame;
-    tinsert(UISpecialFrames, "GARGUL_RAID_GROUP_WINDOW");
-
-    -- First part of explanation
-    local Explanation = AceGUI:Create("Label");
-    Explanation:SetFullWidth(true);
-    Explanation:SetText(L["\nIn the large edit box below you can provide a roster and: invite everyone, check who's missing, apply groups and assign the tanks.\n\nYou can provide a |c00FFF569Wowhead raid composition link:"]);
-    Window:AddChild(Explanation);
-
-    Spacer = AceGUI:Create("SimpleGroup");
-    Spacer:SetLayout("Flow");
-    Spacer:SetFullWidth(true);
-    Spacer:SetHeight(8);
-    Window:AddChild(Spacer);
-
-    local wowheadSection = "";
-    if (GL.isEra) then
-        wowheadSection = "classic/";
-    elseif (GL.isClassic) then
-        wowheadSection = "wotlk/";
-    end
-    local wowheadURL = ("https://wowhead.com/%sraid-composition"):format(wowheadSection);
-
-    -- Go to Wowhead
-    local RaidGroupsBox;
-    local WowheadButton = AceGUI:Create("Button");
-    WowheadButton:SetText(L["Wowhead Comp Tool"]);
-    WowheadButton:SetWidth(180);
-    WowheadButton:SetCallback("OnClick", function ()
-        GL.Interface.Dialogs.HyperlinkDialog:open({
-            description = L["You can visit the wowhead comp tool using the URL down below. After creating your comp you can paste it here or in the large edit field of the Gargul group window"],
-            hyperlink = wowheadURL,
-            OnConfirm = function (value)
-                RaidGroupsBox:SetText(value);
-                self:normalizeInput(RaidGroupsBox, RaidGroupsBox:GetText());
-
-                return true;
-            end,
-            closeOnConfirm = true,
-        });
-    end);
-    Window:AddChild(WowheadButton);
-
-    Spacer = AceGUI:Create("SimpleGroup");
-    Spacer:SetLayout("Flow");
-    Spacer:SetFullWidth(true);
-    Spacer:SetHeight(8);
-    Window:AddChild(Spacer);
-
-    -- Second part of explanation
-    Explanation = AceGUI:Create("Label");
-    Explanation:SetFullWidth(true);
-    Explanation:SetText(L["a |c00FFF569Raid-Helper export (Use the 'Groups sorted vertically' variant) or a |c00FFF569Gargul group composition CSV:"]);
-    Window:AddChild(Explanation);
-
-    Spacer = AceGUI:Create("SimpleGroup");
-    Spacer:SetLayout("Flow");
-    Spacer:SetFullWidth(true);
-    Spacer:SetHeight(8);
-    Window:AddChild(Spacer);
-
-    -- Go to Wiki
-    local WikiButton = AceGUI:Create("Button");
-    WikiButton:SetText(L["Gargul Group Wiki"]);
-    WikiButton:SetWidth(180);
-    WikiButton:SetCallback("OnClick", function ()
-        GL.Interface.Dialogs.HyperlinkDialog:open({
-            description = L["Visit the Gargul group wiki for more info on the raid group format"],
-            hyperlink = "https://github.com/papa-smurf/Gargul/wiki/Sort-Groups-&-Tanks",
-        });
-    end);
-    Window:AddChild(WikiButton);
-
-    self.rosterString = not GL:empty(self.rosterString) and self.rosterString or GL.DB:get("Utility.RaidGroupsString", "");
-
-    -- Edit box
-    RaidGroupsBox = AceGUI:Create("MultiLineEditBox");
-    RaidGroupsBox:SetFullWidth(true);
-    RaidGroupsBox:DisableButton(true);
-    RaidGroupsBox:SetFocus();
-    RaidGroupsBox:SetLabel("");
-    RaidGroupsBox:SetText(self.rosterString);
-    RaidGroupsBox:SetNumLines(10);
-    RaidGroupsBox:SetMaxLetters(999999999);
-    Window:AddChild(RaidGroupsBox);
-
-    RaidGroupsBox:SetCallback("OnTextChanged", function (EditBox, _, text)
-        local rosterString = self:normalizeInput(EditBox, text);
-        GL.DB:set("Utility.RaidGroupsString", rosterString);
-        self.rosterString = rosterString;
-    end);
-
-    local OutputFrame = AceGUI:Create("SimpleGroup");
-    OutputFrame:SetLayout("FILL");
-    OutputFrame:SetFullWidth(true);
-    OutputFrame:SetHeight(78);
-    Window:AddChild(OutputFrame);
-
-    local CheckAttendanceOutput = AceGUI:Create("Label");
-    CheckAttendanceOutput:SetFullWidth(true);
-    CheckAttendanceOutput:SetText("\n\n\n\n\n\n\n ");
-    OutputFrame:AddChild(CheckAttendanceOutput);
-
-    --[[
-        FOOTER BUTTON PARENT FRAME
-    ]]
-    local FooterFrame = AceGUI:Create("SimpleGroup");
-    FooterFrame:SetLayout("Flow");
-    FooterFrame:SetWidth(340);
-    FooterFrame:SetHeight(30);
-    Window:AddChild(FooterFrame);
-
-    local InviteButton = AceGUI:Create("Button");
-    InviteButton:SetText(L["Invite"]);
-    InviteButton:SetWidth(76);
-    InviteButton:SetCallback("OnClick", function ()
-        self:invitePlayers(RaidGroups.rosterString);
-    end);
-    FooterFrame:AddChild(InviteButton);
-    GL.Interface:addTooltip(InviteButton, L["Send invites to players on roster"]);
-
-    local AttendanceCheckButton = AceGUI:Create("Button");
-    AttendanceCheckButton:SetText(L["Who's Missing"]);
-    AttendanceCheckButton:SetWidth(128);
-    AttendanceCheckButton:SetCallback("OnClick", function ()
-        self:checkAttendance(RaidGroups.rosterString, CheckAttendanceOutput);
-    end);
-    FooterFrame:AddChild(AttendanceCheckButton);
-    GL.Interface:addTooltip(AttendanceCheckButton, L["Show missing player names"]);
-
-    local SaveButton = AceGUI:Create("Button");
-    SaveButton:SetText(L["Apply Groups"]);
-    SaveButton:SetWidth(126);
-    SaveButton:SetCallback("OnClick", function ()
-        self:applyRaidGroups(RaidGroups.rosterString);
-    end);
-    FooterFrame:AddChild(SaveButton);
-    GL.Interface:addTooltip(SaveButton, L["Sort groups based on roster"]);
-
-    local SetTanksButton = CreateFrame("Button", nil, Window.frame, "SecureActionButtonTemplate, GameMenuButtonTemplate");
-    SetTanksButton:SetAttribute("type", "macro");
-    SetTanksButton:SetSize(112, 24);
-    SetTanksButton:SetText(L["Assign Tanks"]);
-    SetTanksButton:SetNormalFontObject("GameFontNormal");
-    SetTanksButton:SetHighlightFontObject("GameFontNormal");
-    SetTanksButton:SetPoint("TOPLEFT", SaveButton.frame, "TOPRIGHT", 10);
-    SetTanksButton:SetScript("PreClick", function ()
-        self:updateTankAssignmentButton();
-    end);
-
-    local KickUnwantedButton = AceGUI:Create("Button");
-    KickUnwantedButton:SetText(L["Kick unwanted players"]);
-    KickUnwantedButton:SetWidth(170);
-    KickUnwantedButton:SetCallback("OnClick", function ()
-        self:kickUnwanted(RaidGroups.rosterString);
-    end);
-    FooterFrame:AddChild(KickUnwantedButton);
-    GL.Interface:addTooltip(KickUnwantedButton, L["Kick players that aren't on the roster"]);
-
-    local DisbandButton = AceGUI:Create("Button");
-    DisbandButton:SetText(L["Disband raid"]);
-    DisbandButton:SetWidth(126);
-    DisbandButton:SetCallback("OnClick", function ()
-        -- Show a confirmation dialog before disbanding the raid
-        GL.Interface.Dialogs.PopupDialog:open({
-            question = L["Are you sure?"],
-            OnYes = function ()
-                GL:forEachGroupMember(function (Member)
-                    if (GL:playerNamesMatch(Member.name, GL.User.name)) then
-                        return;
-                    end
-
-                    -- Kick the player!
-                    UninviteUnit(GL:storedPlayerName(GL:iEquals(Member.realm, GL.User.realm) and Member.name or Member.fqn));
-                end);
-            end
-        });
-    end);
-    FooterFrame:AddChild(DisbandButton);
-    GL.Interface:addTooltip(DisbandButton, L["Disband your raid"]);
-
-    self.UIComponents.TankAssignmentButton = SetTanksButton;
-end
-
----@return nil
-function RaidGroups:close()
-    self.isVisible = false;
-
-    local Window = GL.Interface:get(self, "Window");
-    if (Window) then
-        -- Store the frame's last position for future play sessions
-        GL.Interface:storePosition(Window, "RollOff");
-        Window:Hide();
-    end
-end
-
---- A user can provide either a Gargul group CSV or a wowhead URL, but need to be normalized to the same CSV format
---- Example wowhead link: https://tbc.wowhead.com/raid-composition#0xr000g;Zhorax;Gargul;;;;SomeWarrior
----
----@param EditBox table
----@param input string
----@return string
-function RaidGroups:normalizeInput(EditBox, input)
-    if (GL:empty(input)) then
-        return;
-    end
-
-    --- The user provided a wowhead URL
-    if (GL:strContains(input, "/raid%-composition")) then -- Escape of - is required!
-        input = self:normalizeWowheadInput(input);
-
-    --- The user provided a non-Gargul format, most likely a raid helper export
-    elseif (not GL:strContains(input, ":")) then
-        input = self:normalizeRaidHelperInput(input);
-    end
-
-    -- Update the editbox with the new format
-    EditBox:SetText(input);
-
-    return input;
 end
 
 --- Transform the raid helper comp tool format to something Gargul can use
@@ -299,7 +389,7 @@ function RaidGroups:normalizeRaidHelperInput(input)
     local group = 1;
     local output = "";
     for line in input:gmatch("[^\n]+") do
-        if (group > 8) then
+        if (group > GROUPS) then
             break;
         elseif (group > 1) then
             output = output .. "\n";
@@ -314,7 +404,7 @@ function RaidGroups:normalizeRaidHelperInput(input)
             playerName = strtrim(playerName);
 
             if (playerName ~= "-") then
-                tinsert(PlayerNames, playerName);
+                table.insert(PlayerNames, playerName);
             end
         end
 
@@ -326,11 +416,11 @@ function RaidGroups:normalizeRaidHelperInput(input)
 end
 
 --- Transform the wowhead raid comp format to something Gargul can use
+--- Example: https://tbc.wowhead.com/raid-composition#0xr000g;Zhorax;Gargul;;;;SomeWarrior
 ---
 ---@param input string
 ---@return string
 function RaidGroups:normalizeWowheadInput(input)
-    --[[ A WOWHEAD LINK WAS PROVIDED, TRANSFORM IT TO OUR FORMAT ]]
     local firstSemicolonPosition = strfind(input, ";");
     local firstHashtagPosition = strfind(input, "#");
 
@@ -373,9 +463,9 @@ function RaidGroups:normalizeWowheadInput(input)
     local membersProcessed = 0;
     local currentGroupNumber = 1;
 
-    for _, member in pairs(Members) do
+    for _, member in ipairs(Members) do
         -- Everything past group 8 is considered "benched" in the comp tool
-        if (currentGroupNumber >= 8) then
+        if (currentGroupNumber > GROUPS) then
             break;
         end
 
@@ -385,144 +475,385 @@ function RaidGroups:normalizeWowheadInput(input)
             and not GL:empty(member)
         ) then
             -- Add the member to its group
-            tinsert(Groups[currentGroupNumber], member);
+            table.insert(Groups[currentGroupNumber], member);
 
             -- If the member's spec is concerned "tank" we add it to the tank group as well
             local spec = specHashToSpec(Specs[membersProcessed] or 0);
             if (GL:inTable(TankSpecs, spec)) then
-                tinsert(Groups[9], member); -- 9 is reserved for tanking assignments, see wiki for more info
+                table.insert(Groups[TANK_GROUP], member);
             end
         end
 
         -- Our current group has 5 members in it, switch to the next group
-        if (math.fmod(membersProcessed, 5) == 0) then
+        if (math.fmod(membersProcessed, GROUP_SIZE) == 0) then
             currentGroupNumber = currentGroupNumber + 1;
         end
     end
 
-    -- Transform the Groups table to the default Gargul group CSV format
-    input = "";
-    for group, GroupMembers in pairs(Groups) do
-        if (group > 1) then
-            input = input .. "\n";
-        end
-
-        input = input .. group .. ":";
-        input = input .. table.concat(GroupMembers, ",");
+    local Lines = {};
+    for group, GroupMembers in ipairs(Groups) do
+        table.insert(Lines, group .. ":" .. table.concat(GroupMembers, ","));
     end
 
-    return input;
+    return table.concat(Lines, "\n");
 end
 
----@param raidGroupCsv string
-function RaidGroups:listPlayerNames(raidGroupCsv)
-    local PlayerNames = {};
-    for line in raidGroupCsv:gmatch("[^\n]+") do
-        local Segments = GL:explode(line, ":");
-        local group = tonumber(Segments[1]);
+--[[ THE GROUP WE'RE IN ]]
 
-        if (not group
-            or type(group) ~= "number"
-            or group < 1
-            or group > 9
+---@return boolean
+function RaidGroups:inGroup()
+    return GL.User.isInGroup and true or false;
+end
+
+---@return table[] Nobody while we're not in a group
+function RaidGroups:members()
+    return self:inGroup() and GL.User:groupMembers() or {};
+end
+
+--- Group members by name and by name-realm, rosters can use either
+---
+---@param Members table[]
+---@return table<string, table>
+function RaidGroups:memberLookup(Members)
+    local Lookup = {};
+
+    for _, Member in ipairs(Members) do
+        Lookup[self:key(Member.name)] = Lookup[self:key(Member.name)] or Member;
+    end
+
+    for _, Member in ipairs(Members) do
+        if (Member.fqn) then
+            Lookup[self:key(Member.fqn)] = Member;
+        end
+    end
+
+    return Lookup;
+end
+
+--- Who of these isn't in the group, we ourselves don't count
+---
+---@param Names? string[] Defaults to the active roster
+---@return string[]
+function RaidGroups:missing(Names)
+    local Lookup = self:memberLookup(self:members());
+    local Missing = {};
+
+    for _, name in ipairs(Names or self:names()) do
+        if (not Lookup[self:key(name)]
+            and not GL:playerNamesMatch(name, GL.User.name)
+            and not GL:playerNamesMatch(name, GL.User.fqn)
         ) then
-            return GL:warning(L["Invalid group data provided, check your format!"]);
+            table.insert(Missing, name);
+        end
+    end
+
+    return Missing;
+end
+
+--- Group members who aren't on the roster
+---
+---@return table[]
+function RaidGroups:extras()
+    local Members = self:members();
+    local Lookup = self:memberLookup(Members);
+    local OnRoster, Extras = {}, {};
+
+    for _, name in ipairs(self:names()) do
+        local Member = Lookup[self:key(name)];
+
+        if (Member) then
+            OnRoster[Member] = true;
+        end
+    end
+
+    for _, Member in ipairs(Members) do
+        if (not OnRoster[Member]) then
+            table.insert(Extras, Member);
+        end
+    end
+
+    return Extras;
+end
+
+--- The name to hand to Blizzard for a group member
+---
+---@param Member table
+---@return string
+function RaidGroups:unitName(Member)
+    return GL:storedPlayerName(GL:iEquals(Member.realm, GL.User.realm) and Member.name or Member.fqn);
+end
+
+--- Fill the active roster with the group as it is now
+---
+---@return nil
+function RaidGroups:copyGroup()
+    local Roster = self:roster();
+    local Slots, Tanks, Filled = {}, {}, {};
+
+    for _, Member in ipairs(self:members()) do
+        local group = Member.subgroup or 1;
+        local name = self:unitName(Member);
+        Filled[group] = (Filled[group] or 0) + 1;
+        Slots[(group - 1) * GROUP_SIZE + Filled[group]] = name;
+
+        if (Member.role == "MAINTANK") then
+            Tanks[self:key(name)] = true;
+        end
+    end
+
+    Roster.Slots, Roster.Tanks = Slots, Tanks;
+end
+
+--[[ INVITING ]]
+
+---@param Names string[]
+---@return nil
+local function inviteAll(Names)
+    for _, name in ipairs(Names) do
+        GL.InviteUnit(name);
+    end
+end
+
+-- Game API calls live in methods, file locals would slip past the fake group the tests put around us
+---@return nil
+function RaidGroups:convertToRaid()
+    local convert = (C_PartyInfo and C_PartyInfo.ConvertToRaid) or ConvertToRaid;
+    convert();
+end
+
+---@return nil
+function RaidGroups:stopWaitingToConvert()
+    GL.Events:unregister(CONVERT_LISTENER);
+    GL:cancelTimer(CONVERT_TIMER);
+end
+
+--- Invite everyone who's missing, turning the party into a raid when they don't fit
+---
+---@param Roster? string[] Who should be in the group, defaults to the active roster
+---@return nil
+function RaidGroups:invite(Roster)
+    local Names = self:missing(Roster);
+
+    self:stopWaitingToConvert();
+
+    if (not Names[1]) then
+        return;
+    end
+
+    -- The game would answer every single invite with an error
+    if (self:inGroup() and not GL.User.hasAssist and not UnitIsGroupLeader("player")) then
+        return GL:warning(L["You need to be the master looter or have an assist / lead role!"]);
+    end
+
+    local size = self:inGroup() and #self:members() or 1;
+
+    if (GL.User.isInRaid or size + #Names <= PARTY_SIZE) then
+        return inviteAll(Names);
+    end
+
+    if (self:inGroup()) then
+        if (not UnitIsGroupLeader("player")) then
+            return GL:warning(L["Only the group leader can turn your party into a raid"]);
         end
 
-        local Players = GL:explode(Segments[2], ",");
+        self:convertToRaid();
+        GL:after(1, nil, function ()
+            inviteAll(Names);
+        end);
 
-        for _, playerName in pairs(Players) do
-            if (group < 9 -- group 9 is a group we reserve for specifying the tanks
-                and not GL:empty(playerName) -- Make sure we skip empty names
-                and not GL:playerNamesMatch(playerName, GL.User.name) -- No need to invite ourselves
-            ) then
-                tinsert(PlayerNames, GL:storedPlayerName(playerName));
+        return;
+    end
+
+    -- There's no raid to convert until someone accepts
+    local First, Rest = {}, {};
+    for index, name in ipairs(Names) do
+        table.insert(index < PARTY_SIZE and First or Rest, name);
+    end
+
+    GL.Events:register(CONVERT_LISTENER, "GL.GROUP_ROSTER_UPDATE_THROTTLED", function ()
+        if (not GL.User.isInGroup) then
+            return;
+        end
+
+        if (not GL.User.isInRaid) then
+            if (UnitIsGroupLeader("player")) then
+                self:convertToRaid();
+            end
+
+            return;
+        end
+
+        self:stopWaitingToConvert();
+        inviteAll(Rest);
+    end);
+    GL:after(120, CONVERT_TIMER, function ()
+        self:stopWaitingToConvert();
+    end);
+
+    inviteAll(First);
+end
+
+--[[ REMOVING ]]
+
+--- Remove everyone who isn't on the roster, after asking
+---
+---@return nil
+function RaidGroups:removeExtras()
+    -- An empty roster would remove everyone
+    if (not self:names()[1]) then
+        return GL:warning(L["This roster is empty: paste one, copy your raid or click a slot"]);
+    end
+
+    local Names = {};
+    for _, Member in ipairs(self:extras()) do
+        if (not GL:playerNamesMatch(Member.name, GL.User.name)) then
+            table.insert(Names, self:unitName(Member));
+        end
+    end
+
+    if (not Names[1]) then
+        return GL:message(L["Everyone in your group is on the roster"]);
+    end
+
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = (L["Remove %s from the group?"]):format(table.concat(Names, ", ")),
+        OnYes = function ()
+            for _, playerName in ipairs(Names) do
+                UninviteUnit(playerName);
+            end
+        end,
+    });
+end
+
+---@return nil
+function RaidGroups:disband()
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = L["Are you sure?"],
+        OnYes = function ()
+            GL:forEachGroupMember(function (Member)
+                if (not GL:playerNamesMatch(Member.name, GL.User.name)) then
+                    UninviteUnit(self:unitName(Member));
+                end
+            end);
+        end,
+    });
+end
+
+--[[ TANKS ]]
+
+--- Roster tanks in the group who aren't a main tank yet
+---
+---@return string[]
+function RaidGroups:unassignedTanks()
+    local Names = {};
+
+    for _, Member in ipairs(self:members()) do
+        local name = self:unitName(Member);
+
+        if (Member.role ~= "MAINTANK" and (self:isTank(name) or self:isTank(Member.name))) then
+            table.insert(Names, name);
+        end
+    end
+
+    return Names;
+end
+
+--[[ SORTING ]]
+
+--- Work out the moves that put everyone in their group, anyone not on the roster goes wherever there's room
+---
+---@param Members table[] { name, subgroup, role, desired, }, subgroup is updated along the way
+---@param Planned table<number, number> Roster names per group, present or not
+---@return table[]|nil Migrations
+---@return table|nil The member there's no place for
+function RaidGroups:planSort(Members, Planned)
+    local Migrations, Count = {}, {};
+
+    for group = 1, GROUPS do
+        Count[group] = 0;
+    end
+
+    for _, Member in ipairs(Members) do
+        Count[Member.subgroup] = Count[Member.subgroup] + 1;
+
+        if (Member.role == "MAINTANK" or Member.role == "MAINASSIST") then
+            table.insert(Migrations, { "stripRole", Member.role, Member.name, });
+        end
+    end
+
+    local function move(Member, group)
+        table.insert(Migrations, { "set", Member.name, group, });
+        Count[Member.subgroup] = Count[Member.subgroup] - 1;
+        Count[group] = Count[group] + 1;
+        Member.subgroup = group;
+    end
+
+    for _, Member in ipairs(Members) do
+        local target = Member.desired;
+
+        if (target and Member.subgroup ~= target) then
+            if (Count[target] < GROUP_SIZE) then
+                move(Member, target);
+            else
+                -- Trade with someone who doesn't belong there, ideally one who belongs where we are
+                local Other, best = nil, 0;
+
+                for _, Candidate in ipairs(Members) do
+                    if (Candidate.subgroup == target and Candidate.desired ~= target) then
+                        local score = Candidate.desired == Member.subgroup and 3 or (not Candidate.desired and 2 or 1);
+
+                        if (score > best) then
+                            Other, best = Candidate, score;
+                        end
+                    end
+                end
+
+                if (not Other) then
+                    return nil, Member;
+                end
+
+                table.insert(Migrations, { "swap", Member.name, Other.name, });
+                Member.subgroup, Other.subgroup = target, Member.subgroup;
             end
         end
     end
 
-    return PlayerNames;
+    -- Keep the places of people who aren't here yet free
+    local Extras = {};
+    for group = 1, GROUPS do
+        Extras[group] = 0;
+    end
+
+    for _, Member in ipairs(Members) do
+        if (not Member.desired) then
+            Extras[Member.subgroup] = Extras[Member.subgroup] + 1;
+        end
+    end
+
+    local function crowded(group)
+        return (Planned[group] or 0) + Extras[group] > GROUP_SIZE;
+    end
+
+    for _, Member in ipairs(Members) do
+        if (not Member.desired and crowded(Member.subgroup)) then
+            for group = GROUPS, 1, -1 do
+                if ((Planned[group] or 0) + Extras[group] < GROUP_SIZE and Count[group] < GROUP_SIZE) then
+                    Extras[Member.subgroup] = Extras[Member.subgroup] - 1;
+                    Extras[group] = Extras[group] + 1;
+                    move(Member, group);
+                    break;
+                end
+            end
+        end
+    end
+
+    return Migrations;
 end
 
---- Attempt to invite everyone who's on the roster
+--- Sort the raid like the active roster
 ---
 ---@return nil
-function RaidGroups:invitePlayers(raidGroupCsv)
-    for _, playerName in pairs(self:listPlayerNames(raidGroupCsv)) do
-        GL.InviteUnit(playerName); -- Attempt to invite the player
-    end
-end
-
--- Check if everyone's in the raid or if the raid contains players who shouldn't be there
-function RaidGroups:checkAttendance(raidGroupCsv, OutPutLabel)
-    if (GL:empty(raidGroupCsv)) then
-        return GL:warning(L["Invalid group data provided, check your format!"]);
-    end
-
-    local PlayersOnRoster = self:listPlayerNames(raidGroupCsv);
-    local MissingPlayers = {};
-    local UnknownPlayers = {};
-
-    -- Check who's in the raid who doesn't belong
-    local PlayersInRaid = {};
-    for _, Player in pairs(GL.User:groupMembers()) do
-        Player.name = strlower(Player.name);
-        PlayersInRaid[Player.name] = true;
-
-        if (not GL:playerNamesMatch(GL.User.name, Player.name)
-            and not GL:inTable(PlayersOnRoster, Player.name)
-        ) then
-            tinsert(UnknownPlayers, Player.name);
-        end
-    end
-
-    -- Check who's missing
-    for _, playerName in pairs(PlayersOnRoster) do
-        playerName = strlower(playerName);
-        if (not PlayersInRaid[playerName]) then
-            tinsert(MissingPlayers, GL:capitalize(playerName));
-        end
-    end
-
-    OutPutLabel:SetText(([[
-The following people are missing in the raid:
-|c00be3333%s|r
-
-The following people are in the raid but shouldn't be:
-|c00f7922e%s|r
-]]):format(
-    table.concat(MissingPlayers, ", "),
-    table.concat(UnknownPlayers, ", ")
-    ));
-    OutPutLabel:SetFullWidth(false);
-    OutPutLabel:SetWidth(500);
-end
-
---- Kick unwanted players from the raid
----
----@param raidGroupCsv string
-function RaidGroups:kickUnwanted(raidGroupCsv)
-    local WantedPlayers = self:listPlayerNames(raidGroupCsv);
-    for key, name in pairs(WantedPlayers) do
-        WantedPlayers[key] = strlower(name);
-    end
-    WantedPlayers = GL:tableFlip(WantedPlayers);
-
-    GL:forEachGroupMember(function (Member)
-        if (not GL:playerNamesMatch(Member.name, GL.User.name)
-            and not WantedPlayers[strlower(Member.name)]
-        ) then
-            -- Kick the player!
-            UninviteUnit(GL:storedPlayerName(GL:iEquals(Member.realm, GL.User.realm) and Member.name or Member.fqn));
-        end
-    end);
-end
-
---- Build a list of migrations based on the csv provided by the user
----
----@param raidGroupCsv string
----@return nil
-function RaidGroups:applyRaidGroups(raidGroupCsv)
+function RaidGroups:sort()
     if (not GL.User.isInRaid) then
         return GL:warning(L["You need to be in a raid!"]);
     end
@@ -535,275 +866,88 @@ function RaidGroups:applyRaidGroups(raidGroupCsv)
         return GL:warning(L["Sorting is still in progress, wait a bit!"]);
     end
 
-    local DesiredGroupByPlayerName = {};
-    local PlayersOnTheRoster = {};
+    local Present = self:members();
+    local Lookup = self:memberLookup(Present);
+    local Desired, Planned = {}, {};
 
-    for line in raidGroupCsv:gmatch("[^\n]+") do
-        local Segments = GL:explode(line, ":");
-        local group = tonumber(Segments[1]);
+    for slot, name in pairs(self:roster().Slots) do
+        local group = math.ceil(slot / GROUP_SIZE);
+        local Member = Lookup[self:key(name)];
+        Planned[group] = (Planned[group] or 0) + 1;
 
-        if (not group
-            or type(group) ~= "number"
-            or group < 1
-            or group > 9
-        ) then
-            return GL:warning(L["Invalid group data provided, check your format!"]);
-        end
-
-        local Players = GL:explode(Segments[2], ",");
-
-        for _, playerName in pairs(Players) do
-            playerName = GL:playerNameKey(playerName);
-
-            if (group < 9 -- group 9 is a group we reserve for specifying the tanks
-                and not GL:empty(playerName) -- Make sure we skip empty names
-            ) then
-                -- We can't process the same name twice!
-                if (PlayersOnTheRoster[playerName]) then
-                    return GL:warning((L["%s is listed twice on the roster!"]):format(playerName));
-                end
-
-                DesiredGroupByPlayerName[playerName] = group;
-                PlayersOnTheRoster[playerName] = true;
-            end
+        if (Member) then
+            Desired[Member] = group;
         end
     end
 
-    local RaidMembers = {};
-    local RaidersPerGroup = {};
-    local UnwantedPlayers = {};
-    local NumRaidersInGroup = {};
-    for i = 1, 8 do RaidersPerGroup[i] = {}; end
-    for i = 1, 8 do NumRaidersInGroup[i] = 0; end
-    for _, Raider in pairs(GL.User:groupMembers()) do
-        Raider.name = strlower(Raider.name);
-
-        if (UnitAffectingCombat("raid" .. Raider.index)) then
-            return GL:warning((L["Can't sort groups while %s is in combat!"]):format(GL:formatPlayerName(Raider.name, { colorize = true, })));
+    local Members = {};
+    for _, Member in ipairs(Present) do
+        if (UnitAffectingCombat("raid" .. Member.index)) then
+            return GL:warning((L["Can't sort groups while %s is in combat!"]):format(GL:formatPlayerName(Member.name, { colorize = true, })));
         end
 
-        -- Check if there's people in the raid who are not on the roster
-        if (not DesiredGroupByPlayerName[Raider.name]) then
-            tinsert(UnwantedPlayers, Raider.name);
-        end
-
-        RaidMembers[Raider.name] = Raider;
-        RaidersPerGroup[Raider.subgroup][Raider.name] = true;
-        NumRaidersInGroup[Raider.subgroup] = NumRaidersInGroup[Raider.subgroup] + 1;
+        table.insert(Members, {
+            name = GetRaidRosterInfo(Member.index),
+            subgroup = Member.subgroup,
+            role = Member.role,
+            desired = Desired[Member],
+        });
     end
 
-    -- There are people in the raid who are not on the roster!
-    if (UnwantedPlayers[1]) then
-        -- We can't sort the groups if there's anyone in the raid who doesn't belong!
-        return GL:warning((L["The following players are not part of the roster: %s"]):format(table.concat(UnwantedPlayers, " ")));
+    local Migrations, Stuck = self:planSort(Members, Planned);
+
+    if (not Migrations) then
+        return GL:warning((L["Can't find a place for %s, are you trying to put more than 5 people in 1 group?"]):format(Stuck.name));
     end
 
-    local Migrations = {};
-    for key in pairs(RaidMembers) do
-        local Raider = RaidMembers[key];
-        local raidersCurrentGroup = Raider.subgroup;
-        local raidersDesiredGroup = DesiredGroupByPlayerName[Raider.name];
-
-        -- Make sure the player is stripped of his maintank/mainassist role
-        if (GL:inTable({ "MAINTANK", "MAINASSIST" }, Raider.role or "")) then
-            tinsert(Migrations, { "stripRole", Raider.role, Raider.name });
-        end
-
-        if (raidersDesiredGroup
-            and type(raidersDesiredGroup) == "number"
-            and raidersCurrentGroup ~= raidersDesiredGroup
-        ) then
-            -- The raider's desired group is not full yet so we can just move him
-            if (NumRaidersInGroup[raidersDesiredGroup] < _G.MEMBERS_PER_RAID_GROUP) then
-                GL:debug(("%s wants to be in group %s which is not full yet, so move him"):format(
-                    Raider.name,
-                    raidersDesiredGroup
-                ));
-
-                tinsert(Migrations, { "set", Raider.name, raidersDesiredGroup });
-
-                NumRaidersInGroup[raidersCurrentGroup] = NumRaidersInGroup[raidersCurrentGroup] - 1;
-                NumRaidersInGroup[raidersDesiredGroup] = NumRaidersInGroup[raidersDesiredGroup] + 1;
-            else -- The group is full which means someone doesn't belong... SWAP!
-                local MisplacedTeammate = false;
-                for TeamMateName in pairs(RaidersPerGroup[raidersDesiredGroup]) do
-                    local TeamMate = RaidMembers[TeamMateName];
-                    local teamMatesDesiredGroup = DesiredGroupByPlayerName[TeamMate.name];
-
-                    if (teamMatesDesiredGroup ~= TeamMate.subgroup) then
-                        GL:debug(("%s is currently in group %s but wants to be in group %s so we can switch"):format(
-                            TeamMate.name,
-                            TeamMate.subgroup,
-                            DesiredGroupByPlayerName[TeamMate.name]
-                        ));
-
-                        MisplacedTeammate = TeamMate;
-
-                        -- This is a match made in heaven: the teammate wants to be in my group and I in his
-                        if (teamMatesDesiredGroup == raidersDesiredGroup) then
-                            break;
-                        end
-                    end
-                end
-
-                -- If there's no one in the group who doesn't belong then the user is
-                -- most likely trying to cram more than 5 people into 1 group
-                if (not MisplacedTeammate) then
-                    return GL:warning((L["Can't find a place for %s, are you trying to put more than 5 people in 1 group?"]):format(Raider.name));
-                end
-
-                tinsert(Migrations, { "swap", Raider.name, MisplacedTeammate.name });
-
-                MisplacedTeammate.subgroup = raidersCurrentGroup;
-
-                RaidersPerGroup[raidersDesiredGroup][MisplacedTeammate.name] = nil;
-                RaidersPerGroup[raidersCurrentGroup][MisplacedTeammate.name] = MisplacedTeammate;
-            end
-
-            Raider.subgroup = raidersDesiredGroup;
-            RaidersPerGroup[raidersDesiredGroup][Raider.name] = Raider;
-            RaidersPerGroup[raidersCurrentGroup][Raider.name] = nil;
-        end
-    end
-
-    local migrationCount = #Migrations;
-
-    -- Move players
-    if (migrationCount > 0) then
+    if (Migrations[1]) then
         GL:message(L["Sorting groups"]);
         self.migrationInProgress = true;
-        self:processMigrations(Migrations, migrationCount, 1);
-    end
-end
-
--- Assigning tanks programmatically requires the use of a "SecureActionButton" which
--- allows you to assign the main tank role to a maximum of 2 to 3 people depending
--- on certain circumstances that I'm not fully aware of, requiring multiple clicks by the player
-function RaidGroups:updateTankAssignmentButton()
-    if (not self.rosterString
-        or type(self.rosterString) ~= "string"
-        or self.rosterString == ""
-    ) then
-        return GL:warning(L["Invalid group data provided, check your format!"]);
-    end
-
-    local Tanks = {};
-    for line in self.rosterString:gmatch("[^\n]+") do
-        local Segments = GL:explode(line, ":");
-        local group = tonumber(Segments[1]);
-
-        if (group
-            and type(group) == "number"
-            and group == 9
-        ) then
-            local Players = GL:explode(Segments[2], ",");
-
-            for _, playerName in pairs(Players) do
-                tinsert(Tanks, GL:storedPlayerName(playerName));
-            end
-
-            break;
-        end
-    end
-
-    local Button = self.UIComponents.TankAssignmentButton;
-
-    -- No point in doing anything if there are no tanks
-    if (not Tanks) then
-        return GL:message(L["No tanks defined"]);
-    end
-
-    -- Players who are currently assigned as main tank
-    local MainTankIndexes = { GetPartyAssignment("MAINTANK") };
-    local MainTanksByName = {};
-
-    for _, index in pairs(MainTankIndexes) do
-        local name = GetRaidRosterInfo(index);
-
-        if (name) then
-            MainTanksByName[GL:storedPlayerName(name)] = true;
-        end
-    end
-
-    local macros = "";
-    for _, tankName in pairs(Tanks) do
-        if (not MainTanksByName[tankName]) then
-            macros = ("%s/mt %s\n"):format(macros, tankName);
-        end
-    end
-
-    if (macros and macros ~= "") then
-        Button:SetAttribute("macrotext", macros);
+        self:processMigrations(Migrations, 1);
     else
-        GL:success(L["All tanks are assigned"]);
+        GL:success(L["Finished applying raid roster"]);
     end
 end
 
--- Move people recursively based on a list of migrations. The reason
--- we do this is because it turns out that the client (or server?) starts
--- throttling SetRaidSubgroup/GetRaidRosterInfo when there's too many
--- in rapid succession. The raider index also changes after moving a player
--- which is why we have to keep fetching the current index all the time
-function RaidGroups:processMigrations(Migrations, numberOfMigrations, index)
-    local Migration = Migrations[index];
-    local action = Migration[1];
+---@param name string As returned by GetRaidRosterInfo
+---@return number|nil
+function RaidGroups:raidIndex(name)
+    for index = 1, _G.MAX_RAID_MEMBERS do
+        if (GetRaidRosterInfo(index) == name) then
+            return index;
+        end
+    end
+end
+
+-- One move at a time: the game throttles moves in quick succession and raid indexes change after each one
+---@param Migrations table[]
+---@param step number
+---@return nil
+function RaidGroups:processMigrations(Migrations, step)
+    local action, first, second = unpack(Migrations[step]);
 
     if (action == "stripRole") then
-        local role = Migration[2];
-        local playerName = Migration[3];
+        ClearPartyAssignment(first, second);
+    else
+        local index = self:raidIndex(first);
+        local otherIndex = action == "swap" and self:raidIndex(second);
 
-        ClearPartyAssignment(role, playerName);
-    elseif (action == "set") then
-        local name = Migration[2];
-        local desiredGroup = Migration[3];
-        local leftIndex = 0;
-
-        for index = 1, _G.MAX_RAID_MEMBERS do
-            local nameOnIndex = GetRaidRosterInfo(index);
-
-            if (GL:playerNamesMatch(name, nameOnIndex)
-                or GL:playerNamesMatch(name, GL:disambiguateName(nameOnIndex))
-            ) then
-                leftIndex = index;
-                break;
-            end
+        -- Someone left while we were sorting
+        if (not index or (action == "swap" and not otherIndex)) then
+            self.migrationInProgress = false;
+            return GL:warning((L["Something went wrong while moving %s"]):format(GL:formatPlayerName(first, { colorize = true, })));
         end
 
-        if (not leftIndex) then
-            return GL:warning((L["Something went wrong while moving %s"]):format(GL:formatPlayerName(name, { colorize = true, })));
+        if (action == "set") then
+            SetRaidSubgroup(index, second);
+        else
+            SwapRaidSubgroup(index, otherIndex);
         end
-
-        -- Move the player to his desired group
-        SetRaidSubgroup(leftIndex, desiredGroup);
-    elseif (action == "swap") then
-        local leftName = Migration[2];
-        local rightName = Migration[3];
-        local leftIndex = 0;
-        local rightIndex = 0;
-
-        for index = 1, _G.MAX_RAID_MEMBERS do
-            local nameOnIndex = strlower(GetRaidRosterInfo(index));
-
-            if (leftName == nameOnIndex) then
-                leftIndex = index;
-            elseif (rightName == nameOnIndex) then
-                rightIndex = index;
-            end
-
-            if (leftIndex > 0 and rightIndex > 0) then
-                break;
-            end
-        end
-
-        -- Swap the two given players
-        SwapRaidSubgroup(leftIndex, rightIndex);
     end
 
-    if (index < numberOfMigrations) then
-        local nextIndex = index + 1;
-
+    if (step < #Migrations) then
         GL:after(.5, nil, function ()
-            RaidGroups:processMigrations(Migrations, numberOfMigrations, nextIndex);
+            self:processMigrations(Migrations, step + 1);
         end);
     else
         GL:after(2, nil, function ()

@@ -4912,6 +4912,9 @@ do
         stub(SoftRes, "postMissingSoftReserves", function ()
             GL:success("Soft-reserve preview: the missing soft-reserves would be posted");
         end);
+        stub(GL.RaidGroups, "invite", function (Self, Names)
+            GL:success("Soft-reserve preview: would invite " .. table.concat(Self:missing(Names), ", "));
+        end);
 
         local sendChatMessage = GL.sendChatMessage;
         stub(GL, "sendChatMessage", function (Self, message, chatType, language, channel, stw, pretend)
@@ -5395,12 +5398,15 @@ do
     end
 end
 
---[[ BOOSTED ROLLS AND PLUS ONES TEST HARNESSES
+--[[ BOOSTED ROLLS, PLUS ONES AND RAID GROUPS TEST HARNESSES
 
-Open the real boosted rolls (Interface/BoostedRolls/Overview.lua) and plus ones (Interface/PlusOnes/OverView.lua)
-windows with fake data for a simulated group, next to a panel that opens the importers and switches scenarios.
-Your own data and settings are put away and come back on close (and on logout), nothing is broadcast.
+Open the real boosted rolls (Interface/BoostedRolls/Overview.lua), plus ones (Interface/PlusOnes/OverView.lua) and
+raid groups (Interface/RaidGroups.lua) windows with fake data for a simulated group, next to a panel that switches
+scenarios. Your own data and settings are put away and come back on close (and on logout), nothing is broadcast,
+invited, moved or removed.
 
+/run Gargul.Test:themeRaidGroups()
+/run Gargul.Test:themeRaidGroupsClose()
 /run Gargul.Test:themeBoostedRolls()
 /run Gargul.Test:themeBoostedRollsClose()
 /run Gargul.Test:themePlusOnes()
@@ -5905,6 +5911,177 @@ do
 
         if (PlusHarness) then
             PlusHarness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+
+    --[[ RAID GROUPS ]]
+
+    local RaidGroups = GL.RaidGroups; ---@type RaidGroups
+    local RAID_GROUP_SCENARIOS = { "Missing and extra players", "Without assist", "Not in a group", "Empty roster", };
+    local RAID_GROUP_LOGOUT_LISTENER = "RaidGroupsTestHarnessLogoutListener";
+    local RAID_GROUP_PASTE = "1:Zhorax,Lunaria\n2:Kaelthos,A,B,C,D,E\n9:Zhorax";
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local Raid;
+    local RaidHarness;
+
+    --- A roster from the simulated group: some members left out, some on it who aren't here
+    ---
+    ---@return nil
+    local function applyRaidGroupData()
+        local scenario = Raid.scenarioIndex;
+
+        GL.User.isInGroup = scenario ~= 3;
+        GL.User.isInRaid = scenario ~= 3;
+        GL.User.hasAssist = scenario == 1 or scenario == 4;
+
+        local Slots, Tanks, Classes, Filled = {}, {}, {}, {};
+        local tanks = 0;
+
+        local function add(group, name, classFile)
+            if ((Filled[group] or 0) >= 5) then
+                return false;
+            end
+
+            Filled[group] = (Filled[group] or 0) + 1;
+            Slots[(group - 1) * 5 + Filled[group]] = name;
+            Classes[RaidGroups:key(name)] = classFile;
+
+            return true;
+        end
+
+        if (scenario ~= 4) then
+            for index, Member in ipairs(GL.User:groupMembers()) do
+                local name = RaidGroups:unitName(Member);
+
+                if (index % 7 ~= 0 and add(Member.subgroup, name, Member.classFile) and tanks < 2) then
+                    Tanks[RaidGroups:key(name)] = true;
+                    tanks = tanks + 1;
+                end
+            end
+
+            local group = 1;
+            for _, name in ipairs(OUTSIDERS) do
+                while (group <= 8 and not add(group, name, "MAGE")) do
+                    group = group + 1;
+                end
+            end
+        end
+
+        GL.DB:set("Utility.RaidRosters", {
+            { name = "Tuesday raid", Slots = Slots, Tanks = Tanks, Classes = Classes, },
+            { name = "Alt run", Slots = { "Zhorax", "Lunaria", }, Tanks = {}, Classes = {}, },
+        });
+        GL.DB:set("Utility.RaidRosterActive", 1);
+    end
+
+    ---@param reset? boolean Replace the roster with that of the current scenario
+    ---@return nil
+    local function showRaidGroups(reset)
+        if (reset) then
+            GL.Interface.RaidGroups:close();
+            applyRaidGroupData();
+        end
+
+        GL.Interface.RaidGroups:open();
+        Test:linkHarness(RaidHarness, GL.Interface.RaidGroups.Window);
+        UI:flush();
+    end
+
+    ---@param text string
+    ---@return nil
+    local function openRaidGroupImport(text)
+        local Board = GL.Interface.RaidGroups;
+
+        Board:open();
+        Board:openImport();
+        Board.Import.Input:text(text);
+        Board:previewImport(text);
+    end
+
+    --- Open the real window with a simulated group (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeRaidGroups()
+    ---@return nil
+    function Test:themeRaidGroups()
+        self:themeRaidGroupsClose();
+
+        local Board = GL.Interface.RaidGroups;
+
+        -- The real window leaves first, its secure button must not stay on top
+        Board:close();
+
+        Raid = newState({});
+        Raid.OriginalIsInRaid, Raid.OriginalHasAssist = GL.User.isInRaid, GL.User.hasAssist;
+        Raid.OriginalRosters = GL.DB:get("Utility.RaidRosters");
+        Raid.OriginalActive = GL.DB:get("Utility.RaidRosterActive");
+
+        GL.Events:register(RAID_GROUP_LOGOUT_LISTENER, "PLAYER_LOGOUT", function ()
+            if (Raid) then
+                GL.DB.Utility.RaidRosters = Raid.OriginalRosters;
+                GL.DB.Utility.RaidRosterActive = Raid.OriginalActive;
+            end
+        end);
+
+        stub(Raid, RaidGroups, "invite", function ()
+            GL:success("Raid groups preview: would invite " .. table.concat(RaidGroups:missing(), ", "));
+        end);
+        stub(Raid, RaidGroups, "sort", function () GL:success("Raid groups preview: the raid would be sorted"); end);
+        stub(Raid, RaidGroups, "removeExtras", function () GL:success("Raid groups preview: would kick players not on the roster"); end);
+        stub(Raid, RaidGroups, "disband", function () GL:success("Raid groups preview: the raid would be disbanded"); end);
+
+        -- A real /mt button could assign a real group member
+        stub(Raid, Board, "attachSecureButton", function (_, Tanks)
+            Board.TankButton:onClick(function ()
+                GL:success("Raid groups preview: would assign " .. table.concat(Tanks, ", "));
+            end);
+        end);
+
+        if (not RaidHarness) then
+            local button;
+            RaidHarness, button = buildHarness("Raid groups test", RAID_GROUP_SCENARIOS, function () return Raid; end, function ()
+                Test:themeRaidGroupsClose();
+            end, showRaidGroups);
+
+            button("Paste panel", function () openRaidGroupImport(""); end);
+            button("Paste a roster", function () openRaidGroupImport(RAID_GROUP_PASTE); end);
+            button("Paste broken data", function () openRaidGroupImport("this is not a roster: at all"); end);
+        end
+
+        RaidHarness:refreshLabels();
+        RaidHarness:Show();
+        showRaidGroups(true);
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeRaidGroupsClose()
+    ---@return nil
+    function Test:themeRaidGroupsClose()
+        if (not Raid) then
+            return;
+        end
+
+        local Saved = Raid;
+        Raid = nil;
+        GL.Events:unregister(RAID_GROUP_LOGOUT_LISTENER);
+
+        local Board = GL.Interface.RaidGroups;
+        Board:close();
+        GL.Interface.TextExport:close();
+
+        if (Board.TankButton) then
+            Board.TankButton:onClick(nil);
+        end
+
+        GL.DB.Utility.RaidRosters = Saved.OriginalRosters;
+        GL.DB.Utility.RaidRosterActive = Saved.OriginalActive;
+        GL.User.isInRaid, GL.User.hasAssist = Saved.OriginalIsInRaid, Saved.OriginalHasAssist;
+        restoreState(Saved);
+
+        if (RaidHarness) then
+            RaidHarness:Hide();
         end
 
         Test:themeRestore();
@@ -7833,6 +8010,7 @@ Test.Harnesses = {
     { label = "TMB", description = "The TMB overview, importers, /gl import window and loot priority editor with fake wishlists and prio entries. Your own data comes back on close, nothing is broadcast", open = function () Test:themeTMB(); end, close = function () Test:themeTMBClose(); end, },
     { label = "Boosted rolls", description = "The boosted rolls window and importer with fake points and softres.it bonuses. Your own data comes back on close, nothing is broadcast", open = function () Test:themeBoostedRolls(); end, close = function () Test:themeBoostedRollsClose(); end, },
     { label = "Plus ones", description = "The plus ones window and importer with fake totals and awards. Your own data comes back on close, nothing is broadcast", open = function () Test:themePlusOnes(); end, close = function () Test:themePlusOnesClose(); end, },
+    { label = "Raid groups", description = "The /gl groups board and paste panel with a fake roster. Nobody is invited, moved or removed, your own rosters come back on close", open = function () Test:themeRaidGroups(); end, close = function () Test:themeRaidGroupsClose(); end, },
     { label = "Award history", description = "The award history (/gl ah) and its export with fake awards over several raid nights. Editing, disenchanting and deleting only touch the fake awards, your own history comes back on close", open = function () Test:themeAwardHistory(); end, close = function () Test:themeAwardHistoryClose(); end, },
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },

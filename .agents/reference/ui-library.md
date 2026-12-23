@@ -340,6 +340,15 @@ The multi-auction can hold hundreds of items, so every list is a pooled `UI.List
 - `GL.Interface.TextExport:open(title, text)` (`Interface/TextExport.lua`, `GargulUI_TextExport_Window`) shows text selected and ready to copy.
 - Test harnesses: `Test:themeBoostedRolls()` / `Test:themeBoostedRollsClose()` and `Test:themePlusOnes()` / `Test:themePlusOnesClose()` in `Test.lua`. Nothing is broadcast, your data and settings come back on close and on logout.
 
+## Raid groups contracts
+
+- `Classes/RaidGroups.lua` (`GL.RaidGroups`) is the data, `Interface/RaidGroups.lua` (`GL.Interface.RaidGroups`, `/gl groups`) the board: `open`, `close`, `refresh`, `openImport`, `previewImport(text)`. Globals `GargulUI_RaidGroups_Window`, `GargulUI_RaidGroupsImport_Window`, scale `UI.RaidGroups.scale`, style `Theme.RaidGroups`.
+- Named rosters live in `DB Utility.RaidRosters` (`{ name, Slots, Tanks, Classes, }`, `Slots[(group - 1) * 5 + position]`, `Tanks` keyed by `RaidGroups:key(name)`) with `Utility.RaidRosterActive` as the index. `rosters()` moves the old `Utility.RaidGroupsString` over once. `parse(text)` takes a Wowhead comp link, a Raid-Helper export or a Gargul CSV (group 9 = tanks) and changes nothing, `exportRoster()` writes the CSV.
+- `missing(Names?)` and `invite(Names?)` default to the active roster. The soft-reserve overview's Invite button passes `SoftRes:playerNames()`.
+- `sort()` uses `planSort(Members, Planned)`: players not on the roster stay put unless their group needs the room.
+- Only a `SecureActionButtonTemplate` button can set main tanks. It's parented over `Board.TankButton` out of combat only and leaves on `PLAYER_REGEN_DISABLED`, a protected child would lock the window in combat.
+- Test harness: `Test:themeRaidGroups()` / `Test:themeRaidGroupsClose()` stubs invite, sort, kick, disband and tank assigning, your rosters come back on close and on logout.
+
 ## Dialog contracts
 
 `Interface/Dialogs/` (all built on `UI.Dialog`, pooled windows, position shared as `PopupDialog`):

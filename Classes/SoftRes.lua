@@ -1923,6 +1923,21 @@ function SoftRes:reserveCount(Details)
     return count;
 end
 
+--- Everyone on the soft-reserve sheet
+---
+---@return string[]
+function SoftRes:playerNames()
+    local Names = {};
+
+    for key in pairs(self.MaterializedData.DetailsByPlayerName or {}) do
+        tinsert(Names, GL:capitalize(key));
+    end
+
+    table.sort(Names);
+
+    return Names;
+end
+
 --- How many reserves a player is allowed (softres.it's maxReserves), 0 when unknown
 ---
 ---@param playerName string

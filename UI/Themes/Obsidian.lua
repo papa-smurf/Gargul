@@ -476,6 +476,24 @@ UI:registerTheme("Obsidian", {
                 latestAwards = 5,
             },
 
+            -- The raid groups board: eight groups of five, people not on the roster on the right
+            RaidGroups = {
+                width = 760,
+                listWidth = 150,
+                listRows = 12,
+                slotHeight = 22,
+                slotRadius = "sm",
+                nameSize = "md",
+                tagSize = "xs",
+                fill = UI:fade(white, .05),
+                emptyRing = UI:fade(white, .07),
+                missingRing = UI:fade(C.muted, .45),
+                hoverRing = C.accent,
+                tag = C.muted,
+                tank = C.accent,
+                dimAlpha = .55,
+            },
+
             -- The TMB overview: players on the left, their entries on the right
             TMB = {
                 listWidth = 200,

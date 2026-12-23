@@ -472,6 +472,20 @@ function Overview:window()
     ]]
     local Footer = UI.Row(Body):gap("sm");
 
+    self.InviteButton = UI.Button(Footer):grow(true, 0):onClick(function ()
+        GL.RaidGroups:invite(SoftRes:playerNames());
+    end):tooltip(function (Owner)
+        GameTooltip:SetOwner(Owner, "ANCHOR_TOP");
+        GameTooltip:SetText(L["Send invites to players on roster"]);
+
+        local Missing = GL.RaidGroups:missing(SoftRes:playerNames());
+        if (Missing[1]) then
+            GameTooltip:AddLine(table.concat(Missing, ", "), 1, 1, 1, true);
+        end
+
+        GameTooltip:Show();
+    end);
+
     self.PostLinkButton = UI.Button(Footer):text(L["Share Softres URL"]):grow(true, 0):onClick(function ()
         SoftRes:postLink();
         self:refreshPostLinkButton();
@@ -881,6 +895,9 @@ function Overview:refresh()
     self:refreshHeader();
     self:refreshPlayers();
     self:refreshDetails();
+
+    local invitable = #GL.RaidGroups:missing(SoftRes:playerNames());
+    self.InviteButton:text(invitable > 0 and ("%s (%d)"):format(L["Invite"], invitable) or L["Invite"]):enabled(invitable > 0);
     self.PostLinkButton:shown(SoftRes:userIsAllowedToPostLink());
     self:refreshPostLinkButton();
     self.BroadcastButton:enabled(SoftRes:userIsAllowedToBroadcast());
