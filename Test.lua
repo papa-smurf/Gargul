@@ -8342,6 +8342,10 @@ do
 
         UI.Slider(Body):range(0, 100, 1):value(60);
 
+        local Disabled = UI.Row(Body):gap("sm");
+        UI.Select(Disabled):options({ { value = 1, text = "Disabled", }, }):value(1):enabled(false);
+        UI.Slider(Disabled):range(0, 100, 1):value(60):grow():enabled(false);
+
         local Chips = UI.Row(Body):gap("xs");
         for _, Chip in ipairs({ { "Tag", "default", }, { "SR", "sr", }, { "TMB", "tmb", }, { "HR", "hr", }, { "Prio", "prio", }, { "BoE", "boe", }, }) do
             UI.Chip(Chips):text(Chip[1]):variant(Chip[2]);

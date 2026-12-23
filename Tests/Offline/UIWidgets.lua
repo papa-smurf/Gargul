@@ -221,6 +221,41 @@ test("A dropdown refills its menu in place", function ()
     check(not Select.isOpen, "and knows it");
 end);
 
+test("Disabled dropdowns and sliders can't be used", function ()
+    local Select = UI.Select(Window):options(options(1, 2)):value(1);
+    Select:toggle();
+    Select:enabled(false);
+    check(not Select.isOpen, "an open menu closes");
+    equals(Select:state(), "disabled", "and it looks disabled");
+    equals(Select:enabled(true):state(), "normal", "and back");
+
+    local Slider = UI.Slider(Window):range(0, 10):value(5);
+    Slider:enabled(false);
+    run(Slider, "OnMouseDown", "LeftButton");
+    check(not Slider.isDragging, "can't be dragged");
+    Slider:enabled(true);
+    run(Slider, "OnMouseDown", "LeftButton");
+    check(Slider.isDragging, "and back");
+    run(Slider, "OnMouseUp", "LeftButton");
+end);
+
+test("Rows of lists, menus and the settings navigation share a look", function ()
+    local Row = CreateFrame("Button", nil, Window);
+    local Style = UI:theme().List;
+    local color;
+    UI:rowBackground(Row, 5);
+    Row.Background.colors = function (_, value) color = value; end;
+
+    UI:styleRow(Row);
+    equals(color, Style.rowClear, "nothing");
+    UI:styleRow(Row, true);
+    equals(color, Style.rowSelected, "picked");
+    check(Row.Marker:IsShown(), "with a marker");
+    Row.isHovered = true;
+    UI:styleRow(Row, true);
+    equals(color, Style.rowHover, "hovering shows on picked rows too");
+end);
+
 test("Long dropdowns scroll and can become short again", function ()
     local Select = UI.Select(Window):options(options(unpack(numbers(40)))):value(30);
 
