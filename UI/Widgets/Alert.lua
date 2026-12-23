@@ -98,8 +98,9 @@ function UI.Alert(Parent)
     Frame.Body:SetPoint("TOPLEFT", Frame, "TOPLEFT");
 
     local Icon = CreateFrame("Frame", nil, Frame.Body);
-    Icon.Surface = UI:surface(Icon, "md");
-    Icon.Texture = Icon:CreateTexture(nil, "OVERLAY");
+    -- The ring goes on top: pixel rounding can push the icon over a ring that sits underneath
+    Icon.Surface = UI:surface(Icon, "md", { ringLayer = "OVERLAY", });
+    Icon.Texture = Icon:CreateTexture(nil, "ARTWORK");
     UI:adopt(Icon, Frame.Body);
     Frame.Icon = Icon;
 

@@ -429,8 +429,9 @@ function UI.Window(identifier, globalName)
     local Icon = CreateFrame("Frame", nil, TitleBar);
     Icon:SetSize(22, 22);
     Icon:SetPoint("LEFT", TitleBar, "LEFT", 12, 0);
-    Icon.Surface = UI:surface(Icon, "md");
-    Icon.Logo = Icon:CreateTexture(nil, "OVERLAY");
+    -- The ring goes on top: pixel rounding can push the logo over a ring that sits underneath
+    Icon.Surface = UI:surface(Icon, "md", { ringLayer = "OVERLAY", });
+    Icon.Logo = Icon:CreateTexture(nil, "ARTWORK");
     Frame.Icon = Icon;
 
     Frame.Actions = UI.Row(TitleBar):gap("xxs");

@@ -565,7 +565,7 @@ end
 ---
 ---@param Parent Frame
 ---@param radiusKey string|number
----@param Options? table noRing, subLevel, Insets
+---@param Options? table noRing, ringLayer, subLevel, Insets
 ---@return table
 function UI:surface(Parent, radiusKey, Options)
     Options = Options or {};
@@ -576,7 +576,7 @@ function UI:surface(Parent, radiusKey, Options)
     }, Surface);
 
     if (not Options.noRing) then
-        Result.Ring = self:rounded(Parent, "Ring", radiusKey, "BORDER", 0, Options.Insets);
+        Result.Ring = self:rounded(Parent, "Ring", radiusKey, Options.ringLayer or "BORDER", 0, Options.Insets);
     end
 
     return Result;

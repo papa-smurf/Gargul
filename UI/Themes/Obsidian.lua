@@ -97,7 +97,7 @@ UI:registerTheme("Obsidian", {
                 iconFill = UI:fade(C.accent, .14),
                 iconRing = UI:fade(C.accent, .35),
                 icon = "Interface\\AddOns\\Gargul\\Assets\\Buttons\\minimap",
-                iconInset = 1,
+                iconInset = .5, -- Halfway under the ring: no gap, and the icon's corners stay inside it
                 grip = UI:fade(white, .25),
                 gripHover = UI:fade(white, .6),
 
@@ -346,7 +346,7 @@ UI:registerTheme("Obsidian", {
                 textGap = "xxs",
                 iconSize = 36,
                 iconRadius = "md",
-                iconInset = 1,
+                iconInset = .5, -- Halfway under the ring: no gap, and the icon's corners stay inside it
                 iconFill = UI:fade(C.accent, .14),
                 iconRing = UI:fade(C.accent, .35),
                 icon = "Interface\\AddOns\\Gargul\\Assets\\Buttons\\minimap",

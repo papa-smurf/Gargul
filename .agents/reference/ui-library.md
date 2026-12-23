@@ -36,7 +36,7 @@ Shared chainable methods (`UI.Widget`):
 
 Value helpers: `UI:space(key)`, `UI:color(keyOrRGBA)`, `UI:classColor(class)`, `UI:qualityColor(quality)`, `UI:rgba("RRGGBB", a)`, `UI:fade(Color, a)`, `UI:hex(Color)` (for `|c` codes), `UI:itemIcon(link)`, `UI:itemSummary(Details)` ("Head  ·  Plate  ·  Item level 76" from `GL:onItemLoadDo` details).
 
-Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"glyph", sizeKey)`, `UI:surface(Parent, radiusKey, { noRing, subLevel, Insets })` (rounded fill + ring, `:shape(radiusKey, textureSet)`, `:colors(fill, ring)`), `UI:rounded(...)` (sets `.radiusKey`/`.textureSet`, then `:apply()`), `UI:maskIcon(Owner, Texture)`, `UI:showTooltip`, `UI:itemTooltip`, `UI:plainItemTooltip(Owner, itemLink, note, noteColor)` (never compares with equipped items, `note` adds a line below the item), `UI:hideTooltip(Owner)`, `UI:savePosition`/`UI:restorePosition(Frame, identifier)`.
+Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"glyph", sizeKey)`, `UI:surface(Parent, radiusKey, { noRing, ringLayer, subLevel, Insets })` (rounded fill + ring, `ringLayer = "OVERLAY"` for a ring around an icon so the icon can't cover it, `:shape(radiusKey, textureSet)`, `:colors(fill, ring)`), `UI:rounded(...)` (sets `.radiusKey`/`.textureSet`, then `:apply()`), `UI:maskIcon(Owner, Texture)`, `UI:showTooltip`, `UI:itemTooltip`, `UI:plainItemTooltip(Owner, itemLink, note, noteColor)` (never compares with equipped items, `note` adds a line below the item), `UI:hideTooltip(Owner)`, `UI:savePosition`/`UI:restorePosition(Frame, identifier)`.
 
 ## Widgets
 
