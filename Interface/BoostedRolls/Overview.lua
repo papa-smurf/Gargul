@@ -493,19 +493,13 @@ function Overview:buildPlayerColumn(Main)
         end
     end);
 
-    local Filters = UI.Row(Left):gap("xs");
-    self.FilterButtons = {};
-    for _, Definition in ipairs({
-        { FILTER_ALL, L["All"], },
-        { FILTER_GROUP, L["In Group"], },
-    }) do
-        local filter, label = unpack(Definition);
-
-        self.FilterButtons[filter] = UI.Button(Filters):text(label):grow(true, 0):onClick(function ()
-            self.filter = filter;
-            self:refreshPlayers();
-        end);
-    end
+    self.Filters = UI.Tabs(Left):fill():options({
+        { value = FILTER_ALL, text = L["All"], },
+        { value = FILTER_GROUP, text = L["In Group"], },
+    }):onChange(function (_, filter)
+        self.filter = filter;
+        self:refreshPlayers();
+    end);
 
     local Columns = CreateFrame("Frame", nil, Left);
     UI:adopt(Columns, Left):height(14);
@@ -546,18 +540,12 @@ function Overview:buildDetailColumn(Main)
     local listPadding = UI:theme().List.padding;
     local Right = UI.Stack(Main):gap("sm"):grow(true, 0);
 
-    self.Tabs = UI.Row(Right):gap("xs");
-    self.TabButtons = {};
-    for _, Definition in ipairs({
-        { MODE_PLAYER, L["Player"], },
-        { MODE_ITEMS, L["Items"], },
-    }) do
-        local mode, label = unpack(Definition);
-
-        self.TabButtons[mode] = UI.Button(self.Tabs):text(label):grow(true, 0):onClick(function ()
-            self:setMode(mode);
-        end);
-    end
+    self.Tabs = UI.Tabs(Right):fill():options({
+        { value = MODE_PLAYER, text = L["Player"], },
+        { value = MODE_ITEMS, text = L["Items"], },
+    }):onChange(function (_, mode)
+        self:setMode(mode);
+    end);
 
     self.DetailTitle = UI.Text(Right):font("bold"):size("lg");
 
@@ -1007,10 +995,7 @@ function Overview:refreshPlayers()
     local filter = GL.User.isInGroup and self.filter or FILTER_ALL;
     local Filtered = self:filteredEntries();
 
-    for key, Button in pairs(self.FilterButtons) do
-        Button:variant(key == filter and "primary" or "default");
-    end
-    self.FilterButtons[FILTER_GROUP]:enabled(GL.User.isInGroup);
+    self.Filters:value(filter):tab(FILTER_GROUP):enabled(GL.User.isInGroup);
 
     self.ValueColumn:text(softres and L["Items"] or L["Points"]);
     self.ExtraColumn:text(softres and L["Shared"] or "");
@@ -1028,10 +1013,7 @@ function Overview:refreshDetails()
         return self:setMode(MODE_PLAYER);
     end
 
-    self.Tabs:shown(hasItems);
-    for mode, Button in pairs(self.TabButtons) do
-        Button:variant(mode == self.mode and "primary" or "default");
-    end
+    self.Tabs:value(self.mode):shown(hasItems);
 
     local showItems = self.mode == MODE_ITEMS;
     local Entry = self.EntryByKey[self.selectedKey];

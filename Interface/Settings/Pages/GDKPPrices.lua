@@ -357,12 +357,8 @@ function Prices:buildItemPrices(Parent, SettingRow)
 
     -- Tabs and filter
     local Top = UI.Row(Box):gap("xs");
-    local FixedTab = UI.Button(Top):onClick(function ()
-        self.tab = "fixed";
-        Box.refresh();
-    end);
-    local RememberedTab = UI.Button(Top):onClick(function ()
-        self.tab = "remembered";
+    local Tabs = UI.Tabs(Top):onChange(function (_, tab)
+        self.tab = tab;
         Box.refresh();
     end);
     UI.Spacer(Top);
@@ -419,8 +415,10 @@ function Prices:buildItemPrices(Parent, SettingRow)
         local Entries, fixedCount, rememberedCount = self:entries();
         local fixed = self.tab == "fixed";
 
-        FixedTab:text(L["Your prices (%s)"]:format(fixedCount)):variant(fixed and "primary" or "default");
-        RememberedTab:text(L["Remembered (%s)"]:format(rememberedCount)):variant(fixed and "default" or "primary");
+        Tabs:value(self.tab):options({
+            { value = "fixed", text = L["Your prices (%s)"]:format(fixedCount), },
+            { value = "remembered", text = L["Remembered (%s)"]:format(rememberedCount), },
+        });
         AddRow:shown(fixed);
         KeepRow:shown(not fixed and rememberedCount > 0);
 

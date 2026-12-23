@@ -251,25 +251,19 @@ function Overview:window()
         self:refreshList();
     end);
 
-    local Filters = UI.Row(Body):gap("xs");
-    self.FilterButtons = {};
-    for _, Definition in ipairs({
-        { FILTER_ALL, L["All"], },
-        { FILTER_GROUP, L["In Group"], },
-        { FILTER_COUNTED, L["+1"], },
-    }) do
-        local filter, label = unpack(Definition);
+    self.Filters = UI.Tabs(Body):fill():options({
+        { value = FILTER_ALL, text = L["All"], },
+        { value = FILTER_GROUP, text = L["In Group"], },
+        { value = FILTER_COUNTED, text = L["+1"], },
+    }):onChange(function (_, filter)
+        self.filter = filter;
 
-        self.FilterButtons[filter] = UI.Button(Filters):text(label):grow(true, 0):onClick(function ()
-            self.filter = filter;
+        if (filter ~= FILTER_COUNTED) then
+            GL.Settings:set(RAID_ONLY_SETTING, filter == FILTER_GROUP);
+        end
 
-            if (filter ~= FILTER_COUNTED) then
-                GL.Settings:set(RAID_ONLY_SETTING, filter == FILTER_GROUP);
-            end
-
-            self:refreshList();
-        end);
-    end
+        self:refreshList();
+    end);
 
     -- Column headers, clicking one sorts by it
     local Header = UI.Row(Body):gap("xs"):padding(0, Style.stepSize + 10, 0, 10);
@@ -416,11 +410,7 @@ function Overview:refreshList()
     local Filtered = self:filteredEntries();
     local filter = self:activeFilter();
 
-    for key, Button in pairs(self.FilterButtons) do
-        Button:variant(key == filter and "primary" or "default");
-    end
-
-    self.FilterButtons[FILTER_GROUP]:enabled(GL.User.isInGroup);
+    self.Filters:value(filter):tab(FILTER_GROUP):enabled(GL.User.isInGroup);
 
     self.List:items(Filtered);
     self.Empty:text(#Filtered == 0 and (#self.Entries == 0 and L["Nothing has been imported yet"] or L["No players match your filter"]) or "");

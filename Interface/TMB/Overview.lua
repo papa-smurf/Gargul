@@ -241,9 +241,7 @@ function Overview:setMode(mode)
         self.Search:text("");
         self.Search:placeholder(mode == MODE_ITEMS and L["Search by item name or player name"] or L["Type player name here"]);
 
-        for _, Button in pairs(self.FilterButtons) do
-            Button:enabled(mode ~= MODE_ITEMS);
-        end
+        self.Filters:enabled(mode ~= MODE_ITEMS);
     end
 
     self:refreshPlayers();
@@ -401,18 +399,14 @@ function Overview:window()
         end
     end);
 
-    local Filters = UI.Row(Left):gap("xs");
-    self.FilterButtons = {};
-    for _, Definition in ipairs({
-        { FILTER_ALL, L["All"], },
-        { FILTER_MISSING, L["Missing"], },
-        { FILTER_PRIO, L["Prio"], },
-    }) do
-        self.FilterButtons[Definition[1]] = UI.Button(Filters):text(Definition[2]):grow(true, 0):onClick(function ()
-            self.filter = Definition[1];
-            self:refreshPlayers();
-        end);
-    end
+    self.Filters = UI.Tabs(Left):fill():options({
+        { value = FILTER_ALL, text = L["All"], },
+        { value = FILTER_MISSING, text = L["Missing"], },
+        { value = FILTER_PRIO, text = L["Prio"], },
+    }):onChange(function (_, filter)
+        self.filter = filter;
+        self:refreshPlayers();
+    end);
 
     local PlayerHolder = CreateFrame("Frame", nil, Left);
     UI:adopt(PlayerHolder, Left):height(holderHeight);
@@ -437,16 +431,12 @@ function Overview:window()
 
     local Right = UI.Stack(Main):gap("sm"):grow(true, 0);
 
-    local Tabs = UI.Row(Right):gap("xs");
-    self.TabButtons = {};
-    for _, Definition in ipairs({
-        { MODE_PLAYER, L["Player"], },
-        { MODE_ITEMS, L["Items"], },
-    }) do
-        self.TabButtons[Definition[1]] = UI.Button(Tabs):text(Definition[2]):grow(true, 0):onClick(function ()
-            self:setMode(Definition[1]);
-        end);
-    end
+    self.Tabs = UI.Tabs(Right):fill():options({
+        { value = MODE_PLAYER, text = L["Player"], },
+        { value = MODE_ITEMS, text = L["Items"], },
+    }):onChange(function (_, mode)
+        self:setMode(mode);
+    end);
 
     local DetailsHeader = UI.Row(Right):gap("sm");
     self.DetailTitle = UI.Text(DetailsHeader):font("bold"):size("lg"):grow();
@@ -639,9 +629,7 @@ function Overview:refreshPlayers()
         end
     end
 
-    for filter, Button in pairs(self.FilterButtons) do
-        Button:variant(filter == self.filter and "primary" or "default");
-    end
+    self.Filters:value(self.filter);
 
     self.PlayerList:minHeight(#Filtered == 0 and self.holderHeight or 0);
     self.PlayerList:items(Filtered);
@@ -734,9 +722,7 @@ function Overview:refreshDetails()
     local Entry = self.EntryByKey[self.selectedKey];
     local Rows, emptyText;
 
-    for mode, Button in pairs(self.TabButtons) do
-        Button:variant(mode == self.mode and "primary" or "default");
-    end
+    self.Tabs:value(self.mode);
 
     self.PrioChip:shown(false);
     self.WishChip:shown(false);
