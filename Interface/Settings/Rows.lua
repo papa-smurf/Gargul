@@ -62,6 +62,12 @@ end
 
 ---@param value number
 ---@return string
+function Rows.Format.minutes(value)
+    return L["%sm"]:format(value);
+end
+
+---@param value number
+---@return string
 function Rows.Format.secondsOrOff(value)
     return value == 0 and L["Off"] or Rows.Format.seconds(value);
 end

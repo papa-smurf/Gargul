@@ -197,7 +197,6 @@ Interface/Settings/TradeAnnouncements.lua
 Interface/Settings/PackMule.lua
 Interface/Settings/PackMuleRules.lua
 Interface/Settings/PackMuleIgnores.lua
-Interface/Settings/LootTradeTimers.lua
 Interface/Settings/AutoRollRules.lua
 Interface/Settings/ExportingLoot.lua
 Interface/Settings/Rows.lua
@@ -209,6 +208,7 @@ Interface/Settings/Pages/Rolling.lua
 Interface/Settings/Pages/MasterLooting.lua
 Interface/Settings/Pages/GargulMasterLoot.lua
 Interface/Settings/Pages/Reserves.lua
+Interface/Settings/Pages/Trading.lua
 Interface/Settings/Sections.lua
 Interface/Settings/Window.lua
 Interface/SoftRes/Importer.lua

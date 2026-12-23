@@ -675,7 +675,7 @@ function GL:inventoryItemTradeTimeRemaining(bag, slot)
     end
 
     -- General purpose test mode is enabled
-    if (GL.Interface.Settings.LootTradeTimers.testEnabled) then
+    if (GL.TradeTime and GL.TradeTime.testEnabled) then
         return math.random(5000, 7200);
     end
 

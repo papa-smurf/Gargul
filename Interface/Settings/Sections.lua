@@ -102,7 +102,7 @@ SettingsWindow.Sections = {
         id = "trading",
         title = L["Trading and export"],
         Pages = {
-            legacy("tradeTimers", L["Trade timers"], "LootTradeTimers"),
+            Pages.tradeTimers,
             legacy("tradeAnnouncements", L["Trade announcements"], "TradeAnnouncements"),
             legacy("exporting", L["Exporting loot"], "ExportingLoot", L["csv award history"]),
         },
@@ -128,6 +128,7 @@ SettingsWindow.SectionRoutes = {
     General = "alerts",
     LootCouncil = "lootCouncil",
     LootHighlighting = "highlighting",
+    LootTradeTimers = "tradeTimers",
     MasterLooting = "rollingOut",
     MinimapButton = "minimap",
     PlusOnes = "plusOnes",

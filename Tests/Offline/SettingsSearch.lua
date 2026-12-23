@@ -74,6 +74,7 @@ load("Interface/Settings/Pages/Rolling.lua");
 load("Interface/Settings/Pages/MasterLooting.lua");
 load("Interface/Settings/Pages/GargulMasterLoot.lua");
 load("Interface/Settings/Pages/Reserves.lua");
+load("Interface/Settings/Pages/Trading.lua");
 load("Interface/Settings/Sections.lua");
 
 local Search = GL.SettingsSearch;

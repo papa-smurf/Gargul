@@ -1,4 +1,4 @@
-﻿local _, GL = ...;
+local _, GL = ...;
 
 ---@type DB
 local DB = GL.DB;
@@ -18,6 +18,7 @@ GL.TradeTime = {
 
     State = {},
     TestItems = {},
+    testEnabled = false, -- Demo mode: every item in your bags gets a fake trade time
 
     -- Item GUIDs we know have no trade time, these never gain one later
     WithoutTradeTime = {},
@@ -88,7 +89,7 @@ function TradeTime:process(force)
     local Details = {};
     local WithoutTradeTime = {};
     local somethingChanged = force == true;
-    local skipKnownItems = not GL.Interface.Settings.LootTradeTimers.testEnabled and GL:empty(self.TestItems);
+    local skipKnownItems = not GL.TradeTime.testEnabled and GL:empty(self.TestItems);
 
     -- Test mode fakes trade times, that would make it look like our raid BoEs became bound
     local trackRaidBoEs = skipKnownItems and UnitGUID("player") ~= nil;
@@ -102,7 +103,7 @@ function TradeTime:process(force)
     local NowUnbound = {};
     local itemsInBags = 0;
     local now = GetServerTime();
-    local demoBoEs = GL.Interface.Settings.LootTradeTimers.testEnabled and Settings:get("LootTradeTimers.includeRaidBoEs");
+    local demoBoEs = GL.TradeTime.testEnabled and Settings:get("LootTradeTimers.includeRaidBoEs");
     local demoItems = 0;
 
     GL:forEachItemInBags(function (Location, bag, slot)

@@ -18,7 +18,6 @@ GL.Interface.Settings.Overview = {
     defaultSection = "PackMule",
     Sections = {
         { L["Exporting Loot"], "ExportingLoot", },
-        { L["Loot trade timers"], "LootTradeTimers", },
         { L["Autoloot with PackMule"], "PackMule", },
         { "    " .. L["Item Rules"], "PackMuleRules", },
         { "    " .. L["Ignored Items"], "PackMuleIgnores", },
