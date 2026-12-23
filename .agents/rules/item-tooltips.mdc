@@ -1,0 +1,28 @@
+---
+description: Adding or changing anything Gargul shows on item tooltips
+globs: "Classes/**/*.lua,bootstrap.lua"
+alwaysApply: false
+---
+
+# Item Tooltips
+
+Everything Gargul adds to item tooltips goes through `GL.ItemTooltip` (`Classes/ItemTooltip.lua`). Never call `AddLine` on an item tooltip or hook one yourself.
+
+```lua
+GL.ItemTooltip:register("MyFeature", 600, function (Tooltip, itemLink)
+    local Section = Tooltip:section(L["Title"], { detail = "x2", limit = 10, });
+    Section:player("Aldric", "1", { suffix = L["(OS)"], });
+    Section:row(L["Label"], "value");
+    Section:detail(L["Extra info below a row"]);
+    Section:text(L["A sentence, it wraps"], "note");
+end);
+```
+
+- Current order: awards 100, soft-reserves 200, boosted rolls 250, TMB 300, loot priority 400, GDKP 500.
+- A section per topic, sections without rows are dropped (`keepEmpty` keeps a title-only one).
+- Every player name is class colored: `Section:player`, `GL.ItemTooltip:playerName` inside a sentence, `GL.ItemTooltip:colorNames` for free text.
+- Label left, value right. Don't join facts into one long line.
+- Show exceptions, not the normal case ("Given: no", never "Given: yes").
+- No headers, indents, blank lines or colors of your own. Styles are the `Theme.ItemTooltip` keys (`value`, `label`, `dim`, `note`, `warn`, `danger`). `|c` codes only for colors that carry data (class, tier, prio rank).
+- Cap long lists with `limit`, the rest shows as "... and %d more".
+- Check with `/run Gargul.Test:themeItemTooltips()` / `/run Gargul.Test:themeItemTooltipsClose()` (add fake data there) and `Tests/Offline/ItemTooltip.lua`.
