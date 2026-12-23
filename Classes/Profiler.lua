@@ -5,9 +5,7 @@ local _, GL = ...;
 
 ---@class Profiler
 GL.Profiler = {
-    addonIndex = nil,
     isVisible = false,
-    updateRateInSeconds = 5,
     RefreshTimer = nil,
     Window = nil,
 
@@ -23,6 +21,10 @@ local Profiler = GL.Profiler; ---@type Profiler
 local SPIKE_THRESHOLD_IN_MS = 10;
 local MAXIMUM_NUMBER_OF_SPIKES = 50;
 local NUMBER_OF_REPORT_ROWS = 30;
+local REFRESH_RATE_IN_SECONDS = 1;
+
+--- Measuring memory is expensive and shows up in our own CPU usage, so do it less often
+local MEMORY_REFRESH_RATE_IN_SECONDS = 10;
 
 --- Start tracking how long Gargul's own code takes, or stop and show the results
 ---
@@ -32,6 +34,11 @@ function Profiler:togglePerformanceTracking()
         self.tracking = false;
         self:showPerformanceReport();
 
+        -- Leave the window open when the player turned it on in the settings
+        if (not GL.Settings:get("profilerEnabled")) then
+            self:close();
+        end
+
         return;
     end
 
@@ -39,6 +46,7 @@ function Profiler:togglePerformanceTracking()
     self.Spikes = {};
     self.trackingStartedAt = GetTime();
     self.tracking = true;
+    self:draw();
 
     GL:notice(L["Tracking Gargul's CPU usage. Type /gl perf again to stop and see the results"]);
 end
@@ -71,6 +79,11 @@ end
 ---@param milliseconds number
 ---@return nil
 function Profiler:record(label, milliseconds)
+    -- Updating our own window would only clutter the report
+    if (label == "Interval Profiler.RefreshTimer") then
+        return;
+    end
+
     local Entry = self.Stats[label];
 
     if (not Entry) then
@@ -146,7 +159,131 @@ function Profiler:showPerformanceReport()
     GL:frameMessage(table.concat(Lines, "\n"));
 end
 
---- Draw the profiler window and keep it updated
+---@param Parent table
+---@param label string
+---@return table Cells label, ms, percent and ticks
+local function createRow(Parent, label)
+    local UI = GL.UI; ---@type UI
+    local Row = UI.Row(Parent):gap("sm");
+
+    return {
+        label = UI.Text(Row):text(label):color("muted"):grow(true, 0),
+        ms = UI.Text(Row):justify("RIGHT"):grow(true, 0),
+        percent = UI.Text(Row):justify("RIGHT"):grow(true, 0),
+        ticks = UI.Text(Row):justify("RIGHT"):grow(true, 0),
+    };
+end
+
+--- Build the profiler window, only done once
+---
+---@return table
+function Profiler:build()
+    local UI = GL.UI; ---@type UI
+
+    local Window = UI.Window("Profiler", "GargulUI_Profiler_Window"):title((L["Gargul v%s"]):format(GL.version)):width(360);
+    Window:SetFrameStrata("MEDIUM"); -- It stays on screen, don't cover the game's own windows
+    Window:onClose(function ()
+        GL.Settings:set("profilerEnabled", false);
+        self:close();
+    end);
+
+    local Table = UI.Stack(Window.Body):gap("xxs");
+
+    local Header = createRow(Table, "CPU");
+    Header.ms:text(L["ms"]):color("muted");
+    Header.percent:text(L["% of frame"]):color("muted");
+    Header.ticks:text(L["Ticks"]):color("muted");
+
+    self.Rows = {
+        Now = createRow(Table, L["Recent"]),
+        Average = createRow(Table, L["Since login"]),
+        Peak = createRow(Table, L["Worst frame"]),
+    };
+
+    self.AddonShare = UI.Text(Window.Body):color("muted");
+    self.Memory = UI.Text(Window.Body):color("muted");
+
+    local Explanation = UI.Row(Window.Body):gap("sm");
+    UI.Text(Explanation):text(L["Per frame, measured by the game"]):color("muted"):size("sm");
+    UI.Help(Explanation):tooltip(function (Owner, Tooltip)
+        Tooltip:SetOwner(Owner, "ANCHOR_RIGHT");
+        Tooltip:SetText(L["CPU usage"]);
+        Tooltip:AddLine(L["Recent is the average of the last 60 frames. The other rows count from your login or last reload, so the worst frame can be one from while the game was still loading"], 1, 1, 1, true);
+        Tooltip:AddLine(L["Ticks are those of the game's profiling clock, the game doesn't tell addons about CPU cycles"], 1, 1, 1, true);
+        Tooltip:AddLine(L["Clicks and mouseovers aren't counted"], 1, 1, 1, true);
+        Tooltip:Show();
+    end);
+
+    self.Window = Window;
+
+    return Window;
+end
+
+--- Gargul's CPU time per frame as measured by the game, nil when the client can't tell
+---
+---@return table|nil
+function Profiler:getCpuUsage()
+    local AddOnProfiler = _G.C_AddOnProfiler;
+    local Metric = Enum and Enum.AddOnProfilerMetric;
+
+    if (not AddOnProfiler or not Metric or not AddOnProfiler.IsEnabled()) then
+        return;
+    end
+
+    local ticksPerMillisecond = AddOnProfiler.GetTicksPerSecond() / 1000;
+
+    local function sample(metric)
+        local milliseconds = AddOnProfiler.GetAddOnMetric("Gargul", metric);
+
+        return {
+            milliseconds = milliseconds,
+            ticks = milliseconds * ticksPerMillisecond,
+        };
+    end
+
+    local function share(part, whole)
+        return whole > 0 and part / whole * 100 or 0;
+    end
+
+    local Usage = {
+        Now = sample(Metric.RecentAverageTime),
+        Average = sample(Metric.SessionAverageTime),
+        Peak = sample(Metric.PeakTime), -- No percentage, the game's slowest frame isn't necessarily ours
+    };
+
+    Usage.Now.percent = share(Usage.Now.milliseconds, AddOnProfiler.GetApplicationMetric(Metric.RecentAverageTime));
+    Usage.Average.percent = share(Usage.Average.milliseconds, AddOnProfiler.GetApplicationMetric(Metric.SessionAverageTime));
+    Usage.shareOfAddons = share(Usage.Now.milliseconds, AddOnProfiler.GetOverallMetric(Metric.RecentAverageTime));
+
+    return Usage;
+end
+
+--- Uses SetText on purpose: UI.Text's own setter redoes the layout, which re-anchors the window while it's dragged
+---
+---@return nil
+function Profiler:refreshCpuUsage()
+    local Usage = self:getCpuUsage();
+
+    for key, Cells in pairs(self.Rows) do
+        local Sample = Usage and Usage[key];
+
+        Cells.ms:SetText(Sample and ("%.3f"):format(Sample.milliseconds) or "-");
+        Cells.percent:SetText(Sample and Sample.percent and ("%.2f%%"):format(Sample.percent) or ""); -- A dash reads as a minus
+        Cells.ticks:SetText(Sample and self:humanReadableNumber(math.floor(Sample.ticks + .5), 0) or "-");
+    end
+
+    self.AddonShare:SetText(Usage
+        and (L["Share of all addon CPU: %s"]):format(("%.1f%%"):format(Usage.shareOfAddons))
+        or L["CPU usage isn't available on this client"]
+    );
+end
+
+---@return nil
+function Profiler:refreshMemoryUsage()
+    self.Memory:SetText((L["Memory: %s MB"]):format(self:humanReadableNumber(self:getMemoryUsage() / 1024)));
+end
+
+--- Show the profiler window and keep it updated
 ---
 ---@return nil
 function Profiler:draw()
@@ -154,83 +291,33 @@ function Profiler:draw()
         return;
     end
 
+    local Window = self.Window or self:build();
     self.isVisible = true;
 
-    local Window = GL.AceGUI:Create("Frame");
-    Window:SetTitle((L["Gargul v%s"]):format(GL.version));
-    Window:SetLayout("Flow");
-    Window:SetWidth(180);
-    Window:SetHeight(60);
-    Window:EnableResize(false);
-    Window.statustext:GetParent():Hide(); -- Hide the statustext bar
-    Window:SetPoint(GL.Interface:getPosition("Profiler"));
-    Window.frame:SetScale(.8);
-    Window:SetCallback("OnClose", function ()
-        self:close();
-    end);
-    Window.frame:SetScript("OnLeave", function ()
-        self:storePosition();
-    end);
-    self.Window = Window;
+    self:refreshCpuUsage();
+    self:refreshMemoryUsage();
+    Window:Show();
+    GL.UI:flush();
 
-    -- Remove the close button
-    local CloseButton = GL:fetchCloseButtonFromAceGUIWidget(Window);
-    if (CloseButton) then
-        CloseButton:Hide();
-    end
-
-    local VerticalSpacer = GL.AceGUI:Create("SimpleGroup");
-    VerticalSpacer:SetLayout("FILL");
-    VerticalSpacer:SetFullWidth(true);
-    VerticalSpacer:SetHeight(4);
-    Window:AddChild(VerticalSpacer);
-
-    local Usage = GL.AceGUI:Create("Label");
-    Usage:SetFontObject(_G.GameFontNormal);
-    Usage:SetFullWidth(true);
-    Usage:SetJustifyH("CENTER");
-    Window:AddChild(Usage);
-    self.Usage = Usage;
-
-    local updateMemoryUsage = function ()
-        local memory = self:getMemoryUsage();
-
-        -- Use color to indicate the severety of the memory usage
-        local function memoryColor(number)
-            local color = "92FF00";
-            if (number >= 8000) then
-                color = "FFF569";
-            elseif (number >= 15000) then
-                color = "F7922E";
-            elseif (number >= 30000) then
-                color = "BE3333";
-            end
-
-            return color;
-        end
-
-        Usage:SetText(("MEM: |c00%s%s|rk"):format(
-            memoryColor(memory),
-            self:humanReadableNumber(memory)
-        ));
-    end;
-
-    -- Make sure the usage gets updated every X seconds
+    local seconds = 0;
     GL:cancelTimer(self.RefreshTimer); -- Just in case
-    self.RefreshTimer = GL:interval(self.updateRateInSeconds, "Profiler.RefreshTimer", function ()
-        updateMemoryUsage();
-    end);
+    self.RefreshTimer = GL:interval(REFRESH_RATE_IN_SECONDS, "Profiler.RefreshTimer", function ()
+        seconds = seconds + REFRESH_RATE_IN_SECONDS;
+        self:refreshCpuUsage();
 
-    updateMemoryUsage();
+        if (seconds % MEMORY_REFRESH_RATE_IN_SECONDS == 0) then
+            self:refreshMemoryUsage();
+        end
+    end);
 end
 
 --- Make large numbers human readble
 ---
 ---@param number number
----
+---@param decimals? number Defaults to 1
 ---@return string
-function Profiler:humanReadableNumber(number)
-    local pattern = "%.1f";
+function Profiler:humanReadableNumber(number, decimals)
+    local pattern = "%." .. (decimals or 1) .. "f";
     local numberString = (pattern):format(number);
 
     if (number >= 1000) then
@@ -243,7 +330,7 @@ function Profiler:humanReadableNumber(number)
     return numberString;
 end
 
---- Close the profile, cancel the refreshtimer
+--- Hide the profiler and stop updating it
 ---
 ---@return nil
 function Profiler:close()
@@ -252,25 +339,15 @@ function Profiler:close()
     end
 
     GL:cancelTimer(self.RefreshTimer);
-    self:storePosition();
     self.Window:Hide();
     self.isVisible = false;
 end
 
---- Store the profiler's position so it persists between playsessions
----
----@return nil
-function Profiler:storePosition()
-    GL.Interface:storePosition(self.Window, "Profiler");
-end
-
---- Get the memory usage for Gargul in bytes
+--- Get the memory usage for Gargul in kilobytes
 ---
 ---@return number
 function Profiler:getMemoryUsage()
     UpdateAddOnMemoryUsage();
 
-    local usage = GetAddOnMemoryUsage("Gargul");
-
-    return usage;
+    return GetAddOnMemoryUsage("Gargul");
 end

@@ -1,6 +1,6 @@
 # GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GearOverview.lua`, `Interface/BagInspector.lua`, `Interface/BonusFeatures.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/ImportPrices.lua`, `Interface/GDKP/Distribute/*`, `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/BoostedRolls/*`, `Interface/PlusOnes/*`, `Interface/TextImporter.lua`, `Interface/TextExport.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`, `Interface/GargulMasterLoot/*` (except `UnitMenu.lua`), `Interface/ItemPicker.lua` (suggestions and item database progress bar, `Theme.ItemSearch` on the `Menu` surface) with `Classes/ItemDataManager.lua`'s setup dialog.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Classes/Profiler.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GearOverview.lua`, `Interface/BagInspector.lua`, `Interface/BonusFeatures.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/ImportPrices.lua`, `Interface/GDKP/Distribute/*`, `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/BoostedRolls/*`, `Interface/PlusOnes/*`, `Interface/TextImporter.lua`, `Interface/TextExport.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`, `Interface/GargulMasterLoot/*` (except `UnitMenu.lua`), `Interface/ItemPicker.lua` (suggestions and item database progress bar, `Theme.ItemSearch` on the `Menu` surface) with `Classes/ItemDataManager.lua`'s setup dialog.
 
 ## Files and load order
 
@@ -389,6 +389,13 @@ The multi-auction can hold hundreds of items, so every list is a pooled `UI.List
 - `GL.Interface.ShortcutKeysLegend` (`draw(Host?)`, `close`) and `GL.Interface.ReminderToAssignLootUsingGargul` (`draw(Host?)`, `close`), right-click turns them off.
 - `GL.TradeWindow:createGoldWarning(Parent?)` builds the gold warning boxes (`message(text)` after showing it, grows with the text), style `Theme.TradeGold`.
 - Test harness: `Test:themeSidePanels()` / `Test:themeSidePanelsClose()`.
+
+## Profiler window contracts
+
+`Classes/Profiler.lua` (`GL.Profiler`, the "addon usage" setting), global `GargulUI_Profiler_Window`, position identifier `Profiler` (same as the old window):
+- Public: `draw`, `close` (both used by the setting and `bootstrap.lua`). The title bar's close button also turns the `profilerEnabled` setting off. `/gl perf` shows the window while it tracks, and hides it afterwards unless the setting is on.
+- CPU comes from `C_AddOnProfiler` (ms per frame, no `scriptProfile` needed), refreshed every second. Memory only every 10 seconds, measuring it is expensive.
+- Test harness: `Test:themeProfiler()` / `Test:themeProfilerClose()`.
 
 ## Dialog contracts
 

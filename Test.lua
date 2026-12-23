@@ -8662,6 +8662,73 @@ do
     end
 end
 
+--[[ PROFILER
+
+/run Gargul.Test:themeProfiler()
+/run Gargul.Test:themeProfilerClose()
+
+The real profiler window with a controls window, it shows your actual CPU and memory usage.
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local Harness, wasEnabled;
+
+    ---@return nil
+    local function showProfiler()
+        GL.Profiler:draw();
+        Test:linkHarness(Harness, GL.Profiler.Window);
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("ProfilerTestHarness"):title("Profiler test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeProfilerClose();
+        end);
+
+        UI.Button(Window.Body):text("Show profiler"):onClick(showProfiler);
+
+        return Window;
+    end
+
+    ---@test /run Gargul.Test:themeProfiler()
+    ---@return nil
+    function Test:themeProfiler()
+        Harness = Harness or buildHarness();
+
+        -- Closing the profiler turns its setting off, put that back on close
+        if (wasEnabled == nil) then
+            wasEnabled = GL.Settings:get("profilerEnabled") and true or false;
+        end
+
+        Harness:Show();
+        showProfiler();
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeProfilerClose()
+    ---@return nil
+    function Test:themeProfilerClose()
+        if (wasEnabled == nil) then
+            return;
+        end
+
+        Harness:Hide();
+        GL.Settings:set("profilerEnabled", wasEnabled);
+
+        if (wasEnabled) then
+            GL.Profiler:draw();
+        else
+            GL.Profiler:close();
+        end
+
+        wasEnabled = nil;
+        Test:themeRestore();
+    end
+end
+
 --[[ TEST WINDOW ENTRIES
 
 Everything the /gl t window lists below the E2E scenarios. Every UI test harness and every test or tool that
@@ -8697,6 +8764,7 @@ Test.Harnesses = {
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },
     { label = "Bonus features", description = "The /gl extras window with every status on, off or your own. Clicking a tile opens the real feature", open = function () Test:themeBonusFeatures(); end, close = function () Test:themeBonusFeaturesClose(); end, },
     { label = "Master loot", description = "The Gargul Master Loot assign window, opt-in, warnings and roster check with fake data, nothing is assigned or saved", open = function () Test:themeGargulMasterLoot(); end, close = function () Test:themeGargulMasterLootClose(); end, },
+    { label = "Profiler", description = "The CPU and memory window with your real usage, your profiler setting comes back on close", open = function () Test:themeProfiler(); end, close = function () Test:themeProfilerClose(); end, },
     { label = "Theme tuner", description = "Tweak theme tokens live on a preview of every widget", open = function () Test:themeTuner(); end, close = function () Test:themeTunerClose(); end, },
 };
 

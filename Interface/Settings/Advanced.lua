@@ -34,7 +34,7 @@ function Advanced:draw(Parent)
         },
         {
             label = L["Experimental: addon usage"],
-            description = L["Show add-on memory usage. Warning: may cause FPS drop!"],
+            description = L["Show Gargul's CPU and memory usage. Warning: may cause FPS drop!"],
             setting = "profilerEnabled",
             callback = function ()
                 if (GL.Settings:get("profilerEnabled")) then
