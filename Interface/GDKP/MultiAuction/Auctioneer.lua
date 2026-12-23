@@ -595,18 +595,7 @@ function AuctioneerUI:menu()
     local Menu = UI.Menu();
     self.Menu = Menu;
 
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("GDKP.MultiAuction.setupScale");
-    end, function (scale)
-        Settings:set("GDKP.MultiAuction.setupScale", scale);
-        self.Window:rescale(scale);
-
-        local Fill = MultiAuction.FillFromInventory;
-        if (Fill and Fill.Window and Fill.Window:IsShown()) then
-            Fill.Window:SetScale(scale);
-            GL.Interface.GDKP.Overview:anchor(Fill.Window, false, self.Window);
-        end
-    end);
+    Menu:windowScale(self.Window);
 
     return Menu;
 end
@@ -625,25 +614,26 @@ function AuctioneerUI:build()
         :title(L["Multi-Auction setup"])
         :width(Style.multiAuctionSetupWidth);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("GDKP.MultiAuction.setupScale")) or 1);
+    Window:scaleSetting("GDKP.MultiAuction.setupScale", function (_, scale)
+        local Fill = MultiAuction.FillFromInventory;
+
+        if (Fill and Fill.Window and Fill.Window:IsShown()) then
+            Fill.Window:SetScale(scale);
+            GL.Interface.GDKP.Overview:anchor(Fill.Window, false, Window);
+        end
+    end);
     self.Window = Window;
 
-    table.insert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
-        if (self.Menu) then
-            self.Menu:Hide();
-        end
-
         if (MultiAuction.FillFromInventory) then
             MultiAuction.FillFromInventory:close();
         end
     end);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        self:menu():toggle(MenuButton);
+    Window:menu(function ()
+        return self:menu();
     end);
-    Window.Actions:add(MenuButton, 1);
 
     Window.Actions:add(UI.Help(Window.Actions):tooltip({
         L["Info"],

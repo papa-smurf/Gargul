@@ -384,20 +384,10 @@ end
 ---@return nil
 function BonusFeatures:buildMenu(Window)
     local Menu = UI.Menu();
-    self.Menu = Menu;
 
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("BonusFeatures.scale");
-    end, function (scale)
-        Settings:set("BonusFeatures.scale", scale);
-        Window:rescale(scale);
-    end);
+    Menu:windowScale(Window);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        Menu:toggle(MenuButton);
-    end);
-    Window.Actions:add(MenuButton, 1);
+    Window:menu(Menu);
 end
 
 --- Build the window once, it's hidden and shown from then on
@@ -412,13 +402,12 @@ function BonusFeatures:build()
         :title(L["Bonus Features"])
         :width(UI:theme().BonusFeatures.width);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("BonusFeatures.scale")) or 1);
+    Window:scaleSetting("BonusFeatures.scale");
     self.Window = Window;
 
-    table.insert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     self:buildMenu(Window);
     Window:HookScript("OnHide", function ()
-        self.Menu:Hide();
         UI:hideTooltip();
     end);
 

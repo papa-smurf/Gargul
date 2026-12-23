@@ -323,12 +323,7 @@ function BidderQueue:menu()
         });
     end);
     Menu:divider();
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("GDKP.bidderQueueScale");
-    end, function (scale)
-        Settings:set("GDKP.bidderQueueScale", scale);
-        self.Window:rescale(scale);
-    end);
+    Menu:windowScale(self.Window);
 
     return Menu;
 end
@@ -394,10 +389,6 @@ function BidderQueue:applyCompact(compact)
     self.List:shown(not compact);
     self.Window:resizable(not compact);
 
-    if (compact and self.Menu) then
-        self.Menu:Hide();
-    end
-
     Settings:set("GDKP.minimizeBidderQueue", compact);
 end
 
@@ -422,10 +413,8 @@ function BidderQueue:build()
             self:resize(delta, finished);
         end)
         :resizable(true);
-    Window.Minimize:tooltip(L["Minimize"]);
-    Window.Restore:tooltip(L["Restore"]);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("GDKP.bidderQueueScale")) or 1);
+    Window:scaleSetting("GDKP.bidderQueueScale");
     self.Window = Window;
 
     Window:HookScript("OnShow", function ()
@@ -433,17 +422,11 @@ function BidderQueue:build()
     end);
     Window:HookScript("OnHide", function ()
         self.isVisible = false;
-
-        if (self.Menu) then
-            self.Menu:Hide();
-        end
     end);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        self:menu():toggle(MenuButton);
+    Window:menu(function ()
+        return self:menu();
     end);
-    Window.Actions:add(MenuButton, 1);
 
     Window.Actions:add(UI.Help(Window.Actions):tooltip({
         L["Tutorial"],

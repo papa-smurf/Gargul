@@ -230,10 +230,10 @@ function Overview:window()
     local Style = UI:theme().PlusOnes;
     local Window = UI.Window("PlusOnesOverview", GLOBAL_NAME):title(L["Plus Ones"]):width(WIDTH);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(GL.Settings:get("PlusOnes.scale")) or 1);
+    Window:scaleSetting("PlusOnes.scale");
     self.Window = Window;
 
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -339,7 +339,6 @@ end
 ---@return nil
 function Overview:buildMenu(Window)
     local Menu = UI.Menu();
-    self.Menu = Menu;
 
     for _, Definition in ipairs({
         { L["Whisper command"], "PlusOnes.enableWhisperCommand", },
@@ -371,18 +370,9 @@ function Overview:buildMenu(Window)
         GL.Settings:draw("PlusOnes");
     end);
 
-    Menu:scale(L["Window Scale"], function ()
-        return GL.Settings:get("PlusOnes.scale");
-    end, function (scale)
-        GL.Settings:set("PlusOnes.scale", scale);
-        self.Window:rescale(scale);
-    end);
+    Menu:windowScale(self.Window);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        Menu:toggle(MenuButton);
-    end);
-    Window.Actions:add(MenuButton, 1);
+    Window:menu(Menu);
 end
 
 --[[ REFRESHING ]]
@@ -528,7 +518,6 @@ function Overview:handleHide()
     GL.Events:unregister("PlusOnesOverviewRosterListener");
     GL.Events:unregister("PlusOnesOverviewBroadcastStartedListener");
     GL.Events:unregister("PlusOnesOverviewBroadcastEndedListener");
-    self.Menu:Hide();
     UI:hideTooltip();
 end
 

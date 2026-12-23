@@ -325,10 +325,10 @@ function Overview:window()
     local Style = UI:theme().SoftRes;
     local Window = UI.Window("SoftReserveOverview", GLOBAL_NAME):title(L["Soft-Reserves"]):icon("Interface\\AddOns\\Gargul\\Assets\\Icons\\softres"):width(WIDTH);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(GL.Settings:get("SoftRes.scale")) or 1);
+    Window:scaleSetting("SoftRes.scale");
     self.Window = Window;
 
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -526,7 +526,6 @@ end
 ---@return nil
 function Overview:buildMenu(Window)
     local Menu = UI.Menu();
-    self.Menu = Menu;
 
     local rogueColor = GL:classHexColor("rogue");
 
@@ -559,18 +558,9 @@ function Overview:buildMenu(Window)
 
     Menu:divider();
 
-    Menu:scale(L["Window Scale"], function ()
-        return GL.Settings:get("SoftRes.scale");
-    end, function (scale)
-        GL.Settings:set("SoftRes.scale", scale);
-        self.Window:rescale(scale);
-    end);
+    Menu:windowScale(self.Window);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        Menu:toggle(MenuButton);
-    end);
-    Window.Actions:add(MenuButton, 1);
+    Window:menu(Menu);
 end
 
 --[[ PLAYER LIST ]]
@@ -935,7 +925,6 @@ function Overview:handleHide()
     GL.Events:unregister("SoftResOverviewImportedListener");
     GL.Events:unregister("SoftResOverviewBoostedImportedListener");
     GL.Events:unregister("SoftResOverviewBoostedClearedListener");
-    self.Menu:Hide();
     UI:hideTooltip();
 end
 

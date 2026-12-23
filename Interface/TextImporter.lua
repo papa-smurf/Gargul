@@ -39,7 +39,7 @@ function TextImporter:window()
     Window.ownedByGargul = true;
     self.Window = Window;
 
-    tinsert(UISpecialFrames, Definition.globalName);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self.isVisible = false;
     end);

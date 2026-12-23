@@ -20,30 +20,6 @@ function Dialog:question(text)
     return self;
 end
 
---- Whether Escape closes the dialog. Windows are pooled, so a former dialog may still have registered it
----
----@param enable boolean
----@return table
-function Dialog:escape(enable)
-    local name = self:GetName();
-
-    if (not name) then
-        return self;
-    end
-
-    for index = #UISpecialFrames, 1, -1 do
-        if (UISpecialFrames[index] == name) then
-            table.remove(UISpecialFrames, index);
-        end
-    end
-
-    if (enable) then
-        tinsert(UISpecialFrames, name);
-    end
-
-    return self;
-end
-
 --- Set what to call for each answer, all are optional: OnYes, OnNo, OnCancel and OnClose
 --- OnClose also fires after an answer, and when the window is closed without one
 ---
@@ -55,6 +31,7 @@ function Dialog:handlers(Handlers, withCancel)
 
     self.Handlers = Handlers;
     self.Cancel:shown(withCancel and true or false);
+    -- Windows are pooled, the previous dialog may have had another answer
     self:escape(Handlers.closeOnEscape ~= false);
 
     return self;
@@ -132,9 +109,7 @@ function UI.Dialog(identifier, globalName, width)
 
     Window:SetScript("OnHide", Dialog.handleHide);
 
-    if (globalName) then
-        tinsert(UISpecialFrames, globalName);
-    end
+    Window:escape();
 
     return Window;
 end

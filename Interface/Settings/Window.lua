@@ -166,7 +166,7 @@ function SettingsWindow:build()
         :title(L["Gargul settings"])
         :width(Style.width);
     self.Window = Window;
-    tinsert(UISpecialFrames, "GargulUI_Settings_Window");
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self:closed();
     end);

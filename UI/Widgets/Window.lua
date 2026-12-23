@@ -1,5 +1,6 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local UI = GL.UI; ---@type UI
 
@@ -169,6 +170,93 @@ function Window:rescale(scale)
         self:ClearAllPoints();
         self:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right * oldScale / scale, top * oldScale / scale);
         UI:savePosition(self, self.identifier);
+    end
+
+    return self;
+end
+
+--- Remember the scale under this setting, and use the one that was saved. UI.Menu's windowScale lets players change it
+---
+---@param key string
+---@param onRescale? function (Window, scale) Called when the player changes it, e.g. to scale docked windows along
+---@return table
+function Window:scaleSetting(key, onRescale)
+    self.scaleKey = key;
+    self.onRescaleHandler = onRescale;
+    self:SetScale(self:savedScale());
+
+    return self;
+end
+
+---@return number
+function Window:savedScale()
+    return self.scaleKey and tonumber(GL.Settings:get(self.scaleKey)) or 1;
+end
+
+--- Save the scale and apply it
+---
+---@param scale number
+---@return table
+function Window:changeScale(scale)
+    if (self.scaleKey) then
+        GL.Settings:set(self.scaleKey, scale);
+    end
+
+    self:rescale(scale);
+
+    if (self.onRescaleHandler) then
+        self.onRescaleHandler(self, scale);
+    end
+
+    return self;
+end
+
+--- Whether Escape closes the window, it needs a global name for that
+---
+---@param enable? boolean
+---@return table
+function Window:escape(enable)
+    local name = self:GetName();
+
+    if (not name) then
+        return self;
+    end
+
+    for index = #UISpecialFrames, 1, -1 do
+        if (UISpecialFrames[index] == name) then
+            table.remove(UISpecialFrames, index);
+        end
+    end
+
+    if (enable ~= false) then
+        table.insert(UISpecialFrames, name);
+    end
+
+    return self;
+end
+
+--- Add the "..." button that opens a menu to the title bar. It closes along with the window
+---
+---@param Menu table|function A UI.Menu, or a function that returns it to build it on the first click
+---@param inCompact? boolean Also show it while the window is minimized
+---@return table
+function Window:menu(Menu, inCompact)
+    local function add(Actions, size)
+        local Button = UI.Button(Actions):variant("ghost"):glyph("menu"):size(size, size):tooltip(L["Settings"]);
+
+        Button:onClick(function ()
+            local Opened = type(Menu) == "function" and Menu() or Menu;
+            Opened:toggle(Button);
+        end);
+        Actions:add(Button, 1);
+
+        return Button;
+    end
+
+    self.MenuButton = add(self.Actions, 22);
+
+    if (inCompact) then
+        self.CompactMenuButton = add(self.CompactActions, 18);
     end
 
     return self;
@@ -436,7 +524,7 @@ function UI.Window(identifier, globalName)
 
     Frame.Actions = UI.Row(TitleBar):gap("xxs");
     Frame.Actions:SetPoint("RIGHT", TitleBar, "RIGHT", -8, 0);
-    Frame.Minimize = UI.Button(Frame.Actions):variant("ghost"):glyph("minimize"):size(22, 22):shown(false);
+    Frame.Minimize = UI.Button(Frame.Actions):variant("ghost"):glyph("minimize"):size(22, 22):tooltip(L["Minimize"]):shown(false);
     Frame.Close = UI.Button(Frame.Actions):variant("ghost"):glyph("close"):size(22, 22);
 
     Frame.Title = UI.Text(TitleBar):font("bold");
@@ -448,7 +536,7 @@ function UI.Window(identifier, globalName)
 
     -- Shown in the owner's compact header, which takes the place of the title bar
     Frame.CompactActions = UI.Row(Frame):gap("xxs");
-    Frame.Restore = UI.Button(Frame.CompactActions):variant("ghost"):glyph("restore"):size(18, 18);
+    Frame.Restore = UI.Button(Frame.CompactActions):variant("ghost"):glyph("restore"):size(18, 18):tooltip(L["Restore"]);
     Frame.CompactClose = UI.Button(Frame.CompactActions):variant("ghost"):glyph("close"):size(18, 18);
 
     UI:adopt(Frame, nil, Window);

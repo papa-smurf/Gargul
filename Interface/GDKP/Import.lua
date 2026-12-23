@@ -32,7 +32,7 @@ function Import:window()
     Window.ownedByGargul = true;
     self.Window = Window;
 
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self.isVisible = false;
     end);

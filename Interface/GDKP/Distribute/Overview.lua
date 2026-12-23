@@ -118,10 +118,15 @@ function Overview:window()
     local Style = UI:theme().GDKP;
     local Window = UI.Window("GDKPDistribute", GLOBAL_NAME):title(L["Cuts"]):width(Style.cutsWidth);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("GDKP.overviewScale")) or 1);
+    -- Shared with the GDKP overview, the cuts window takes its place
+    Window:scaleSetting("GDKP.overviewScale", function (_, scale)
+        if (GDKPOverview().Window) then
+            GDKPOverview().Window:rescale(scale);
+        end
+    end);
     self.Window = Window;
 
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -269,7 +274,6 @@ end
 ---@return nil
 function Overview:buildMenu(Window)
     local Menu = UI.Menu();
-    self.Menu = Menu;
 
     Menu:item(L["Settings"], function ()
         local sessionID = self.sessionID;
@@ -282,23 +286,9 @@ function Overview:buildMenu(Window)
 
     Menu:divider();
 
-    -- Shared with the GDKP overview, the cuts window takes its place
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("GDKP.overviewScale");
-    end, function (scale)
-        Settings:set("GDKP.overviewScale", scale);
-        self.Window:rescale(scale);
+    Menu:windowScale(self.Window);
 
-        if (GDKPOverview().Window) then
-            GDKPOverview().Window:rescale(scale);
-        end
-    end);
-
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        Menu:toggle(MenuButton);
-    end);
-    Window.Actions:add(MenuButton, 1);
+    Window:menu(Menu);
 end
 
 --- The menu behind every raider row's "..." button (or a right click on the row)
@@ -953,9 +943,6 @@ function Overview:handleHide()
     end
 
     GL:cancelTimer("GDKPCutsRefresh");
-    self.Menu:Hide();
-    self.RaiderMenu:Hide();
-    self.MutatorMenu:Hide();
     self:closeSubWindows();
     UI:hideTooltip();
 

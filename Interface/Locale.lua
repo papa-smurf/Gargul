@@ -266,7 +266,7 @@ function Locale:build()
     end
 
     local Window = UI.Window("Locale", "GargulUI_Locale_Window"):title(L["Language and theme"]):width(WIDTH);
-    table.insert(UISpecialFrames, "GargulUI_Locale_Window");
+    Window:escape();
     self.Window = Window;
 
     -- Closing without saving undoes the theme preview

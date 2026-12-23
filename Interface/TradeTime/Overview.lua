@@ -227,10 +227,6 @@ function Overview:close()
     GL:cancelTimer("TradeTimeOverviewTick");
     GL:cancelTimer("TradeTimeOverviewHint");
 
-    if (self.Menu) then
-        self.Menu:Hide();
-    end
-
     if (not self.Window) then
         return;
     end
@@ -357,10 +353,6 @@ function Overview:applyCompact(compact)
     self.CompactHeader:shown(compact);
     self:refreshHint();
     Settings:set("LootTradeTimers.minimize", compact);
-
-    if (compact and self.Menu) then
-        self.Menu:Hide();
-    end
 
     self:draw();
 end
@@ -697,12 +689,7 @@ function Overview:menu()
     Menu:check(L["Hide disenchanted items"], toggle("LootTradeTimers.hideDisenchanted"));
     Menu:divider();
 
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("LootTradeTimers.scale");
-    end, function (scale)
-        Settings:set("LootTradeTimers.scale", scale);
-        self.Frame:rescale(scale);
-    end);
+    Menu:windowScale(self.Frame);
 
     Menu:divider();
     Menu:item(L["All Settings"], function ()
@@ -746,24 +733,13 @@ function Overview:build()
         end);
     Window.Close:shown(false);
     Window.CompactClose:shown(false);
-    Window.Minimize:tooltip(L["Minimize"]);
-    Window.Restore:tooltip(L["Restore"]);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("LootTradeTimers.scale")) or 1);
+    Window:scaleSetting("LootTradeTimers.scale");
     self.Frame = Window;
 
-    self.MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    self.MenuButton:onClick(function (Button)
-        self:menu():toggle(Button);
-    end);
-    Window.Actions:add(self.MenuButton, 1);
-
-    -- The minimized header gets its own settings button
-    self.CompactMenuButton = UI.Button(Window.CompactActions):variant("ghost"):glyph("menu"):size(18, 18):tooltip(L["Settings"]);
-    self.CompactMenuButton:onClick(function (Button)
-        self:menu():toggle(Button);
-    end);
-    Window.CompactActions:add(self.CompactMenuButton, 1);
+    Window:menu(function ()
+        return self:menu();
+    end, true);
 
     local Body = Window.Body;
 

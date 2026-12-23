@@ -1411,18 +1411,7 @@ function ClientInterface:menu()
         end);
     end);
     Menu:divider();
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("GDKP.MultiAuction.scale");
-    end, function (scale)
-        Settings:set("GDKP.MultiAuction.scale", scale);
-        self.Window:rescale(scale);
-
-        local AddItem = MultiAuction.AddItem;
-        if (AddItem and AddItem.Window and AddItem.Window:IsShown()) then
-            AddItem.Window:SetScale(scale);
-            GL.Interface.GDKP.Overview:anchor(AddItem.Window, false, self.Window);
-        end
-    end);
+    Menu:windowScale(self.Window);
 
     return Menu;
 end
@@ -1437,7 +1426,6 @@ function ClientInterface:applyCompact(compact)
     end
 
     self.Window:resizable(not compact);
-    self:hideMenus();
     self:refreshAdmin();
     self:refreshIdentity();
 end
@@ -1494,18 +1482,7 @@ end
 --[[ CONSTRUCTION ]]
 
 ---@return nil
-function ClientInterface:hideMenus()
-    for _, key in ipairs({ "Menu", "FilterMenu", "ManageMenu", }) do
-        if (self[key]) then
-            self[key]:Hide();
-        end
-    end
-end
-
----@return nil
 function ClientInterface:handleHide()
-    self:hideMenus();
-
     if (MultiAuction.AddItem) then
         MultiAuction.AddItem:close();
     end
@@ -1562,21 +1539,24 @@ function ClientInterface:build()
             self:resize(delta, finished);
         end)
         :resizable(true);
-    Window.Minimize:tooltip(L["Minimize"]);
-    Window.Restore:tooltip(L["Restore"]);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("GDKP.MultiAuction.scale")) or 1);
+    Window:scaleSetting("GDKP.MultiAuction.scale", function (_, scale)
+        local AddItem = MultiAuction.AddItem;
+
+        if (AddItem and AddItem.Window and AddItem.Window:IsShown()) then
+            AddItem.Window:SetScale(scale);
+            GL.Interface.GDKP.Overview:anchor(AddItem.Window, false, Window);
+        end
+    end);
     self.Window = Window;
 
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        self:menu():toggle(MenuButton);
+    Window:menu(function ()
+        return self:menu();
     end);
-    Window.Actions:add(MenuButton, 1);
 
     local Body = Window.Body;
 

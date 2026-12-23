@@ -654,24 +654,14 @@ end
 ---@return nil
 function GearOverview:buildMenu(Window)
     local Menu = UI.Menu();
-    self.Menu = Menu;
 
     Menu:item(L["Export"], function ()
         self:export();
     end);
     Menu:divider();
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("GearOverview.scale");
-    end, function (scale)
-        Settings:set("GearOverview.scale", scale);
-        self.Window:rescale(scale);
-    end);
+    Menu:windowScale(self.Window);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        Menu:toggle(MenuButton);
-    end);
-    Window.Actions:add(MenuButton, 1);
+    Window:menu(Menu);
 end
 
 --- Build the window once, it's hidden and shown from then on
@@ -692,10 +682,10 @@ function GearOverview:build()
         end)
         :resizable(true);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("GearOverview.scale")) or 1);
+    Window:scaleSetting("GearOverview.scale");
     self.Window = Window;
 
-    table.insert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -758,6 +748,5 @@ function GearOverview:handleHide()
     GL:cancelTimer(AGE_TIMER);
 
     self.GearPanel:Hide();
-    self.Menu:Hide();
     UI:hideTooltip();
 end

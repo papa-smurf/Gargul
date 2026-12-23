@@ -403,7 +403,7 @@ function Onboarding:build()
     end
 
     local Window = UI.Window("Onboarding", self.windowName):title(L["Quick start"]):width(WIDTH);
-    table.insert(UISpecialFrames, self.windowName);
+    Window:escape();
 
     -- The guide stays open while its buttons open other windows, keep it below them
     Window:SetFrameStrata("DIALOG");

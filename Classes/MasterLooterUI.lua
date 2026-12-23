@@ -680,10 +680,6 @@ end
 function MasterLooterUI:handleHide()
     self.GearPanel:Hide();
 
-    if (self.Menu) then
-        self.Menu:Hide();
-    end
-
     if (GL.RollOff.inProgress) then
         self:drawReopenMasterLooterUIButton();
     end
@@ -746,16 +742,14 @@ function MasterLooterUI:window()
     Window.ownedByGargul = true;
     self.Window = Window;
 
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        self:menu():toggle(MenuButton);
+    Window:menu(function ()
+        return self:menu();
     end);
-    Window.Actions:add(MenuButton, 1);
 
     local Body = Window.Body;
 

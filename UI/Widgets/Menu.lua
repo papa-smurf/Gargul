@@ -1,5 +1,6 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 local UI = GL.UI; ---@type UI
 
@@ -167,6 +168,18 @@ function Menu:scale(text, getScale, setScale)
     end);
 
     return Row;
+end
+
+--- The scale slider of a window with a scaleSetting
+---
+---@param Window table A UI.Window
+---@return table
+function Menu:windowScale(Window)
+    return self:scale(L["Window Scale"], function ()
+        return Window:savedScale();
+    end, function (scale)
+        Window:changeScale(scale);
+    end);
 end
 
 ---@param text string

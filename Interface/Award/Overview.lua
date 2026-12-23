@@ -234,10 +234,16 @@ function Overview:window()
     local Style = UI:theme().AwardHistory;
     local Window = UI.Window(POSITION_IDENTIFIER, GLOBAL_NAME):title(L["Award history"]):width(Style.width);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("AwardHistory.scale")) or 1);
+    Window:scaleSetting("AwardHistory.scale", function (_, scale)
+        local Export = GL.Interface.Award.Export;
+
+        if (Export.Window) then
+            Export.Window:SetScale(scale);
+        end
+    end);
     self.Window = Window;
 
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -363,7 +369,6 @@ end
 ---@return nil
 function Overview:buildMenu(Window)
     local Menu = UI.Menu();
-    self.Menu = Menu;
 
     Menu:item(L["Delete all history"], function ()
         self:deleteAll();
@@ -371,23 +376,9 @@ function Overview:buildMenu(Window)
 
     Menu:divider();
 
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("AwardHistory.scale");
-    end, function (scale)
-        Settings:set("AwardHistory.scale", scale);
-        self.Window:rescale(scale);
+    Menu:windowScale(self.Window);
 
-        local Export = GL.Interface.Award.Export;
-        if (Export.Window) then
-            Export.Window:SetScale(scale);
-        end
-    end);
-
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        Menu:toggle(MenuButton);
-    end);
-    Window.Actions:add(MenuButton, 1);
+    Window:menu(Menu);
 
     local Help = UI.Help(Window.Actions):tooltip(strtrim(L["\nThis window shows all the items that have been awarded on any given date (select one or more dates on the left).\n\nItems can contain the following tags:\n\n|c00A79EFFOS: Awarded for offspec\n|c00A79EFFSR: This item was soft-reserved\n|c00A79EFFWL: This item was wishlisted (Thatsmybis)\n|c00A79EFFPL: This item was priolisted (Thatsmybis, DFT, prio3)\n"]));
     Window.Actions:add(Help, 1);
@@ -1049,8 +1040,6 @@ function Overview:handleHide()
     self.isVisible = false;
     GL:cancelTimer(REFRESH_TIMER);
     GL.Events:unregister({ "AwardHistoryAwardedListener", "AwardHistoryUnawardedListener", "AwardHistoryEditedListener", });
-    self.Menu:Hide();
-    self.ActionsMenu:Hide();
     GL.Interface.Award.Export:close();
     UI:hideTooltip();
 end

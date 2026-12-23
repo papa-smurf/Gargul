@@ -305,8 +305,6 @@ function Bidder:build()
         :onCompact(function (_, compact)
             self:applyCompact(compact);
         end);
-    Window.Minimize:tooltip(L["Minimize"]);
-    Window.Restore:tooltip(L["Restore"]);
     Window.ownedByGargul = true;
     self.Frame = Window;
 

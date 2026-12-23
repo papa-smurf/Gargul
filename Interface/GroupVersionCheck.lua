@@ -5,8 +5,6 @@ local _, GL = ...;
 
 local UI = GL.UI; ---@type UI
 
----@type Settings
-local Settings = GL.Settings;
 
 ---@type Version
 local Version = GL.Version;
@@ -363,12 +361,7 @@ function GroupVersionCheck:menu()
     end
 
     self.Menu = UI.Menu();
-    self.Menu:scale(L["Window Scale"], function ()
-        return Settings:get("versionCheckScale");
-    end, function (scale)
-        Settings:set("versionCheckScale", scale);
-        self.Window:rescale(scale);
-    end);
+    self.Menu:windowScale(self.Window);
 
     return self.Menu;
 end
@@ -388,22 +381,14 @@ function GroupVersionCheck:build()
         :title(L["Version check"])
         :width(Style.width);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("versionCheckScale")) or 1);
+    Window:scaleSetting("versionCheckScale");
     self.Window = Window;
     self.ButtonPool = {};
 
-    table.insert(UISpecialFrames, GLOBAL_NAME);
-    Window:HookScript("OnHide", function ()
-        if (self.Menu) then
-            self.Menu:Hide();
-        end
+    Window:escape();
+    Window:menu(function ()
+        return self:menu();
     end);
-
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        self:menu():toggle(MenuButton);
-    end);
-    Window.Actions:add(MenuButton, 1);
 
     local Body = Window.Body;
     local Section = UI.Stack(Body):gap("xs");

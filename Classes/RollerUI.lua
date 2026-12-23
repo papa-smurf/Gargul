@@ -850,8 +850,6 @@ function RollerUI:build()
         :onResize(function (_, delta, finished)
             self:resizeRollTracker(delta, finished);
         end);
-    Window.Minimize:tooltip(L["Minimize"]);
-    Window.Restore:tooltip(L["Restore"]);
     Window.ownedByGargul = true;
     self.Frame = Window;
     self.ButtonPool = {};

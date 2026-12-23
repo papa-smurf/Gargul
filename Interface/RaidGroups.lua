@@ -405,12 +405,7 @@ function Board:rosterMenu()
         });
     end);
     Menu:divider();
-    Menu:scale(L["Window Scale"], function ()
-        return GL.Settings:get(SCALE_SETTING, 1);
-    end, function (scale)
-        GL.Settings:set(SCALE_SETTING, scale);
-        self.Window:rescale(scale);
-    end);
+    Menu:windowScale(self.Window);
 
     return Menu;
 end
@@ -495,9 +490,9 @@ function Board:build()
     local Style = UI:theme().RaidGroups;
     local Window = UI.Window(IDENTIFIER, GLOBAL_NAME):title(L["Raid groups"]):width(Style.width);
     Window.ownedByGargul = true;
-    Window:SetScale(GL.Settings:get(SCALE_SETTING, 1));
+    Window:scaleSetting(SCALE_SETTING);
     self.Window = Window;
-    table.insert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
 
     local Body = Window.Body;
 
@@ -724,7 +719,7 @@ function Board:buildImport()
     local Import = UI.Window("RaidGroupsImport", "GargulUI_RaidGroupsImport_Window"):title(L["Paste roster"]):width(440);
     Import.ownedByGargul = true;
     self.Import = Import;
-    table.insert(UISpecialFrames, "GargulUI_RaidGroupsImport_Window");
+    Import:escape();
 
     local Body = Import.Body;
     UI.Text(Body):wrap(true):color("muted"):text(L["Paste a Wowhead raid composition link, a Raid-Helper export (groups sorted vertically) or a Gargul group CSV"]);

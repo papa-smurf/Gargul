@@ -141,7 +141,7 @@ function Export:window()
     Window.ownedByGargul = true;
     self.Window = Window;
 
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     dock(Window);
     Window:HookScript("OnHide", function ()
         self.isVisible = false;

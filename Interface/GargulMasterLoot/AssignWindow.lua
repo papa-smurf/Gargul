@@ -118,7 +118,6 @@ function Assign:hide()
     end
 
     self.Widgets.Search:text(""):clearFocus();
-    self.Widgets.Menu:Hide();
     self.Window:Hide();
 end
 
@@ -138,21 +137,12 @@ function Assign:window()
     Window.Close:shown(false);
     Window.CompactClose:shown(false);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(GL.Settings:get("GargulMasterLoot.assignScale")) or 1);
+    Window:scaleSetting("GargulMasterLoot.assignScale");
 
     local Menu = UI.Menu();
-    Menu:scale(L["Window Scale"], function ()
-        return GL.Settings:get("GargulMasterLoot.assignScale");
-    end, function (scale)
-        GL.Settings:set("GargulMasterLoot.assignScale", scale);
-        Window:rescale(scale);
-    end);
+    Menu:windowScale(Window);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function (Button)
-        Menu:toggle(Button);
-    end);
-    Window.Actions:add(MenuButton, 1);
+    Window:menu(Menu);
 
     local Body = Window.Body;
 
@@ -206,7 +196,6 @@ function Assign:window()
         :attachSearch(Search);
 
     self.Widgets = {
-        Menu = Menu,
         Icon = Icon,
         ItemName = ItemName,
         ItemSummary = ItemSummary,

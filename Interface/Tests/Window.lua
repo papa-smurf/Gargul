@@ -371,7 +371,7 @@ function TestsWindow:build()
     end
 
     local Window = UI.Window("Tests", "GargulUI_Tests_Window"):width(WIDTH);
-    tinsert(UISpecialFrames, "GargulUI_Tests_Window");
+    Window:escape();
 
     -- Stay below the windows the tests open and the /gl xda output
     Window:SetFrameStrata("DIALOG");

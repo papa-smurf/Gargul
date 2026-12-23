@@ -212,10 +212,17 @@ function Overview:window()
     local Style = UI:theme().GDKP;
     local Window = UI.Window("GDKPOverview", GLOBAL_NAME):title(L["GDKP"]):width(WIDTH);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("GDKP.overviewScale")) or 1);
+    -- Shared with the cuts window, which takes our place
+    Window:scaleSetting("GDKP.overviewScale", function (_, scale)
+        local Cuts = GL.Interface.GDKP.Distribute.Overview;
+
+        if (Cuts.Window) then
+            Cuts.Window:rescale(scale);
+        end
+    end);
     self.Window = Window;
 
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -400,7 +407,6 @@ end
 ---@return nil
 function Overview:buildMenu(Window)
     local Menu = UI.Menu();
-    self.Menu = Menu;
 
     Menu:item(L["Settings"], function ()
         self:close();
@@ -411,18 +417,9 @@ function Overview:buildMenu(Window)
 
     Menu:divider();
 
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("GDKP.overviewScale");
-    end, function (scale)
-        Settings:set("GDKP.overviewScale", scale);
-        self.Window:rescale(scale);
-    end);
+    Menu:windowScale(self.Window);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        Menu:toggle(MenuButton);
-    end);
-    Window.Actions:add(MenuButton, 1);
+    Window:menu(Menu);
 end
 
 --- The menu behind every ledger row's "..." button (or a right click on the row)
@@ -1015,7 +1012,7 @@ function Overview:panel(identifier, globalName, onHide, Host)
     local Panel = UI.Window(identifier, globalName):width(UI:theme().GDKP.panelWidth);
     Panel.ownedByGargul = true;
 
-    tinsert(UISpecialFrames, globalName);
+    Panel:escape();
     self:dock(Panel, Host);
 
     if (onHide) then
@@ -1130,8 +1127,6 @@ function Overview:handleHide()
 
     GL.Events:unregister("GDKPOverviewSessionCreatedListener");
     GL:cancelTimer("GDKPOverviewRefresh");
-    self.Menu:Hide();
-    self.ActionsMenu:Hide();
     self:closeSubWindows();
     UI:hideTooltip();
 end

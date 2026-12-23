@@ -552,10 +552,6 @@ function AuctioneerUI:applyCompact(compact)
         Section:shown(not compact);
     end
 
-    if (compact and self.Menu) then
-        self.Menu:Hide();
-    end
-
     self:showQueue(not compact and Settings:get("GDKP.showQueueWindow"));
     self:updateWidgets();
 end
@@ -590,17 +586,7 @@ function AuctioneerUI:menu()
     Menu:check(L["Minimize on start"], toggle("GDKP.minimizeAuctioneerOnStart"));
     Menu:check(L["Minimize on award"], toggle("GDKP.minimizeAuctioneerOnAward"));
     Menu:divider();
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("GDKP.auctioneerScale");
-    end, function (scale)
-        Settings:set("GDKP.auctioneerScale", scale);
-        self.Window:rescale(scale);
-
-        if (self.Queue) then
-            self.Queue:SetScale(scale);
-            GL.Interface.GDKP.Overview:anchor(self.Queue, false, self.Window);
-        end
-    end);
+    Menu:windowScale(self.Window);
     Menu:divider();
     Menu:item(L["All Settings"], function ()
         self:openSettings("GDKP");
@@ -623,10 +609,6 @@ end
 ---@return nil
 function AuctioneerUI:handleHide()
     self.isVisible = false;
-
-    if (self.Menu) then
-        self.Menu:Hide();
-    end
 
     if (self.Queue) then
         self.Queue:Hide();
@@ -671,13 +653,16 @@ function AuctioneerUI:build()
         :onCompact(function (_, compact)
             self:applyCompact(compact);
         end);
-    Window.Minimize:tooltip(L["Minimize"]);
-    Window.Restore:tooltip(L["Restore"]);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("GDKP.auctioneerScale")) or 1);
+    Window:scaleSetting("GDKP.auctioneerScale", function (_, scale)
+        if (self.Queue) then
+            self.Queue:SetScale(scale);
+            GL.Interface.GDKP.Overview:anchor(self.Queue, false, Window);
+        end
+    end);
     self.Window = Window;
 
-    table.insert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnShow", function ()
         self:handleShow();
     end);
@@ -685,11 +670,9 @@ function AuctioneerUI:build()
         self:handleHide();
     end);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        self:menu():toggle(MenuButton);
+    Window:menu(function ()
+        return self:menu();
     end);
-    Window.Actions:add(MenuButton, 1);
 
     local Help = UI.Help(Window.Actions):tooltip({
         L["Tutorial"],

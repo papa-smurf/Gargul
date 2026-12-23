@@ -159,7 +159,7 @@ function VirtualGroupWindow:build()
     end
 
     local Window = UI.Window("TestsVirtualGroup", "GargulUI_TestsVirtualGroup_Window"):title("Virtual group"):width(WIDTH);
-    tinsert(UISpecialFrames, "GargulUI_TestsVirtualGroup_Window");
+    Window:escape();
     Window:HookScript("OnHide", function ()
         GL:cancelTimer(REFRESH_TIMER_ID);
     end);

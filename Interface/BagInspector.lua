@@ -451,7 +451,6 @@ end
 function Overview:buildMenu(Window)
     local Dialogs = GL.Interface.Dialogs;
     local Menu = UI.Menu();
-    self.Menu = Menu;
 
     local function listName()
         local List = BagInspector:lists()[BagInspector:activeIndex()];
@@ -478,12 +477,7 @@ function Overview:buildMenu(Window)
         });
     end);
     local Divider = Menu:divider();
-    Menu:scale(L["Window Scale"], function ()
-        return Settings:get("BagInspector.scale");
-    end, function (scale)
-        Settings:set("BagInspector.scale", scale);
-        self.Window:rescale(scale);
-    end);
+    Menu:windowScale(self.Window);
     Menu:onOpen(function ()
         local isNamed = BagInspector:activeIndex() ~= UNSAVED;
 
@@ -492,11 +486,7 @@ function Overview:buildMenu(Window)
         Divider:shown(isNamed);
     end);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        Menu:toggle(MenuButton);
-    end);
-    Window.Actions:add(MenuButton, 1);
+    Window:menu(Menu);
 end
 
 --- The item input and the saved lists
@@ -593,10 +583,10 @@ function Overview:build()
         end)
         :resizable(true);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(Settings:get("BagInspector.scale")) or 1);
+    Window:scaleSetting("BagInspector.scale");
     self.Window = Window;
 
-    table.insert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -632,11 +622,6 @@ end
 function Overview:handleHide()
     GL.Events:unregister(ROSTER_LISTENER);
     self.ItemPicker:release();
-    self.Menu:Hide();
-
-    if (self.ItemMenu) then
-        self.ItemMenu:Hide();
-    end
 
     UI:hideTooltip();
 end

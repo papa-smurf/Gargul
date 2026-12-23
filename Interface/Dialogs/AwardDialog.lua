@@ -179,7 +179,7 @@ function AwardDialog:build()
         :closeOnRightClick(true);
     Window.ownedByGargul = true;
     self.Current = Window;
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
 
     local Body = Window.Body;
     self.Question = UI.Text(Body):size("lg"):justify("CENTER"):fitHeight(true):linkTooltips();

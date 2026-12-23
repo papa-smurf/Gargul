@@ -95,7 +95,7 @@ function Award:window()
     self.Window = Window;
 
     -- Closes on escape, and whenever it's hidden the search starts over
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self.Search:text("");
     end);

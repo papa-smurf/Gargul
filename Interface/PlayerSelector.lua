@@ -103,7 +103,7 @@ function PlayerSelector:window()
         :closeOnRightClick(true);
     Window.ownedByGargul = true;
     self.Window = Window;
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
 
     local Body = Window.Body;
     self.Description = UI.Text(Body):size("lg"):justify("CENTER"):fitHeight(true):linkTooltips();

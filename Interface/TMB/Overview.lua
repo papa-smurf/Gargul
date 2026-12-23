@@ -341,10 +341,10 @@ function Overview:window()
     local Style = UI:theme().TMB;
     local Window = UI.Window("TMBOverview", GLOBAL_NAME):title(L["TMB Data"]):width(WIDTH);
     Window.ownedByGargul = true;
-    Window:SetScale(tonumber(GL.Settings:get("TMB.scale")) or 1);
+    Window:scaleSetting("TMB.scale");
     self.Window = Window;
 
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    Window:escape();
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -533,7 +533,6 @@ end
 ---@return nil
 function Overview:buildMenu(Window)
     local Menu = UI.Menu();
-    self.Menu = Menu;
 
     for _, Definition in ipairs({
         { L["Show wishlist details"], "TMB.showWishListInfoOnTooltips", L["See the names of those who have an item on their list on tooltips"], },
@@ -564,18 +563,9 @@ function Overview:buildMenu(Window)
         GL.Settings:draw("TMB");
     end);
 
-    Menu:scale(L["Window Scale"], function ()
-        return GL.Settings:get("TMB.scale");
-    end, function (scale)
-        GL.Settings:set("TMB.scale", scale);
-        self.Window:rescale(scale);
-    end);
+    Menu:windowScale(self.Window);
 
-    local MenuButton = UI.Button(Window.Actions):variant("ghost"):glyph("menu"):size(22, 22):tooltip(L["Settings"]);
-    MenuButton:onClick(function ()
-        Menu:toggle(MenuButton);
-    end);
-    Window.Actions:add(MenuButton, 1);
+    Window:menu(Menu);
 end
 
 --[[ PLAYER LIST ]]
@@ -875,7 +865,6 @@ function Overview:handleHide()
     GL.Events:unregister("TMBOverviewImportedListener");
     GL.Events:unregister("TMBBroadcastStartedListener");
     GL.Events:unregister("TMBBroadcastEndedListener");
-    self.Menu:Hide();
     UI:hideTooltip();
 end
 

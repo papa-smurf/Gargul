@@ -118,7 +118,7 @@ function MasterLooterDialog:window()
     Window:SetScript("OnHide", function ()
         self.isVisible = false;
     end);
-    tinsert(UISpecialFrames, "GargulUI_MasterLooterDialog_Window");
+    Window:escape();
     self.Window = Window;
 
     UI.Text(Window.Body):text(L["You were given the role of Master Looter"]):size("lg"):justify("CENTER"):fitHeight();

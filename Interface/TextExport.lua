@@ -45,7 +45,7 @@ function TextExport:show(title, text, Options)
         Window = UI.Window("TextExport", GLOBAL_NAME);
         Window.ownedByGargul = true;
         self.Window = Window;
-        tinsert(UISpecialFrames, GLOBAL_NAME);
+        Window:escape();
 
         self.Output = UI.TextArea(Window.Body):stickToEnd(false);
     end
