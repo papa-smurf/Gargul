@@ -170,7 +170,6 @@ Classes/GargulMasterLoot/Client.lua
 Interface/AceGUIWidget-LibScrollingTable.lua
 Interface/Interface.lua
 Interface/ItemPicker.lua
-Interface/GearPanel.lua
 Interface/GearOverview.lua
 Interface/Award/Award.lua
 Interface/Award/Overview.lua

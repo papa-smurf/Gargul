@@ -33,6 +33,7 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
    boosted rolls (`/gl br`, importer, export): `/run Gargul.Test:themeBoostedRolls()` and `/run Gargul.Test:themeBoostedRollsClose()`
    plus ones (`/gl po`, importer, export): `/run Gargul.Test:themePlusOnes()` and `/run Gargul.Test:themePlusOnesClose()`
    raid groups (`/gl groups`, paste panel): `/run Gargul.Test:themeRaidGroups()` and `/run Gargul.Test:themeRaidGroupsClose()`
+   gear (`/gl gear`): `/run Gargul.Test:themeGear()` and `/run Gargul.Test:themeGearClose()`
    award history (`/gl ah`, `/gl export`): `/run Gargul.Test:themeAwardHistory()` and `/run Gargul.Test:themeAwardHistoryClose()`
    GDKP overview: `/run Gargul.Test:themeGDKP()` and `/run Gargul.Test:themeGDKPClose()`
    GDKP cuts: `/run Gargul.Test:themeGDKPCuts()` and `/run Gargul.Test:themeGDKPCutsClose()`

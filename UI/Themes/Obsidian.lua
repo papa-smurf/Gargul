@@ -367,6 +367,28 @@ UI:registerTheme("Obsidian", {
                 warning = C.barWarn,
             },
 
+            -- The worn gear window (/gl gear): a row per player, a column per slot
+            GearOverview = {
+                nameWidth = 130,
+                seenWidth = 62,
+                warningSize = 14,
+                warning = C.barWarn,
+                iconSize = 20,
+                iconGap = 4,
+                slotAlpha = .7,
+                unpickedSlotAlpha = .3,
+
+                -- The inset is how thick the border around a picked slot header is
+                pickedSlot = { fill = C.accent, ring = C.accentHover, },
+                slotInset = 2,
+                inspectedAlpha = .6,
+                emptyAlpha = .55,
+                rowHeight = 26,
+
+                -- Rows shown until the player drags the bottom grip ("GearOverview.rows")
+                rows = 15,
+            },
+
             -- The suggestions under item inputs and the item database progress bar, both on the Menu's surface
             ItemSearch = {
                 width = 300,

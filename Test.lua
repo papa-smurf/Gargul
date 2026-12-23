@@ -5398,13 +5398,15 @@ do
     end
 end
 
---[[ BOOSTED ROLLS, PLUS ONES AND RAID GROUPS TEST HARNESSES
+--[[ BOOSTED ROLLS, PLUS ONES, RAID GROUPS AND GEAR TEST HARNESSES
 
-Open the real boosted rolls (Interface/BoostedRolls/Overview.lua), plus ones (Interface/PlusOnes/OverView.lua) and
-raid groups (Interface/RaidGroups.lua) windows with fake data for a simulated group, next to a panel that switches
-scenarios. Your own data and settings are put away and come back on close (and on logout), nothing is broadcast,
-invited, moved or removed.
+Open the real boosted rolls (Interface/BoostedRolls/Overview.lua), plus ones (Interface/PlusOnes/OverView.lua),
+raid groups (Interface/RaidGroups.lua) and gear (Interface/GearOverview.lua) windows with fake data for a simulated
+group, next to a panel that switches scenarios. Your own data and settings are put away and come back on close (and
+on logout), nothing is broadcast, invited, moved or removed.
 
+/run Gargul.Test:themeGear()
+/run Gargul.Test:themeGearClose()
 /run Gargul.Test:themeRaidGroups()
 /run Gargul.Test:themeRaidGroupsClose()
 /run Gargul.Test:themeBoostedRolls()
@@ -6082,6 +6084,139 @@ do
 
         if (RaidHarness) then
             RaidHarness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+
+    --[[ GEAR ]]
+
+    local RollOff = GL.RollOff; ---@type RollOff
+    local GEAR_SCENARIOS = { "Some gear seen", "Everyone's gear seen", "No gear seen", };
+    local GEAR_ITEM_COUNT = 60;
+    local GEAR_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, };
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local Gear;
+    local GearHarness;
+
+    --- Items that go in the slot, or any item when none of them do
+    ---
+    ---@return table
+    local function randomGear()
+        local Worn = {};
+
+        for _, slot in ipairs(GEAR_SLOTS) do
+            local Items = Gear.ItemsBySlot[slot] or Gear.Items;
+
+            -- Leave some slots empty
+            if (#Items > 0 and math.random(8) > 1) then
+                Worn[slot] = "item:" .. Items[math.random(#Items)];
+            end
+        end
+
+        return Worn;
+    end
+
+    ---@param Member table
+    ---@param age? number Seconds since we learned about it
+    ---@return nil
+    local function giveGear(Member, age)
+        local key = RollOff:gearPlayerKey(Member.fqn);
+
+        if (key) then
+            RollOff:storeGear(key, randomGear(), math.random(3) == 1);
+            RollOff.GearReceivedAt[key] = GetServerTime() - (age or 0);
+        end
+    end
+
+    ---@param reset? boolean Replace the gear with that of the current scenario
+    ---@return nil
+    local function showGear(reset)
+        if (reset) then
+            wipe(RollOff.EquippedGearByPlayer);
+            wipe(RollOff.GearWasInspectedByPlayer);
+            wipe(RollOff.GearReceivedAt);
+
+            for index, Member in ipairs(GL.User:groupMembers()) do
+                if (Gear.scenarioIndex == 2 or (Gear.scenarioIndex == 1 and index % 3 ~= 0)) then
+                    giveGear(Member, math.random(0, 7200));
+                end
+            end
+        end
+
+        GL.Interface.GearOverview:open();
+        Test:linkHarness(GearHarness, GL.Interface.GearOverview.Window);
+        UI:flush();
+    end
+
+    --- New gear for someone in the group, like it comes in during a roll
+    ---
+    ---@return nil
+    local function receiveGear()
+        local Members = GL.User:groupMembers();
+        local Member = Members[math.random(#Members)];
+
+        giveGear(Member);
+        GL.Events:fire("GL.ROLLOFF_GEAR_RECEIVED", Member.fqn);
+        GL:message(("New gear for %s"):format(Member.name));
+    end
+
+    --- Open the real window with a simulated group (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeGear()
+    ---@return nil
+    function Test:themeGear()
+        self:themeGearClose();
+
+        Gear = newState({});
+        Gear.Items = self:realItemIDs(GEAR_ITEM_COUNT, ITEM_IDS);
+        Gear.ItemsBySlot = {};
+
+        for _, itemID in ipairs(Gear.Items) do
+            for _, slot in ipairs(RollOff:itemSlots("item:" .. itemID)) do
+                Gear.ItemsBySlot[slot] = Gear.ItemsBySlot[slot] or {};
+                table.insert(Gear.ItemsBySlot[slot], itemID);
+            end
+        end
+
+        stub(Gear, RollOff, "EquippedGearByPlayer", {});
+        stub(Gear, RollOff, "GearWasInspectedByPlayer", {});
+        stub(Gear, RollOff, "GearReceivedAt", {});
+        stub(Gear, RollOff, "gearOverviewHinted", true);
+        stub(Gear, GL.Interface.GearOverview, "PickedSlots", {});
+
+        if (not GearHarness) then
+            local button;
+            GearHarness, button = buildHarness("Gear test", GEAR_SCENARIOS, function () return Gear; end, function ()
+                Test:themeGearClose();
+            end, showGear);
+
+            button("Receive gear", receiveGear);
+        end
+
+        GearHarness:refreshLabels();
+        GearHarness:Show();
+        showGear(true);
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeGearClose()
+    ---@return nil
+    function Test:themeGearClose()
+        if (not Gear) then
+            return;
+        end
+
+        local Saved = Gear;
+        Gear = nil;
+
+        GL.Interface.GearOverview:close();
+        GL.Interface.TextExport:close();
+        restoreState(Saved);
+
+        if (GearHarness) then
+            GearHarness:Hide();
         end
 
         Test:themeRestore();
@@ -8011,6 +8146,7 @@ Test.Harnesses = {
     { label = "Boosted rolls", description = "The boosted rolls window and importer with fake points and softres.it bonuses. Your own data comes back on close, nothing is broadcast", open = function () Test:themeBoostedRolls(); end, close = function () Test:themeBoostedRollsClose(); end, },
     { label = "Plus ones", description = "The plus ones window and importer with fake totals and awards. Your own data comes back on close, nothing is broadcast", open = function () Test:themePlusOnes(); end, close = function () Test:themePlusOnesClose(); end, },
     { label = "Raid groups", description = "The /gl groups board and paste panel with a fake roster. Nobody is invited, moved or removed, your own rosters come back on close", open = function () Test:themeRaidGroups(); end, close = function () Test:themeRaidGroupsClose(); end, },
+    { label = "Gear", description = "The worn gear window (/gl gear) with fake gear for a simulated group. The gear you really saw comes back on close", open = function () Test:themeGear(); end, close = function () Test:themeGearClose(); end, },
     { label = "Award history", description = "The award history (/gl ah) and its export with fake awards over several raid nights. Editing, disenchanting and deleting only touch the fake awards, your own history comes back on close", open = function () Test:themeAwardHistory(); end, close = function () Test:themeAwardHistoryClose(); end, },
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },

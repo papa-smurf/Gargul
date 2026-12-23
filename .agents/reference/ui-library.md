@@ -1,6 +1,6 @@
 # GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/Distribute/*`, `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/BoostedRolls/*`, `Interface/PlusOnes/*`, `Interface/TextImporter.lua`, `Interface/TextExport.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`, `Interface/GargulMasterLoot/*` (except `UnitMenu.lua`), `Interface/ItemPicker.lua` (suggestions and item database progress bar, `Theme.ItemSearch` on the `Menu` surface) with `Classes/ItemDataManager.lua`'s setup dialog.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GearOverview.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/Distribute/*`, `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/BoostedRolls/*`, `Interface/PlusOnes/*`, `Interface/TextImporter.lua`, `Interface/TextExport.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`, `Interface/GargulMasterLoot/*` (except `UnitMenu.lua`), `Interface/ItemPicker.lua` (suggestions and item database progress bar, `Theme.ItemSearch` on the `Menu` surface) with `Classes/ItemDataManager.lua`'s setup dialog.
 
 ## Files and load order
 
@@ -348,6 +348,16 @@ The multi-auction can hold hundreds of items, so every list is a pooled `UI.List
 - `sort()` uses `planSort(Members, Planned)`: players not on the roster stay put unless their group needs the room.
 - Only a `SecureActionButtonTemplate` button can set main tanks. It's parented over `Board.TankButton` out of combat only and leaves on `PLAYER_REGEN_DISABLED`, a protected child would lock the window in combat.
 - Test harness: `Test:themeRaidGroups()` / `Test:themeRaidGroupsClose()` stubs invite, sort, kick, disband and tank assigning, your rosters come back on close and on logout.
+
+## Gear contracts
+
+`Interface/GearOverview.lua` (`GL.Interface.GearOverview`, `/gl gear`), global `GargulUI_GearOverview_Window`, position identifier `Gargul.Interface.GearOverview` (same as the old window):
+- Public: `toggle`, `open`, `close`, `refresh` (does nothing while hidden), `isVisible`. A row per group member with a fixed column per slot (`SLOTS`), filled from `RollOff.EquippedGearByPlayer`. Clicking a row docks a `UI.GearPanel` to the window. Inspected gear is faded with a warning icon.
+- Icons are only filled again when their item changes (`fillIcon`), there can be hundreds of them.
+- Clicking slot headers fills `PickedSlots` (in click order, until `/reload`): those columns move to the front with a border around their header (`Theme.GearOverview.pickedSlot`) and rows only show them, the other headers stay dimmed so they can be picked too. Right-click shows all slots again. Row icons aren't tied to a slot, `fillRow` sets `Icon.Slot`.
+- `export()` (menu) shows `csv()` in `TextExport`: a line per player, item name and ID per visible slot.
+- Settings: `GearOverview.rows` (bottom grip), `GearOverview.scale` (menu). Style: `Theme.GearOverview`.
+- Test harness: `Test:themeGear()` / `Test:themeGearClose()` swaps in fake gear for a simulated group.
 
 ## Dialog contracts
 
