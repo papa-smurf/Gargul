@@ -483,7 +483,6 @@ function ClientInterface:filterAndSort()
 
     self.Visible = Visible;
     self.List:items(Visible);
-    self.Empty:shown(#Visible == 0);
     self:refreshToolbar();
 end
 
@@ -1612,11 +1611,9 @@ function ClientInterface:build()
         end)
         :onRowClick(function (Row, Auction, mouseButton)
             self:handleRowClick(Row, Auction, mouseButton);
-        end);
+        end)
+        :emptyText(L["No items match your search"]);
     self.List:items(self.Visible);
-
-    self.Empty = UI.Text(self.List):text(L["No items match your search"]):color("muted");
-    self.Empty:SetPoint("CENTER");
 
     -- The default number of rows comes from the theme
     Toolbar.applyStyle = function (_, Theme)

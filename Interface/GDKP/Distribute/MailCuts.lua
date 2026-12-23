@@ -229,6 +229,11 @@ function MailCuts:window()
         end)
         :rowFiller(function (Row, Entry)
             self:fillPlayerRow(Row, Entry);
+        end)
+        :rowTooltip(function (Row, Entry)
+            if (Entry.History) then
+                UI:showTooltip(Row, Entry.History);
+            end
         end);
 
     local Footer = UI.Row(Body):gap("sm");
@@ -270,15 +275,6 @@ function MailCuts:buildPlayerRow(Row)
     Row.Name = UI.Text(Row);
     Row.Name:SetPoint("LEFT", Row, "LEFT", 12, 0);
     Row.Name:SetPoint("RIGHT", Row.Chips, "LEFT", -8, 0);
-
-    Row:HookScript("OnEnter", function ()
-        if (Row.Item and Row.Item.History) then
-            UI:showTooltip(Row, Row.Item.History);
-        end
-    end);
-    Row:HookScript("OnLeave", function ()
-        UI:hideTooltip(Row);
-    end);
 end
 
 ---@param Row table

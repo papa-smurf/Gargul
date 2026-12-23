@@ -648,24 +648,6 @@ function RollerUI:buildRow(Row)
     Row.TypeText = column(Row, "classification");
     Row.VoteText = column(Row, "votes", "RIGHT"):size("sm");
 
-    -- Hovering the row reveals names and roll types that were cut off
-    Row:HookScript("OnEnter", function ()
-        local Lines = {};
-
-        for _, Text in ipairs({ Row.NameText, Row.TypeText, }) do
-            if (Text:IsTruncated()) then
-                table.insert(Lines, ("|c%s%s|r"):format(UI:hex({ Text:GetTextColor(), }), Text:getText()));
-            end
-        end
-
-        if (Lines[1]) then
-            UI:showTooltip(Row, Lines);
-        end
-    end);
-    Row:HookScript("OnLeave", function ()
-        UI:hideTooltip(Row);
-    end);
-
     Row.VotePlus = UI.Button(Row):variant("outline"):glyph("plus"):size(16, 16)
         :point("LEFT", Row, "LEFT", COLUMNS.voteButtons[1], 0)
         :tooltip(function (Owner)
@@ -915,6 +897,20 @@ function RollerUI:build()
         :onRowClick(function (Row)
             if (Row.index == 1) then
                 self:toggleRollTracker();
+            end
+        end)
+        :rowTooltip(function (Row)
+            -- Names and roll types that were cut off
+            local Lines = {};
+
+            for _, Text in ipairs({ Row.NameText, Row.TypeText, }) do
+                if (Text:IsTruncated()) then
+                    table.insert(Lines, ("|c%s%s|r"):format(UI:hex({ Text:GetTextColor(), }), Text:getText()));
+                end
+            end
+
+            if (Lines[1]) then
+                UI:showTooltip(Row, Lines);
             end
         end)
         :onControlsPlaced(function (List, Row)

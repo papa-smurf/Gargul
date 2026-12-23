@@ -175,13 +175,6 @@ function Overview:buildRow(Row)
     Row.Name = UI.Text(Row):size(Style.nameSize);
     Row.Name:SetPoint("LEFT", Row, "LEFT", 10, 0);
     Row.Name:SetPoint("RIGHT", Row.Minus, "LEFT", -6, 0);
-
-    Row:HookScript("OnEnter", function ()
-        self:showAwards(Row);
-    end);
-    Row:HookScript("OnLeave", function ()
-        UI:hideTooltip(Row);
-    end);
 end
 
 ---@param Row table
@@ -292,13 +285,12 @@ function Overview:window()
         end)
         :rowFiller(function (Row, Entry)
             self:fillRow(Row, Entry);
+        end)
+        :rowTooltip(function (Row)
+            self:showAwards(Row);
         end);
     self.List:SetPoint("TOPLEFT", Holder, "TOPLEFT");
     self.List:SetPoint("TOPRIGHT", Holder, "TOPRIGHT");
-
-    self.Empty = UI.Text(Holder):color("muted"):justify("CENTER"):wrap(true);
-    self.Empty:SetPoint("TOPLEFT", Holder, "TOPLEFT", 12, -24);
-    self.Empty:SetPoint("TOPRIGHT", Holder, "TOPRIGHT", -12, -24);
 
     local Footer = UI.Row(Body):gap("sm");
 
@@ -403,7 +395,7 @@ function Overview:refreshList()
     self.Filters:value(filter):tab(FILTER_GROUP):enabled(GL.User.isInGroup);
 
     self.List:items(Filtered);
-    self.Empty:text(#Filtered == 0 and (#self.Entries == 0 and L["Nothing has been imported yet"] or L["No players match your filter"]) or "");
+    self.List:emptyText(#self.Entries == 0 and L["Nothing has been imported yet"] or L["No players match your filter"]);
 end
 
 ---@return nil

@@ -74,37 +74,6 @@ local function playerName(name, class)
     return ("|c%s%s|r"):format(UI:hex(UI:classColor(class)), GL:disambiguateName(name));
 end
 
---- Place a row's name and sub line between two regions (nil is the row's edge), centered on the row
----
----@param Row table
----@param After Region|nil
----@param Before Region|nil
----@param hasSub boolean
----@return nil
-local function placeLines(Row, After, Before, hasSub)
-    local shift = hasSub and 7 or 0;
-
-    for _, Line in ipairs({ { Row.Name, shift, }, { Row.Sub, -shift, }, }) do
-        local Text, y = Line[1], Line[2];
-
-        Text:ClearAllPoints();
-
-        if (After) then
-            Text:SetPoint("LEFT", After, "RIGHT", 8, y);
-        else
-            Text:SetPoint("LEFT", Row, "LEFT", 12, y);
-        end
-
-        if (Before) then
-            Text:SetPoint("RIGHT", Before, "LEFT", -6, y);
-        else
-            Text:SetPoint("RIGHT", Row, "RIGHT", -10, y);
-        end
-    end
-
-    Row.Sub:SetShown(hasSub);
-end
-
 --- Players with lead or master loot can change the pot while in a group
 ---
 ---@return boolean
@@ -280,6 +249,7 @@ function Overview:window()
     local SessionHolder = CreateFrame("Frame", nil, Left);
     UI:adopt(SessionHolder, Left):height(holderHeight);
     self.SessionList = UI.List(SessionHolder)
+        :emptyText(L["No GDKP sessions yet"])
         :rowHeight(Style.sessionRowHeight)
         :maxRows(Style.listRows)
         :rowBuilder(function (Row)
@@ -293,10 +263,6 @@ function Overview:window()
         end);
     self.SessionList:SetPoint("TOPLEFT", SessionHolder, "TOPLEFT");
     self.SessionList:SetPoint("TOPRIGHT", SessionHolder, "TOPRIGHT");
-
-    self.SessionsEmpty = UI.Text(self.SessionList):color("muted"):justify("CENTER"):wrap(true);
-    self.SessionsEmpty:SetPoint("TOPLEFT", self.SessionList, "TOPLEFT", 12, -24);
-    self.SessionsEmpty:SetPoint("TOPRIGHT", self.SessionList, "TOPRIGHT", -12, -24);
 
     local Right = UI.Stack(Main):gap("sm"):grow(true, 0);
     local Toolbar = UI.Row(Right):gap("xs");
@@ -339,13 +305,14 @@ function Overview:window()
         end)
         :onRowClick(function (Row, Entry, mouseButton)
             self:clickLedgerRow(Row, Entry, mouseButton);
+        end)
+        :rowTooltip(function (Row, Entry)
+            if (not Entry.isAdjustment) then
+                UI:itemTooltip(Row, Entry.Auction.itemLink);
+            end
         end);
     self.LedgerList:SetPoint("TOPLEFT", LedgerHolder, "TOPLEFT");
     self.LedgerList:SetPoint("TOPRIGHT", LedgerHolder, "TOPRIGHT");
-
-    self.LedgerEmpty = UI.Text(self.LedgerList):color("muted"):justify("CENTER"):wrap(true);
-    self.LedgerEmpty:SetPoint("TOPLEFT", self.LedgerList, "TOPLEFT", 12, -24);
-    self.LedgerEmpty:SetPoint("TOPRIGHT", self.LedgerList, "TOPRIGHT", -12, -24);
 
     self:buildGuide(LedgerHolder);
 
@@ -553,7 +520,7 @@ function Overview:fillSessionRow(Row, Entry)
     Row.Name:text(Session.title or "");
     Row.Sub:text(Entry.createdAt > 0 and date(L["%Y-%m-%d"], Entry.createdAt) or "");
     Row:SetAlpha(Session.deletedAt and UI:theme().GDKP.deletedAlpha or 1);
-    placeLines(Row, nil, badge and Row.Chips or nil, Entry.createdAt > 0);
+    UI:placeLines(Row, Entry.createdAt > 0, { Before = badge and Row.Chips or nil, });
     Row.selected = Entry.ID == self.selectedSession;
 end
 
@@ -581,7 +548,6 @@ function Overview:refreshSessions()
 
     self.SessionList:minHeight(#Sessions == 0 and self.holderHeight or 0);
     self.SessionList:items(Sessions);
-    self.SessionsEmpty:text(#Sessions == 0 and L["No GDKP sessions yet"] or "");
 
     for index, Entry in ipairs(Sessions) do
         if (Entry.ID == self.selectedSession) then
@@ -626,17 +592,6 @@ function Overview:buildLedgerRow(Row)
 
     Row.Name = UI.Text(Row):size(Style.nameSize);
     Row.Sub = UI.Text(Row):size(Style.subSize):color("muted");
-
-    Row:HookScript("OnEnter", function ()
-        local Entry = Row.Item;
-
-        if (Entry and not Entry.isAdjustment) then
-            UI:itemTooltip(Row, Entry.Auction.itemLink);
-        end
-    end);
-    Row:HookScript("OnLeave", function ()
-        UI:hideTooltip(Row);
-    end);
 end
 
 --- How a ledger entry is shown: the ledger rows and the details and edit panels share this
@@ -710,7 +665,7 @@ function Overview:fillLedgerRow(Row, Entry)
     Row.Name:SetAlpha(Entry.isDeleted and UI:theme().GDKP.deletedAlpha or 1);
     Row.Sub:text(Description.sub);
     Row.Price:text(Description.price):color(Description.priceColor);
-    placeLines(Row, Row.Icon, Row.Price, true);
+    UI:placeLines(Row, true, { After = Row.Icon, Before = Row.Price, });
 end
 
 ---@param Row table
@@ -758,8 +713,7 @@ function Overview:refreshLedger()
     self.LedgerList:shown(true);
 
     if (not hasAuctions) then
-        self.LedgerEmpty:text("");
-        self.LedgerList:minHeight(self.holderHeight):items({});
+        self.LedgerList:emptyText(nil):minHeight(self.holderHeight):items({});
         self:refreshGuide(Session);
 
         return;
@@ -787,8 +741,7 @@ function Overview:refreshLedger()
         self.LedgerList:rowHeight(rowHeight);
         self.LedgerList:maxRows(math.floor((self.holderHeight - listPadding * 2) / rowHeight));
         self.LedgerList:minHeight(self.holderHeight);
-        self.LedgerList:items(Rows);
-        self.LedgerEmpty:text(#Rows == 0 and L["No items match your search"] or "");
+        self.LedgerList:emptyText(L["No items match your search"]):items(Rows);
     end);
 end
 

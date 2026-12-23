@@ -591,35 +591,6 @@ function Overview:buildRaiderRow(Row)
     Row.Sub = UI.Text(Row):size("sm");
 end
 
---- A name with a line below it (or not), centered on the row between the left edge and a column
----
----@param Row table
----@param Name table
----@param Sub table
----@param right number
----@param hasSub boolean
----@param justify? string
----@param left? number
----@return nil
-local function placeLines(Row, Name, Sub, right, hasSub, justify, left)
-    local shift = hasSub and 7 or 0;
-
-    for _, Line in ipairs({ { Name, shift, }, { Sub, -shift, }, }) do
-        local Text, y = Line[1], Line[2];
-
-        Text:ClearAllPoints();
-        Text:SetPoint("RIGHT", Row, "RIGHT", -right, y);
-
-        if (left) then
-            Text:SetPoint("LEFT", Row, "LEFT", left, y);
-        end
-
-        Text:justify(justify or "LEFT");
-    end
-
-    Sub:SetShown(hasSub);
-end
-
 ---@param Row table
 ---@param Entry table
 ---@return nil
@@ -656,7 +627,7 @@ function Overview:fillRaiderRow(Row, Entry)
     Row.Name:text(Entry.name);
     Row.Name:SetAlpha(Entry.inRaid and 1 or Style.deletedAlpha);
     Row.Sub:text(sub or ""):color(subColor or "muted");
-    placeLines(Row, Row.Name, Row.Sub, Layout.name, sub ~= nil, "LEFT", 12);
+    UI:placeLines(Row, sub ~= nil, { right = Layout.name, });
 
     -- Who gets the base cut and which mutators
     Row.Base:checked(Details[Constants.baseMutatorIdentifier] and true or false):enabled(not locked);
@@ -712,7 +683,7 @@ function Overview:fillCut(Row)
 
     Row.Cut:text(GL:goldToMoney(cut));
     Row.Share:text(("%s%%"):format(GL:round(share, 2)));
-    placeLines(Row, Row.Cut, Row.Share, Layout.cut, true, "RIGHT");
+    UI:placeLines(Row, true, { Name = Row.Cut, Sub = Row.Share, left = false, right = Layout.cut, });
 end
 
 --- Every player with cut details: the group first, then everyone else, by name

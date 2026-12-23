@@ -527,10 +527,6 @@ function Overview:buildPlayerColumn(Main)
         end);
     self.PlayerList:SetPoint("TOPLEFT", Holder, "TOPLEFT");
     self.PlayerList:SetPoint("TOPRIGHT", Holder, "TOPRIGHT");
-
-    self.PlayersEmpty = UI.Text(Holder):color("muted"):justify("CENTER"):wrap(true);
-    self.PlayersEmpty:SetPoint("TOPLEFT", Holder, "TOPLEFT", 12, -24);
-    self.PlayersEmpty:SetPoint("TOPRIGHT", Holder, "TOPRIGHT", -12, -24);
 end
 
 ---@param Main table
@@ -584,11 +580,13 @@ function Overview:buildDetailColumn(Main)
     self.ItemBonuses = UI.Stack(self.Editor):gap("sm");
     UI.Text(self.ItemBonuses):text(L["Item bonuses"]):size("sm"):color("muted");
     local itemHeight = Style.itemRows * Style.itemRowHeight + listPadding * 2;
-    self.ItemHolder, self.ItemList, self.ItemEmpty = self:itemList(self.ItemBonuses, itemHeight, Style.itemRows, function (Row)
+    self.ItemHolder, self.ItemList = self:itemList(self.ItemBonuses, itemHeight, Style.itemRows, function (Row)
         self:buildBonusRow(Row);
     end, function (Row, Item)
         self:fillBonusRow(Row, Item);
     end);
+
+    self.ItemList:emptyText(L["No item bonuses"]);
 
     self.ItemInput = UI.Input(self.ItemBonuses):placeholder(L["Add an item: name, ID or shift-click"]);
     self.ItemPicker = GL.Interface.ItemPicker:attach(self.ItemInput, {
@@ -623,14 +621,14 @@ function Overview:buildDetailColumn(Main)
     end);
 
     local allHeight = self.holderHeight;
-    self.AllHolder, self.AllList, self.AllEmpty = self:itemList(Right, allHeight, math.floor((allHeight - listPadding * 2) / Style.itemRowHeight), function (Row)
+    self.AllHolder, self.AllList = self:itemList(Right, allHeight, math.floor((allHeight - listPadding * 2) / Style.itemRowHeight), function (Row)
         self:buildItemRow(Row);
     end, function (Row, Item)
         self:fillItemRow(Row, Item);
     end);
 end
 
---- A list of items in a fixed height box with a message for when it's empty
+--- A list of items in a fixed height box
 ---
 ---@param Parent table
 ---@param height number
@@ -639,7 +637,6 @@ end
 ---@param filler function
 ---@return table Holder
 ---@return table List
----@return table Empty
 function Overview:itemList(Parent, height, rows, builder, filler)
     local Holder = CreateFrame("Frame", nil, Parent);
     UI:adopt(Holder, Parent):height(height);
@@ -652,15 +649,22 @@ function Overview:itemList(Parent, height, rows, builder, filler)
         :rowFiller(filler)
         :onRowClick(function (_, Item)
             HandleModifiedItemClick(itemLink(Item.itemID));
+        end)
+        :rowTooltip(function (Row, Item)
+            local note, color;
+
+            if (Item.reserved == false) then
+                note, color = L["Not reserved, so this bonus can't be used"], "danger";
+            elseif (Row.Sub:IsTruncated()) then
+                note = Row.Sub:getText();
+            end
+
+            UI:plainItemTooltip(Row, itemLink(Item.itemID), note, color);
         end);
     List:SetPoint("TOPLEFT", Holder, "TOPLEFT");
     List:SetPoint("TOPRIGHT", Holder, "TOPRIGHT");
 
-    local Empty = UI.Text(Holder):color("muted"):justify("CENTER"):wrap(true);
-    Empty:SetPoint("TOPLEFT", Holder, "TOPLEFT", 12, -24);
-    Empty:SetPoint("TOPRIGHT", Holder, "TOPRIGHT", -12, -24);
-
-    return Holder, List, Empty;
+    return Holder, List;
 end
 
 ---@param Body table
@@ -808,29 +812,8 @@ function Overview:buildItemLines(Row, rightInset)
     Row.Icon = UI.ItemIcon(Row):size(Style.itemIconSize, Style.itemIconSize);
     Row.Icon:SetPoint("LEFT", Row, "LEFT", 8, 0);
     Row.Name = UI.Text(Row):size(Style.nameSize);
-    Row.Name:SetPoint("LEFT", Row.Icon, "RIGHT", 8, 7);
-    Row.Name:SetPoint("RIGHT", Row, "RIGHT", -rightInset, 7);
     Row.Sub = UI.Text(Row):size(Style.itemNoteSize);
-    Row.Sub:SetPoint("LEFT", Row.Icon, "RIGHT", 8, -7);
-    Row.Sub:SetPoint("RIGHT", Row, "RIGHT", -rightInset, -7);
-
-    Row:HookScript("OnEnter", function ()
-        if (not Row.Item) then
-            return;
-        end
-
-        local note, color;
-        if (Row.Item.reserved == false) then
-            note, color = L["Not reserved, so this bonus can't be used"], "danger";
-        elseif (Row.Sub:IsTruncated()) then
-            note = Row.Sub:getText();
-        end
-
-        UI:plainItemTooltip(Row, itemLink(Row.Item.itemID), note, color);
-    end);
-    Row:HookScript("OnLeave", function ()
-        UI:hideTooltip(Row);
-    end);
+    UI:placeLines(Row, true, { After = Row.Icon, right = rightInset, });
 end
 
 ---@param Row table
@@ -990,7 +973,7 @@ function Overview:refreshPlayers()
     self.ValueColumn:text(softres and L["Items"] or L["Points"]);
     self.ExtraColumn:text(softres and L["Shared"] or "");
     self.PlayerList:items(Filtered);
-    self.PlayersEmpty:text(#Filtered == 0 and (#self.Entries == 0 and L["Nothing has been imported yet"] or L["No players match your filter"]) or "");
+    self.PlayerList:emptyText(#self.Entries == 0 and L["Nothing has been imported yet"] or L["No players match your filter"]);
 end
 
 ---@return nil
@@ -1015,9 +998,7 @@ function Overview:refreshDetails()
     self.Editor:shown(not showItems and Details ~= nil);
 
     if (showItems) then
-        local Rows = self:itemRows();
-        self.AllList:items(Rows);
-        self.AllEmpty:text(#Rows == 0 and L["No items match your search"] or "");
+        self.AllList:emptyText(L["No items match your search"]):items(self:itemRows());
         return;
     end
 
@@ -1063,9 +1044,7 @@ function Overview:refreshDetails()
     self.ItemList:maxRows(itemRows);
     self.ItemList:minHeight(itemHeight);
 
-    local Rows = self:playerItemRows();
-    self.ItemList:items(Rows);
-    self.ItemEmpty:text(#Rows == 0 and L["No item bonuses"] or "");
+    self.ItemList:items(self:playerItemRows());
 
     if (not softres and not self.AliasInput.hasFocus) then
         local Names = {};

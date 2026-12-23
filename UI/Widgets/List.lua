@@ -29,6 +29,7 @@ end
 local function rowEnter(Row)
     Row.isHovered = true;
     styleRow(Row);
+    Row.List:showRowTooltip(Row);
 end
 
 ---@param Row table
@@ -36,6 +37,10 @@ end
 local function rowLeave(Row)
     Row.isHovered = false;
     styleRow(Row);
+
+    if (Row.List.rowTooltipFn) then
+        UI:hideTooltip(Row);
+    end
 end
 
 ---@param Row table
@@ -125,6 +130,56 @@ function List:onRowClick(handler)
     return self;
 end
 
+--- Called when the mouse enters a row, show the tooltip on Row. The list hides it again
+---
+---@param handler function (Row, Item)
+---@return table
+function List:rowTooltip(handler)
+    self.rowTooltipFn = handler;
+
+    return self;
+end
+
+---@param Row table
+---@return nil
+function List:showRowTooltip(Row)
+    if (self.rowTooltipFn and Row.Item) then
+        self.rowTooltipFn(Row, Row.Item);
+    end
+end
+
+--- Text for when there are no items, nil for none. Give the list a minHeight so there's room for it
+---
+---@param text string|nil
+---@return table
+function List:emptyText(text)
+    if (text and not self.Empty) then
+        self.Empty = UI.Text(self):color("muted"):justify("CENTER"):wrap(true);
+        self:placeEmptyText();
+    end
+
+    if (self.Empty) then
+        self.Empty:text(text or "");
+        self:refreshEmptyText();
+    end
+
+    return self;
+end
+
+---@return nil
+function List:placeEmptyText()
+    local Style = UI:theme().List;
+
+    self.Empty:ClearAllPoints();
+    self.Empty:SetPoint("TOPLEFT", self, "TOPLEFT", Style.lineInset, -Style.emptyTop);
+    self.Empty:SetPoint("TOPRIGHT", self, "TOPRIGHT", -Style.lineInset, -Style.emptyTop);
+end
+
+---@return nil
+function List:refreshEmptyText()
+    self.Empty:shown(self.Items ~= nil and #self.Items == 0);
+end
+
 ---@param height number
 ---@return table
 function List:rowHeight(height)
@@ -206,6 +261,14 @@ function List:scrollBy(delta)
     if (offset ~= self.offset) then
         self.offset = offset;
         self:refresh();
+
+        -- The mouse is on another item now
+        for _, Row in ipairs(self.Rows) do
+            if (self.rowTooltipFn and Row.isHovered) then
+                UI:hideTooltip(Row);
+                self:showRowTooltip(Row);
+            end
+        end
     end
 
     return self;
@@ -328,6 +391,10 @@ function List:refresh()
     self:refreshScrollbar(hasScrollbar, visible - self.pinnedCount, scrollingItems);
     self:placeControls(LastRow);
 
+    if (self.Empty) then
+        self:refreshEmptyText();
+    end
+
     for _, Row in ipairs(self.Rows) do
         if (Row:IsShown()) then
             styleRow(Row);
@@ -411,6 +478,11 @@ function List:applyStyle(Theme)
     self.Surface:colors(Style.fill, Style.ring);
     self.Divider:SetColorTexture(unpack(Style.divider));
     self:styleRows();
+
+    if (self.Empty) then
+        self:placeEmptyText();
+    end
+
     self:refresh();
 end
 
@@ -425,6 +497,40 @@ local function handleMouseWheel(self, delta)
     if (not self.isCollapsed) then
         self:scrollBy(delta);
     end
+end
+
+--- Center a row's name and sub line (Row.Name and Row.Sub) on the row, from its edges or between two regions
+---
+---@param Row table
+---@param hasSub boolean Hides the sub line and centers the name without one
+---@param Options? table After and Before (the regions), left and right (distance to the edge, left = false for none), Name and Sub (other texts)
+---@return nil
+function UI:placeLines(Row, hasSub, Options)
+    Options = Options or {};
+
+    local Style = self:theme().List;
+    local Name, Sub = Options.Name or Row.Name, Options.Sub or Row.Sub;
+    local shift = hasSub and Style.lineShift or 0;
+
+    for _, Text in ipairs({ Name, Sub, }) do
+        local y = Text == Name and shift or -shift;
+
+        Text:ClearAllPoints();
+
+        if (Options.After) then
+            Text:SetPoint("LEFT", Options.After, "RIGHT", Style.lineGap, y);
+        elseif (Options.left ~= false) then
+            Text:SetPoint("LEFT", Row, "LEFT", Options.left or Style.lineInset, y);
+        end
+
+        if (Options.Before) then
+            Text:SetPoint("RIGHT", Options.Before, "LEFT", -Style.lineGap, y);
+        else
+            Text:SetPoint("RIGHT", Row, "RIGHT", -(Options.right or Style.lineInset), y);
+        end
+    end
+
+    Sub:SetShown(hasSub);
 end
 
 --- A rounded, scrollable list with pooled rows: UI.List(Parent):rowBuilder(fn):rowFiller(fn):items(Items)

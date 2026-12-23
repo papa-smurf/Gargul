@@ -311,6 +311,10 @@ UI:registerTheme("Obsidian", {
                 rowSelected = C.rowSelected,
                 rowRadius = "sm",
                 marker = C.accent,
+                emptyTop = 24, -- The text of an empty list
+                lineInset = 12, -- Name and sub line, see UI:placeLines
+                lineGap = 8,
+                lineShift = 7,
             },
 
             TextArea = {

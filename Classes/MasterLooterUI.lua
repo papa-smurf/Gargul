@@ -254,7 +254,6 @@ function MasterLooterUI:reset(keepItem)
 
     self.selectedName = nil;
     self.RollList:items({});
-    self.EmptyText:shown(true);
 
     self:updateWidgets();
 end
@@ -308,7 +307,6 @@ function MasterLooterUI:refreshRolls()
 
     self.showVotes = GL.LootCouncil:active();
     self.RollList:items(Entries);
-    self.EmptyText:shown(#Entries == 0);
 
     self.VotesHeader:shown(self.showVotes);
     self.VotesHeader:ClearAllPoints();
@@ -550,13 +548,6 @@ function MasterLooterUI:buildRow(Row)
 
     Row.NoteText = UI.Text(Row):size("sm");
     Row.NoteText:SetPoint("LEFT", Row, "LEFT", COLUMNS.note[1], 0);
-
-    Row:HookScript("OnEnter", function ()
-        self:rollTooltip(Row);
-    end);
-    Row:HookScript("OnLeave", function ()
-        UI:hideTooltip(Row);
-    end);
 end
 
 ---@param Row table
@@ -830,11 +821,12 @@ function MasterLooterUI:window()
         :onRowClick(function (Row)
             self.selectedName = Row.Item and Row.Item.displayName;
             self.RollList:refresh();
-        end);
+        end)
+        :rowTooltip(function (Row)
+            self:rollTooltip(Row);
+        end)
+        :emptyText(L["No rolls yet"]);
     self.RollList:items({});
-
-    self.EmptyText = UI.Text(self.RollList):text(L["No rolls yet"]):color("muted");
-    self.EmptyText:SetPoint("CENTER");
 
     -- Room for every visible row, so the window doesn't jump when rolls come in
     Columns.applyStyle = function (_, Theme)

@@ -425,10 +425,6 @@ function Overview:window()
     self.PlayerList:SetPoint("TOPLEFT", PlayerHolder, "TOPLEFT");
     self.PlayerList:SetPoint("TOPRIGHT", PlayerHolder, "TOPRIGHT");
 
-    self.PlayersEmpty = UI.Text(PlayerHolder):color("muted"):justify("CENTER"):wrap(true);
-    self.PlayersEmpty:SetPoint("TOPLEFT", PlayerHolder, "TOPLEFT", 12, -24);
-    self.PlayersEmpty:SetPoint("TOPRIGHT", PlayerHolder, "TOPRIGHT", -12, -24);
-
     local Right = UI.Stack(Main):gap("sm"):grow(true, 0);
 
     self.Tabs = UI.Tabs(Right):fill():options({
@@ -459,13 +455,12 @@ function Overview:window()
         end)
         :onRowClick(function (_, Item)
             HandleModifiedItemClick((itemLink(Item.idString)));
+        end)
+        :rowTooltip(function (Row, Item)
+            UI:itemTooltip(Row, (itemLink(Item.idString)));
         end);
     self.DetailList:SetPoint("TOPLEFT", DetailHolder, "TOPLEFT");
     self.DetailList:SetPoint("TOPRIGHT", DetailHolder, "TOPRIGHT");
-
-    self.DetailEmpty = UI.Text(DetailHolder):color("muted"):justify("CENTER"):wrap(true);
-    self.DetailEmpty:SetPoint("TOPLEFT", DetailHolder, "TOPLEFT", 12, -24);
-    self.DetailEmpty:SetPoint("TOPRIGHT", DetailHolder, "TOPRIGHT", -12, -24);
 
     --[[
         FOOTER
@@ -623,7 +618,7 @@ function Overview:refreshPlayers()
 
     self.PlayerList:minHeight(#Filtered == 0 and self.holderHeight or 0);
     self.PlayerList:items(Filtered);
-    self.PlayersEmpty:text(#Filtered == 0 and (#self.Entries == 0 and L["Nothing has been imported yet"] or L["No players match your filter"]) or "");
+    self.PlayerList:emptyText(#self.Entries == 0 and L["Nothing has been imported yet"] or L["No players match your filter"]);
 end
 
 ---@param key string
@@ -650,15 +645,6 @@ function Overview:buildDetailRow(Row)
     Row.Badge = UI.Chip(Row.Chips);
     Row.Name = UI.Text(Row):size(Style.nameSize);
     Row.Sub = UI.Text(Row):size(Style.itemNoteSize):color("muted");
-
-    Row:HookScript("OnEnter", function ()
-        if (Row.Item) then
-            UI:itemTooltip(Row, (itemLink(Row.Item.idString)));
-        end
-    end);
-    Row:HookScript("OnLeave", function ()
-        UI:hideTooltip(Row);
-    end);
 end
 
 ---@param Row table
@@ -695,16 +681,7 @@ function Overview:fillDetailRow(Row, Item)
     Row.Order:text("#" .. tostring(Item.order)):shown(Item.order ~= nil);
     Row.OffSpec:shown(Item.isOffSpec == true);
 
-    Row.Name:ClearAllPoints();
-    Row.Sub:ClearAllPoints();
-
-    -- Both lines are centered on the row, shifted apart when there's a second line
-    local shift = hasSub and 7 or 0;
-    Row.Name:SetPoint("LEFT", Row.Icon, "RIGHT", 8, shift);
-    Row.Name:SetPoint("RIGHT", Row.Chips, "LEFT", -6, shift);
-    Row.Sub:SetPoint("LEFT", Row.Icon, "RIGHT", 8, -shift);
-    Row.Sub:SetPoint("RIGHT", Row.Chips, "LEFT", -6, -shift);
-    Row.Sub:SetShown(hasSub);
+    UI:placeLines(Row, hasSub, { After = Row.Icon, Before = Row.Chips, });
 end
 
 ---@return nil
@@ -739,7 +716,7 @@ function Overview:refreshDetails()
     self.DetailList:minHeight(#Rows == 0 and self.holderHeight or 0);
     self.DetailList:items(Rows);
     self.DetailList:shown(true);
-    self.DetailEmpty:text(#Rows == 0 and emptyText or "");
+    self.DetailList:emptyText(emptyText);
 end
 
 --[[ HEADER ]]

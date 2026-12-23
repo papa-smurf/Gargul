@@ -259,8 +259,11 @@ function AuctioneerUI:filterAndSort()
     end);
 
     self.Visible = Visible;
+    self.List:emptyText(#self.Items == 0
+        and (L["With this window open, %s items to add them to the list or click 'Fill from inventory' below"]):format(Settings:get("ShortcutKeys.rollOffOrAuction"))
+        or nil
+    );
     self.List:items(Visible);
-    self.Empty:shown(#self.Items == 0);
     self:refreshSelection();
 end
 
@@ -723,11 +726,6 @@ function AuctioneerUI:build()
     end;
     hooksecurefunc(self.List, "refresh", placeLabels);
     placeLabels();
-
-    self.Empty = UI.Text(self.List):color("muted"):justify("CENTER"):wrap(true);
-    self.Empty:text((L["With this window open, %s items to add them to the list or click 'Fill from inventory' below"]):format(Settings:get("ShortcutKeys.rollOffOrAuction")));
-    self.Empty:SetPoint("LEFT", self.List, "LEFT", UI:space("xl"), 0);
-    self.Empty:SetPoint("RIGHT", self.List, "RIGHT", -UI:space("xl"), 0);
 
     -- Always room for every row, so the window doesn't jump while items come in
     Columns.applyStyle = function (_, Theme)

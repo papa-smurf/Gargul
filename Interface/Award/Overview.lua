@@ -75,33 +75,6 @@ local function playerName(name, class)
     return ("|c%s%s|r"):format(UI:hex(UI:classColor(class)), GL:disambiguateName(name or ""));
 end
 
---- Place a row's name and sub line between two regions, centered on the row
----
----@param Row table
----@param After Region|nil
----@param Before Region
----@param hasSub boolean
----@return nil
-local function placeLines(Row, After, Before, hasSub)
-    local shift = hasSub and 7 or 0;
-
-    for _, Line in ipairs({ { Row.Name, shift, }, { Row.Sub, -shift, }, }) do
-        local Text, y = Line[1], Line[2];
-
-        Text:ClearAllPoints();
-
-        if (After) then
-            Text:SetPoint("LEFT", After, "RIGHT", 8, y);
-        else
-            Text:SetPoint("LEFT", Row, "LEFT", 12, y);
-        end
-
-        Text:SetPoint("RIGHT", Before, "LEFT", -6, y);
-    end
-
-    Row.Sub:SetShown(hasSub);
-end
-
 --- In a group only the master looter, lead or assist may change awards
 ---
 ---@return boolean
@@ -290,6 +263,7 @@ function Overview:window()
     UI:adopt(DateHolder, Main):width(Style.dateWidth);
     self.DateHolder = DateHolder;
     self.DateList = UI.List(DateHolder)
+        :emptyText(L["Nothing has been awarded yet"])
         :rowHeight(Style.dateRowHeight)
         :rowBuilder(function (Row)
             self:buildDateRow(Row);
@@ -302,10 +276,6 @@ function Overview:window()
         end);
     self.DateList:SetPoint("TOPLEFT", DateHolder, "TOPLEFT");
     self.DateList:SetPoint("TOPRIGHT", DateHolder, "TOPRIGHT");
-
-    self.DatesEmpty = UI.Text(self.DateList):color("muted"):justify("CENTER"):wrap(true);
-    self.DatesEmpty:SetPoint("TOPLEFT", self.DateList, "TOPLEFT", 12, -24);
-    self.DatesEmpty:SetPoint("TOPRIGHT", self.DateList, "TOPRIGHT", -12, -24);
 
     local ItemHolder = CreateFrame("Frame", nil, Main);
     UI:adopt(ItemHolder, Main):grow(true, 0);
@@ -320,13 +290,14 @@ function Overview:window()
         end)
         :onRowClick(function (Row, Item, mouseButton)
             self:clickItem(Row, Item, mouseButton);
+        end)
+        :rowTooltip(function (Row, Item)
+            if (not Item.isHeader) then
+                self:showDetails(Row, Item);
+            end
         end);
     self.ItemList:SetPoint("TOPLEFT", ItemHolder, "TOPLEFT");
     self.ItemList:SetPoint("TOPRIGHT", ItemHolder, "TOPRIGHT");
-
-    self.ItemsEmpty = UI.Text(self.ItemList):color("muted"):justify("CENTER"):wrap(true);
-    self.ItemsEmpty:SetPoint("TOPLEFT", self.ItemList, "TOPLEFT", 12, -24);
-    self.ItemsEmpty:SetPoint("TOPRIGHT", self.ItemList, "TOPRIGHT", -12, -24);
 
     --[[
         FOOTER
@@ -479,7 +450,7 @@ function Overview:buildDateRow(Row)
     Row.Count:SetPoint("RIGHT", Row, "RIGHT", -10, 0);
     Row.Name = UI.Text(Row):size(Style.nameSize);
     Row.Sub = UI.Text(Row):size(Style.subSize):color("muted");
-    placeLines(Row, Row.Check, Row.Count, true);
+    UI:placeLines(Row, true, { After = Row.Check, Before = Row.Count, });
 end
 
 ---@param Row table
@@ -566,7 +537,6 @@ function Overview:refreshDates()
     local count = #self.Dates;
 
     self.DateList:items(self.Dates);
-    self.DatesEmpty:text(count == 0 and L["Nothing has been awarded yet"] or "");
     self.AllDates:enabled(count > 0);
     self.AllDates:checked(count > 0 and self:selectedCount() == count);
 end
@@ -595,15 +565,6 @@ function Overview:buildItemRow(Row)
 
     Row.Name = UI.Text(Row):size(Style.nameSize);
     Row.Sub = UI.Text(Row):size(Style.subSize):color("muted");
-
-    Row:HookScript("OnEnter", function ()
-        if (Row.Item and not Row.Item.isHeader) then
-            self:showDetails(Row, Row.Item);
-        end
-    end);
-    Row:HookScript("OnLeave", function ()
-        UI:hideTooltip(Row);
-    end);
 end
 
 ---@param Row table
@@ -619,7 +580,7 @@ function Overview:fillItemRow(Row, Item)
     if (isHeader) then
         Row.Name:font("bold"):text(("%s  ·  %s"):format(Item.Date.key, weekday(Item.Date.last)));
         Row.Count:text(Item.count);
-        placeLines(Row, nil, Row.Count, false);
+        UI:placeLines(Row, false, { Before = Row.Count, });
 
         return;
     end
@@ -627,7 +588,7 @@ function Overview:fillItemRow(Row, Item)
     Row.Icon:item(Item.Award.itemLink);
     Row.Name:font("regular"):text(Item.Award.itemLink);
     Row.Sub:text(self:describe(Item));
-    placeLines(Row, Row.Icon, Row.Actions, true);
+    UI:placeLines(Row, true, { After = Row.Icon, Before = Row.Actions, });
 end
 
 --- Who got it, why and when: "Player  ·  SR  ·  MS  ·  21:14"
@@ -790,7 +751,7 @@ end
 function Overview:refreshItems()
     local Rows, itemCount = self:itemRows();
     local selected = self:selectedCount();
-    local emptyText = "";
+    local emptyText;
 
     if (#self.Dates > 0 and selected == 0) then
         emptyText = L["Tick a date to see what was awarded on it"];
@@ -798,8 +759,7 @@ function Overview:refreshItems()
         emptyText = L["No items match your search"];
     end
 
-    self.ItemList:items(Rows);
-    self.ItemsEmpty:text(emptyText);
+    self.ItemList:emptyText(emptyText):items(Rows);
     self.DatesChip:text((L["Dates: %s"]):format(selected));
     self.ItemsChip:text((L["Items: %s"]):format(itemCount));
 

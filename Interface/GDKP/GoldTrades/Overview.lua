@@ -74,6 +74,7 @@ function Overview:window()
         TRADES: NEWEST FIRST
     ]]
     self.TradeList = UI.List(Body)
+        :emptyText(L["No gold trades with this player yet"])
         :rowHeight(Style.tradeRowHeight)
         :maxRows(Style.tradesRows)
         :rowBuilder(function (Row)
@@ -82,10 +83,6 @@ function Overview:window()
         :rowFiller(function (Row, Trade)
             self:fillTradeRow(Row, Trade);
         end);
-
-    self.TradesEmpty = UI.Text(self.TradeList):color("muted"):justify("CENTER"):wrap(true);
-    self.TradesEmpty:SetPoint("LEFT", self.TradeList, "LEFT", 12, 0);
-    self.TradesEmpty:SetPoint("RIGHT", self.TradeList, "RIGHT", -12, 0);
 
     --[[
         ADD A TRADE THAT GARGUL DIDN'T SEE (OR GOT WRONG)
@@ -140,12 +137,8 @@ function Overview:buildTradeRow(Row)
     Row.Deleted = UI.Chip(Row.Chips):variant("danger"):text(L["Deleted"]);
 
     Row.Name = UI.Text(Row);
-    Row.Name:SetPoint("LEFT", Row, "LEFT", 12, 7);
-    Row.Name:SetPoint("RIGHT", Row.Chips, "LEFT", -8, 7);
-
     Row.Sub = UI.Text(Row):size("sm"):color("muted");
-    Row.Sub:SetPoint("LEFT", Row, "LEFT", 12, -7);
-    Row.Sub:SetPoint("RIGHT", Row.Chips, "LEFT", -8, -7);
+    UI:placeLines(Row, true, { Before = Row.Chips, });
 end
 
 ---@param Row table
@@ -240,7 +233,6 @@ function Overview:refresh()
 
     self.TradeList:minHeight(#Trades == 0 and Style.tradeRowHeight * 2 + UI:theme().List.padding * 2 or 0);
     self.TradeList:items(Trades);
-    self.TradesEmpty:text(#Trades == 0 and L["No gold trades with this player yet"] or "");
     UI:flush();
 end
 

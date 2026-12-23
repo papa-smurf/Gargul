@@ -306,7 +306,6 @@ function AuctioneerUI:refreshBids()
     end
 
     self.BidList:items(Bids);
-    self.NoBids:shown(#Bids == 0);
     self.BidCount:text(#Bids > 0 and #Bids or "");
 
     self:refreshCompactInfo();
@@ -475,13 +474,6 @@ function AuctioneerUI:buildBidRow(Row)
     Row.NameText = UI.Text(Row);
     Row.NameText:SetPoint("LEFT", Row, "LEFT", 12, 0);
     Row.NameText:SetPoint("RIGHT", Row.BidText, "LEFT", -8, 0);
-
-    Row:HookScript("OnEnter", function ()
-        self:bidTooltip(Row);
-    end);
-    Row:HookScript("OnLeave", function ()
-        UI:hideTooltip(Row);
-    end);
 end
 
 ---@param Row table
@@ -834,11 +826,12 @@ function AuctioneerUI:build()
                 self.selectedBidKey = bidKey(Row.Item);
                 self.BidList:refresh();
             end
-        end);
+        end)
+        :rowTooltip(function (Row)
+            self:bidTooltip(Row);
+        end)
+        :emptyText(L["No bids"]);
     self.BidList:items({});
-
-    self.NoBids = UI.Text(self.BidList):text(L["No bids"]):color("muted");
-    self.NoBids:SetPoint("CENTER");
 
     -- Room for every visible row, so the window doesn't jump when bids come in
     BidHeader.applyStyle = function (_, Theme)
@@ -968,7 +961,6 @@ function AuctioneerUI:refreshQueue()
     local Items = sortedQueue();
 
     self.QueueList:items(Items);
-    self.QueueEmpty:shown(#Items == 0);
     self.HaltButton:text(Settings:get("GDKP.queueIsHalted") and L["Resume"] or L["Halt"]);
     self.NoBidsAction:value(Settings:get("GDKP.queuedAuctionNoBidsAction"));
 end
@@ -1192,7 +1184,8 @@ function AuctioneerUI:buildQueue()
         end)
         :rowFiller(function (Row, Entry, index)
             self:fillQueueRow(Row, Entry, index);
-        end);
+        end)
+        :emptyText(L["Queue is empty"]);
     self.QueueList:items({});
 
     -- The labels follow the scrollbar, it moves the rows' right edge
@@ -1206,9 +1199,6 @@ function AuctioneerUI:buildQueue()
     end;
     hooksecurefunc(self.QueueList, "refresh", placeLabels);
     placeLabels();
-
-    self.QueueEmpty = UI.Text(self.QueueList):text(L["Queue is empty"]):color("muted");
-    self.QueueEmpty:SetPoint("CENTER");
 
     Columns.applyStyle = function (_, Theme)
         self.QueueList:minHeight(Theme.List.padding * 2 + 4 * Theme.GDKP.queueRowHeight);
