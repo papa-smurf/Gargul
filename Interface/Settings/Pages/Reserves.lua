@@ -274,3 +274,168 @@ Pages.tmb = {
         },
     },
 };
+
+--[[ BOOSTED ROLLS ]]
+
+--- Whole points, 0 or more
+---
+---@param text string
+---@return number|nil
+local function points(text)
+    local value = tonumber(text);
+
+    if (not value or value < 0 or value ~= math.floor(value)) then
+        return nil;
+    end
+
+    return value;
+end
+
+Pages.boostedRolls = {
+    id = "boostedRolls",
+    title = L["Boosted rolls"],
+    description = L["With boosted rolls you can modify the individual rolling range of the players in your raid by giving them points. Giving a player 140 points for example will make them roll 40-140 instead of 1-100, increasing their odds of winning an item.\n\nThis is a perfect tool for those who'd like to take attendance, items soft-reserved in the past, or any other form of \"effort\" into account when rolling out items!"],
+    keywords = L["points"],
+    Actions = {
+        openAction(L["Open boosted rolls"], "points"),
+    },
+    Groups = {
+        {
+            title = L["Boosted rolls"],
+            Settings = {
+                {
+                    id = "BoostedRolls.enabled",
+                    type = "checkbox",
+                    label = L["Enable boosted rolls"],
+                    description = L["When enabled, the boosted roll button will be displayed in the rolling window and boosted rolls will be tracked"],
+                },
+                {
+                    id = "BoostedRolls.system",
+                    type = "select",
+                    label = L["How points affect a roll"],
+                    parent = "BoostedRolls.enabled",
+                    options = function ()
+                        local Systems = GL.Data.Constants.BoostedRollSystems;
+
+                        return {
+                            { value = Systems.INCREASED_BOTH, text = L["Increased: A player with 140 points rolls 41-140"], },
+                            { value = Systems.INCREASED_MAX, text = L["Increased max: A player with 140 points rolls 1-140"], },
+                            { value = Systems.FIXED, text = L["Fixed: A player with 140 points rolls 140"], },
+                        };
+                    end,
+                },
+                {
+                    id = "BoostedRolls.identifier",
+                    type = "text",
+                    label = L["Button text"],
+                    description = L["The text on the boosted roll button, up to 3 characters"],
+                    keywords = L["identifier"],
+                    parent = "BoostedRolls.enabled",
+                    parse = function (text)
+                        text = strtrim(text or "");
+
+                        if (text == "" or strlenutf8(text) > 3) then
+                            return nil;
+                        end
+
+                        return text;
+                    end,
+                },
+                {
+                    id = "BoostedRolls.priority",
+                    type = "number",
+                    label = L["Sorting priority"],
+                    description = L["Where boosted rolls sort in the roll tracking table, 1 sorts highest"],
+                    parent = "BoostedRolls.enabled",
+                    min = 1,
+                    integer = true,
+                },
+            },
+        },
+        {
+            title = L["Points"],
+            Settings = {
+                {
+                    id = "BoostedRolls.defaultPoints",
+                    type = "number",
+                    label = L["Starting points"],
+                    description = L["The points players start with"],
+                    keywords = L["default"],
+                    parse = points,
+                },
+                {
+                    id = "BoostedRolls.maxmimumPoints",
+                    type = "number",
+                    label = L["Maximum points"],
+                    description = L["Points above this are discarded. Leave empty for no maximum"],
+                    keywords = L["cap limit"],
+                    get = function ()
+                        return Settings:get("BoostedRolls.maxmimumPoints") or false;
+                    end,
+                    set = function (value)
+                        Settings:set("BoostedRolls.maxmimumPoints", value or nil);
+                    end,
+                    default = false,
+                    parse = function (text)
+                        if (text == "") then
+                            return false;
+                        end
+
+                        return points(text);
+                    end,
+                    display = function (value)
+                        return value and tostring(value) or "";
+                    end,
+                },
+                {
+                    id = "BoostedRolls.reserveThreshold",
+                    type = "number",
+                    label = L["Reserve threshold"],
+                    description = L["Rolls above this count as a reserve. 0 means no limit"],
+                    parse = points,
+                },
+                {
+                    id = "BoostedRolls.defaultCost",
+                    type = "number",
+                    label = L["Default cost"],
+                    description = L["The points an awarded item costs, you can change it when awarding"],
+                    parse = points,
+                },
+                {
+                    id = "BoostedRolls.defaultStep",
+                    type = "number",
+                    label = L["Default step"],
+                    description = L["How many points the + and - buttons add or remove"],
+                    min = 1,
+                    integer = true,
+                },
+            },
+        },
+        {
+            title = L["Sharing"],
+            Settings = {
+                {
+                    id = "BoostedRolls.automaticallyShareData",
+                    type = "checkbox",
+                    label = L["Automatically share data"],
+                    description = L["Automatically share BoostedRolls data with players who join your raid, when you import new data and when you make changes"],
+                },
+                {
+                    id = "BoostedRolls.automaticallyAcceptDataFrom",
+                    type = "text",
+                    label = L["Accept data from"],
+                    description = L["Player names separated by commas. They can overwrite your data without asking"],
+                    keywords = L["allowed whitelist"],
+                    parse = nameList,
+                },
+                {
+                    id = "BoostedRolls.enableWhisperCommand",
+                    type = "checkbox",
+                    label = L["Whisper command"],
+                    description = L["Players can whisper !bonus, !rb or !br to you to get their boosted roll. Add a name to ask for someone else's"],
+                    keywords = L["!bonus !rb !br"],
+                },
+            },
+        },
+    },
+};

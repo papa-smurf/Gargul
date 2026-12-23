@@ -85,7 +85,7 @@ SettingsWindow.Sections = {
         Pages = {
             Pages.softRes,
             Pages.tmb,
-            legacy("boostedRolls", L["Boosted rolls"], "BoostedRolls", L["points"]),
+            Pages.boostedRolls,
             legacy("plusOnes", L["Plus ones"], "PlusOnes", L["+1"]),
         },
     },
@@ -116,6 +116,7 @@ SettingsWindow.Sections = {
 SettingsWindow.SectionRoutes = {
     Advanced = "troubleshooting",
     AwardingLoot = "awarding",
+    BoostedRolls = "boostedRolls",
     DroppedLoot = "droppedLoot",
     GDKP = "gdkpBidding",
     GDKPCommunication = "gdkpAnnouncements",
