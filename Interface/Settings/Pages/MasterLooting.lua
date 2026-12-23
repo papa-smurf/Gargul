@@ -368,3 +368,138 @@ Pages.rollTracking = {
         },
     },
 };
+
+--[[ AWARDING ]]
+
+Pages.awarding = {
+    id = "awarding",
+    title = L["Awarding"],
+    description = L["Gargul announces winners and helps you trade items to them."],
+    keywords = L["award winner trade"],
+    Groups = {
+        {
+            title = L["Announcements"],
+            Settings = {
+                {
+                    id = "AwardingLoot.awardMessagesEnabled",
+                    type = "checkbox",
+                    label = L["Announce winners"],
+                    description = L["Post who won an item in group or raid chat"],
+                    keywords = L["award message"],
+                },
+                {
+                    id = "AwardingLoot.announceAwardMessagesInRW",
+                    type = "checkbox",
+                    label = L["Use raid warning"],
+                    keywords = L["rw"],
+                    parent = "AwardingLoot.awardMessagesEnabled",
+                },
+                {
+                    id = "AwardingLoot.announceAwardMessagesInGuildChat",
+                    type = "checkbox",
+                    label = L["Also in guild chat"],
+                    description = L["Announce items won by guild members in guild chat"],
+                    parent = "AwardingLoot.awardMessagesEnabled",
+                },
+                {
+                    id = "AwardingLoot.announcePlusOnes",
+                    type = "checkbox",
+                    label = L["Include the winner's +1"],
+                    description = L["Only when it's above 0"],
+                    keywords = L["plus one"],
+                    parent = "AwardingLoot.awardMessagesEnabled",
+                },
+                {
+                    id = "PackMule.announceDisenchantedItems",
+                    type = "checkbox",
+                    label = L["Announce disenchanted items"],
+                    description = L["Post a message when an item is marked as disenchanted"],
+                    keywords = L["de enchanter"],
+                },
+            },
+        },
+        {
+            title = L["Trading"],
+            Settings = {
+                {
+                    id = "AwardingLoot.autoTradeAfterAwardingAnItem",
+                    type = "checkbox",
+                    label = L["Trade the winner"],
+                    description = L["After awarding an item from your bags, open a trade with the winner when they're close"],
+                    keywords = L["auto trade"],
+                },
+                {
+                    id = "AwardingLoot.autoTradeDisenchanter",
+                    type = "checkbox",
+                    label = L["Trade the disenchanter"],
+                    description = L["Same for items you mark as disenchanted"],
+                    keywords = L["auto trade de enchanter"],
+                },
+                {
+                    id = "AwardingLoot.autoTradeInCombat",
+                    type = "checkbox",
+                    label = L["Also during combat"],
+                    description = L["Open those trades during combat too"],
+                },
+                {
+                    id = "AwardingLoot.notifyOfFailedTradeStart",
+                    type = "checkbox",
+                    label = L["Whisper when a trade fails"],
+                    description = L["Let the winner know you couldn't open a trade with them"],
+                },
+            },
+        },
+        {
+            title = L["Awarding"],
+            Settings = {
+                {
+                    id = "AwardingLoot.autoAssignAfterAwardingAnItem",
+                    type = "checkbox",
+                    label = L["Hand out master loot right away"],
+                    description = L["After awarding from the loot window, give the item to the winner while the window is still open"],
+                    keywords = L["auto assign"],
+                },
+                {
+                    id = "AwardingLoot.skipAwardConfirmationDialog",
+                    type = "checkbox",
+                    label = L["Skip the confirmation"],
+                    description = L["Award without asking first. Hold shift while clicking award to do the opposite"],
+                    keywords = L["dialog confirm"],
+                },
+                {
+                    id = "UI.Award.closeOnAward",
+                    type = "checkbox",
+                    label = L["Close the award window after awarding"],
+                },
+                {
+                    id = "AwardingLoot.awardBonusLoot",
+                    type = "checkbox",
+                    label = L["Track bonus loot"],
+                    description = L["Log items players win with a bonus roll (Mists of Pandaria and later)"],
+                    keywords = L["bonus roll coin"],
+                },
+            },
+        },
+        {
+            title = L["Loot you hand out without Gargul"],
+            Settings = {
+                {
+                    id = "AwardingLoot.awardOnReceive",
+                    type = "checkbox",
+                    label = L["Log it as awarded"],
+                    description = L["Items handed out with the default master loot window or won with group loot count as awarded, for exports for example. Others only hear about it when you're master looter, or leader with group loot"],
+                    keywords = L["group loot export native"],
+                },
+                {
+                    id = "AwardingLoot.awardOnReceiveMinimumQuality",
+                    type = "select",
+                    label = L["Minimum quality"],
+                    parent = "AwardingLoot.awardOnReceive",
+                    options = function ()
+                        return Options.quality(0, 5);
+                    end,
+                },
+            },
+        },
+    },
+};
