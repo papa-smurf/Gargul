@@ -122,6 +122,28 @@ Pages.gdkpAuctions = {
     keywords = L["auctioneer master looter"],
     Groups = {
         {
+            title = L["New auctions"],
+            help = L["The auctioneer remembers the time and anti snipe you used last"],
+            Settings = {
+                {
+                    id = "GDKP.time",
+                    type = "number",
+                    label = L["Auction time in seconds"],
+                    keywords = L["duration timer"],
+                    min = 5,
+                    integer = true,
+                },
+                {
+                    id = "GDKP.antiSnipe",
+                    type = "number",
+                    label = L["Anti snipe in seconds"],
+                    description = L["A bid with less time left than this resets the timer to it. 0 turns it off"],
+                    min = 0,
+                    integer = true,
+                },
+            },
+        },
+        {
             title = L["Bids"],
             Settings = {
                 {
