@@ -34,7 +34,7 @@ SettingsWindow.Sections = {
             Pages.alerts,
             Pages.minimap,
             Pages.hotkeys,
-            legacy("slashCommands", L["Slash commands"], "SlashCommands"),
+            Pages.slashCommands,
             legacy("troubleshooting", L["Troubleshooting"], "Advanced", L["debug reset"]),
         },
     },
@@ -123,6 +123,7 @@ SettingsWindow.SectionRoutes = {
     MinimapButton = "minimap",
     Rolling = "rollWindow",
     ShortcutKeys = "hotkeys",
+    SlashCommands = "slashCommands",
     Welcome = "gettingStarted",
 };
 

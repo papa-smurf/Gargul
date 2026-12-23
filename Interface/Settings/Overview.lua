@@ -39,7 +39,6 @@ GL.Interface.Settings.Overview = {
         { L["Boosted Rolls"], "BoostedRolls", },
         { L["Plus Ones"], "PlusOnes", },
         { "", "", },
-        { L["Slash Commands"], "SlashCommands", },
     },
     SectionIndexes = false,
 };

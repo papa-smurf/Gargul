@@ -438,3 +438,80 @@ Pages.hotkeys = {
         },
     },
 };
+
+--[[ SLASH COMMANDS ]]
+
+local HIDDEN_COMMANDS = {
+    test = true,
+};
+
+--- Every command that has a description, alphabetical, with its shorthands
+---
+---@return table
+local function commandRows()
+    local Commands = GL.Commands;
+    local Rows = {};
+
+    if (not Commands or not Commands.CommandDescriptions) then
+        return Rows;
+    end
+
+    local Shorthands = {};
+    for shorthand, command in pairs(Commands.ShorthandDictionary or {}) do
+        Shorthands[command] = Shorthands[command] or {};
+        table.insert(Shorthands[command], "/gl " .. shorthand);
+    end
+
+    local Names = {};
+    for command in pairs(Commands.CommandDescriptions) do
+        if (not HIDDEN_COMMANDS[command]) then
+            table.insert(Names, command);
+        end
+    end
+    table.sort(Names);
+
+    for _, command in ipairs(Names) do
+        local description = Commands.CommandDescriptions[command] or "";
+        local Short = Shorthands[command];
+
+        if (Short) then
+            table.sort(Short);
+            description = description .. "\n" .. L["Shorthands: %s"]:format(table.concat(Short, ", "));
+        end
+
+        table.insert(Rows, {
+            id = "slashCommands." .. command,
+            type = "info",
+            label = "/gl " .. command,
+            description = description,
+            keywords = Short and table.concat(Short, " ") or nil,
+        });
+    end
+
+    return Rows;
+end
+
+Pages.slashCommands = {
+    id = "slashCommands",
+    title = L["Slash commands"],
+    description = L["Shortcuts to Gargul's windows and features. Both /gl and /gargul work as a prefix."],
+    keywords = L["command chat macro"],
+    Groups = {
+        {
+            title = L["Options"],
+            Settings = {
+                {
+                    id = "autoOpenCommandHelp",
+                    type = "checkbox",
+                    label = L["Open on faulty command"],
+                    description = L["Open this page when you type a command that doesn't exist"],
+                    keywords = L["typo help"],
+                },
+            },
+        },
+        {
+            title = L["Commands"],
+            Settings = commandRows(),
+        },
+    },
+};

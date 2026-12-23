@@ -213,7 +213,6 @@ Interface/Settings/GargulMasterLoot.lua
 Interface/Settings/GargulMasterLootItemRules.lua
 Interface/Settings/ExportingLoot.lua
 Interface/Settings/MasterLooting.lua
-Interface/Settings/SlashCommands.lua
 Interface/Settings/Rows.lua
 Interface/Settings/Pages/General.lua
 Interface/Settings/Pages/GDKP.lua
