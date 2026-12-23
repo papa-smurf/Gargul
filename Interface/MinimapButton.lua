@@ -40,6 +40,15 @@ local ACTIONS = {
     BONUS_FEATURES = function () GL.Commands:call("extras"); end,
 };
 
+local MODIFIERS = {
+    CTRL = L["Ctrl"],
+    ALT = L["Alt"],
+    SHIFT = L["Shift"],
+    CLICK = L["Click"],
+    RIGHTCLICK = L["Right-click"],
+    MIDDLECLICK = L["Middle-click"],
+};
+
 local SHORTCUT_ORDER = {
     "CLICK",
     "RIGHTCLICK",
@@ -77,6 +86,20 @@ local EXPLANATIONS = {
     BONUS_FEATURES = L["Bonus Features"],
 };
 
+--- "SHIFT_RIGHTCLICK" reads as "Shift + Right-click"
+---
+---@param shortcut string
+---@return string
+local function shortcutName(shortcut)
+    local Parts = {};
+
+    for part in shortcut:gmatch("[^_]+") do
+        table.insert(Parts, MODIFIERS[part]);
+    end
+
+    return table.concat(Parts, " + ");
+end
+
 --- Tell LibDBIcon, and addons that group minimap icons, whether ours is turned off
 ---@return boolean enabled
 local function syncHideFlag()
@@ -102,19 +125,19 @@ function MinimapButton:_init()
 
             tooltip:AddLine(("|cff%s%s %s%s|r"):format(GL.Data.Constants.addonHexColor, L["Gargul"], L["v"], GL.version));
 
-            for _, shortcut in pairs(SHORTCUT_ORDER) do
-                (function ()
-                    local action = ButtonActions[shortcut];
-                    if (action == "DISABLED") then
-                        return;
-                    end
+            tooltip:AddLine(" ");
 
-                    tooltip:AddLine(("|c00FFFFFF%s:|r %s"):format(shortcut, EXPLANATIONS[action]));
-                end)();
+            local mutedR, mutedG, mutedB = unpack(GL.UI:color("muted"));
+            for _, shortcut in ipairs(SHORTCUT_ORDER) do
+                local action = ButtonActions[shortcut];
+
+                if (action ~= "DISABLED") then
+                    tooltip:AddDoubleLine(shortcutName(shortcut), EXPLANATIONS[action], mutedR, mutedG, mutedB, 1, 1, 1);
+                end
             end
 
             tooltip:AddLine(" ");
-            tooltip:AddLine(("|c00FFFFFF%s"):format(L["Change settings in /gl minimap"]));
+            tooltip:AddLine(L["Change settings in /gl minimap"], mutedR, mutedG, mutedB);
         end,
     });
 
