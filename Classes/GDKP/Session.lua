@@ -585,9 +585,10 @@ end
 
 ---@param player string
 ---@param copper number
+---@param sessionID? string Defaults to the active session
 ---@return nil
-function Session:registerGoldMail(player, copper)
-    local Instance = self:getActive();
+function Session:registerGoldMail(player, copper, sessionID)
+    local Instance = sessionID and self:byID(sessionID) or self:getActive();
 
     if (not Instance) then
         return;

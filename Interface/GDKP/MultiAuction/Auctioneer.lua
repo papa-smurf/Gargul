@@ -521,7 +521,6 @@ function AuctioneerUI:buildRow(Row)
     Row.Icon = UI.ItemIcon(Row):size(Style.multiAuctionSetupIconSize, Style.multiAuctionSetupIconSize):interactive()
         :point("LEFT", Row.Select, "RIGHT", ROW_GAP, 0);
     Row.Boe = UI.Chip(Row):variant("boe"):text(L["BOE"]);
-    Row.Boe:SetSize(Row.Boe:naturalSize());
     Row.Boe:SetPoint("LEFT", Row.Icon, "RIGHT", ROW_GAP, 0);
 
     Row.IncInput = UI.Input(Row):size(Style.queueInputWidth, inputHeight)

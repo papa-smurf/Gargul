@@ -36,6 +36,7 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
    GDKP overview: `/run Gargul.Test:themeGDKP()` and `/run Gargul.Test:themeGDKPClose()`
    GDKP cuts: `/run Gargul.Test:themeGDKPCuts()` and `/run Gargul.Test:themeGDKPCutsClose()`
    GDKP ledger (full screen): `/run Gargul.Test:themeGDKPLedger()` and `/run Gargul.Test:themeGDKPLedgerClose()`
+   mail cuts (mailbox, locked session): `/run Gargul.Test:themeMailCuts()` and `/run Gargul.Test:themeMailCutsClose()`
    quick start: `/run Gargul.Test:themeOnboarding()` and `/run Gargul.Test:themeOnboardingClose()`
    Gargul Master Loot: `/run Gargul.Test:themeGargulMasterLoot()` and `/run Gargul.Test:themeGargulMasterLootClose()`
    Give each macro in its own code block (see `copyable-commands.mdc`).

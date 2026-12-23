@@ -3,8 +3,8 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
----@type Interface
-local Interface = GL.Interface;
+local UI = GL.UI; ---@type UI
+local Settings = GL.Settings; ---@type Settings
 
 ---@type Events
 local Events = GL.Events;
@@ -13,23 +13,33 @@ local Events = GL.Events;
 local GDKPSession = GL.GDKP.Session;
 
 ---@class MailCuts
-GL.Interface.GDKP.Distribute.MailCuts = {
+---@field Current table|nil The mail on its way: player, copper, sessionID, moneyBefore, callback
+---@field MailAll table|nil The running "Mail All": Queue, index, Skipped, failures
+local MailCuts = {
     _initialized = false,
     isVisible = false,
-    mailErrors = 0,
     sendingMail = false,
-    windowName = "Gargul.Interface.GDKP.Distribute.MailCuts.Window",
+    dispatching = false,
+    foreignMailUntil = nil,
+    Current = nil,
+    MailAll = nil,
+    Window = nil,
 
     cutMailSubject = nil,
     cutMailBody = nil,
 };
 
----@type MailCuts
-local MailCuts = GL.Interface.GDKP.Distribute.MailCuts;
+GL.Interface.GDKP.Distribute.MailCuts = MailCuts; ---@type MailCuts
 
 --[[ CONSTANTS ]]
+local GLOBAL_NAME = "GargulUI_GDKPMailCuts_Window";
 local MAIL_SEND_WAIT_TIMEOUT = 15;
 local MAIL_COST = 30; -- Sending a mail costs 30 copper
+local MAIL_ALL_INTERVAL = 1.5; -- Pause between mails, sending too fast gets mails rejected
+local MAIL_ALL_MAX_FAILURES = 3; -- Failed mails in a row before "Mail All" gives up
+local TIMEOUT_TIMER = "GDKP.Distribute.MailCuts.Timeout";
+local DISABLE_SEND_TIMER = "GDKP.Distribute.MailCuts.MailDisableTimer";
+local MAIL_ALL_TIMER = "GDKP.Distribute.MailCuts.MailAll";
 
 --- Show the cut mailer window when certain events are triggered
 ---@return nil
@@ -70,6 +80,20 @@ function MailCuts:_init()
             self:close();
         end);
     end
+
+    Events:register({
+        { "MailCutsMailSentListener", "MAIL_SUCCESS", },
+        { "MailCutsMailFailedListener", "MAIL_FAILED", },
+    }, function (event)
+        self:mailEvent(event);
+    end);
+
+    -- These events don't say which mail they're about, so we need to know about every other mail
+    if (type(_G.SendMail) == "function") then
+        hooksecurefunc("SendMail", function ()
+            self:otherMailSent();
+        end);
+    end
 end
 
 ---@return nil
@@ -88,10 +112,12 @@ end
 function MailCuts:open()
     self.isVisible = true;
 
-    local Window = _G[self.windowName] or self:build();
+    local Window = self:window();
+    Window:SetScale(tonumber(Settings:get("GDKP.overviewScale")) or 1);
 
     if (self:refreshPlayerCuts()) then
         Window:Show();
+        self:anchor();
     else
         Window:Hide();
     end
@@ -99,383 +125,776 @@ function MailCuts:open()
     return Window;
 end
 
+--- A mail on its way still gets its answer, a running "Mail All" stops
+---
 ---@return nil
 function MailCuts:close()
     self.isVisible = false;
-    return _G[self.windowName] and _G[self.windowName]:Hide();
+    self:stopMailAll();
+
+    if (self.Window) then
+        self.Window:Hide();
+    end
 end
 
----@return table
-function MailCuts:build()
-    if (_G[self.windowName]) then
-        return _G[self.windowName];
+--[[ SEAMS (the test harness replaces these) ]]
+
+--- The frame the window docks to
+---
+---@return Frame|nil
+function MailCuts:host()
+    return _G.MailFrame;
+end
+
+---@return boolean
+function MailCuts:mailboxOpen()
+    return GL.mailIsShown;
+end
+
+---@return number
+function MailCuts:money()
+    return GetMoney();
+end
+
+--- Hand the mail to the game
+---
+---@param recipient string
+---@param copper number
+---@param subject string
+---@param body string
+---@return boolean, string|nil
+function MailCuts:dispatch(recipient, copper, subject, body)
+    self.dispatching = true;
+    ClearSendMail();
+    SetSendMailMoney(copper);
+    local success, err = pcall(SendMail, recipient, subject, body);
+    self.dispatching = false;
+
+    return success, err;
+end
+
+--[[ WINDOW ]]
+
+---@return nil
+function MailCuts:anchor()
+    local Host = self:host();
+
+    if (not Host) then
+        return;
     end
 
-    ---@type Frame
-    local Window = Interface:createWindow({
-        name = self.windowName,
-        width = 300,
-        height = 1,
-        hideMoveButton = true,
-        hideResizeButton = true,
-        closeWithEscape = false,
-    });
-    Window:SetPoint("TOPLEFT", _G.MailFrame, "TOPRIGHT", 2, 2);
-    Window:SetPoint("BOTTOMLEFT", _G.MailFrame, "BOTTOMRIGHT", 4, -2);
+    self.Window:ClearAllPoints();
+    self.Window:SetPoint("TOPLEFT", Host, "TOPRIGHT", UI:space("xs"), 0);
+end
 
-    ---@type FontString
-    local Intro = Interface:createFontString(Window, L["Mail cut to players"]);
-    Intro:SetPoint("TOPLEFT", Window, "TOPLEFT", 20, -24);
-    Intro:SetPoint("TOPRIGHT", Window, "TOPRIGHT", -20, 0);
-    Intro:SetJustifyH("CENTER");
+--- Build the window once, it's hidden and shown from then on
+---
+---@return table
+function MailCuts:window()
+    if (self.Window) then
+        return self.Window;
+    end
 
-    --[[ SCROLLFRAME BOILERPLATE ]]
-    ---@type ScrollFrame
-    local ScrollFrame = CreateFrame("ScrollFrame", nil, Window, "UIPanelScrollFrameTemplate")
-    ScrollFrame:SetPoint("TOPLEFT", Intro, "TOPLEFT", 0, -20);
-    ScrollFrame:SetPoint("LEFT", Window, "LEFT", 4, 0);
-    ScrollFrame:SetPoint("BOTTOMRIGHT", Window, "BOTTOMRIGHT", -44, 60);
+    local Style = UI:theme().GDKP;
+    local Window = UI.Window("GDKPMailCuts", GLOBAL_NAME):title(L["Mail cuts"]):width(Style.mailWidth);
+    Window.ownedByGargul = true;
+    self.Window = Window;
 
-    ---@type Frame
-    local PlayerHolder = CreateFrame("Frame");
-    ScrollFrame:SetScrollChild(PlayerHolder);
-    PlayerHolder:SetSize(ScrollFrame:GetWidth(), ( ScrollFrame:GetHeight() * 2 ));
-    PlayerHolder:SetPoint("TOPLEFT", ScrollFrame, "TOPLEFT");
-    PlayerHolder:SetPoint("BOTTOMRIGHT", ScrollFrame, "BOTTOMRIGHT");
+    -- Stays put next to the mailbox
+    Window:SetScript("OnDragStart", nil);
+    Window:SetScript("OnDragStop", nil);
+    Window:HookScript("OnHide", function ()
+        self.isVisible = false;
+        self:stopMailAll();
+        UI:hideTooltip();
+    end);
 
-    ---@type Button
-    local MailAllCuts = Interface:dynamicPanelButton(Window, L["Mail All"]);
-    MailAllCuts:SetPoint("BOTTOMLEFT", Window, "BOTTOMLEFT", 20, 30);
-    MailAllCuts:SetPoint("RIGHT", Window, "RIGHT", -20, 0);
-    MailAllCuts:SetScript("OnClick", function ()
+    local fitToBody = Window.fitToBody;
+    Window.fitToBody = function (Target, bodyHeight)
+        fitToBody(Target, bodyHeight);
+        self:anchor();
+    end;
+
+    local Body = Window.Body;
+
+    local Header = UI.Card(Body, "vertical"):padding("md", "lg"):gap("xs");
+    self.Total = UI.Text(Header):font("bold"):size("xl"):color("accent");
+    self.PlayersLeft = UI.Text(Header):size("sm"):color("muted");
+
+    self.PlayerList = UI.List(Body)
+        :rowHeight(Style.mailRowHeight)
+        :maxRows(Style.mailRows)
+        :rowBuilder(function (Row)
+            self:buildPlayerRow(Row);
+        end)
+        :rowFiller(function (Row, Entry)
+            self:fillPlayerRow(Row, Entry);
+        end);
+
+    local Footer = UI.Row(Body):gap("sm");
+    self.MailAllButton = UI.Button(Footer):text(L["Mail All"]):variant("primary"):grow():onClick(function ()
         self:mailAllCuts();
     end);
 
-    Window.PlayerHolder = PlayerHolder;
-    _G[self.windowName] = Window;
     return Window;
 end
 
----@return boolean Any players added?
-function MailCuts:refreshPlayerCuts()
-    local PlayerHolder = _G[self.windowName].PlayerHolder;
-    Interface:releaseChildren(PlayerHolder);
+---@param Row table
+---@return nil
+function MailCuts:buildPlayerRow(Row)
+    Row.Mail = UI.Button(Row):text(L["Mail"]);
+    Row.Mail:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
+    Row.Mail:onClick(function ()
+        local Entry = Row.Item;
 
+        if (not Entry) then
+            return;
+        end
+
+        if (Entry.Pending) then
+            self:confirmPending(Entry.player);
+        else
+            self:mailSingleCut(Entry.player);
+        end
+    end);
+
+    Row.Amount = UI.Text(Row):justify("RIGHT");
+    Row.Amount:SetPoint("RIGHT", Row.Mail, "LEFT", -8, 0);
+
+    -- Earlier mail attempts or a mail we couldn't confirm, hovering the row lists them
+    Row.Chips = UI.Row(Row):gap("xs");
+    Row.Chips:SetPoint("RIGHT", Row.Amount, "LEFT", -8, 0);
+    Row.History = UI.Chip(Row.Chips):variant("prio"):text(L["History"]);
+    Row.Unconfirmed = UI.Chip(Row.Chips):variant("danger"):text(L["Unconfirmed"]);
+
+    Row.Name = UI.Text(Row);
+    Row.Name:SetPoint("LEFT", Row, "LEFT", 12, 0);
+    Row.Name:SetPoint("RIGHT", Row.Chips, "LEFT", -8, 0);
+
+    Row:HookScript("OnEnter", function ()
+        if (Row.Item and Row.Item.History) then
+            UI:showTooltip(Row, Row.Item.History);
+        end
+    end);
+    Row:HookScript("OnLeave", function ()
+        UI:hideTooltip(Row);
+    end);
+end
+
+---@param Row table
+---@param Entry table
+---@return nil
+function MailCuts:fillPlayerRow(Row, Entry)
+    Row.Name:text(Entry.name);
+    Row.Amount:text(GL:copperToMoney(Entry.copper));
+    Row.History:shown(Entry.History ~= nil and not Entry.Pending);
+    Row.Unconfirmed:shown(Entry.Pending ~= nil);
+    Row.Mail:text(Entry.Pending and L["Check"] or L["Mail"]);
+    Row.Mail:enabled(not self:isBusy());
+end
+
+--- Tooltip lines for earlier mail attempts, nil when there were none
+---
+---@param Session table
+---@param player string
+---@return table|nil
+function MailCuts:historyLines(Session, player)
+    local MailHistory = GL:tableGet(Session, "MailHistory." .. player);
+
+    if (GL:empty(MailHistory)) then
+        return;
+    end
+
+    table.sort(MailHistory, function (a, b)
+        return (a.timestamp or 0) > (b.timestamp or 0);
+    end);
+
+    local Lines = { (L["Mail History for |c00967FD2%s"]):format(GL:formatPlayerName(player)), " ", };
+    for _, Entry in ipairs(MailHistory) do
+        table.insert(Lines, ("%s: %s"):format(date(L["%d-%m %H:%M"], Entry.timestamp), Entry.message));
+    end
+
+    return Lines;
+end
+
+--- Everyone the active session still owes gold, sorted by name
+---
+---@return table[]
+function MailCuts:owedEntries()
     local Session = GDKPSession:getActive() or {};
-    local PlayerNames = {};
-    local OutstandingPayments = {};
+    local Members = {};
+    for _, Player in pairs(GL.User:groupMembers() or {}) do
+        if (Player.fqn) then
+            Members[strlower(Player.fqn)] = Player;
+        end
+    end
+
+    local Entries = {};
     for player in pairs(GL:tableGet(Session, "Pot.Cuts", {})) do
         local outstanding = tonumber(GDKPSession:copperOwedToPlayer(player, Session.ID) or 0);
 
         if (outstanding and outstanding > 0) then
-            OutstandingPayments[player] = outstanding;
-            tinsert(PlayerNames, player);
+            local Member = Members[player];
+            local class = Member and (Member.classFile or Member.class) or GL.Player:classByName(player, false);
+            local inFlight = self.Current and self.Current.player == player;
+
+            table.insert(Entries, {
+                player = player,
+                name = GL.Interface.GDKP.Overview:playerName(player, class),
+                copper = outstanding,
+                History = self:historyLines(Session, player),
+                Pending = not inFlight and self:pendingMail(Session, player) or nil,
+            });
         end
     end
 
-    table.sort(PlayerNames, function (a, b)
-        if (a and b) then
-            return a < b;
-        end
-
-        return false;
+    table.sort(Entries, function (a, b)
+        return a.player < b.player;
     end);
 
-    local i = 0;
-    for _, player in pairs(PlayerNames) do
-        local amount = OutstandingPayments[player];
-        local goldOwed = amount / 10000;
-
-        ---@type Frame
-        local PlayerRow = CreateFrame("Frame", nil, PlayerHolder);
-        PlayerRow:SetPoint("TOPLEFT", PlayerHolder, "TOPLEFT", 0, (i * 22) * -1);
-        PlayerRow:SetPoint("TOPRIGHT", PlayerHolder, "TOPRIGHT", not GL.elvUILoaded and 0 or -4, 0);
-        PlayerRow:SetHeight(20);
-
-        local hasEntries = false;
-        local Lines;
-        local MailHistory = GL:tableGet(Session, "MailHistory." .. player);
-        local nameFormatted = GL:formatPlayerName(player);
-        if (MailHistory) then
-            Lines = {
-                (L["Mail History for |c00967FD2%s"]):format(nameFormatted),
-                " ",
-            };
-            table.sort(MailHistory, function (a, b)
-                if (a.timestamp and b.timestamp) then
-                    return a.timestamp > b.timestamp;
-                end
-
-                return false;
-            end);
-
-            for _, Entry in pairs(MailHistory or {}) do
-                hasEntries = true;
-
-                tinsert(Lines, ("%s: %s"):format(
-                    date(L["%d-%m %H:%M"], Entry.timestamp),
-                    Entry.message
-                ));
-            end
-        end
-
-        ---@type FontString
-        local PlayerName = Interface:createFontString(PlayerRow, nameFormatted);
-        PlayerName:SetPoint("TOPLEFT", PlayerRow, "TOPLEFT", 0, 0);
-        PlayerName:SetWidth(80);
-
-        ---@type FontString
-        local Gold = Interface:createFontString(PlayerRow, goldOwed .. L["g"]);
-        Gold:SetPoint("TOPLEFT", PlayerName, "TOPRIGHT", 4, 0);
-        Gold:SetWidth(60);
-
-        ---@type Button
-        local MailCut = Interface:dynamicPanelButton(PlayerRow, L["Mail"]);
-        MailCut:SetPoint("TOPLEFT", Gold, "TOPRIGHT", 4, 0);
-        MailCut:SetScript("OnClick", function ()
-            self:mailPlayerCut(player, function (success, copper, message)
-                if (type(message) == "string") then
-                    GL:tableAdd(Session, "MailHistory." .. player, {
-                        timestamp = GetServerTime(),
-                        message = message,
-                    });
-                end
-
-                if (not success) then
-                    self:refreshPlayerCuts();
-                    return;
-                end
-
-                copper = tonumber(copper);
-                if (not copper or copper <= 0) then
-                    self:refreshPlayerCuts();
-                    return;
-                end
-
-                GDKPSession:registerGoldMail(player, copper);
-                local cutsLeft = self:refreshPlayerCuts();
-
-                -- Make sure to close the window when all cuts are mailed
-                if (not cutsLeft) then
-                    GL:success(L["All cuts were mailed!"]);
-                    self:close();
-                end
-            end);
-        end);
-
-        if (hasEntries) then
-            Interface:addTooltip(PlayerRow, Lines);
-
-            --[[ WARNING SIGN ]]
-            local texturePath = "interface/encounterjournal/ui-ej-warningtexticon.blp";
-
-            ---@type Frame
-            local Icon = CreateFrame("Frame",nil, PlayerRow);
-            Icon:SetSize(12, 12);
-            Icon:SetPoint("TOPLEFT", MailCut, "TOPRIGHT", 4, -2);
-
-            ---@type Texture
-            local image = Icon:CreateTexture(nil, "BACKGROUND")
-            image:SetWidth(12)
-            image:SetHeight(12)
-            image:SetAllPoints(Icon)
-            image:SetTexture(texturePath);
-        end
-
-        i = i + 1;
-    end
-
-    _G[self.windowName].PlayerHolder = PlayerHolder;
-
-    return i > 0;
+    return Entries;
 end
 
-function MailCuts:mailAllCuts()
-    if (self.sendingMail) then
-        GL:error(L["Wait a bit, we're still processing the previous mail"]);
+---@return boolean Any players left to pay?
+function MailCuts:refreshPlayerCuts()
+    self:window();
 
+    local Entries = self:owedEntries();
+    local total = 0;
+    for _, Entry in ipairs(Entries) do
+        total = total + Entry.copper;
+    end
+
+    self.Total:text(GL:copperToMoney(total));
+    self.PlayersLeft:text((L["Players left to pay: %d"]):format(#Entries));
+    self.PlayerList:items(Entries);
+    self:updateButtons();
+    UI:flush();
+
+    return #Entries > 0;
+end
+
+--- No clicking while a mail is on its way or "Mail All" runs
+---
+---@return nil
+function MailCuts:updateButtons()
+    if (not self.Window) then
         return;
     end
 
-    local Session = GDKPSession:getActive() or {};
-    for player in pairs(GL:tableGet(Session, "Pot.Cuts", {})) do
-        local outstanding = tonumber(GDKPSession:copperOwedToPlayer(player, Session.ID));
+    local enabled = not self:isBusy();
+    self.MailAllButton:enabled(enabled);
 
-        if (outstanding and outstanding > 0) then
-            return self:mailPlayerCut(player, function (success, copper, message)
-                if (type(message) == "string") then
-                    GL:tableAdd(Session, "MailHistory." .. player, {
-                        timestamp = GetServerTime(),
-                        message = message,
-                    });
-                end
+    for _, Row in ipairs(self.PlayerList.Rows) do
+        Row.Mail:enabled(enabled);
+    end
+end
 
-                if (not success) then
-                    self:refreshPlayerCuts();
+---@param sending boolean
+---@return nil
+function MailCuts:setSending(sending)
+    self.sendingMail = sending;
+    self:updateButtons();
+end
 
-                    if (success == false) then
-                        self.mailErrors = self.mailErrors + 1;
-                    end
-                end
+---@return boolean
+function MailCuts:isBusy()
+    return self.sendingMail or self.MailAll ~= nil;
+end
 
-                copper = tonumber(copper);
-                if (success and copper > 0) then
-                    GDKPSession:registerGoldMail(player, copper);
+--[[ BOOKKEEPING ]]
 
-                    -- Make sure to close the window when all cuts are mailed
-                    if (not self:refreshPlayerCuts()) then
-                        GL:success(L["All cuts were mailed!"]);
-                        self:close();
-                        return;
-                    end
-                elseif (success) then
-                    self:refreshPlayerCuts();
-                end
+--- A mail that left before we knew whether it arrived, saved before sending so a reload or crash can't lose it
+---
+---@param Session table
+---@param player string
+---@return table|nil { copper, createdAt, reason? }
+function MailCuts:pendingMail(Session, player)
+    return GL:tableGet(Session, "PendingMails." .. player);
+end
 
-                if (self.mailErrors > 1) then
-                    self.mailErrors = 0;
-                    return GL:error(L["Multiple mail errors detected, aborting cut distribution"]);
-                end
+---@param Session table
+---@param player string
+---@param Pending table|nil
+---@return nil
+function MailCuts:setPendingMail(Session, player, Pending)
+    Session.PendingMails = Session.PendingMails or {};
+    Session.PendingMails[player] = Pending;
+end
 
-                self:mailAllCuts();
-            end);
-        end
+---@param Session table
+---@param player string
+---@param message string
+---@return nil
+function MailCuts:addHistory(Session, player, message)
+    GL:tableAdd(Session, "MailHistory." .. player, {
+        timestamp = GetServerTime(),
+        message = message,
+    });
+end
+
+---@param copper number
+---@return number
+local function wholeGold(copper)
+    return GL:round(copper / 10000, 2);
+end
+
+--- Record a cut as paid and forget its pending mail
+---
+---@param Session table
+---@param player string
+---@param copper number
+---@return nil
+function MailCuts:recordSent(Session, player, copper)
+    self:setPendingMail(Session, player, nil);
+    self:addHistory(Session, player, (L["Sent %sg to %s"]):format(wholeGold(copper), GL:formatPlayerName(player)));
+    GDKPSession:registerGoldMail(player, copper, Session.ID);
+    Events:fire("GL.GDKP_CUT_MAILED");
+end
+
+--- Ask whether a mail we couldn't confirm was sent, only the player can check that
+---
+---@param player string
+---@return nil
+function MailCuts:confirmPending(player)
+    local Session = GDKPSession:getActive();
+    local Pending = Session and self:pendingMail(Session, player);
+
+    if (not Pending) then
+        self:refreshPlayerCuts();
+        return;
+    end
+
+    local sessionID = Session.ID;
+    local question = (L["Gargul couldn't confirm whether your mail of %s to %s was sent. Check your gold and any mail you got back first.\n\nYes: it was sent, mark it as paid\nNo: it wasn't sent, mail it again"]):format(
+        GL:copperToMoney(Pending.copper),
+        GL:formatPlayerName(player)
+    );
+
+    if (Pending.reason) then
+        question = ("%s\n\n%s"):format(Pending.reason, question);
+    end
+
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = question,
+        OnYes = function ()
+            local Instance = GDKPSession:byID(sessionID);
+
+            if (Instance and self:pendingMail(Instance, player)) then
+                self:recordSent(Instance, player, Pending.copper);
+            end
+
+            self:refreshAfterChange();
+        end,
+        OnNo = function ()
+            local Instance = GDKPSession:byID(sessionID);
+
+            if (Instance) then
+                self:setPendingMail(Instance, player, nil);
+            end
+
+            self:refreshAfterChange();
+        end,
+    });
+end
+
+--- Refresh, and close the window once everyone is paid
+---
+---@return boolean Any players left to pay?
+function MailCuts:refreshAfterChange()
+    if (self:refreshPlayerCuts()) then
+        return true;
     end
 
     GL:success(L["All cuts were mailed!"]);
+    self:close();
+
+    return false;
 end
 
----@param player string
----@param callback function|nil
-function MailCuts:mailPlayerCut(player, callback)
-    if (self.sendingMail) then
-        GL:error(L["Wait a bit, we're still processing the previous mail"]);
+--[[ SENDING ]]
 
+--- Another addon or the player sent a mail. Until it's answered we can't tell its answer apart from ours
+---
+---@return nil
+function MailCuts:otherMailSent()
+    if (self.dispatching) then
         return;
     end
 
-    -- Looks like the player closed his mailbox in the meantime
-    if (not GL.mailIsShown) then
-        GL:error(L["Can't send mail when the mailbox is closed"]);
+    if (self.Current) then
+        self.Current.ambiguous = true;
+        return;
     end
 
+    self.foreignMailUntil = GetTime() + MAIL_SEND_WAIT_TIMEOUT;
+end
+
+---@return boolean
+function MailCuts:otherMailInFlight()
+    return self.foreignMailUntil ~= nil and GetTime() < self.foreignMailUntil;
+end
+
+---@param event string MAIL_SUCCESS or MAIL_FAILED
+---@return nil
+function MailCuts:mailEvent(event)
+    if (not self.Current) then
+        self.foreignMailUntil = nil;
+        return;
+    end
+
+    self:resolve(event == "MAIL_SUCCESS" and "sent" or "failed");
+end
+
+---@param message string
+---@return nil
+function MailCuts:uiError(message)
+    if (not self.Current or type(message) ~= "string") then
+        return;
+    end
+
+    self.Current.reason = message;
+
+    if (_G.ERR_MAIL_REACHED_CAP and message == _G.ERR_MAIL_REACHED_CAP) then
+        self.Current.capReached = true;
+    end
+end
+
+--- Mail a player's cut. Calls back with one of:
+--- sent, failed, poor (not enough gold), settled (nothing owed), pending (unconfirmed mail first),
+--- and the ones that should stop "Mail All": busy, closed, session, cap, unconfirmed
+---
+---@param player string
+---@param callback? function (status)
+---@return nil
+function MailCuts:mailPlayerCut(player, callback)
     callback = callback or function () end;
 
-    -- We need an active session that's locked for payout
-    local Session = GDKPSession:getActive() or {};
+    if (self.Current or self:otherMailInFlight()) then
+        GL:error(L["Wait a bit, we're still processing the previous mail"]);
+        return callback("busy");
+    end
+
+    if (not self:mailboxOpen()) then
+        GL:error(L["Can't send mail when the mailbox is closed"]);
+        return callback("closed");
+    end
+
+    local Session = GDKPSession:getActive();
     if (not Session or not Session.lockedAt) then
         GL:warning(L["No active GDKP session detected or session is not locked for payout!"]);
-        return callback(false);
+        return callback("session");
     end
 
-    -- Check if we actually need to pay this person
-    local outstandingCopper = GDKPSession:copperOwedToPlayer(player, Session.ID);
-    if (outstandingCopper and outstandingCopper < 1) then
-        GL:success((L["You don't owe %s any gold"]):format(player));
-        return callback(true);
-    elseif (not outstandingCopper) then
-        return;
+    if (self:pendingMail(Session, player)) then
+        return callback("pending");
     end
 
-    -- We don't have enough gold to pay this person
-    local originalCopper = GetMoney();
-    local copperLeftAfterMailing = originalCopper - outstandingCopper - MAIL_COST;
-    if (copperLeftAfterMailing < 0) then
-        GL:warning((L["You don't have enough gold to pay %s"]):format(player));
-        return callback(false);
+    local copper = tonumber(GDKPSession:copperOwedToPlayer(player, Session.ID));
+    if (not copper or copper < 1) then
+        return callback("settled");
     end
 
-    self.sendingMail = true;
-    local gold = outstandingCopper / 10000;
+    local moneyBefore = self:money();
+    if (moneyBefore - copper - MAIL_COST < 0) then
+        GL:warning((L["You don't have enough gold to pay %s"]):format(GL:formatPlayerName(player)));
+        return callback("poor");
+    end
 
-    self:disableSendButton();
-    local MailDisableTimer, MailTimeOutTimer, MoneyChangedTimer;
+    self.Current = {
+        player = player,
+        copper = copper,
+        sessionID = Session.ID,
+        moneyBefore = moneyBefore,
+        lowestMoney = moneyBefore,
+        callback = callback,
+    };
+    self:setPendingMail(Session, player, { copper = copper, createdAt = GetServerTime(), });
+    self:setSending(true);
 
-    Events:register({
-        { "MailCutsMailSuccess", "MAIL_SUCCESS" },
-        { "MailCutsMailFailed", "MAIL_FAILED" },
-        { "MailCutsMailTimedOut", "GL.MAIL_TIMED_OUT" },
-    }, function (event)
-        -- Remove all event listeners and scheduled timers FIRST
-        GL:cancelTimer(MailDisableTimer);
-        GL:cancelTimer(MailTimeOutTimer);
-        Events:unregister({"MailCutsMailSuccess", "MailCutsMailFailed", "MailCutsMailTimedOut", "MailCutsPlayerMoney", });
-
-        local message;
-        local success = false;
-
-        -- Mail was sent according to Blizzard, wait until player gold changes
-        if (event == "MAIL_SUCCESS") then
-            success = true;
-            self.mailErrors = 0;
-
-            Events:register("MailCutsPlayerMoney", "PLAYER_MONEY", function ()
-                GL:cancelTimer(MoneyChangedTimer);
-                Events:unregister("MailCutsPlayerMoney");
-
-                local copperLeftMatchesExpectation = GetMoney() == copperLeftAfterMailing;
-                if (copperLeftMatchesExpectation) then
-                    message = (L["Sent %sg to %s"]):format(gold, player);
-                    GL:success(message);
-
-                    Events:fire("GL.GDKP_CUT_MAILED");
-                else
-                    message = L["Mail SENT according to game, but your remaining GOLD DOESN'T MATCH, did something go wrong?"];
-                    GL:warning(message);
-                end
-
-                self.sendingMail = false;
-                callback(success, outstandingCopper, message);
-            end);
-
-            MoneyChangedTimer = GL:after(15, nil, function ()
-                Events:unregister("MailCutsPlayerMoney");
-
-                message = L["Mail SENT according to game, but your remaining GOLD DOESN'T MATCH, did something go wrong?"];
-                GL:error(message);
-
-                callback(success, outstandingCopper, message);
-            end);
-
-            return;
-        else
-            self.mailErrors = self.mailErrors + 1;
-        end
-
-        -- We add a delay to further decrease chances of nasty race conditions from occurring
-        GL:after(.5, nil, function ()
-            message = event == "GL.MAIL_TIMED_OUT"
-                and L["Failed to send cut to %s within %s seconds. Please check your remaining gold or Blizzard mail return to determine whether it went through."]
-                or L["Failed to send cut to %s"];
-
-            message = message:format(player, MAIL_SEND_WAIT_TIMEOUT);
-            GL:error(message);
-
-            self.sendingMail = false;
-            callback(success, outstandingCopper, message);
-
-            self:enableSendButton();
-        end);
+    Events:register("MailCutsUIErrorListener", "UI_ERROR_MESSAGE", function (_, _, message)
+        self:uiError(message);
     end);
 
-    ClearSendMail();
-    SetSendMailMoney(outstandingCopper);
+    Events:register("MailCutsMoneyListener", "PLAYER_MONEY", function ()
+        self:trackMoney();
+    end);
 
-    player = GL:formatPlayerName(player);
-    -- Assumed, not verified: Forever mail wants "Cline-Gloomhaunt" like whispers do
-    SendMail(GL:unitPlayerName(player), (self.cutMailSubject):format(gold), GL:printfn(self.cutMailBody, {
-        cut = gold,
-        player = player,
-    }));
-
-    MailDisableTimer = GL:interval(.2, "GDKP.Distribute.MailCuts.MailDisableTimer", function ()
+    GL:interval(.2, DISABLE_SEND_TIMER, function ()
         self:disableSendButton();
     end);
 
-    MailTimeOutTimer = GL:after(MAIL_SEND_WAIT_TIMEOUT, nil, function ()
-        Events:fire("GL.MAIL_TIMED_OUT");
+    GL:after(MAIL_SEND_WAIT_TIMEOUT, TIMEOUT_TIMER, function ()
+        self:resolve("timeout");
+    end);
+
+    local name = GL:formatPlayerName(player);
+    local gold = wholeGold(copper);
+
+    -- Assumed, not verified: Forever mail wants "Cline-Gloomhaunt" like whispers do
+    local dispatched, err = self:dispatch(
+        GL:unitPlayerName(name),
+        copper,
+        (self.cutMailSubject):format(gold),
+        GL:printfn(self.cutMailBody, {
+            cut = strtrim(GL:copperToMoney(copper)),
+            player = name,
+        })
+    );
+
+    if (not dispatched and self.Current) then
+        self.Current.reason = tostring(err);
+        self:resolve("failed");
+        return;
+    end
+
+    self:trackMoney();
+end
+
+--- Gold leaves the moment a mail is sent, remember whether it did
+---
+---@return nil
+function MailCuts:trackMoney()
+    if (self.Current) then
+        self.Current.lowestMoney = math.min(self.Current.lowestMoney, self:money());
+    end
+end
+
+--- Settle the mail on its way. Gold leaves the moment a mail is sent and comes back when it fails,
+--- so gold alone never proves a mail arrived or failed: only the game's MAIL_SUCCESS and MAIL_FAILED do
+---
+---@param outcome string sent, failed or timeout
+---@return nil
+function MailCuts:resolve(outcome)
+    local Mail = self.Current;
+
+    if (not Mail) then
+        return;
+    end
+
+    self:trackMoney();
+    self.Current = nil;
+    GL:cancelTimer(TIMEOUT_TIMER);
+    GL:cancelTimer(DISABLE_SEND_TIMER);
+    Events:unregister({ "MailCutsUIErrorListener", "MailCutsMoneyListener", });
+
+    local Session = GDKPSession:byID(Mail.sessionID) or {};
+    local name = GL:formatPlayerName(Mail.player);
+
+    -- Gold that left and came back looks the same as a sent mail plus gold from elsewhere (loot, trades)
+    local goldNeverLeft = Mail.lowestMoney >= Mail.moneyBefore;
+    local status;
+
+    if (outcome == "timeout") then
+        Mail.timedOut = true;
+        outcome = goldNeverLeft and "failed" or "unconfirmed";
+    end
+
+    -- Another mail went out at the same time, its answer could have been this one
+    if (Mail.ambiguous and not (outcome == "failed" and goldNeverLeft)) then
+        outcome = "unconfirmed";
+    end
+
+    if (outcome == "sent") then
+        status = "sent";
+        self:recordSent(Session, Mail.player, Mail.copper);
+        GL:success((L["Sent %sg to %s"]):format(wholeGold(Mail.copper), name));
+    elseif (outcome == "failed") then
+        status = Mail.capReached and "cap" or "failed";
+        self:setPendingMail(Session, Mail.player, nil);
+
+        local message = (L["Failed to send cut to %s"]):format(name);
+        if (Mail.reason) then
+            message = ("%s: %s"):format(message, Mail.reason);
+        elseif (Mail.timedOut) then
+            message = (L["No answer from the game about your mail to %s, but your gold never left: it wasn't sent"]):format(name);
+        end
+
+        self:addHistory(Session, Mail.player, message);
+        GL:error(message);
+
+        if (status == "cap") then
+            GL:error(L["You've reached the mail limit, trade the remaining cuts or mail them later"]);
+        end
+    else
+        status = "unconfirmed";
+
+        local message = self:unconfirmedReason(Mail, name);
+        local Pending = self:pendingMail(Session, Mail.player);
+        if (Pending) then
+            Pending.reason = message;
+        end
+
+        self:addHistory(Session, Mail.player, message);
+        GL:error(("%s %s"):format(message, L["Click Check on their row once you know"]));
+    end
+
+    self:setSending(false);
+    self:enableSendButton();
+    Mail.callback(status);
+end
+
+--- What the gold says about a mail without a clear answer. It's a hint, never proof
+---
+---@param Mail table
+---@param name string
+---@return string
+function MailCuts:unconfirmedReason(Mail, name)
+    if (Mail.ambiguous) then
+        return (L["Another mail was sent while Gargul mailed %s, so Gargul can't tell which one the game answered"]):format(name);
+    end
+
+    local money = self:money();
+    local gone = Mail.moneyBefore - money;
+
+    if (gone == Mail.copper + MAIL_COST) then
+        return (L["No answer from the game about your mail to %s, but exactly %s left your bags: it was most likely sent"]):format(name, GL:copperToMoney(gone));
+    end
+
+    if (gone <= 0) then
+        return (L["No answer from the game about your mail to %s and your gold came back: it was most likely not sent"]):format(name);
+    end
+
+    return (L["No answer from the game about your mail to %s and %s left your bags instead of %s, so Gargul can't tell whether it was sent"]):format(
+        name,
+        GL:copperToMoney(gone),
+        GL:copperToMoney(Mail.copper + MAIL_COST)
+    );
+end
+
+---@param player string
+---@return nil
+function MailCuts:mailSingleCut(player)
+    if (self:isBusy()) then
+        GL:error(L["Wait a bit, we're still processing the previous mail"]);
+        return;
+    end
+
+    self:mailPlayerCut(player, function ()
+        self:refreshAfterChange();
     end);
 end
+
+--[[ MAIL ALL ]]
+
+--- Mail everyone in the order shown. Players that can't be mailed are skipped and listed at the end
+---
+---@return nil
+function MailCuts:mailAllCuts()
+    if (self:isBusy() or self:otherMailInFlight()) then
+        GL:error(L["Wait a bit, we're still processing the previous mail"]);
+        return;
+    end
+
+    local Run = { Queue = {}, Skipped = {}, index = 0, failures = 0, };
+    for _, Entry in ipairs(self:owedEntries()) do
+        if (Entry.Pending) then
+            table.insert(Run.Skipped, Entry.player);
+        else
+            table.insert(Run.Queue, Entry.player);
+        end
+    end
+
+    self.MailAll = Run;
+    self:updateButtons();
+    self:mailNext();
+end
+
+---@return nil
+function MailCuts:mailNext()
+    local Run = self.MailAll;
+
+    if (not Run) then
+        return;
+    end
+
+    Run.index = Run.index + 1;
+    local player = Run.Queue[Run.index];
+
+    if (not player) then
+        self:finishMailAll();
+        return;
+    end
+
+    self:mailPlayerCut(player, function (status)
+        if (self.MailAll ~= Run) then
+            return;
+        end
+
+        local mailed = status == "sent" or status == "failed";
+
+        if (status == "sent" or status == "settled") then
+            Run.failures = 0;
+        elseif (status == "failed" or status == "poor" or status == "pending") then
+            table.insert(Run.Skipped, player);
+            Run.failures = status == "failed" and Run.failures + 1 or Run.failures;
+        else
+            table.insert(Run.Skipped, player);
+            self:finishMailAll(status);
+            return;
+        end
+
+        self:refreshPlayerCuts();
+
+        if (Run.failures >= MAIL_ALL_MAX_FAILURES) then
+            GL:error(L["Multiple mail errors detected, aborting cut distribution"]);
+            self:finishMailAll("failures");
+            return;
+        end
+
+        if (not mailed) then
+            self:mailNext();
+            return;
+        end
+
+        GL:after(MAIL_ALL_INTERVAL, MAIL_ALL_TIMER, function ()
+            self:mailNext();
+        end);
+    end);
+end
+
+--- End the run and say who still needs their cut
+---
+---@param reason? string Why it stopped early
+---@return nil
+function MailCuts:finishMailAll(reason)
+    local Run = self.MailAll;
+
+    self:stopMailAll();
+
+    if (not Run or not self:refreshAfterChange()) then
+        return;
+    end
+
+    -- Stopped early: everyone after this point still needs their cut too
+    if (reason) then
+        for index = Run.index + 1, #Run.Queue do
+            table.insert(Run.Skipped, Run.Queue[index]);
+        end
+    end
+
+    local Names = {};
+    for _, player in ipairs(Run.Skipped) do
+        table.insert(Names, GL:formatPlayerName(player));
+    end
+
+    if (#Names > 0) then
+        GL:warning((L["Still waiting for their cut: %s"]):format(table.concat(Names, ", ")));
+    end
+end
+
+---@return nil
+function MailCuts:stopMailAll()
+    if (not self.MailAll) then
+        return;
+    end
+
+    self.MailAll = nil;
+    GL:cancelTimer(MAIL_ALL_TIMER);
+    self:updateButtons();
+end
+
+--[[ BLIZZARD SEND BUTTON ]]
 
 ---@return nil
 function MailCuts:disableSendButton()
@@ -486,13 +905,18 @@ function MailCuts:disableSendButton()
     _G.SendMailMailButton:SetEnabled(false);
 end
 
+--- Let the mail frame decide again, it knows whether there's anything to send
+---
 ---@return nil
 function MailCuts:enableSendButton()
-    if (not _G.SendMailMailButton or not _G.SendMailMailButton.SetEnabled) then
+    if (type(_G.SendMailFrame_Update) == "function") then
+        pcall(_G.SendMailFrame_Update);
         return;
     end
 
-    _G.SendMailMailButton:SetEnabled(true);
+    if (_G.SendMailMailButton and _G.SendMailMailButton.SetEnabled) then
+        _G.SendMailMailButton:SetEnabled(true);
+    end
 end
 
 GL:registerForInit(MailCuts);

@@ -122,11 +122,28 @@ function Button:glyph(name)
     return self:restyle();
 end
 
+---@return boolean
+function Button:isTruncated()
+    if (self.glyphName) then
+        return false;
+    end
+
+    local textWidth = (self.Label.GetUnboundedStringWidth or self.Label.GetStringWidth)(self.Label);
+
+    return textWidth > self:GetWidth() - LABEL_INSET * 2 + .5;
+end
+
 ---@return nil
 function Button:handleEnter()
     if (self.enableOnHoverFlag and not self:IsEnabled()) then
         self.enabledByHover = true;
         self:Enable();
+    end
+
+    -- A label cut off with an ellipsis shows in full on hover, unless the button has a tooltip of its own
+    if (not self.tooltipContent and self:isTruncated()) then
+        self.showsFullText = true;
+        UI:showTooltip(self, self:getText());
     end
 end
 
@@ -135,6 +152,11 @@ function Button:handleLeave()
     if (self.enabledByHover) then
         self.enabledByHover = false;
         self:Disable();
+    end
+
+    if (self.showsFullText) then
+        self.showsFullText = false;
+        UI:hideTooltip(self);
     end
 end
 

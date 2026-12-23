@@ -10,6 +10,7 @@ local Chip = {};
 ---@return table
 function Chip:text(value)
     self.Label:SetText(value or "");
+    self:fit();
 
     return self:invalidate();
 end
@@ -34,6 +35,7 @@ function Chip:applyStyle(Theme)
     self.Surface:colors(UI:fade(Color, Style.fillAlpha), UI:fade(Color, Style.ringAlpha));
     UI:applyFont(self.Label, "regular", Style.size);
     self.Label:SetTextColor(unpack(Color));
+    self:fit();
 end
 
 ---@return number, number
@@ -42,6 +44,15 @@ function Chip:naturalSize()
     local textWidth = (self.Label.GetUnboundedStringWidth or self.Label.GetStringWidth)(self.Label);
 
     return self.fixedWidth or math.ceil(textWidth) + Style.paddingX * 2, self.fixedHeight or Style.height;
+end
+
+--- Size to the content when no container does it for us
+---
+---@return nil
+function Chip:fit()
+    if (not self.LayoutParent) then
+        self:SetSize(self:naturalSize());
+    end
 end
 
 --- A small tinted tag: UI.Chip(Parent):text("SR"):variant("sr")

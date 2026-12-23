@@ -1090,8 +1090,6 @@ function AuctioneerUI:buildQueueRow(Row)
     Row.Icon = UI.ItemIcon(Row):size(Style.queueIconSize, Style.queueIconSize):interactive()
         :point("LEFT", Row, "LEFT", 8, 0);
     Row.Boe = UI.Chip(Row):variant("boe"):text(L["BOE"]);
-    Row.Boe:SetSize(Row.Boe:naturalSize());
-
     Row.Delete = UI.Button(Row):variant("ghost"):glyph("close"):size(QUEUE_DELETE_SIZE, QUEUE_DELETE_SIZE)
         :point("RIGHT", Row, "RIGHT", -deleteRight, 0)
         :tooltip(L["Delete"])

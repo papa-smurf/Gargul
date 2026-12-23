@@ -456,7 +456,8 @@ end
 function Container:layout()
     local width, height = self:measure();
 
-    self:SetSize(width, height);
+    -- A zero sized frame has no position, so whatever is anchored to an empty container would drift
+    self:SetSize(math.max(width, 1), math.max(height, 1));
     self:arrange(width, height);
 
     if (self.onLayoutHandler) then

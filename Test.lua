@@ -6190,12 +6190,30 @@ The fake sessions come with mutators and cut details for the cuts window, the lo
 /run Gargul.Test:themeGDKPCutsClose()
 /run Gargul.Test:themeGDKPLedger()
 /run Gargul.Test:themeGDKPLedgerClose()
+/run Gargul.Test:themeMailCuts()
+/run Gargul.Test:themeMailCutsClose()
 ]]
 do
     local UI = GL.UI; ---@type UI
     local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
     local GDKPPot = GL.GDKP.Pot; ---@type GDKPPot
     local Overview = GL.Interface.GDKP.Overview; ---@type GDKPOverview
+    local MailCuts = GL.Interface.GDKP.Distribute.MailCuts; ---@type MailCuts
+    local FAKE_MAIL_TIMER = "GDKPHarnessFakeMail";
+    local FAKE_MONEY = 100000000000;
+    local MAIL_OUTCOMES = {
+        { "arrives", "sent", },
+        { "fails", "failed", },
+        { "hits the mail limit", "cap", },
+        { "no answer, gold never left", "silentKept", },
+        { "no answer, gold came back", "silentBack", },
+        { "no answer, cut gone", "silentGone", },
+        { "no answer, other amount gone", "silentOther", },
+        { "arrives, another mail too", "ambiguous", },
+    };
+    local fakeMoney = FAKE_MONEY;
+    local mailOutcomeIndex = 1;
+    local fakePoor = false;
 
     local ITEM_IDS = { 19019, 19364, 17076, 18814, 19137, 16922, 19347, 21126, 18832, 19348, 19375, 19406, };
     local SCENARIOS = { "Sessions", "No sessions", "Only an empty session", };
@@ -6541,6 +6559,15 @@ do
         Distribute.Overview:close();
         Distribute.Export:close();
         GL.Interface.GDKP.GoldTrades.Overview:close();
+
+        -- A fake mail on its way is answered with "failed" right away, nobody listens to its answer anymore
+        MailCuts:close();
+        GL:cancelTimer(FAKE_MAIL_TIMER);
+        if (MailCuts.Current) then
+            fakeMoney = MailCuts.Current.moneyBefore;
+            MailCuts.Current.callback = function () end;
+            MailCuts:resolve("failed");
+        end
     end
 
     ---@param onShown? function Called once the overview is open
@@ -6616,9 +6643,101 @@ do
         end
     end
 
+    --- Open the mail cuts window of the raid of 45, in the middle of the screen since there's no mailbox
+    ---
+    ---@return nil
+    local function openMailCuts()
+        local Session = GL.DB.GDKP.Ledger.GargulTestBig;
+
+        if (not Session) then
+            return;
+        end
+
+        closeViews();
+        Overview.Window:Hide();
+        GL.DB.GDKP.activeSession = Session.ID;
+        GDKPPot:calculateCuts(Session.ID);
+
+        -- Two players with an earlier mail attempt
+        local Players = {};
+        for player in pairs(Session.Pot.Cuts) do
+            if ((GDKPSession:copperOwedToPlayer(player, Session.ID) or 0) > 0) then
+                table.insert(Players, player);
+            end
+        end
+        table.sort(Players);
+
+        Session.MailHistory = {};
+        for index = 1, math.min(2, #Players) do
+            Session.MailHistory[Players[index]] = {
+                { timestamp = GetServerTime() - index * 600, message = ("Failed to send cut to %s"):format(Players[index]), },
+            };
+        end
+
+        -- And one whose mail we couldn't confirm
+        Session.PendingMails = {};
+        if (Players[3]) then
+            Session.PendingMails[Players[3]] = {
+                copper = GDKPSession:copperOwedToPlayer(Players[3], Session.ID),
+                createdAt = GetServerTime() - 300,
+            };
+        end
+
+        fakeMoney = FAKE_MONEY;
+
+        local Window = MailCuts:open();
+        Window:ClearAllPoints();
+        Window:SetPoint("CENTER", UIParent, "CENTER");
+
+        if (Harness) then
+            Test:linkHarness(Harness, Window);
+        end
+    end
+
     ---@return nil
     local function installStubs()
         local sessions = Overview.sessions;
+
+        -- Nothing is ever mailed: the game's answer is faked after a second, the "no answer" ones wait for the timeout
+        stub(MailCuts, "host", function () end);
+        stub(MailCuts, "mailboxOpen", function ()
+            return true;
+        end);
+        stub(MailCuts, "money", function ()
+            return fakePoor and 0 or fakeMoney;
+        end);
+        stub(MailCuts, "dispatch", function (Self, _, copper)
+            local outcome = MAIL_OUTCOMES[mailOutcomeIndex][2];
+            local moneyBefore = fakeMoney;
+            if (outcome == "silentOther") then
+                fakeMoney = fakeMoney - math.floor(copper / 2);
+            elseif (outcome ~= "silentKept") then
+                fakeMoney = fakeMoney - copper - 30;
+            end
+
+            if (outcome == "ambiguous") then
+                Self:otherMailSent();
+            end
+
+            GL:after(1, FAKE_MAIL_TIMER, function ()
+                if (outcome == "sent" or outcome == "ambiguous") then
+                    Self:mailEvent("MAIL_SUCCESS");
+                elseif (outcome == "failed" or outcome == "cap") then
+                    fakeMoney = moneyBefore;
+
+                    if (outcome == "cap" and Self.Current) then
+                        Self.Current.capReached = true;
+                        Self.Current.reason = _G.ERR_MAIL_REACHED_CAP or "Mail limit reached";
+                    end
+
+                    Self:mailEvent("MAIL_FAILED");
+                elseif (outcome == "silentBack") then
+                    fakeMoney = moneyBefore;
+                end
+            end);
+
+            return true;
+        end);
 
         -- Only the fake sessions (and the ones made while testing) show up
         stub(Overview, "sessions", function (Self)
@@ -6653,7 +6772,9 @@ do
             return UI.Button(Window.Body):text(label):onClick(onClick);
         end
 
-        button("Reset overview", showOverview);
+        button("Reset overview", function ()
+            showOverview();
+        end);
 
         local Scenario = button("", function ()
             State.scenarioIndex = State.scenarioIndex % #SCENARIOS + 1;
@@ -6703,6 +6824,18 @@ do
             openCuts("GargulTestLocked");
         end);
 
+        button("Mail cuts", openMailCuts);
+
+        local MailOutcome = button("", function ()
+            mailOutcomeIndex = mailOutcomeIndex % #MAIL_OUTCOMES + 1;
+            Window:refreshLabels();
+        end);
+
+        local Poor = button("", function ()
+            fakePoor = not fakePoor;
+            Window:refreshLabels();
+        end);
+
         button("Ledger: active session", function ()
             openLedger("GargulTestActive");
         end);
@@ -6736,6 +6869,8 @@ do
 
         function Window:refreshLabels()
             Scenario:text(SCENARIOS[State.scenarioIndex]);
+            MailOutcome:text(("Next mail: %s"):format(MAIL_OUTCOMES[mailOutcomeIndex][1]));
+            Poor:text(("Gold: %s"):format(fakePoor and "none" or "plenty"));
         end
 
         return Window;
@@ -6810,6 +6945,20 @@ do
     ---@test /run Gargul.Test:themeGDKPLedgerClose()
     ---@return nil
     function Test:themeGDKPLedgerClose()
+        self:themeGDKPClose();
+    end
+
+    --- The GDKP harness, opened on the mail cuts window of the raid of 45
+    ---
+    ---@test /run Gargul.Test:themeMailCuts()
+    ---@return nil
+    function Test:themeMailCuts()
+        self:themeGDKP(openMailCuts);
+    end
+
+    ---@test /run Gargul.Test:themeMailCutsClose()
+    ---@return nil
+    function Test:themeMailCutsClose()
         self:themeGDKPClose();
     end
 
@@ -7688,6 +7837,7 @@ Test.Harnesses = {
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },
     { label = "GDKP ledger", description = "The full screen GDKP ledger with a fake raid of 45 and 180 sales, or one so big it needs pages. Every session made while testing is removed on close", open = function () Test:themeGDKPLedger(); end, close = function () Test:themeGDKPLedgerClose(); end, },
+    { label = "Mail cuts", description = "The window for mailing cuts, with a fake raid of 45. Nothing is mailed, the game's answer is faked after a second (pick it with Next mail). Every session made while testing is removed on close", open = function () Test:themeMailCuts(); end, close = function () Test:themeMailCutsClose(); end, },
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },
     { label = "Master loot", description = "The Gargul Master Loot assign window, opt-in, warnings and roster check with fake data, nothing is assigned or saved", open = function () Test:themeGargulMasterLoot(); end, close = function () Test:themeGargulMasterLootClose(); end, },
     { label = "Theme tuner", description = "Tweak theme tokens live on a preview of every widget", open = function () Test:themeTuner(); end, close = function () Test:themeTunerClose(); end, },

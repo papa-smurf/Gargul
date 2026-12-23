@@ -583,6 +583,11 @@ UI:registerTheme("Obsidian", {
                 boardStripe = UI:fade(white, .03),
                 boardHover = C.rowHover,
 
+                -- Mailing cuts, docked to the mailbox. Sized to be about as tall as it
+                mailWidth = 340,
+                mailRows = 8,
+                mailRowHeight = 32,
+
                 -- The gold trades window
                 tradesWidth = 400,
                 tradesRows = 8,

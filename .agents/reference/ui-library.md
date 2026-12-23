@@ -1,6 +1,6 @@
 # GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/Distribute/*` (except `MailCuts.lua`), `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/BoostedRolls/*`, `Interface/PlusOnes/*`, `Interface/TextImporter.lua`, `Interface/TextExport.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`, `Interface/GargulMasterLoot/*` (except `UnitMenu.lua`), `Interface/ItemPicker.lua` (suggestions and item database progress bar, `Theme.ItemSearch` on the `Menu` surface) with `Classes/ItemDataManager.lua`'s setup dialog.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/Distribute/*`, `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/BoostedRolls/*`, `Interface/PlusOnes/*`, `Interface/TextImporter.lua`, `Interface/TextExport.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`, `Interface/GargulMasterLoot/*` (except `UnitMenu.lua`), `Interface/ItemPicker.lua` (suggestions and item database progress bar, `Theme.ItemSearch` on the `Menu` surface) with `Classes/ItemDataManager.lua`'s setup dialog.
 
 ## Files and load order
 
@@ -43,7 +43,7 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 | Constructor | Main methods |
 | --- | --- |
 | `UI.Text(Parent)` | `text`, `getText`, `size`, `font`, `color`, `themeColor(group, key)` (a `quality`/`class`/`roll` color that follows theme switches), `justify`, `fitHeight` / `wrap` (the same: wraps and grows its height with the lines, needs a fixed width, a parent Stack or `grow` in a Row; a Stack that grows in a Row works too), `wrappedHeight` (for layouts that need the number, e.g. to cap it), `linkTooltips` (hovering an item link shows its tooltip, clicking works like a chat link; dialog questions have it on). Font string, no word wrap by default |
-| `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"menu"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus, minimize and menu are drawn bars sized by `glyphLength`/`glyphThickness`/`glyphGap`). Labels truncate with an ellipsis. Text buttons are `default` or `primary` (Azeroth draws both with the game's panel button art, so they match side by side); `ghost` and `outline` are for small glyph buttons only (title bar controls, +/-), Azeroth draws them as red and stone squares |
+| `UI.Button(Parent, globalName?)` | `text`, `getText`, `variant("default"\|"primary"\|"ghost"\|"outline"\|"link")`, `enabled`, `enableOnHover`, `glyph("close"\|"menu"\|"minimize"\|"restore"\|"plus"\|"minus")` (plus, minus, minimize and menu are drawn bars sized by `glyphLength`/`glyphThickness`/`glyphGap`). Labels truncate with an ellipsis and then show in full on hover (unless the button has its own `tooltip`). Text buttons are `default` or `primary` (Azeroth draws both with the game's panel button art, so they match side by side); `ghost` and `outline` are for small glyph buttons only (title bar controls, +/-), Azeroth draws them as red and stone squares |
 | `UI.Checkbox(Parent, globalName?)` | `checked`, `isChecked`, `text` (optional label), `enabled`, `onChange(fn(Checkbox, checked))` |
 | `UI.Input(Parent, globalName?)` | Single line text box: `text`, `getText`, `placeholder`, `onSubmit(fn(Input, text))` (enter), `focus`, `clearFocus`, `enabled`. `globalName` names the inner `EditBox`. Use `onSubmit`, `onEnter` is the hover handler |
 | `UI.Chip(Parent)` | `text`, `variant` (a color key in `Theme.Chip`, e.g. `tmb`, `sr`) |
@@ -157,6 +157,7 @@ Build once and reuse, store per-show state outside the build function.
 - Text that should truncate needs a width (both left and right anchors, or `width`), otherwise it spills over.
 - Sentences (dialogs, explanations, errors, hints) get `fitHeight`, translations are often longer than English. Never measure with `GetStringHeight` or set a height by hand: a font string measures as whatever still fits its old height, so cut off text stays cut off. `UI.Window` re-lays out when shown, no extra calls needed.
 - Widgets in a layout are positioned by the layout; don't also `SetPoint` them.
+- A frame with one anchor point and no size has no position, so whatever is anchored to it drifts (e.g. lags while dragging). Outside a layout, `Button`, `Checkbox` and `Chip` size themselves (`fit`), root containers are at least 1x1. Other widgets you anchor to outside a layout need `size`.
 - Frames built once and reused: refresh every field that other code reads on each show (e.g. `RollerUI.PassButton`).
 - Feature-check newer APIs like `UI:maskIcon` does (`if (not Owner.CreateMaskTexture)`); check `.agents/rules/wow-api-availability.mdc` before using newer APIs.
 - Inter has no CJK glyphs, the theme falls back to `STANDARD_TEXT_FONT` on koKR/zhCN/zhTW.
@@ -291,6 +292,18 @@ The multi-auction can hold hundreds of items, so every list is a pooled `UI.List
 - `GL.Interface.GDKP.GoldTrades.Overview` (`GargulUI_GDKPGoldTrades_Window`): `open(sessionID, playerGUID)` (also from the trade window), `close`, `refresh`. Adding a manual trade happens in the same window.
 - Settings: shares `GDKP.overviewScale` with the overview. Style: `Theme.GDKP` (`cuts*`, `trades*`, `owed` / `owes` / `settled`).
 - Test harness: `Test:themeGDKPCuts()` / `Test:themeGDKPCutsClose()` (the GDKP harness opened on the cuts). Its buttons open the cuts of the active and locked session, the gold trades and the cuts export.
+
+## Mail cuts window contracts
+
+`Interface/GDKP/Distribute/MailCuts.lua` (`GL.Interface.GDKP.Distribute.MailCuts`), global `GargulUI_GDKPMailCuts_Window`:
+- Opens by itself at the mailbox while the active session is locked and someone is still owed, docked to `MailCuts:host()` (the mail frame). Not movable, Escape doesn't close it.
+- Public: `open`, `close`, `refreshPlayerCuts` (returns whether anyone is left), `mailAllCuts`, `mailPlayerCut(player, callback(status))`. Change `sendingMail` through `setSending`, it greys out the buttons.
+- Only `MAIL_SUCCESS` proves a mail was sent and only `MAIL_FAILED` (or the gold never leaving) proves it wasn't. Gold leaves on send and comes back on failure, so a gold change alone never decides either way.
+- One mail at a time. `Session.PendingMails[player]` is saved before `SendMail` and cleared once the answer is known. Without a clear answer (timeout after the gold left, or another mail sent at the same time) it stays: the row shows Unconfirmed and the player decides through a popup. `unconfirmedReason` says what the gold suggests (exactly the cut gone, came back, another amount gone, or another mail at the same time) in chat, the history and the popup, as a hint only. Pending players are never mailed again until then.
+- "Mail All" goes through the sorted list with a pause between mails, skips players that fail or can't be paid, stops on the mail limit (`ERR_MAIL_REACHED_CAP`), an unconfirmed mail or 3 failures in a row, and lists who's still waiting. Closing the window or mailbox stops it.
+- Seams for tests: `host`, `mailboxOpen`, `money`, `dispatch`. Feed answers through `mailEvent(event)` and `uiError(message)`.
+- Style: `Theme.GDKP` (`mail*`).
+- Test harness: `Test:themeMailCuts()` / `Test:themeMailCutsClose()` (part of the GDKP harness). The seams are stubbed, nothing is mailed. "Next mail" picks the faked answer, "Gold" toggles being too poor to pay.
 
 ## GDKP ledger contracts
 

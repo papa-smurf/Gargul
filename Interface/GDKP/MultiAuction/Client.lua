@@ -755,7 +755,6 @@ function ClientInterface:buildRow(Row)
     Row.Icon = UI.ItemIcon(Row):size(Style.multiAuctionIconSize, Style.multiAuctionIconSize):interactive()
         :point("LEFT", Favorite, "RIGHT", ROW_GAP, 0);
     Row.Boe = UI.Chip(Row):variant("boe"):text(L["BOE"]);
-    Row.Boe:SetSize(Row.Boe:naturalSize());
     Row.Boe:Hide();
 
     Row.Manage = UI.Button(Row):variant("ghost"):glyph("menu"):size(MANAGE_SIZE, MANAGE_SIZE)
