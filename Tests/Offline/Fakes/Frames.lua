@@ -1,0 +1,154 @@
+--[[
+    Fake frames for the offline tests that load the real UI library, see UIWidgets.lua. Not part of the TOC.
+        local Frames = dofile(ROOT .. "/Tests/Offline/Fakes/Frames.lua");
+        local GL = Frames.start(ROOT);
+]]
+
+local Frames = { cursorY = 0, };
+local Methods = {};
+local FrameMeta = {};
+
+-- Methods that don't matter here do nothing, fields that aren't set stay nil
+function FrameMeta.__index(_, key)
+    if (Methods[key]) then
+        return Methods[key];
+    end
+
+    if (type(key) == "string" and key:match("^%u%l+%u") and key:match("^[SCERAU][elnedp]")) then
+        return function () end;
+    end
+end
+
+local function newFrame(kind, parent)
+    return setmetatable({ kind = kind, parent = parent, scripts = {}, shownFlag = true, w = 0, h = 0, content = "", scroll = 0, range = 0, level = 1, }, FrameMeta);
+end
+
+local function run(Frame, script, ...)
+    if (Frame.scripts[script]) then
+        Frame.scripts[script](Frame, ...);
+    end
+end
+
+function Methods:SetScript(name, fn) self.scripts[name] = fn; end
+function Methods:GetScript(name) return self.scripts[name]; end
+function Methods:HasScript(name) return name ~= "OnClick" or self.kind == "Button"; end
+function Methods:HookScript(name, fn)
+    local original = self.scripts[name];
+    self.scripts[name] = function (...)
+        if (original) then original(...); end
+        fn(...);
+    end;
+end
+function Methods:Show()
+    if (not self.shownFlag) then self.shownFlag = true; run(self, "OnShow"); end
+end
+function Methods:Hide()
+    if (self.shownFlag) then self.shownFlag = false; run(self, "OnHide"); end
+end
+function Methods:SetShown(shown) if (shown) then self:Show(); else self:Hide(); end end
+function Methods:IsShown() return self.shownFlag; end
+function Methods:IsVisible() return self.shownFlag and (not self.parent or self.parent:IsVisible()); end
+function Methods:GetParent() return self.parent; end
+function Methods:SetParent(parent) self.parent = parent; end
+function Methods:SetSize(w, h) self.w, self.h = w, h; end
+function Methods:SetWidth(w) self.w = w; end
+function Methods:SetHeight(h) self.h = h; end
+function Methods:GetWidth() return self.w; end
+function Methods:GetHeight() return self.h; end
+function Methods:GetTop() return 1000; end
+function Methods:GetBottom() return 1000 - self.h; end
+function Methods:GetLeft() return 0; end
+function Methods:GetFrameLevel() return self.level; end
+function Methods:SetFrameLevel(level) self.level = level; end
+function Methods:GetEffectiveScale() return 1; end
+function Methods:SetText(text) self.content = tostring(text or ""); end
+function Methods:GetText() return self.content; end
+function Methods:SetFont(face, size, flags) self.face = { face, size, flags, }; return true; end
+function Methods:GetFont() if (self.face) then return unpack(self.face); end end
+function Methods:GetStringWidth() return #self.content * 6; end
+function Methods:GetStringHeight() return 12; end
+function Methods:SetFontString(label) self.Label = label; self.SetText = function (_, text) label:SetText(text); end; self.GetText = function () return label:GetText(); end; end
+function Methods:CreateTexture() return newFrame("Texture", self); end
+function Methods:CreateFontString() return newFrame("FontString", self); end
+function Methods:SetEnabled(enabled) self.isDisabled = not enabled; end
+function Methods:Enable() self.isDisabled = false; end
+function Methods:Disable() self.isDisabled = true; end
+function Methods:IsEnabled() return not self.isDisabled; end
+function Methods:IsMouseOver() return true; end
+function Methods:Click() run(self, "OnClick", "LeftButton"); end
+function Methods:SetVerticalScroll(value) self.scroll = value; run(self, "OnVerticalScroll", value); end
+function Methods:GetVerticalScroll() return self.scroll; end
+function Methods:GetVerticalScrollRange() return self.range; end
+function Methods:IsOwned() return false; end
+function Methods:SetFocus()
+    if (not self.focused) then self.focused = true; run(self, "OnEditFocusGained"); end
+end
+function Methods:ClearFocus()
+    if (self.focused) then self.focused = false; run(self, "OnEditFocusLost"); end
+end
+
+--[[ WORLD ]]
+
+_G.CreateFrame = function (kind, _, parent) return newFrame(kind, parent); end;
+_G.UIParent = newFrame("Frame");
+_G.GameTooltip = newFrame("GameTooltip");
+_G.STANDARD_TEXT_FONT = "font";
+_G.GetLocale = function () return "enUS"; end;
+_G.GetTime = function () return 0; end;
+_G.GetCursorPosition = function () return 0, Frames.cursorY; end;
+_G.C_Timer = { After = function (_, fn) fn(); end, };
+_G.strsub, _G.strlower, _G.gsub, _G.strmatch, _G.strfind = string.sub, string.lower, string.gsub, string.match, string.find;
+_G.strtrim = function (value) return (value:gsub("^%s+", ""):gsub("%s+$", "")); end;
+_G.tinsert = table.insert;
+_G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, });
+
+Frames.new = newFrame;
+Frames.run = run;
+
+--- Like a player typing in a UI.Input
+---
+---@param Input table
+---@param text string
+---@return nil
+function Frames.type(Input, text)
+    Input.EditBox:SetText(text);
+    run(Input.EditBox, "OnTextChanged", true);
+end
+
+--- Load an add-on file the way the game does
+---
+---@param root string
+---@param path string
+---@param GL table
+---@return nil
+function Frames.load(root, path, GL)
+    local File = assert(io.open(root .. "/" .. path, "rb"));
+    local source = File:read("*a"):gsub("^\239\187\191", ""):gsub("\r\n", "\n");
+    File:close();
+    assert(loadstring(source, "@" .. path))("Gargul", GL);
+end
+
+--- Load the UI library
+---
+---@param root string
+---@param GL? table Overrides for the fake add-on table
+---@return table GL
+function Frames.start(root, GL)
+    GL = GL or {};
+    GL.Settings = GL.Settings or { get = function (_, _, default) return default; end, set = function () end, };
+    GL.empty = function (_, value) return value == nil or value == "" or (type(value) == "table" and not next(value)); end;
+
+    for _, path in ipairs({
+        "UI/UI.lua", "UI/Theme.lua", "UI/Themes/Obsidian.lua", "UI/Themes/Azeroth.lua", "UI/Layout.lua",
+        "UI/Widgets/Text.lua", "UI/Widgets/Button.lua", "UI/Widgets/Checkbox.lua", "UI/Widgets/Input.lua",
+        "UI/Widgets/Select.lua", "UI/Widgets/Tabs.lua", "UI/Widgets/Slider.lua", "UI/Widgets/Help.lua",
+        "UI/Widgets/EditTable.lua", "UI/Widgets/ScrollBar.lua", "UI/Widgets/List.lua", "UI/Widgets/TextArea.lua",
+        "UI/Widgets/Scroll.lua", "UI/Widgets/Menu.lua",
+    }) do
+        Frames.load(root, path, GL);
+    end
+
+    return GL;
+end
+
+return Frames;

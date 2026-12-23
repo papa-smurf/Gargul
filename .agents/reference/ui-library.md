@@ -12,7 +12,7 @@ Loaded from `Gargul.toc` in this order (dependencies first), add new widgets to 
 | `UI/Theme.lua` | Theme registry: `registerTheme`, `activateTheme`, `theme`, color helpers |
 | `UI/Themes/<Name>.lua` | One theme each, tokens + component styles |
 | `UI/Layout.lua` | `UI.Stack`, `UI.Row`, `UI.Spacer`, batched layout |
-| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Select`, `Tabs`, `Slider`, `Chip`, `Help`, `Card`, `ItemIcon`, `ProgressBar`, `ScrollBar`, `List`, `TextArea`, `Scroll`, `Toast`, `Alert`, `Menu`, `Window`, `Dialog`, `GearPanel`, `PlayerGrid`, `SidePanel` |
+| `UI/Widgets/*.lua` | `Text`, `Button`, `Checkbox`, `Input`, `Select`, `Tabs`, `Slider`, `Chip`, `Help`, `EditTable`, `Card`, `ItemIcon`, `ProgressBar`, `ScrollBar`, `List`, `TextArea`, `Scroll`, `Toast`, `Alert`, `Menu`, `Window`, `Dialog`, `GearPanel`, `PlayerGrid`, `SidePanel` |
 
 ## Widget basics
 
@@ -53,6 +53,7 @@ Building blocks for new widgets: `UI:applyFont(FontString, "regular"|"bold"|"gly
 | `UI.Scroll(Parent)` | A scrolling area: add widgets to `Scroll.Content` (a Stack that follows the width). Give it a `height`. `scrollTo`, `scrollBy`, `scrollToTop`, `reveal(Child)` (scrolls a child near the top), `range`, `offset`. Style: `Theme.Scroll` |
 | `UI.Chip(Parent)` | `text`, `variant` (a color key in `Theme.Chip`, e.g. `tmb`, `sr`) |
 | `UI.Help(Parent)` | `tooltip` (a "?" badge next to a label, the way to explain a field; don't use a tiny ghost button with "?", it reads as a dot or disappears) |
+| `UI.EditTable(Parent)` | Lines of inputs the player adds, edits and removes, saved on every change: `columns({ { key, text, width, parse, }, })` (once, first; inputs, dropdowns and checkboxes, all options are at the top of `EditTable.lua`), `addText`, `items(Entries)`, `onChange(fn(Table, Entries))` (the valid values of every line, store them), `maxLines`. What's wrong turns red and keeps its last valid value, a new line is saved once it's complete. Refresh with `items`, it does nothing during `onChange` and keeps unfinished lines. Every line has its own frames, use a `UI.List` for hundreds of rows (like the item prices) |
 | `UI.Card(Parent, direction?)` | A Row (or Stack with `"vertical"`) on a card surface |
 | `UI.ItemIcon(Parent)` | `item(linkOrID)`, `texture`, `dimmed`, `interactive` (tooltip + modified clicks) |
 | `UI.ProgressBar(Parent)` | `start(duration, remaining)`, `pause`, `remaining`, `value`, `tone`, `fillShown`, `onTick`, `onFinish` |
