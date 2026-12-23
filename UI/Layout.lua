@@ -45,7 +45,10 @@ function UI:flush()
         Pending = {};
 
         for Root in pairs(Roots) do
-            Root:layout();
+            -- Added to a container in the meantime, that one lays it out. On its own it would ignore the room it has
+            if (not Root.LayoutParent) then
+                Root:layout();
+            end
         end
     end
 end
