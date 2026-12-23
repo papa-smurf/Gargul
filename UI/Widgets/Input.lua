@@ -74,6 +74,16 @@ function Input:enabled(enabled)
     return self:restyle();
 end
 
+--- Mark what's typed as wrong
+---
+---@param invalid boolean
+---@return table
+function Input:invalid(invalid)
+    self.isInvalid = invalid and true or false;
+
+    return self:restyle();
+end
+
 ---@return table
 function Input:focus()
     self.EditBox:SetFocus();
@@ -97,6 +107,10 @@ end
 function Input:state()
     if (not self.EditBox:IsEnabled()) then
         return "disabled";
+    end
+
+    if (self.isInvalid) then
+        return "invalid";
     end
 
     if (self.hasFocus) then

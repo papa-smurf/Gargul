@@ -16,7 +16,8 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 
     GDKP.Mutators holds { [name] = { name, percentage, flat, autoApplyTo, }, } with percentage and flat as
     strings and autoApplyTo as comma separated keywords from GL.GDKP.Pot.ValidAutoApplyPlaceholders.
-    The editor keeps its own ordered lines and writes all of them on every valid change.
+    The editor keeps its own ordered lines and writes all of them on every change. Line.Saved is what's stored for
+    a line, whatever isn't valid (yet) keeps its value from there.
 ]]
 
 ---@class SettingsWindowMutators
@@ -59,23 +60,82 @@ function Mutators:joinRoles(Roles)
     return table.concat(List, ",");
 end
 
---- Write every complete line, lines with a missing name or a bad number are skipped
+---@param name string
+---@param Line table
+---@return boolean Whether another line has this name
+function Mutators:nameTaken(name, Line)
+    for _, Other in ipairs(self.Lines) do
+        if (Other ~= Line and Other.Saved and Other.Saved.name == name) then
+            return true;
+        end
+    end
+
+    return false;
+end
+
+--- Mark what's wrong on a line
 ---
+---@param Line table
+---@return table Valid The valid values, a missing one isn't valid
+function Mutators:validate(Line)
+    local name = strtrim(Line.Name:getText());
+    local percentage, flat = strtrim(Line.Percentage:getText()), strtrim(Line.Flat:getText());
+    local Valid = {
+        name = name ~= "" and not self:nameTaken(name, Line) and name or nil,
+        percentage = validNumber(percentage) and percentage or nil,
+        flat = validNumber(flat) and flat or nil,
+    };
+
+    -- A new line starts without a name, that's not wrong yet
+    Line.Name:invalid(not Valid.name and (name ~= "" or Line.Saved ~= nil));
+    Line.Percentage:invalid(not Valid.percentage);
+    Line.Flat:invalid(not Valid.flat);
+
+    return Valid;
+end
+
+--- Take over the valid values of a line, the others stay as they were
+---
+---@param Line table
 ---@return nil
-function Mutators:save()
+function Mutators:commit(Line)
+    local Valid = self:validate(Line);
+    local Saved = Line.Saved or {};
+    local name = Valid.name or Saved.name;
+
+    if (not name) then
+        return;
+    end
+
+    Line.Saved = {
+        name = name,
+        percentage = Valid.percentage or Saved.percentage or "",
+        flat = Valid.flat or Saved.flat or "",
+        autoApplyTo = self:joinRoles(Line.Roles),
+    };
+end
+
+--- Store every line that has a name
+---
+---@param Edited? table The line that changed
+---@return nil
+function Mutators:save(Edited)
     local Stored = {};
 
-    for _, Line in ipairs(self.Lines) do
-        local name = strtrim(Line.Name:getText() or "");
-        local percentage, flat = strtrim(Line.Percentage:getText() or ""), strtrim(Line.Flat:getText() or "");
+    -- First, so the name it gives up is free for the other lines
+    if (Edited) then
+        self:commit(Edited);
+    end
 
-        if (name ~= "" and not Stored[name] and validNumber(percentage) and validNumber(flat)) then
-            Stored[name] = {
-                name = name,
-                percentage = percentage,
-                flat = flat,
-                autoApplyTo = self:joinRoles(Line.Roles),
-            };
+    for _, Line in ipairs(self.Lines) do
+        if (Line ~= Edited) then
+            self:commit(Line);
+        end
+    end
+
+    for _, Line in ipairs(self.Lines) do
+        if (Line.Saved) then
+            Stored[Line.Saved.name] = Line.Saved;
         end
     end
 
@@ -110,7 +170,7 @@ function Mutators:rolesMenu(Line)
         end, function (checked)
             Line.Roles[role] = checked or nil;
             self:refreshRolesButton(Line);
-            self:save();
+            self:save(Line);
         end);
     end
 
@@ -136,7 +196,7 @@ function Mutators:line(index)
             GL:warning(L["Mutator names can not contains dots (.)"]);
         end
 
-        self:save();
+        self:save(Line);
     end);
 
     Line.Percentage = UI.Input(Line):width(Style.numberWidth):placeholder("%");
@@ -144,7 +204,7 @@ function Mutators:line(index)
 
     for _, Input in ipairs({ Line.Percentage, Line.Flat, }) do
         Input:onChange(function ()
-            self:save();
+            self:save(Line);
         end);
     end
 
@@ -171,33 +231,40 @@ function Mutators:refresh()
         return;
     end
 
-    local Data = {};
+    local Stored = Settings:get("GDKP.Mutators") or {};
     local Names = {};
+    local Entries = {};
 
-    for name, Mutator in pairs(Settings:get("GDKP.Mutators") or {}) do
+    for name, Mutator in pairs(Stored) do
         if (type(Mutator) == "table") then
             table.insert(Names, name);
-            Data[name] = Mutator;
         end
     end
     table.sort(Names);
 
-    local Entries = {};
     for _, name in ipairs(Names) do
-        local Mutator = Data[name];
-        table.insert(Entries, {
+        local Mutator = Stored[name];
+        local Saved = {
             name = name,
-            percentage = Mutator.percentage,
-            flat = Mutator.flat,
-            Roles = self:roles(Mutator.autoApplyTo),
+            percentage = tostring(Mutator.percentage or ""),
+            flat = tostring(Mutator.flat or ""),
+            autoApplyTo = Mutator.autoApplyTo,
+        };
+
+        table.insert(Entries, {
+            name = Saved.name,
+            percentage = Saved.percentage,
+            flat = Saved.flat,
+            Roles = self:roles(Saved.autoApplyTo),
+            Saved = Saved,
         });
     end
 
-    -- Unsaved lines (no name yet) stay at the bottom
+    -- Unsaved lines stay at the bottom
     for _, Line in ipairs(self.Lines) do
-        if (strtrim(Line.Name:getText() or "") == "") then
+        if (not Line.Saved) then
             table.insert(Entries, {
-                name = "",
+                name = Line.Name:getText(),
                 percentage = Line.Percentage:getText(),
                 flat = Line.Flat:getText(),
                 Roles = Line.Roles,
@@ -208,27 +275,42 @@ function Mutators:refresh()
     self:fill(Entries);
 end
 
+---@param index number
+---@param Entry table { name, percentage, flat, Roles, Saved, }
+---@return table
+function Mutators:fillLine(index, Entry)
+    local Line = self:line(index);
+    Line.index = index;
+    Line.Saved = Entry.Saved;
+    Line.Roles = {};
+
+    for role in pairs(Entry.Roles or {}) do
+        Line.Roles[role] = true;
+    end
+
+    Line.Name:text(Entry.name);
+    Line.Percentage:text(Entry.percentage);
+    Line.Flat:text(Entry.flat);
+    self:refreshRolesButton(Line);
+    Line:shown(true);
+
+    self.Lines[index] = Line;
+    self.Header:shown(true);
+
+    return Line;
+end
+
 ---@param Entries table
 ---@return nil
 function Mutators:fill(Entries)
     self.Lines = {};
 
     for index, Entry in ipairs(Entries) do
-        local Line = self:line(index);
-        Line.index = index;
-        Line.Roles = {};
+        self:fillLine(index, Entry);
+    end
 
-        for role in pairs(Entry.Roles or {}) do
-            Line.Roles[role] = true;
-        end
-
-        Line.Name:text(Entry.name);
-        Line.Percentage:text(Entry.percentage or "");
-        Line.Flat:text(Entry.flat or "");
-        self:refreshRolesButton(Line);
-        Line:shown(true);
-
-        self.Lines[index] = Line;
+    for _, Line in ipairs(self.Lines) do
+        self:validate(Line);
     end
 
     for index = #Entries + 1, #self.Pool do
@@ -258,20 +340,10 @@ function Mutators:build(Parent)
 
     local Footer = UI.Row(Box):gap("sm");
     UI.Button(Footer):text(L["Add mutator"]):onClick(function ()
-        local Entries = {};
+        local Line = self:fillLine(#self.Lines + 1, { name = "", });
 
-        for _, Line in ipairs(self.Lines) do
-            table.insert(Entries, {
-                name = Line.Name:getText(),
-                percentage = Line.Percentage:getText(),
-                flat = Line.Flat:getText(),
-                Roles = Line.Roles,
-            });
-        end
-
-        table.insert(Entries, { name = "", Roles = {}, });
-        self:fill(Entries);
-        self.Lines[#self.Lines].Name:focus();
+        self:validate(Line);
+        Line.Name:focus();
     end);
 
     return Box;

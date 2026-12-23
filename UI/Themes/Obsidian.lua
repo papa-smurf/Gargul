@@ -206,6 +206,7 @@ UI:registerTheme("Obsidian", {
                 normal = { fill = C.well, ring = UI:fade(white, .10), },
                 hover = { fill = C.well, ring = UI:fade(white, .20), },
                 focus = { fill = C.well, ring = C.accent, },
+                invalid = { fill = C.well, ring = C.danger, },
                 disabled = { fill = C.well, ring = UI:fade(white, .05), },
             },
 
