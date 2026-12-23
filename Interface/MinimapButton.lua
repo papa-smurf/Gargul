@@ -37,6 +37,7 @@ local ACTIONS = {
     AWARDHISTORY = function () GL.Commands:call("awardhistory"); end,
     PLUS_ONE = function () GL.Commands:call("plusones"); end,
     BOOSTED_ROLLS = function () GL.Commands:call("boostedrolls"); end,
+    BONUS_FEATURES = function () GL.Commands:call("extras"); end,
 };
 
 local SHORTCUT_ORDER = {
@@ -73,6 +74,7 @@ local EXPLANATIONS = {
     AWARDHISTORY = L["Awarded loot history"],
     PLUS_ONE = L["+1"],
     BOOSTED_ROLLS = L["Boosted Rolls"],
+    BONUS_FEATURES = L["Bonus Features"],
 };
 
 --- Tell LibDBIcon, and addons that group minimap icons, whether ours is turned off

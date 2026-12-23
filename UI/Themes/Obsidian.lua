@@ -410,6 +410,17 @@ UI:registerTheme("Obsidian", {
                 amountWidth = 44,
             },
 
+            -- The bonus features (/gl extras, compact on the last slide of /gl start): two tiles per row
+            BonusFeatures = {
+                width = 680,
+                iconSize = 34,
+                compactIconSize = 24,
+                nameSize = "lg",
+                descriptionSize = "sm",
+                commandSize = "sm",
+                hover = { fill = UI:fade(white, .08), ring = C.accent, },
+            },
+
             -- The worn gear window (/gl gear): a row per player, a column per slot
             GearOverview = {
                 nameWidth = 130,

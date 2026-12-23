@@ -111,6 +111,9 @@ GL.Data.DefaultSettings = {
         rows = nil, -- Set by dragging the window's bottom grip, the theme decides until then
         scale = 1,
     },
+    BonusFeatures = {
+        scale = 1,
+    },
     GearOverview = {
         rows = nil, -- Set by dragging the window's bottom grip, the theme decides until then
         scale = 1,

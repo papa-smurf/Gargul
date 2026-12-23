@@ -43,6 +43,7 @@ local ITEM_ORDER = {
     "AWARDHISTORY",
     "PLUS_ONE",
     "BOOSTED_ROLLS",
+    "BONUS_FEATURES",
 };
 
 local DROPDOWN_ITEMS = {
@@ -58,6 +59,7 @@ local DROPDOWN_ITEMS = {
     AWARDHISTORY = L["Loot history"],
     PLUS_ONE = L["Manage +1"],
     BOOSTED_ROLLS = L["Boosted rolls"],
+    BONUS_FEATURES = L["Bonus Features"],
 };
 
 ---@return nil

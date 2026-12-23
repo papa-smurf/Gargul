@@ -351,6 +351,14 @@ local function slideConfigs()
                 Locale:changeLaterNote(Slide);
             end,
         },
+        {
+            title = L["Bonus Features"],
+            subtitle = L["Gargul has a few tricks up its sleeve that you might not be aware of. Have a looksy!"],
+            icon = ICON_PATH .. "gargul",
+            build = function (Slide)
+                GL.Interface.BonusFeatures:buildTiles(Slide, { identifier = "QuickStart", compact = true, });
+            end,
+        },
     };
 end
 

@@ -7722,6 +7722,120 @@ do
     end
 end
 
+--[[ BONUS FEATURES TEST HARNESS
+
+Opens the real bonus features window (Interface/BonusFeatures.lua) with every status on, off or your own.
+Clicking a tile opens the real feature. Closing restores the statuses and the theme.
+
+/run Gargul.Test:themeBonusFeatures()
+/run Gargul.Test:themeBonusFeaturesClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+    local BonusFeatures = GL.Interface.BonusFeatures; ---@type BonusFeaturesInterface
+    local L = Gargul_L;
+
+    ---@type table|nil
+    local State;
+    local Harness;
+
+    -- What tiles with a status other than on or off show in the "Everything on" scenario
+    local FAKE_STATUSES = {
+        gear = { "12/25", "default", (L["Gear known for %s of %s players"]):format(12, 25), },
+        priority = { (L["%d items"]):format(148), "default", },
+        version = { L["Update"], "danger", L["Update Gargul!"], },
+    };
+
+    ---@param scenario string on, off or own
+    ---@return nil
+    local function show(scenario)
+        BonusFeatures.status = function (Self, Feature)
+            if (scenario == "own" or not Feature.status) then
+                return State.status(Self, Feature);
+            end
+
+            local Fake = FAKE_STATUSES[Feature.command];
+            if (scenario == "on") then
+                if (Fake) then
+                    return unpack(Fake);
+                end
+
+                return L["On"], "success";
+            end
+
+            if (not Fake) then
+                return L["Off"], "default";
+            end
+        end;
+
+        BonusFeatures:open();
+        BonusFeatures:refreshTiles(BonusFeatures.Grid.Tiles);
+        UI:flush();
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("BonusFeaturesTestHarness"):title("Bonus features test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeBonusFeaturesClose();
+        end);
+
+        UI.Button(Window.Body):text("Everything on"):onClick(function ()
+            show("on");
+        end);
+        UI.Button(Window.Body):text("Everything off"):onClick(function ()
+            show("off");
+        end);
+        UI.Button(Window.Body):text("Your own"):onClick(function ()
+            show("own");
+        end);
+
+        return Window;
+    end
+
+    --- Open the bonus features with every status shown
+    ---
+    ---@test /run Gargul.Test:themeBonusFeatures()
+    ---@return nil
+    function Test:themeBonusFeatures()
+        self:themeBonusFeaturesClose();
+
+        State = {
+            theme = UI:theme().name,
+            status = BonusFeatures.status,
+        };
+
+        Harness = Harness or buildHarness();
+        show("on");
+
+        Test:linkHarness(Harness, BonusFeatures.Window);
+        Harness:Show();
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeBonusFeaturesClose()
+    ---@return nil
+    function Test:themeBonusFeaturesClose()
+        if (not State) then
+            return;
+        end
+
+        local Saved = State;
+        State = nil;
+
+        BonusFeatures.status = Saved.status;
+        BonusFeatures:close();
+        UI:activateTheme(Saved.theme);
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
 --[[ THEME TUNER
 
 Sliders and dropdowns for the theme's tokens (font sizes, spacing, radii, fonts) and every number or token key
@@ -8581,6 +8695,7 @@ Test.Harnesses = {
     { label = "Mail cuts", description = "The window for mailing cuts, with a fake raid of 45. Nothing is mailed, the game's answer is faked after a second (pick it with Next mail). Every session made while testing is removed on close", open = function () Test:themeMailCuts(); end, close = function () Test:themeMailCutsClose(); end, },
     { label = "Side panels", description = "The GDKP trade panel, gold warning, loot hotkeys and assignment reminder on a stand-in window. Nothing is traded or saved", open = function () Test:themeSidePanels(); end, close = function () Test:themeSidePanelsClose(); end, },
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },
+    { label = "Bonus features", description = "The /gl extras window with every status on, off or your own. Clicking a tile opens the real feature", open = function () Test:themeBonusFeatures(); end, close = function () Test:themeBonusFeaturesClose(); end, },
     { label = "Master loot", description = "The Gargul Master Loot assign window, opt-in, warnings and roster check with fake data, nothing is assigned or saved", open = function () Test:themeGargulMasterLoot(); end, close = function () Test:themeGargulMasterLootClose(); end, },
     { label = "Theme tuner", description = "Tweak theme tokens live on a preview of every widget", open = function () Test:themeTuner(); end, close = function () Test:themeTunerClose(); end, },
 };

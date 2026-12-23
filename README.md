@@ -54,6 +54,7 @@ Change hotkeys in `/gl` -> Shortcut Keys.
 | `/gl` | Open Gargul settings |
 | `/gl start` | Quick start guide |
 | `/gl help` | List all commands |
+| `/gl extras` | Lesser-known tools (bag check, worn gear and more) |
 | `/gdkp` | GDKP session manager |
 | `/gl ma` | Multi-auction (batch auction) |
 | `/gl sr` | Softres import |
