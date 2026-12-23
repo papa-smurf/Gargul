@@ -30,7 +30,7 @@ SettingsWindow.Sections = {
         title = L["General"],
         Pages = {
             Pages.gettingStarted,
-            legacy("language", L["Language and theme"], "General", L["locale translation style"]),
+            Pages.language,
             legacy("alerts", L["Sounds and alerts"], "General", L["sound notification"]),
             legacy("minimap", L["Minimap icon"], "MinimapButton"),
             legacy("hotkeys", L["Hotkeys"], "ShortcutKeys", L["shortcut keybind modifier"]),

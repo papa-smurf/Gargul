@@ -96,3 +96,69 @@ Pages.gettingStarted = {
         },
     },
 };
+
+--[[ LANGUAGE AND THEME ]]
+
+Pages.language = {
+    id = "language",
+    title = L["Language and theme"],
+    keywords = L["locale translation style"],
+    Groups = {
+        {
+            title = L["Language"],
+            Settings = {
+                {
+                    id = "language.chatLocale",
+                    type = "button",
+                    label = L["Chat message language"],
+                    description = L["The language of the messages Gargul sends to group and raid chat"],
+                    keywords = L["locale translation"],
+                    buttonText = L["Change"],
+                    action = function ()
+                        SettingsWindow:close();
+                        GL.Interface.Locale:open();
+                    end,
+                },
+            },
+        },
+        {
+            title = L["Look"],
+            Settings = {
+                {
+                    id = "UI.theme",
+                    type = "select",
+                    label = L["Window theme"],
+                    description = L["The look of Gargul's windows"],
+                    keywords = L["style skin color"],
+                    default = "Obsidian",
+                    get = function ()
+                        return GL.UI:theme().name;
+                    end,
+                    set = function (name)
+                        GL.UI:activateTheme(name, true);
+                    end,
+                    options = function ()
+                        local Options = {};
+
+                        for _, name in ipairs(GL.UI:themes()) do
+                            table.insert(Options, { value = name, text = name, });
+                        end
+
+                        return Options;
+                    end,
+                },
+                {
+                    id = "fontSize",
+                    type = "slider",
+                    label = L["Font size"],
+                    description = L["Text size in the windows that don't have the new look yet"],
+                    keywords = L["text scale"],
+                    min = 8,
+                    max = 16,
+                    step = 1,
+                    reload = true,
+                },
+            },
+        },
+    },
+};
