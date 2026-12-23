@@ -75,6 +75,7 @@ L["Hidden"] = "已隐藏";
 L["If you accept, Gargul rolls on loot for you automatically: depending on the item it Greeds, passes, or waits for %s to assign it. %s is warned whenever that stops working. There is no way to switch it off while it's active, other than leaving the group."] = "如果接受，Gargul 会自动为你Roll点：视物品而定选择贪婪、放弃，或等待 %s 分配。一旦失效会提醒 %s。启用期间无法关闭，除非离开队伍。";
 L["Incomplete: %s"] = "未用完：%s";
 L["Items"] = "物品";
+L["Items ready to import: %s"] = "可导入的物品：%s";
 L["Keep it"] = "自己留下";
 L["Locked"] = "已锁定";
 L["Make Gargul yours"] = "打造你的 Gargul";

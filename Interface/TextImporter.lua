@@ -16,8 +16,9 @@ local TextImporter = {};
 
 GL.Interface.TextImporter = TextImporter; ---@type TextImporter
 
---- Definition: identifier, globalName, title, description, placeholder,
---- preview(text) returning the number of players and skipped lines, hasData(), confirmation, import(text)
+--- Definition: identifier, globalName, title, description, placeholder, hasData(), confirmation, import(text),
+--- preview(text) returning the number of entries, skipped lines, preview data and what's wrong.
+--- Optional: readyMessage, keep(text) (answering no imports too), buildPreview(Body) and fillPreview(Widget, Data)
 ---
 ---@param Definition table
 ---@return table
@@ -55,6 +56,7 @@ function TextImporter:window()
     end);
 
     self.Status = UI.Text(Body):wrap(true):color("danger"):shown(false);
+    self.Preview = Definition.buildPreview and Definition.buildPreview(Body);
 
     local Buttons = UI.Row(Body):gap("sm");
     self.ImportButton = UI.Button(Buttons):text(L["Import"]):variant("primary"):enabled(false):grow(true, 0):onClick(function ()
@@ -94,41 +96,64 @@ function TextImporter:update(text)
     self.ImportButton:enabled(false);
 
     if (text == "") then
+        self:fillPreview();
         self:setStatus("");
         return;
     end
 
-    local players, skipped = self.Definition.preview(text);
+    local count, skipped, Data, problem = self.Definition.preview(text);
+    self:fillPreview(Data);
 
-    if (players < 1) then
-        self:setStatus(L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"]);
+    if (count < 1) then
+        self:setStatus(problem or L["Invalid data provided. Make sure that the contents follows the required format and no header row is included"]);
         return;
     end
 
-    local message = (L["Players ready to import: %s"]):format(players);
+    local message = (self.Definition.readyMessage or L["Players ready to import: %s"]):format(count);
     if (skipped > 0) then
         message = ("%s\n%s"):format(message, (L["Lines skipped because of their format: %s"]):format(skipped));
+
+        if (problem) then
+            message = ("%s\n%s"):format(message, problem);
+        end
     end
 
     self:setStatus(message, skipped > 0 and "text" or "success");
     self.ImportButton:enabled(true);
 end
 
---- Ask before replacing data, saying no keeps what was pasted
+---@param Data? table
+---@return nil
+function TextImporter:fillPreview(Data)
+    if (not self.Preview) then
+        return;
+    end
+
+    self.Definition.fillPreview(self.Preview, Data);
+end
+
+--- Ask before replacing data, the window and what was pasted stay until the answer is yes (or keep)
 ---
 ---@return nil
 function TextImporter:confirm()
+    -- Read now, closing the window before answering empties the input
+    local text = self.Input:getText();
     local function import()
-        self.Definition.import(self.Input:getText());
+        self.Definition.import(text);
     end
 
     if (not self.Definition.hasData()) then
         return import();
     end
 
+    local keep = self.Definition.keep;
     GL.Interface.Dialogs.PopupDialog:open({
         question = self.Definition.confirmation,
         OnYes = import,
+        OnNo = keep and function ()
+            keep(text);
+        end or nil,
+        withCancel = keep ~= nil,
     });
 end
 

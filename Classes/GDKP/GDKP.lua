@@ -65,85 +65,103 @@ function GDKP:resetPerItemSettings()
     DB:set("GDKP.SettingsPerItem", {});
 end
 
+--- Read a price CSV without storing anything
+---
 ---@param data string
----@return nil
-function GDKP:importPerItemSettings(data)
+---@return table|nil Items { itemID, minimum, increment }, nil when the data can't be read at all
+---@return table Problems One message per skipped line, or why nothing can be read
+function GDKP:parsePerItemSettings(data)
     if (type(data) ~= "string" or GL:empty(data)) then
-        GL:error(L["Nothing to import!"]);
-        return;
+        return nil, { L["Nothing to import!"], };
     end
 
     local defaultMinimum = Settings:get("GDKP.defaultMinimumBid");
     local defaultIncrement = Settings:get("GDKP.defaultIncrement");
+    local precision = Settings:get("GDKP.precision");
 
-    local first = true;
-    local imported = 0;
-    local Columns = {};
+    local Items, IndexByID, Problems = {}, {}, {};
+    local Columns;
+
+    local parseLine = function (Segments)
+        local itemID = tonumber(Segments[Columns.ItemID] or "");
+        local minimum = tonumber(defaultMinimum);
+        local increment = tonumber(defaultIncrement);
+
+        if (not itemID or not GL.GetItemInfoInstant(itemID)) then
+            return (L["Unknown item ID: %s"]):format(tostring(itemID or ""));
+        end
+
+        if (not Segments[Columns.Minimum] and not Segments[Columns.Increment]) then
+            return (L["Either minimum or increment is required for item ID: %s"]):format(tostring(itemID));
+        end
+
+        if (Columns.Minimum) then
+            minimum = tonumber(Segments[Columns.Minimum] or "");
+        end
+
+        if (Columns.Increment) then
+            increment = tonumber(Segments[Columns.Increment] or "");
+        end
+
+        if (not minimum) then
+            return (L["Invalid 'Minimum' provided for item ID '%s'"]):format(itemID);
+        end
+
+        if (not increment) then
+            return (L["Invalid 'Increment' provided for item ID '%s'"]):format(itemID);
+        end
+
+        increment = GL:round(increment, precision);
+        minimum = GL:round(minimum, precision);
+
+        if (GL:lt(increment, .0001) or GL:lt(minimum, .0001)) then
+            return L["Increment or minimum can't be lower than .0001!"];
+        end
+
+        -- The last line of an item wins
+        IndexByID[itemID] = IndexByID[itemID] or #Items + 1;
+        Items[IndexByID[itemID]] = { itemID = itemID, minimum = minimum, increment = increment, };
+    end;
+
     for line in data:gmatch("[^\n]+") do
         local Segments = GL:explode(line, ",");
 
-        if (first) then
+        if (not Columns) then
             Columns = GL:tableFlip(Segments);
-            first = false;
 
             if (not Columns.ItemID or (not Columns.Minimum and not Columns.Increment)) then
-                GL:error(L["Missing header, note: it's case-sensitive!"]);
-                return;
+                return nil, { L["Missing header, note: it's case-sensitive!"], };
             end
-        else -- The first line includes the heading, we don't need that
-            (function ()
-                local itemID = tonumber(strtrim(Segments[Columns.ItemID]));
-                local minimum = tonumber(defaultMinimum);
-                local increment = tonumber(defaultIncrement);
-
-                if (not itemID or not GL.GetItemInfoInstant(itemID)) then
-                    GL:error((L["Unknown item ID: %s"]):format(tostring(itemID or "")));
-                    return;
-                end
-
-                if (not Segments[Columns.Minimum] and not Segments[Columns.Increment]) then
-                    GL:error((L["Either minimum or increment is required for item ID: %s"]):format(tostring(itemID)));
-                    return;
-                end
-
-                if (Columns.Minimum) then
-                    minimum = tonumber(strtrim(Segments[Columns.Minimum]));
-                end
-
-                if (Columns.Increment) then
-                    increment = tonumber(strtrim(Segments[Columns.Increment]));
-                end
-
-                if (not minimum) then
-                    GL:error((L["Invalid 'Minimum' provided for item ID '%s'"]):format(itemID));
-                    return;
-                end
-
-                if (not increment) then
-                    GL:error((L["Invalid 'Increment' provided for item ID '%s'"]):format(itemID));
-                    return;
-                end
-
-                increment = GL:round(increment, Settings:get("GDKP.precision"));
-                minimum = GL:round(minimum, Settings:get("GDKP.precision"));
-
-                if (GL:lt(increment, .0001) or GL:lt(minimum, .0001)) then
-                    GL:error(L["Increment or minimum can't be lower than .0001!"]);
-                    return;
-                end
-
-                -- Everything looks good, store!
-                DB:set("GDKP.SettingsPerItem." .. itemID, {
-                    minimum = minimum,
-                    increment = increment,
-                });
-
-                imported = imported + 1;
-            end)();
+        else
+            local problem = parseLine(Segments);
+            if (problem) then
+                tinsert(Problems, problem);
+            end
         end
     end
 
-    if (imported > 0) then
-        GL:success((L["Successfully imported data for %s items"]):format(tostring(imported)));
+    return Items, Problems;
+end
+
+---@param data string
+---@return nil
+function GDKP:importPerItemSettings(data)
+    local Items, Problems = self:parsePerItemSettings(data);
+
+    for _, problem in ipairs(Problems) do
+        GL:error(problem);
     end
+
+    if (not Items or #Items == 0) then
+        return;
+    end
+
+    for _, Item in ipairs(Items) do
+        DB:set("GDKP.SettingsPerItem." .. Item.itemID, {
+            minimum = Item.minimum,
+            increment = Item.increment,
+        });
+    end
+
+    GL:success((L["Successfully imported data for %s items"]):format(tostring(#Items)));
 end

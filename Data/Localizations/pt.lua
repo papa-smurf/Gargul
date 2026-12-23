@@ -71,6 +71,7 @@ L["Hidden"] = "Oculto";
 L["If you accept, Gargul rolls on loot for you automatically: depending on the item it Greeds, passes, or waits for %s to assign it. %s is warned whenever that stops working. There is no way to switch it off while it's active, other than leaving the group."] = "Se você aceitar, o Gargul rola automaticamente no saque por você: dependendo do item, ele dá Ganância, passa ou espera %s atribuí-lo. %s é avisado sempre que isso parar de funcionar. Não há como desligar enquanto estiver ativo, exceto saindo do grupo.";
 L["Incomplete: %s"] = "Incompletas: %s";
 L["Items"] = "Itens";
+L["Items ready to import: %s"] = "Itens prontos para importar: %s";
 L["Keep it"] = "Ficar com ele";
 L["Locked"] = "Bloqueado";
 L["Make Gargul yours"] = "Deixe o Gargul com a sua cara";

@@ -8252,6 +8252,120 @@ do
     end
 end
 
+--[[ PRICE IMPORTER
+
+/run Gargul.Test:themeImportPrices()
+/run Gargul.Test:themeImportPricesClose()
+
+The /gl importprices window with a controls window. Importing runs for real, your own prices come back
+on close and on logout.
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local LOGOUT_LISTENER = "ImportPricesTestHarnessLogoutListener";
+    local ITEM_IDS = { 19019, 19364, 18832, 17182, 19137, 18803, 17076, 18814, };
+
+    local Harness;
+    local OriginalPrices;
+
+    ---@param text? string
+    ---@return nil
+    local function openImporter(text)
+        local Importer = GL.Interface.GDKP.ImportPrices;
+
+        Importer:close();
+        Importer:draw();
+        Test:linkHarness(Harness, Importer.Window);
+
+        if (text) then
+            Importer.Input:text(text);
+            Importer:update(text);
+        end
+    end
+
+    ---@return string
+    local function fakeData()
+        local Lines = { "ItemID,Minimum,Increment", };
+
+        for index, itemID in ipairs(Test:realItemIDs(#ITEM_IDS, ITEM_IDS)) do
+            tinsert(Lines, ("%s,%s,%s"):format(itemID, index * 500, index * 50));
+        end
+
+        tinsert(Lines, "not a line");
+
+        return table.concat(Lines, "\n");
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("ImportPricesTestHarness"):title("Price importer test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeImportPricesClose();
+        end);
+
+        local function button(label, onClick)
+            UI.Button(Window.Body):text(label):onClick(onClick);
+        end
+
+        button("Open importer", function () openImporter(); end);
+        button("Importer with fake data", function () openImporter(fakeData()); end);
+        button("Importer with broken data", function () openImporter("Item;Price"); end);
+
+        return Window;
+    end
+
+    ---@return nil
+    local function restorePrices()
+        GL.DB.GDKP.SettingsPerItem = OriginalPrices;
+    end
+
+    ---@test /run Gargul.Test:themeImportPrices()
+    ---@return nil
+    function Test:themeImportPrices()
+        self:themeImportPricesClose();
+
+        OriginalPrices = GL.DB.GDKP.SettingsPerItem or {};
+
+        -- Something to replace, so the confirmation shows up
+        GL.DB.GDKP.SettingsPerItem = { ["19019"] = { minimum = 100, increment = 10, }, };
+        GL.Events:register(LOGOUT_LISTENER, "PLAYER_LOGOUT", restorePrices);
+
+        Harness = Harness or buildHarness();
+        Harness:Show();
+        openImporter(fakeData());
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeImportPricesClose()
+    ---@return nil
+    function Test:themeImportPricesClose()
+        if (not OriginalPrices) then
+            return;
+        end
+
+        -- An unanswered question would otherwise change your own prices
+        local Importer = GL.Interface.GDKP.ImportPrices;
+        for _, Dialog in ipairs(GL.Interface.Dialogs.PopupDialog.Windows) do
+            if (Dialog.Question:getText() == Importer.Definition.confirmation) then
+                Dialog:Hide();
+            end
+        end
+
+        Importer:close();
+        restorePrices();
+        OriginalPrices = nil;
+        GL.Events:unregister(LOGOUT_LISTENER);
+
+        if (Harness) then
+            Harness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+end
+
 --[[ TEST WINDOW ENTRIES
 
 Everything the /gl t window lists below the E2E scenarios. Every UI test harness and every test or tool that
@@ -8279,6 +8393,7 @@ Test.Harnesses = {
     { label = "Award history", description = "The award history (/gl ah) and its export with fake awards over several raid nights. Editing, disenchanting and deleting only touch the fake awards, your own history comes back on close", open = function () Test:themeAwardHistory(); end, close = function () Test:themeAwardHistoryClose(); end, },
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },
+    { label = "Price importer", description = "The /gl importprices window with fake prices. Importing runs for real, your own prices come back on close", open = function () Test:themeImportPrices(); end, close = function () Test:themeImportPricesClose(); end, },
     { label = "GDKP ledger", description = "The full screen GDKP ledger with a fake raid of 45 and 180 sales, or one so big it needs pages. Every session made while testing is removed on close", open = function () Test:themeGDKPLedger(); end, close = function () Test:themeGDKPLedgerClose(); end, },
     { label = "Mail cuts", description = "The window for mailing cuts, with a fake raid of 45. Nothing is mailed, the game's answer is faked after a second (pick it with Next mail). Every session made while testing is removed on close", open = function () Test:themeMailCuts(); end, close = function () Test:themeMailCutsClose(); end, },
     { label = "Side panels", description = "The GDKP trade panel, gold warning, loot hotkeys and assignment reminder on a stand-in window. Nothing is traded or saved", open = function () Test:themeSidePanels(); end, close = function () Test:themeSidePanelsClose(); end, },

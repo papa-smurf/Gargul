@@ -26,6 +26,7 @@ function GDKPPrices:draw(Parent)
     ImportPerItemSettings:SetText(L["Import item prices and increments"]);
     ImportPerItemSettings:SetFullWidth(true);
     ImportPerItemSettings:SetCallback("OnClick", function ()
+        GL.Settings:close();
         GL.Interface.GDKP.ImportPrices:open();
     end);
     Parent:AddChild(ImportPerItemSettings);

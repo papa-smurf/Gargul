@@ -71,6 +71,7 @@ L["Hidden"] = "숨김";
 L["If you accept, Gargul rolls on loot for you automatically: depending on the item it Greeds, passes, or waits for %s to assign it. %s is warned whenever that stops working. There is no way to switch it off while it's active, other than leaving the group."] = "수락하면 Gargul이 자동으로 대신 주사위를 굴립니다: 아이템에 따라 차후 선택, 포기, 또는 %s님이 배정할 때까지 기다립니다. 이것이 작동하지 않으면 %s님에게 경고가 갑니다. 활성 상태에서는 그룹을 떠나는 것 외에는 끌 방법이 없습니다.";
 L["Incomplete: %s"] = "미완료: %s";
 L["Items"] = "아이템";
+L["Items ready to import: %s"] = "가져올 준비가 된 아이템: %s";
 L["Keep it"] = "내가 갖기";
 L["Locked"] = "잠김";
 L["Make Gargul yours"] = "나만의 Gargul 만들기";
