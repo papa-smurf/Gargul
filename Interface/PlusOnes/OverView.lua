@@ -223,6 +223,9 @@ function Overview:window()
     local Style = UI:theme().PlusOnes;
     local Window = UI.Window("PlusOnesOverview", GLOBAL_NAME):title(L["Plus Ones"]):width(WIDTH);
     Window:scaleSetting("PlusOnes.scale");
+    Window:onThemeChange(function ()
+        self:refresh();
+    end);
     self.Window = Window;
 
     Window:escape();

@@ -734,6 +734,9 @@ function Overview:build()
     Window.Close:shown(false);
     Window.CompactClose:shown(false);
     Window:scaleSetting("LootTradeTimers.scale");
+    Window:onThemeChange(function ()
+        self:refreshHint();
+    end);
     self.Frame = Window;
 
     Window:menu(function ()

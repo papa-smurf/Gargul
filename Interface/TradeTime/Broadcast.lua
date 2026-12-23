@@ -157,6 +157,14 @@ local function settingCheckbox(Parent, label, setting)
         end);
 end
 
+---@return table[]
+local function qualityOptions()
+    return {
+        { value = 3, text = ("|c%s%s|r"):format(UI:hex(UI:qualityColor(3)), L["Rare"]), },
+        { value = 4, text = ("|c%s%s|r"):format(UI:hex(UI:qualityColor(4)), L["Epic"]), },
+    };
+end
+
 --- The window is built once and reused
 ---
 ---@return table
@@ -196,15 +204,15 @@ function Broadcast:build()
     end);
     TargetField:shown(Settings:get("LootTradeTimers.Broadcast.channel") == CHANNEL_WHISPER);
 
-    UI.Select(field(Body, L["Minimum Quality"]))
-        :options({
-            { value = 3, text = ("|c%s%s|r"):format(UI:hex(UI:qualityColor(3)), L["Rare"]), },
-            { value = 4, text = ("|c%s%s|r"):format(UI:hex(UI:qualityColor(4)), L["Epic"]), },
-        })
+    local Quality = UI.Select(field(Body, L["Minimum Quality"]))
+        :options(qualityOptions())
         :value(Settings:get("LootTradeTimers.Broadcast.minimumQuality"))
         :onChange(function (_, value)
             Settings:set("LootTradeTimers.Broadcast.minimumQuality", value);
         end);
+    Window:onThemeChange(function ()
+        Quality:options(qualityOptions());
+    end);
 
     UI.Slider(field(Body, L["Max trade time left (in minutes)"]))
         :range(0, 120, 1)

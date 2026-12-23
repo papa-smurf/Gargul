@@ -84,6 +84,24 @@ function FillFromInventory:fill()
     self:close();
 end
 
+---@return table[]
+local function qualityOptions()
+    local Colors = UI:theme().quality;
+    local Options = {};
+
+    for quality, Details in ipairs({
+        { "poor", L["Poor"], },
+        { "common", L["Common"], },
+        { "uncommon", L["Uncommon"], },
+        { "rare", L["Rare"], },
+        { "epic", L["Epic"], },
+    }) do
+        Options[quality] = { value = quality - 1, text = ("|c%s%s|r"):format(UI:hex(Colors[Details[1]]), Details[2]), };
+    end
+
+    return Options;
+end
+
 ---@return table
 function FillFromInventory:build()
     if (self.Window) then
@@ -98,21 +116,12 @@ function FillFromInventory:build()
     local Body = Window.Body;
     local Fields = UI.Stack(Body):gap("xs");
 
-    local Colors = UI:theme().quality;
-    local Qualities = {};
-    for quality, Details in ipairs({
-        { "poor", L["Poor"], },
-        { "common", L["Common"], },
-        { "uncommon", L["Uncommon"], },
-        { "rare", L["Rare"], },
-        { "epic", L["Epic"], },
-    }) do
-        Qualities[quality] = { value = quality - 1, text = ("|c%s%s|r"):format(UI:hex(Colors[Details[1]]), Details[2]), };
-    end
-
     UI.FieldLabel(Fields, L["Minimum Quality"]);
-    self.Quality = UI.Select(Fields):options(Qualities):onChange(function (_, value)
+    self.Quality = UI.Select(Fields):options(qualityOptions()):onChange(function (_, value)
         Settings:set("GDKP.MultiAuction.minimumFillQuality", value);
+    end);
+    Window:onThemeChange(function ()
+        self.Quality:options(qualityOptions());
     end);
 
     UI.FieldLabel(Fields, L["Minimum item level"]);

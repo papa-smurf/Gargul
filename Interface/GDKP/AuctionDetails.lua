@@ -75,6 +75,9 @@ function AuctionDetails:window()
         self.auctionID = nil;
         GL.Events:unregister("GDKPAuctionDetailsChangedListener");
     end):title(L["Details"]);
+    Window:onThemeChange(function ()
+        self:refresh();
+    end);
     self.Window = Window;
 
     local Body = Window.Body;

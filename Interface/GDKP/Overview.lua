@@ -188,6 +188,9 @@ function Overview:window()
             Cuts.Window:rescale(scale);
         end
     end);
+    Window:onThemeChange(function ()
+        self:refresh();
+    end);
     self.Window = Window;
 
     Window:escape();

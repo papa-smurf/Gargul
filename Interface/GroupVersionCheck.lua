@@ -381,6 +381,10 @@ function GroupVersionCheck:build()
         :title(L["Version check"])
         :width(Style.width);
     Window:scaleSetting("versionCheckScale");
+    -- Not refresh, that asks the whole group again
+    Window:onThemeChange(function ()
+        self:render();
+    end);
     self.Window = Window;
     self.ButtonPool = {};
 

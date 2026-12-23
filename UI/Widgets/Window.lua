@@ -335,6 +335,30 @@ function Window:changeScale(scale)
     return self;
 end
 
+--- For colors inside texts and other things that only a refresh updates, widgets restyle themselves. Called with
+--- (Window) after a theme switch, a hidden window catches up once it's shown
+---
+---@param handler function|nil
+---@return table
+function Window:onThemeChange(handler)
+    self.onThemeChangeHandler = handler;
+    self.handledTheme = UI:theme();
+
+    return self;
+end
+
+---@return nil
+function Window:handleThemeChange()
+    local Theme = UI:theme();
+
+    if (not self.onThemeChangeHandler or self.handledTheme == Theme or not self:IsShown()) then
+        return;
+    end
+
+    self.handledTheme = Theme;
+    self.onThemeChangeHandler(self);
+end
+
 --- Whether Escape closes the window, it needs a global name for that
 ---
 ---@param enable? boolean
@@ -472,6 +496,7 @@ end
 ---
 ---@return nil
 local function handleShow(self)
+    self:handleThemeChange();
     self.Body:invalidate();
 
     C_Timer.After(0, function ()

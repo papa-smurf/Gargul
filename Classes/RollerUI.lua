@@ -411,7 +411,6 @@ function RollerUI:drawButtons(SupportedRolls, userCanUseItem, boostedRollIdentif
     self:highlightRollButton();
 
     -- Auto roll discovery hint: only for a simple MS/OS roll, not when BR or other buttons are present
-    self.AutoRollHint.Label:text(("%s: |c%s/gl autoroll|r"):format(L["Auto Roll"], UI:hex(UI:theme().color.accent)));
     self.AutoRollHint:shown(not GL.AutoRoll:hasAnyRulesInAnyProfile() and #SupportedRolls == 2);
 end
 
@@ -795,6 +794,13 @@ function RollerUI:build()
     self.AutoRollHint = UI.Row(Window.Actions):padding(0, "md", 0, 0);
     self.AutoRollHint.Label = UI.Text(self.AutoRollHint):size("sm"):color("muted");
     Window.Actions:add(self.AutoRollHint, 1);
+
+    local function setHintText()
+        self.AutoRollHint.Label:text(("%s: |c%s/gl autoroll|r"):format(L["Auto Roll"], UI:hex(UI:color("accent"))));
+    end
+
+    setHintText();
+    Window:onThemeChange(setHintText);
 
     local Body = Window.Body;
 

@@ -532,6 +532,9 @@ function Overview:build()
     local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
         :title(L["Bag check"]);
     Window:scaleSetting("BagInspector.scale");
+    Window:onThemeChange(function ()
+        self:refresh();
+    end);
     self.Window = Window;
 
     Window:escape();

@@ -336,6 +336,9 @@ function Overview:window()
     local Style = UI:theme().TMB;
     local Window = UI.Window("TMBOverview", GLOBAL_NAME):title(L["TMB Data"]):width(WIDTH);
     Window:scaleSetting("TMB.scale");
+    Window:onThemeChange(function ()
+        self:refresh();
+    end);
     self.Window = Window;
 
     Window:escape();

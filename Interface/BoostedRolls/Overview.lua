@@ -423,6 +423,9 @@ function Overview:window()
 
     local Window = UI.Window("BoostedRollsOverview", GLOBAL_NAME):title(L["Boosted Rolls"]):width(WIDTH);
     Window:scaleSetting("BoostedRolls.scale");
+    Window:onThemeChange(function ()
+        self:refresh();
+    end);
     self.Window = Window;
 
     Window:escape();

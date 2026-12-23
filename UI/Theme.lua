@@ -217,6 +217,13 @@ function UI:activateTheme(name, persist)
         end
     end
 
+    -- Everything has its new look by now, the windows only have to redo what they colored themselves
+    for _, Widget in ipairs(Widgets) do
+        if (Widget.handleThemeChange) then
+            Widget:handleThemeChange();
+        end
+    end
+
     self:flush();
 end
 

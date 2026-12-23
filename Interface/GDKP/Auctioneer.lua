@@ -646,6 +646,9 @@ function AuctioneerUI:build()
             self:applyCompact(compact);
         end);
     Window:scaleSetting("GDKP.auctioneerScale");
+    Window:onThemeChange(function ()
+        self:refreshPot();
+    end);
     self.Window = Window;
 
     Window:escape();
