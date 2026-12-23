@@ -384,6 +384,32 @@ UI:registerTheme("Obsidian", {
                 warning = C.barWarn,
             },
 
+            -- The bag check window (/gl inspect): a row per player, a column per item
+            BagInspector = {
+                nameWidth = 140,
+                columnWidth = 48,
+
+                -- The window is wide enough for this many items, more make it wider
+                columns = 8,
+                iconSize = 26,
+                headerHeight = 42,
+                rowHeight = 24,
+
+                -- Rows shown until the player drags the bottom grip ("BagInspector.rows")
+                rows = 15,
+                enough = C.text,
+                short = C.danger,
+                waiting = C.dim,
+                noResponse = C.barWarn,
+                offline = C.dim,
+                sorted = C.accent,
+
+                -- Counts from someone who went offline since
+                staleAlpha = .5,
+                listWidth = 170,
+                amountWidth = 44,
+            },
+
             -- The worn gear window (/gl gear): a row per player, a column per slot
             GearOverview = {
                 nameWidth = 130,

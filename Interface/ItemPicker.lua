@@ -145,6 +145,7 @@ end
 ---                 Otherwise the item link is put in the input, like typing it.
 ---   onSelect      fun(itemID, itemLink)
 ---   progressAnchor Frame the item data progress bar shows above, defaults to the input
+---   includeConsumables Also suggest consumables below rare
 ---   requireFocus  Only take shift-clicks while the input has focus, for when picking an item changes data
 ---
 ---@param Parent table AceGUI container
@@ -463,7 +464,7 @@ function ItemPicker:search()
         end
 
         self:showSuggestions(self:filterResults(Results));
-    end);
+    end, self.Options.includeConsumables);
 end
 
 --- Test and placeholder items that only exist in Blizzard's item data

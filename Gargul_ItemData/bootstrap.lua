@@ -5,8 +5,9 @@ local addonName;
 ---@field name string
 ---@field DB table
 ---@field _items table In-memory lookup: [itemID(number)] = itemName(string)
+---@field _consumables table Consumables below rare, only searched when asked for: [itemID(number)] = itemName(string)
 ---@field _itemCount number
----@field _dirty boolean Whether _items has changed since last serialize
+---@field _dirty boolean Whether _items or _consumables has changed since last serialize
 ---@field _populating boolean
 ---@field _validItemIDs table
 ---@field _currentIndex number
@@ -26,6 +27,14 @@ ItemData.name = addonName;
 
 local GetItemInfoInstant = GetItemInfoInstant or (C_Item and C_Item.GetItemInfoInstant);
 local GetItemInfo = GetItemInfo or (C_Item and C_Item.GetItemInfo);
+
+---@param itemID number
+---@return boolean
+local function isConsumable(itemID)
+    local _, _, _, _, _, classID = GetItemInfoInstant(itemID);
+
+    return classID ~= nil and classID == _G.Gargul.LE_ITEM_CLASS_CONSUMABLE;
+end
 
 ---@return nil
 local function onAddonLoaded(_, _, loadedName)
@@ -47,21 +56,17 @@ function ItemData:_ensureDB()
     self:_init();
 end
 
---- Parse the serialized string into the in-memory _items table
---- Format: "id\tname\nid\tname\n..."
+--- Parse a serialized string: "id\tname\nid\tname\n..."
 ---
----@return nil
-function ItemData:_deserialize()
-    self._items = {};
-    self._itemCount = 0;
+---@param raw any
+---@return table Names Keyed by item ID
+---@return number count
+local function parseItems(raw)
+    local Names = {};
+    local count = 0;
 
-    if (not self.DB) then
-        return;
-    end
-
-    local raw = self.DB.ItemData;
-    if (not raw or type(raw) ~= "string" or raw == "") then
-        return;
+    if (type(raw) ~= "string" or raw == "") then
+        return Names, count;
     end
 
     local pos = 1;
@@ -82,29 +87,48 @@ function ItemData:_deserialize()
             local itemID = tonumber(strsub(line, 1, tab - 1));
             local itemName = strsub(line, tab + 1);
             if (itemID and itemName ~= "") then
-                self._items[itemID] = itemName;
-                self._itemCount = self._itemCount + 1;
+                Names[itemID] = itemName;
+                count = count + 1;
             end
         end
     end
+
+    return Names, count;
 end
 
---- Serialize the in-memory _items table back to the DB string
+---@param Names table Keyed by item ID
+---@return string
+---@return number count
+local function serializeItems(Names)
+    local parts = {};
+    local n = 0;
+    for itemID, itemName in pairs(Names) do
+        n = n + 1;
+        parts[n] = tostring(itemID) .. "\t" .. itemName;
+    end
+
+    return table.concat(parts, "\n"), n;
+end
+
+--- Parse the serialized strings into the in-memory _items and _consumables tables
+---
+---@return nil
+function ItemData:_deserialize()
+    local DB = self.DB or {};
+
+    self._items, self._itemCount = parseItems(DB.ItemData);
+    self._consumables = parseItems(DB.ConsumableData);
+end
+
+--- Serialize the in-memory tables back to the DB strings
 ---
 ---@return nil
 function ItemData:_serialize()
     self:_ensureDB();
 
-    local parts = {};
-    local n = 0;
-    for itemID, itemName in pairs(self._items) do
-        n = n + 1;
-        parts[n] = tostring(itemID) .. "\t" .. itemName;
-    end
-
-    self.DB.ItemData = table.concat(parts, "\n");
+    self.DB.ItemData, self._itemCount = serializeItems(self._items);
+    self.DB.ConsumableData = serializeItems(self._consumables);
     self._dirty = false;
-    self._itemCount = n;
 end
 
 ---@return nil
@@ -155,15 +179,22 @@ function ItemData:addItem(itemID, itemLink, quality)
         return;
     end
 
+    local itemName = itemLink:match("%[(.-)%]");
+
     -- Below rare: mark as skipped so re-populate doesn't re-fetch this ID
     if (not quality or quality < 3) then
         if (GargulSkippedItemDB) then
             GargulSkippedItemDB[tostring(itemID)] = true;
         end
+
+        -- Consumables are rarely rare, keep them apart so they don't show up in every item search
+        if (quality and quality > 0 and itemName and itemName ~= "" and isConsumable(itemID)) then
+            self._consumables[itemID] = itemName;
+            self._dirty = true;
+        end
         return;
     end
 
-    local itemName = itemLink:match("%[(.-)%]");
     if (not itemName or itemName == "") then
         return;
     end
@@ -202,8 +233,9 @@ end
 ---@param query string
 ---@param maxResults number|nil
 ---@param callback function Called with (results) - table of {itemID, itemLink, itemName}
+---@param includeConsumables? boolean Also search consumables below rare
 ---@return nil
-function ItemData:search(query, maxResults, callback)
+function ItemData:search(query, maxResults, callback, includeConsumables)
     self:_ensureDB();
 
     maxResults = maxResults or 10;
@@ -234,21 +266,27 @@ function ItemData:search(query, maxResults, callback)
     local GL = _G.Gargul;
 
     -- Over-collect so we have enough candidates to sort before trimming to maxResults
-    local collectLimit = maxResults * 10;
-    for itemID, itemName in pairs(self._items) do
-        if (#candidates >= collectLimit) then
-            break;
-        end
+    local function collect(Names, collectLimit)
+        for itemID, itemName in pairs(Names) do
+            if (#candidates >= collectLimit) then
+                break;
+            end
 
-        local itemNameLower = strlower(itemName);
-        if (strfind(itemNameLower, queryLower, 1, true)) then
-            tinsert(candidates, {
-                itemID = itemID,
-                itemName = itemName,
-                itemNameLower = itemNameLower,
-            });
+            local itemNameLower = strlower(itemName);
+            if (strfind(itemNameLower, queryLower, 1, true)) then
+                tinsert(candidates, {
+                    itemID = itemID,
+                    itemName = itemName,
+                    itemNameLower = itemNameLower,
+                });
+            end
         end
     end
+
+    if (includeConsumables) then
+        collect(self._consumables, maxResults * 10);
+    end
+    collect(self._items, #candidates + maxResults * 10);
 
     -- Sort: exact match first, then by Levenshtein distance
     table.sort(candidates, function (a, b)
@@ -329,9 +367,16 @@ function ItemData:populate(minID, maxID)
     self._validItemIDs = {};
     local GL = _G.Gargul;
     local skipped = GargulSkippedItemDB or {};
+
+    -- Earlier versions skipped every consumable below rare, go through those once more
+    local rescanConsumables = not self.DB.ConsumablesScanned;
+    self._isFullScan = minID == 1 and maxID == 400000;
+
     for id = minID, maxID do
-        if (GL.GetItemInfoInstant(id)) then
-            if (not self._items[id] and not skipped[tostring(id)]) then
+        if (GL.GetItemInfoInstant(id) and not self._items[id]) then
+            if (not skipped[tostring(id)]
+                or (rescanConsumables and not self._consumables[id] and isConsumable(id))
+            ) then
                 tinsert(self._validItemIDs, id);
             end
         end
@@ -340,6 +385,7 @@ function ItemData:populate(minID, maxID)
     self._totalItems = #self._validItemIDs;
     if (self._totalItems == 0) then
         self.DB.Populating = nil;
+        self.DB.ConsumablesScanned = self.DB.ConsumablesScanned or self._isFullScan or nil;
         GL.ItemDataManager:_fireProgress(100, true);
         return;
     end
@@ -406,6 +452,7 @@ function ItemData:_fetchNextBatch()
 
         self._populating = false;
         self.DB.Populating = nil;
+        self.DB.ConsumablesScanned = self.DB.ConsumablesScanned or self._isFullScan or nil;
         self:_serialize();
         GL.ItemDataManager:_fireProgress(100, true);
         return;
@@ -493,6 +540,7 @@ end
 ItemData._populating = false;
 ItemData._validItemIDs = {};
 ItemData._items = {};
+ItemData._consumables = {};
 ItemData._itemCount = 0;
 ItemData._dirty = false;
 ItemData._currentIndex = 1;

@@ -1,6 +1,6 @@
 # GL.UI reference
 
-A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GearOverview.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/ImportPrices.lua`, `Interface/GDKP/Distribute/*`, `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/BoostedRolls/*`, `Interface/PlusOnes/*`, `Interface/TextImporter.lua`, `Interface/TextExport.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`, `Interface/GargulMasterLoot/*` (except `UnitMenu.lua`), `Interface/ItemPicker.lua` (suggestions and item database progress bar, `Theme.ItemSearch` on the `Menu` surface) with `Classes/ItemDataManager.lua`'s setup dialog.
+A small, themeable widget library with fluent (chainable) setters and stack/row layouts. Users: `Classes/RollerUI.lua`, `Classes/MasterLooterUI.lua`, `Interface/GDKP/Bidder.lua`, `Interface/GDKP/Auctioneer.lua`, `Interface/GDKP/BidderQueue.lua`, `Interface/GDKP/MultiAuction/*`, `Interface/GroupVersionCheck.lua`, `Interface/GearOverview.lua`, `Interface/BagInspector.lua`, `Interface/GDKP/Overview.lua`, `Interface/GDKP/LedgerList.lua`, `Interface/GDKP/ImportPrices.lua`, `Interface/GDKP/Distribute/*`, `Interface/GDKP/GoldTrades/Overview.lua`, `Interface/Award/Award.lua`, `Interface/Award/Overview.lua`, `Interface/Award/Export.lua`, `Interface/Dialogs/AwardDialog.lua`, `Interface/TradeTime/Overview.lua`, `Interface/TMB/*`, `Interface/Importer.lua`, `Interface/LootPriority/Editor.lua`, `Interface/Dialogs/*`, `Interface/BoostedRolls/*`, `Interface/PlusOnes/*`, `Interface/TextImporter.lua`, `Interface/TextExport.lua`, `Interface/Tests/Window.lua`, `Interface/Locale.lua`, `Interface/GargulMasterLoot/*` (except `UnitMenu.lua`), `Interface/ItemPicker.lua` (suggestions and item database progress bar, `Theme.ItemSearch` on the `Menu` surface) with `Classes/ItemDataManager.lua`'s setup dialog.
 
 ## Files and load order
 
@@ -360,6 +360,18 @@ The multi-auction can hold hundreds of items, so every list is a pooled `UI.List
 - `export()` (menu) shows `csv()` in `TextExport`: a line per player, item name and ID per visible slot.
 - Settings: `GearOverview.rows` (bottom grip), `GearOverview.scale` (menu). Style: `Theme.GearOverview`.
 - Test harness: `Test:themeGear()` / `Test:themeGearClose()` swaps in fake gear for a simulated group.
+
+## Bag check contracts
+
+- `Classes/BagInspector.lua` (`GL.BagInspector`) is the data, `Interface/BagInspector.lua` (`GL.Interface.BagInspector`, `/gl inspect [IDs or links]`) the window: `open`, `close`, `isVisible`, `refresh` (does nothing while hidden), `sortBy(itemID?)`. Global `GargulUI_BagInspector_Window`, position identifier `BagInspector`. A row per group member, a column per item, 12 items at most (`maxItems`). The window widens past `Theme.BagInspector.columns` columns.
+- Lists live in `DB Utility.BagInspector` (`{ Items, Lists = { { name, Items, }, }, active, }`, items are `{ id, required, }`). `Items` is the unsaved list, `active` is 0 for that one. Go through `items()`, `add`, `remove`, `setRequired`, `activate`, `saveList`, `renameList`, `deleteList` and `clear`, they keep the window and the questions up to date.
+- Adding an item asks the group about just that item, bundled for .3 seconds. `refresh()` forgets every answer and asks again, opening the window does too. Players who join or come online are whispered about everything asked so far. In a group it takes lead, assist or master looter (`canInspect`).
+- The comm format is shared with older versions: a list of item ID strings, answered with counts under exactly those keys. No answer within 5 seconds is "No response", an answer that comes in later still counts.
+- Items sharing a name count as one (`itemIDs`, 8 IDs at most). `players()` returns everyone with `status`, `Counts` and `Short` in item order, `Counts` has holes where an answer is missing.
+- `Gargul_ItemData` keeps common and uncommon consumables apart in `_consumables` (`DB.ConsumableData`), only searched with `includeConsumables` (`ItemPicker:attach`, `ItemDataManager:search` and `itemIDsNamed`). `DB.ConsumablesScanned` marks the one-time scan for players who scanned before those were kept.
+- Settings: `BagInspector.rows` (bottom grip), `BagInspector.scale` (menu). Style: `Theme.BagInspector`.
+- Offline tests: `Tests/Offline/BagInspector.lua`.
+- Test harness: `Test:themeBagInspector()` / `Test:themeBagInspectorClose()` fakes the answers in `BagInspector.send`, your lists come back on close and on logout.
 
 ## Side panel contracts
 

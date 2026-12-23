@@ -33,7 +33,7 @@ GL.Commands = GL.Commands or {
         gear = "Open the worn gear window which shows the equipped gear Gargul picked up for everyone in your group during roll offs",
         groups = "Open the group window where you can provide a roster from csv/raidhelper/wowhead so that you can: see who's missing and sort groups automatically",
         import = "Opens the general import window that includes shortcuts to the TMB, Softres or loot priority importers",
-        inspect = "You can check whether players brought items (and how many), e.g. to check for consumables (requires players to have Gargul!): /gl inspect itemID1, itemID2, itemID3",
+        inspect = "Check who brought which items and how many, e.g. consumables (players need Gargul!). Open the window to search by name, or check items right away: /gl inspect itemID1, itemID2 or item links",
         locale = "Open the (chat) language selection window",
         lootpriority = "Open the loot priority editor where you can edit / clear loot priorities. These are the same priorities as imported by the TMB importer, clearing them here clears them for TMB as well",
         minimap = "Open the minimap icon settings",
@@ -342,7 +342,7 @@ GL.Commands = GL.Commands or {
         -- Check if everyone is running the most up-to-date version
         version = function () GL.Interface.GroupVersionCheck:open() end,
 
-        -- Check if everyone is running the most up-to-date version
+        -- Check who brought which items
         inspect = function (...) GL.BagInspector:inspect(...); end,
     }
 };
@@ -423,7 +423,7 @@ function Commands:_dispatch(str)
     -- We do that by specifying the number of (expected) arguments per command
     local numberOfArguments;
 
-    if (GL:inTable({ "rolloff", "auction", }, command)) then
+    if (GL:inTable({ "rolloff", "auction", "inspect", }, command)) then
         numberOfArguments = 1;
     elseif (GL:inTable({ "award", }, command)) then
         numberOfArguments = 2;

@@ -9,6 +9,10 @@ L.CHAT = {
         ["Pass"] = "Passt",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Ich verteile die Beute mit Gargul. Das macht das Würfeln einfacher, probier es unbedingt aus!",
 
+        --[[ BAG CHECK ]]
+        ["Missing %s: %s"] = "%s fehlt bei: %s", -- First %s = item, second %s is a list of players
+        ["No bag check answer from: %s"] = "Keine Antwort auf die Taschenprüfung von: %s",
+
         --[[ VERSION CHECK ]]
         ["Gargul missing for:"] = "Gargul fehlt bei:",
         ["Gargul outdated for:"] = "Gargul veraltet bei:",
@@ -137,6 +141,10 @@ L.CHAT = {
         ["Pass"] = "放弃",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "我正在使用 Gargul 分发战利品。它让Roll点更轻松，快来试试吧！",
 
+        --[[ BAG CHECK ]]
+        ["Missing %s: %s"] = "缺少 %s：%s", -- First %s = item, second %s is a list of players
+        ["No bag check answer from: %s"] = "未回应背包检查：%s",
+
         --[[ VERSION CHECK ]]
         ["Gargul missing for:"] = "未安装 Gargul：",
         ["Gargul outdated for:"] = "Gargul 版本过旧：",
@@ -260,6 +268,10 @@ L.CHAT = {
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Maestro despojador: %s no se asignó a tiempo, %s se lo queda",
         ["Pass"] = "Pasar",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Uso Gargul para repartir el botín. Facilita las tiradas, ¡pruébalo!",
+
+        --[[ BAG CHECK ]]
+        ["Missing %s: %s"] = "Falta %s: %s", -- First %s = item, second %s is a list of players
+        ["No bag check answer from: %s"] = "Sin respuesta a la revisión de bolsas de: %s",
 
         --[[ VERSION CHECK ]]
         ["Gargul missing for:"] = "A Gargul le falta en:",
@@ -388,6 +400,10 @@ L.CHAT = {
         ["Pass"] = "Passer",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "J'utilise Gargul pour distribuer le butin. Ça facilite les rolls, essayez-le !",
 
+        --[[ BAG CHECK ]]
+        ["Missing %s: %s"] = "%s manquant pour : %s", -- First %s = item, second %s is a list of players
+        ["No bag check answer from: %s"] = "Pas de réponse à la vérification des sacs de : %s",
+
         --[[ VERSION CHECK ]]
         ["Gargul missing for:"] = "Gargul manquant pour :",
         ["Gargul outdated for:"] = "Gargul obsolète pour :",
@@ -511,6 +527,10 @@ L.CHAT = {
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s non è stato assegnato in tempo, lo tiene %s",
         ["Pass"] = "Passo",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Uso Gargul per distribuire il bottino. Rende i tiri più semplici, provalo!",
+
+        --[[ BAG CHECK ]]
+        ["Missing %s: %s"] = "%s mancante per: %s", -- First %s = item, second %s is a list of players
+        ["No bag check answer from: %s"] = "Nessuna risposta al controllo borse da: %s",
 
         --[[ VERSION CHECK ]]
         ["Gargul missing for:"] = "Gargul mancante per:",
@@ -636,6 +656,10 @@ L.CHAT = {
         ["Pass"] = "포기",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Gargul로 전리품을 분배하고 있습니다. 주사위 진행이 쉬워지니 꼭 써 보세요!",
 
+        --[[ BAG CHECK ]]
+        ["Missing %s: %s"] = "%s 부족: %s", -- First %s = item, second %s is a list of players
+        ["No bag check answer from: %s"] = "가방 확인 응답 없음: %s",
+
         --[[ VERSION CHECK ]]
         ["Gargul missing for:"] = "Gargul이 없는 사람:",
         ["Gargul outdated for:"] = "Gargul 버전이 오래된 사람:",
@@ -759,6 +783,10 @@ L.CHAT = {
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s não foi atribuído a tempo, %s fica com ele",
         ["Pass"] = "Passar",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Estou usando o Gargul para distribuir o saque. Ele facilita as rolagens, vale experimentar!",
+
+        --[[ BAG CHECK ]]
+        ["Missing %s: %s"] = "Falta %s: %s", -- First %s = item, second %s is a list of players
+        ["No bag check answer from: %s"] = "Sem resposta à verificação de bolsas de: %s",
 
         --[[ VERSION CHECK ]]
         ["Gargul missing for:"] = "Sem Gargul:",
@@ -887,6 +915,10 @@ L.CHAT = {
         ["Pass"] = "Пас",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Я использую Gargul для раздачи добычи. С ним роллы проще, советую попробовать!",
 
+        --[[ BAG CHECK ]]
+        ["Missing %s: %s"] = "Не хватает %s: %s", -- First %s = item, second %s is a list of players
+        ["No bag check answer from: %s"] = "Нет ответа на проверку сумок от: %s",
+
         --[[ VERSION CHECK ]]
         ["Gargul missing for:"] = "Нет Gargul у:",
         ["Gargul outdated for:"] = "Gargul устарел у:",
@@ -1010,6 +1042,10 @@ L.CHAT = {
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul 主拾取：%s 未及時分配，由 %s 取得",
         ["Pass"] = "放棄",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "我用 Gargul 分配戰利品，擲骰更輕鬆，推薦你試試！",
+
+        --[[ BAG CHECK ]]
+        ["Missing %s: %s"] = "缺少 %s：%s", -- First %s = item, second %s is a list of players
+        ["No bag check answer from: %s"] = "未回應背包檢查：%s",
 
         --[[ VERSION CHECK ]]
         ["Gargul missing for:"] = "未安裝 Gargul：",

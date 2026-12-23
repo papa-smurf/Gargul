@@ -5398,13 +5398,15 @@ do
     end
 end
 
---[[ BOOSTED ROLLS, PLUS ONES, RAID GROUPS AND GEAR TEST HARNESSES
+--[[ BOOSTED ROLLS, PLUS ONES, RAID GROUPS, GEAR AND BAG CHECK TEST HARNESSES
 
 Open the real boosted rolls (Interface/BoostedRolls/Overview.lua), plus ones (Interface/PlusOnes/OverView.lua),
-raid groups (Interface/RaidGroups.lua) and gear (Interface/GearOverview.lua) windows with fake data for a simulated
-group, next to a panel that switches scenarios. Your own data and settings are put away and come back on close (and
-on logout), nothing is broadcast, invited, moved or removed.
+raid groups (Interface/RaidGroups.lua), gear (Interface/GearOverview.lua) and bag check (Interface/BagInspector.lua)
+windows with fake data for a simulated group, next to a panel that switches scenarios. Your own data and settings are
+put away and come back on close (and on logout), nothing is broadcast, posted, invited, moved or removed.
 
+/run Gargul.Test:themeBagInspector()
+/run Gargul.Test:themeBagInspectorClose()
 /run Gargul.Test:themeGear()
 /run Gargul.Test:themeGearClose()
 /run Gargul.Test:themeRaidGroups()
@@ -6217,6 +6219,186 @@ do
 
         if (GearHarness) then
             GearHarness:Hide();
+        end
+
+        Test:themeRestore();
+    end
+
+    --[[ BAG CHECK ]]
+
+    local BagInspector = GL.BagInspector; ---@type BagInspector
+    local BAG_SCENARIOS = { "A few items", "Saved lists", "As many items as fit", "Empty list", };
+    local BAG_ITEM_IDS = { 13510, 13511, 13512, 13452, 13457, 13461, 12404, 14530, 20007, 18253, 20748, 20749, };
+    local BAG_LOGOUT_LISTENER = "BagInspectorTestHarnessLogoutListener";
+
+    ---@type table|nil Everything the harness changed, nil while it's closed
+    local Bags;
+    local BagsHarness;
+
+    --- Fake item lists, and a second player who's offline
+    ---
+    ---@return nil
+    local function applyBagData()
+        local scenario = Bags.scenarioIndex;
+
+        local function itemList(first, last)
+            local Items = {};
+
+            for index = first, last do
+                table.insert(Items, { id = Bags.Items[index], required = index % 3 == 0 and 5 or 1, });
+            end
+
+            return Items;
+        end
+
+        local Members = GL.User:groupMembers();
+        Members[#Members].online = false;
+
+        GL.DB:set("Utility.BagInspector", {
+            Items = scenario == 4 and {} or itemList(1, scenario == 3 and BagInspector.maxItems or 4),
+            Lists = scenario == 2 and {
+                { name = "Raid consumables", Items = itemList(1, 6), },
+                { name = "Resistance potions", Items = itemList(7, 9), },
+            } or {},
+            active = scenario == 2 and 1 or 0,
+        });
+    end
+
+    ---@param reset? boolean Replace the lists with those of the current scenario
+    ---@return nil
+    local function showBags(reset)
+        if (reset) then
+            GL.Interface.BagInspector:close();
+            applyBagData();
+        end
+
+        GL.Interface.BagInspector:open();
+        Test:linkHarness(BagsHarness, GL.Interface.BagInspector.Window);
+        UI:flush();
+    end
+
+    --- Everyone answers after a moment, except for a few who don't have Gargul
+    ---
+    ---@param Content string[] The item IDs we ask about
+    ---@param recipient? string
+    ---@param onResponse function
+    ---@return nil
+    local function fakeBagAnswers(Content, recipient, onResponse)
+        local Current = Bags;
+
+        for index, Member in ipairs(GL.User:groupMembers()) do
+            local isAsked = not recipient or recipient == Member.fqn;
+
+            if (isAsked and Member.online and Member.fqn ~= GL.User.fqn and index % 6 ~= 0) then
+                C_Timer.After(math.random(2, 30) / 10, function ()
+                    if (Bags ~= Current) then
+                        return;
+                    end
+
+                    local Counts = {};
+                    for _, itemID in ipairs(Content) do
+                        Counts[itemID] = math.random(3) > 1 and math.random(20) or 0;
+                    end
+
+                    onResponse({ senderFqn = Member.fqn, content = Counts, });
+                end);
+            end
+        end
+    end
+
+    --- Someone who was offline comes back and gets asked too
+    ---
+    ---@return nil
+    local function bringPlayerOnline()
+        for index, Member in ipairs(GL.User:groupMembers()) do
+            if (not Member.online and index % 6 ~= 0) then
+                Member.online = true;
+                GL:message(("%s came online"):format(Member.name));
+                BagInspector:rosterChanged();
+                return;
+            end
+        end
+
+        GL:message("Everyone who has Gargul is online");
+    end
+
+    --- Open the real window with a simulated group (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeBagInspector()
+    ---@return nil
+    function Test:themeBagInspector()
+        self:themeBagInspectorClose();
+        GL.Interface.BagInspector:close();
+
+        Bags = newState({});
+        Bags.OriginalStorage = GL.DB:get("Utility.BagInspector");
+        Bags.Items = {};
+
+        for _, Source in ipairs({ BAG_ITEM_IDS, self:realItemIDs(BagInspector.maxItems, ITEM_IDS), }) do
+            for _, itemID in ipairs(Source) do
+                -- Not every client has the same consumables
+                if (#Bags.Items < BagInspector.maxItems and GL.GetItemInfoInstant(itemID)) then
+                    table.insert(Bags.Items, itemID);
+                end
+            end
+        end
+
+        GL.Events:register(BAG_LOGOUT_LISTENER, "PLAYER_LOGOUT", function ()
+            if (Bags) then
+                GL.DB.Utility.BagInspector = Bags.OriginalStorage;
+            end
+        end);
+
+        stub(Bags, BagInspector, "canInspect", function () return true; end);
+        stub(Bags, BagInspector, "send", function (_, Content, recipient, onResponse)
+            fakeBagAnswers(Content, recipient, onResponse);
+        end);
+
+        -- Dry runs ("pretend") still go through, other code checks what they return
+        local sendChatMessage = GL.sendChatMessage;
+        stub(Bags, GL, "sendChatMessage", function (Self, message, chatType, language, channel, stw, pretend)
+            if (pretend) then
+                return sendChatMessage(Self, message, chatType, language, channel, stw, pretend);
+            end
+
+            GL:message("Bag check preview, would post: " .. message);
+        end);
+
+        if (not BagsHarness) then
+            local button;
+            BagsHarness, button = buildHarness("Bag check test", BAG_SCENARIOS, function () return Bags; end, function ()
+                Test:themeBagInspectorClose();
+            end, showBags);
+
+            button("Player comes online", bringPlayerOnline);
+        end
+
+        BagsHarness:refreshLabels();
+        BagsHarness:Show();
+        showBags(true);
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeBagInspectorClose()
+    ---@return nil
+    function Test:themeBagInspectorClose()
+        if (not Bags) then
+            return;
+        end
+
+        local Saved = Bags;
+        Bags = nil;
+        GL.Events:unregister(BAG_LOGOUT_LISTENER);
+        GL.Interface.BagInspector:close();
+
+        -- A question that's still waiting must not go out to the real group
+        GL:cancelTimer("BagInspector.ask");
+
+        GL.DB.Utility.BagInspector = Saved.OriginalStorage;
+        restoreState(Saved);
+
+        if (BagsHarness) then
+            BagsHarness:Hide();
         end
 
         Test:themeRestore();
@@ -8390,6 +8572,7 @@ Test.Harnesses = {
     { label = "Plus ones", description = "The plus ones window and importer with fake totals and awards. Your own data comes back on close, nothing is broadcast", open = function () Test:themePlusOnes(); end, close = function () Test:themePlusOnesClose(); end, },
     { label = "Raid groups", description = "The /gl groups board and paste panel with a fake roster. Nobody is invited, moved or removed, your own rosters come back on close", open = function () Test:themeRaidGroups(); end, close = function () Test:themeRaidGroupsClose(); end, },
     { label = "Gear", description = "The worn gear window (/gl gear) with fake gear for a simulated group. The gear you really saw comes back on close", open = function () Test:themeGear(); end, close = function () Test:themeGearClose(); end, },
+    { label = "Bag check", description = "The /gl inspect window with fake item lists and answers from a simulated group. Nobody is asked and nothing is posted, your own lists come back on close", open = function () Test:themeBagInspector(); end, close = function () Test:themeBagInspectorClose(); end, },
     { label = "Award history", description = "The award history (/gl ah) and its export with fake awards over several raid nights. Editing, disenchanting and deleting only touch the fake awards, your own history comes back on close", open = function () Test:themeAwardHistory(); end, close = function () Test:themeAwardHistoryClose(); end, },
     { label = "GDKP overview", description = "The /gdkp window with fake sessions, sales and pot adjustments. Your own sessions are hidden, chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKP(); end, close = function () Test:themeGDKPClose(); end, },
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },

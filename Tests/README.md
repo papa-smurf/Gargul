@@ -38,6 +38,7 @@ Tests/
     GDKPMultiAuction.lua -- MultiAuction E2E (GL.Tests.E2E.GDKPMultiAuction)
   Offline/
     GargulMasterLoot.lua -- Gargul Master Loot tests that run outside the game (not in the TOC)
+    BagInspector.lua -- /gl inspect asking, answers, lists and the consumable scan, outside the game (not in the TOC)
     RaidGroups.lua -- /gl groups sorting, invites, kicks and pasted rosters, outside the game (not in the TOC)
     WhisperTransport.lua -- Whisper transport chunking and reassembly, outside the game (not in the TOC)
 ```
@@ -52,6 +53,7 @@ Tests/
 - **Tests/E2E/GDKPAuction.lua** – GDKP single-item auction E2E (create session, open Auctioneer via item, start auction, bid minimum, assert award, cleanup).
 - **Tests/E2E/GDKPMultiAuction.lua** – GDKP MultiAuction E2E (create session, open MultiAuction, fill items, version check, expired countdown bar, terminate, cleanup).
 - **Tests/Offline/GargulMasterLoot.lua** – Loads the real Gargul Master Loot, GroupLoot, Shims, Timers and version comparison code with stubbed WoW APIs and a fake clock. Covers what the E2E suite stubs out: hiding roll frames, the loot method switch and its timeouts, guild checks, the opt-in dialog's guild checkbox and `GL.SetLootMethod` in combat. Also covers one session per group, coverage fingerprints, cross-realm names, missing pass grouping, auto roll reminders, bag space, cleaned up text, removing players, status lines, the violation popup and item rules (precedence, the cap and how they reach everyone in the session).
+- **Tests/Offline/BagInspector.lua** – Loads the real bag check, ItemDataManager and Gargul_ItemData with a simulated raid and a fake clock. Covers answering older versions, asking only about new items, late and missing answers, players who join, items sharing a name, lists, needed amounts, splitting the chat report and the one-time scan for consumables.
 
 ## Quick start
 
@@ -62,6 +64,7 @@ Run from the addon folder with the bundled Lua 5.1, no game needed. Exits non-ze
 ```bash
 Scripts/bin/lua5.1 Tests/Offline/GargulMasterLoot.lua      # macOS
 Scripts\bin\lua5.1.exe Tests\Offline\GargulMasterLoot.lua  # Windows
+Scripts\bin\lua5.1.exe Tests\Offline\BagInspector.lua      # Windows, bag check
 Scripts\bin\lua5.1.exe Tests\Offline\RaidGroups.lua        # Windows, raid groups
 Scripts\bin\lua5.1.exe Tests\Offline\WhisperTransport.lua  # Windows, whisper transport
 ```

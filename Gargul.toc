@@ -172,6 +172,7 @@ Interface/AceGUIWidget-LibScrollingTable.lua
 Interface/Interface.lua
 Interface/ItemPicker.lua
 Interface/GearOverview.lua
+Interface/BagInspector.lua
 Interface/Award/Award.lua
 Interface/Award/Overview.lua
 Interface/Award/Export.lua

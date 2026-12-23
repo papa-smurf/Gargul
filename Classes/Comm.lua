@@ -63,9 +63,6 @@ Comm.Actions = {
     [Actions.broadcastTMBData] = function (Message)
         GL.TMB:receiveBroadcast(Message);
     end,
-    [Actions.inspectBags] = function (Message)
-        GL.BagInspector:report(Message);
-    end,
     [Actions.requestAppVersion] = function (Message)
         if (Message.Sender.isSelf) then
             return;

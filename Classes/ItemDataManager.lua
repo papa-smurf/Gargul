@@ -177,8 +177,9 @@ end
 ---@param query string
 ---@param maxResults number|nil
 ---@param callback function Called with (results)
+---@param includeConsumables? boolean Also search consumables below rare
 ---@return nil
-function ItemDataManager:search(query, maxResults, callback)
+function ItemDataManager:search(query, maxResults, callback, includeConsumables)
     callback = callback or function () end;
 
     if (not self:isLoaded()) then
@@ -186,14 +187,15 @@ function ItemDataManager:search(query, maxResults, callback)
         return;
     end
 
-    _G.Gargul_ItemData:search(query, maxResults, callback);
+    _G.Gargul_ItemData:search(query, maxResults, callback, includeConsumables);
 end
 
 --- Every item ID in the item database with exactly this name, empty when item data isn't loaded
 ---
 ---@param name string
+---@param includeConsumables? boolean Also look through consumables below rare
 ---@return table
-function ItemDataManager:itemIDsNamed(name)
+function ItemDataManager:itemIDsNamed(name, includeConsumables)
     local itemIDs = {};
     local ItemData = self:isLoaded() and _G.Gargul_ItemData;
     if (type(name) ~= "string" or name == "" or not ItemData) then
@@ -205,9 +207,11 @@ function ItemDataManager:itemIDsNamed(name)
         ItemData:_init();
     end
 
-    for itemID, itemName in pairs(ItemData._items or {}) do
-        if (itemName == name) then
-            tinsert(itemIDs, itemID);
+    for _, Names in ipairs({ ItemData._items or {}, includeConsumables and ItemData._consumables or {}, }) do
+        for itemID, itemName in pairs(Names) do
+            if (itemName == name) then
+                tinsert(itemIDs, itemID);
+            end
         end
     end
 
@@ -337,6 +341,11 @@ function ItemDataManager:_init()
         local currentVersion = select(4, GetBuildInfo());
         if (db.InterfaceVersion and db.InterfaceVersion ~= currentVersion) then
             db.InterfaceVersion = currentVersion;
+            shouldPopulate = true;
+        end
+
+        -- Scanned before consumables were kept: get those too, this happens once
+        if (not db.ConsumablesScanned and type(db.ItemData) == "string" and db.ItemData ~= "") then
             shouldPopulate = true;
         end
 
