@@ -688,7 +688,8 @@ function Session:create(title, managementCut, sessionType)
             bnid = GL.User:bth(),
         },
         Pot = {
-            Mutators = Settings:get("GDKP.Mutators", {}),
+            -- A copy, changing a session's mutators shouldn't change the defaults
+            Mutators = GL:cloneTable(Settings:get("GDKP.Mutators", {})),
         },
     };
 
