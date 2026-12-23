@@ -334,6 +334,23 @@ UI:registerTheme("Obsidian", {
                 duration = 2,
             },
 
+            -- Panels stuck to game frames (trade, loot), they share the window's surface
+            SidePanel = {
+                width = 240,
+                titleHeight = 30,
+                titleSize = "md",
+                iconSize = 16,
+                padding = "lg",
+                gap = "sm",
+            },
+
+            -- The gold warnings on the trade window and its confirmation
+            TradeGold = {
+                fill = UI:rgba("140C0C"),
+                ring = C.danger,
+                radius = "card",
+            },
+
             -- Content of Gargul's game alerts (Interface/Alerts.lua)
             Alert = {
                 fill = C.background,

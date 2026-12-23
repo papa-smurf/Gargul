@@ -3,82 +3,98 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-
-local AceGUI = GL.AceGUI;
+local UI = GL.UI; ---@type UI
 
 ---@class ShortcutKeysLegendInterface
-GL.Interface.ShortcutKeysLegend = {
-    isVisible = false,
+local ShortcutKeysLegend = {
+    Panel = nil,
+    Rows = {},
 };
-local ShortcutKeysLegend = GL.Interface.ShortcutKeysLegend; ---@type ShortcutKeysLegendInterface
+GL.Interface.ShortcutKeysLegend = ShortcutKeysLegend; ---@type ShortcutKeysLegendInterface
 
--- To test:
--- 1. Loot a mob and leave the loot window open
--- 2. Then run /script _G.Gargul.Interface.ShortcutKeysLegend:draw();
-function ShortcutKeysLegend:draw()
-    -- The reminder is already visible
-    if (self.isVisible) then
-        return;
+local ACTIONS = {
+    { setting = "ShortcutKeys.rollOffOrAuction", label = L["Roll out"], },
+    { setting = "ShortcutKeys.award", label = L["Award"], },
+    { setting = "ShortcutKeys.disenchant", label = L["Disenchant"], },
+};
+
+local HOTKEYS = {
+    SHIFT_CLICK = L["Shift + Click"],
+    ALT_CLICK = L["Alt + Click"],
+    ALT_SHIFT_CLICK = L["Alt + Shift + Click"],
+    CTRL_CLICK = L["Control + Click"],
+    CTRL_SHIFT_CLICK = L["Control + Shift + Click"],
+    CTRL_ALT_CLICK = L["Control + Alt + Click"],
+    CTRL_ALT_SHIFT_CLICK = L["Control + Alt + Shift + Click"],
+};
+
+---@param Host Frame
+---@return table
+function ShortcutKeysLegend:build(Host)
+    if (self.Panel) then
+        return self.Panel;
     end
 
-    self.isVisible = true;
+    local Panel = UI.SidePanel(Host):title(L["Item hotkeys"]);
+    self.Panel = Panel;
 
-    local Parent = LootFrame;
-    local ElvLootFrame = getglobal("ElvLootFrame");
-    if (ElvLootFrame and ElvLootFrame:IsShown()) then
-        Parent = ElvLootFrame;
+    for index in ipairs(ACTIONS) do
+        local Row = UI.Row(Panel.Body):gap("sm");
+        Row.Label = UI.Text(Row):size("sm"):color("muted"):grow();
+        Row.Key = UI.Text(Row):size("sm"):color("accent"):justify("RIGHT");
+        self.Rows[index] = Row;
     end
 
-    -- Create a container/parent frame
-    local Window = AceGUI:Create("InlineGroup");
-    Window:SetLayout("Flow");
-    Window:SetWidth(240);
-    Window:SetHeight(30);
-    Window:SetCallback("OnClose", function ()
-        self:close();
-    end);
-    Window.frame:SetScript("OnMouseDown", function (_, button)
+    UI.Text(Panel.Body):text(L["Right-click to disable"]):size("xs"):color("dim"):justify("CENTER");
+
+    Panel:SetScript("OnMouseUp", function (_, button)
         if (button == "RightButton") then
             GL.Settings:set("ShortcutKeys.showLegend", false);
             self:close();
         end
     end);
-    Window.frame:SetParent(Parent);
-    GL.Interface:set(self, "Window", Window);
 
-    if (ElvLootFrame) then
-        Window:SetPoint("TOPLEFT", Parent, "TOPRIGHT", 0, 17);
-    else
-        Window:SetPoint("TOPLEFT", Parent, "TOPRIGHT", 0, 9);
+    return Panel;
+end
+
+---@param Host? Frame Defaults to the loot window
+---@return nil
+function ShortcutKeysLegend:draw(Host)
+    local offsetY = 0;
+
+    if (not Host) then
+        local ElvLootFrame = _G.ElvLootFrame;
+        Host = LootFrame;
+
+        if (ElvLootFrame and ElvLootFrame:IsShown()) then
+            -- Line up with ElvUI's title, which sticks out above its frame
+            Host, offsetY = ElvLootFrame, 8;
+        end
     end
 
-    --[[
-        DESCRIPTION LABEL
-    ]]
-    local DescriptionLabel = AceGUI:Create("Label");
-    DescriptionLabel:SetFullWidth(true);
-    DescriptionLabel:SetFontObject(_G.GameFontNormalSmall);
-    DescriptionLabel:SetText((L["\nGargul Item Hotkeys\n\nRoll out: |c00A79EFF%s|r\nAward: |c00A79EFF%s|r\nDisenchant: |c00A79EFF%s|r\n\n\n-- Right-click to disable this window --\n"]):format(
-        GL.Settings:get("ShortcutKeys.rollOffOrAuction"),
-        GL.Settings:get("ShortcutKeys.award"),
-        GL.Settings:get("ShortcutKeys.disenchant")
-    ));
-    DescriptionLabel:SetColor(1, .95686, .40784);
-    DescriptionLabel:SetJustifyH("CENTER")
-    Window:AddChild(DescriptionLabel);
+    local Panel = self:build(Host);
+    local shown = 0;
+
+    for index, Action in ipairs(ACTIONS) do
+        local hotkey = HOTKEYS[GL.Settings:get(Action.setting)];
+        local Row = self.Rows[index];
+
+        Row.Label:text(Action.label);
+        Row.Key:text(hotkey);
+        Row:shown(hotkey ~= nil);
+        shown = shown + (hotkey and 1 or 0);
+    end
+
+    if (shown == 0) then
+        return self:close();
+    end
+
+    Panel:dock(Host, offsetY):open();
 end
 
 ---@return nil
 function ShortcutKeysLegend:close()
-    local Window = GL.Interface:get(self, "Window");
-
-    if (not self.isVisible
-        or not Window
-    ) then
-        return;
+    if (self.Panel) then
+        self.Panel:Hide();
     end
-
-    Window.frame:Hide();
-    self.isVisible = false;
 end

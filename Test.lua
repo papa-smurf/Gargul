@@ -8123,6 +8123,135 @@ do
     end
 end
 
+--[[ SIDE PANELS TEST HARNESS
+
+Shows the panels that stick to game windows (GDKP trade details, loot hotkeys, assignment reminder) and the
+trade gold warning on a stand-in window. Nothing is traded or saved.
+
+/run Gargul.Test:themeSidePanels()
+/run Gargul.Test:themeSidePanelsClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local Harness, Host, Warning, SavedSettings;
+
+    local function hidePanels()
+        GL.Interface.GDKP.TradePanel:close();
+        GL.Interface.ShortcutKeysLegend:close();
+        GL.Interface.ReminderToAssignLootUsingGargul:close();
+        Warning:Hide();
+    end
+
+    ---@param balance number In copper, positive means we owe them
+    local function showTrade(balance)
+        hidePanels();
+        GL.Interface.GDKP.TradePanel:open({
+            balance = balance,
+            cut = 12500000,
+            spent = 45000000,
+            given = 0,
+            received = 30000000,
+            copyable = true,
+            onExclude = function (excluded)
+                GL:success("Side panel test: exclude " .. tostring(excluded));
+            end,
+            onGoldTrades = function ()
+                GL:success("Side panel test: gold trades");
+            end,
+        }, Host);
+    end
+
+    local function build()
+        Host = UI.Window("SidePanelsTestHost"):title("Stand-in for a game window"):width(340);
+        UI.Text(Host.Body):text("The panels stick to the right of the trade and loot windows."):wrap(true):color("muted");
+        UI.Spacer(Host.Body):size(1, 160);
+        Host:onClose(function ()
+            Test:themeSidePanelsClose();
+        end);
+
+        Warning = GL.TradeWindow:createGoldWarning(Host);
+        Warning:SetPoint("BOTTOM", Host, "BOTTOM", 0, 16);
+        Warning:SetFrameLevel(Host:GetFrameLevel() + 10);
+
+        Harness = UI.Window("SidePanelsTestHarness"):title("Side panels test"):width(220);
+        Test:themeSelector(Harness.Body);
+        Harness:onClose(function ()
+            Test:themeSidePanelsClose();
+        end);
+
+        local function button(label, onClick)
+            return UI.Button(Harness.Body):text(label):onClick(onClick);
+        end
+
+        button("Trade: you owe them", function ()
+            showTrade(8750000);
+        end);
+        button("Trade: they owe you", function ()
+            showTrade(-32500000);
+        end);
+        button("Trade: settled", function ()
+            showTrade(0);
+        end);
+        button("Gold warning", function ()
+            Warning:Show();
+            Warning:message(GL:copperToMoneyTexture(8750000));
+        end);
+        button("Gold warning, long name", function ()
+            Warning:Show();
+            Warning:message(("You are giving: %s to Averylongname-Some Long Realm"):format(GL:copperToMoneyTexture(1234567890)));
+        end);
+        button("Loot hotkeys", function ()
+            hidePanels();
+            GL.Interface.ShortcutKeysLegend:draw(Host);
+        end);
+        button("Assignment reminder", function ()
+            hidePanels();
+            GL.Interface.ReminderToAssignLootUsingGargul:draw(Host);
+        end);
+    end
+
+    ---@test /run Gargul.Test:themeSidePanels()
+    ---@return nil
+    function Test:themeSidePanels()
+        if (not Harness) then
+            build();
+        end
+
+        -- Right-clicking a panel turns it off for real, put that back on close
+        SavedSettings = SavedSettings or {
+            legend = GL.Settings:get("ShortcutKeys.showLegend"),
+            reminder = GL.Settings:get("ExportingLoot.showLootAssignmentReminder"),
+        };
+
+        Host:Show();
+        Harness:Show();
+        UI:flush();
+        Test:linkHarness(Harness, Host);
+        showTrade(8750000);
+    end
+
+    ---@test /run Gargul.Test:themeSidePanelsClose()
+    ---@return nil
+    function Test:themeSidePanelsClose()
+        if (not Harness) then
+            return;
+        end
+
+        hidePanels();
+        Host:Hide();
+        Harness:Hide();
+
+        if (SavedSettings) then
+            GL.Settings:set("ShortcutKeys.showLegend", SavedSettings.legend);
+            GL.Settings:set("ExportingLoot.showLootAssignmentReminder", SavedSettings.reminder);
+            SavedSettings = nil;
+        end
+
+        Test:themeRestore();
+    end
+end
+
 --[[ TEST WINDOW ENTRIES
 
 Everything the /gl t window lists below the E2E scenarios. Every UI test harness and every test or tool that
@@ -8152,6 +8281,7 @@ Test.Harnesses = {
     { label = "GDKP cuts", description = "The GDKP cuts window with fake mutators and raiders, plus its panels, export and gold trades. Chat posts are dropped and every session made while testing is removed on close", open = function () Test:themeGDKPCuts(); end, close = function () Test:themeGDKPCutsClose(); end, },
     { label = "GDKP ledger", description = "The full screen GDKP ledger with a fake raid of 45 and 180 sales, or one so big it needs pages. Every session made while testing is removed on close", open = function () Test:themeGDKPLedger(); end, close = function () Test:themeGDKPLedgerClose(); end, },
     { label = "Mail cuts", description = "The window for mailing cuts, with a fake raid of 45. Nothing is mailed, the game's answer is faked after a second (pick it with Next mail). Every session made while testing is removed on close", open = function () Test:themeMailCuts(); end, close = function () Test:themeMailCutsClose(); end, },
+    { label = "Side panels", description = "The GDKP trade panel, gold warning, loot hotkeys and assignment reminder on a stand-in window. Nothing is traded or saved", open = function () Test:themeSidePanels(); end, close = function () Test:themeSidePanelsClose(); end, },
     { label = "Quick start", description = "The quick start guide, language and theme picks aren't saved", open = function () Test:themeOnboarding(); end, close = function () Test:themeOnboardingClose(); end, },
     { label = "Master loot", description = "The Gargul Master Loot assign window, opt-in, warnings and roster check with fake data, nothing is assigned or saved", open = function () Test:themeGargulMasterLoot(); end, close = function () Test:themeGargulMasterLootClose(); end, },
     { label = "Theme tuner", description = "Tweak theme tokens live on a preview of every widget", open = function () Test:themeTuner(); end, close = function () Test:themeTunerClose(); end, },

@@ -97,36 +97,54 @@ local TradeWindow = {
 ---@type TradeWindow
 GL.TradeWindow = TradeWindow;
 
---- Build one of the dark red overlays we use to spell out how much gold is on the line
+local GoldWarning = {};
+
+---@param Theme table
+---@return nil
+function GoldWarning:applyStyle(Theme)
+    local Style = Theme.TradeGold;
+
+    self.Surface:shape(Style.radius, Style.texture);
+    self.Surface:colors(Style.fill, Style.ring);
+end
+
+--- Grows with the text, a cut off name or amount is dangerous here
 ---
+---@param text string
+---@return nil
+function GoldWarning:message(text)
+    self.text:SetText(text);
+    self:SetHeight(math.max(30, self.text:wrappedHeight() + 12));
+end
+
+--- Build one of the red-edged overlays we use to spell out how much gold is on the line
+---
+---@param Parent? Frame Defaults to the trade window
 ---@return Frame
-local createPlayerTradeMoneyFrame = function ()
+function TradeWindow:createGoldWarning(Parent)
+    local UI = GL.UI; ---@type UI
+
     ---@type Frame
-    local PlayerTradeMoneyFrame = CreateFrame("Frame", nil, TradeFrame, "BackdropTemplate");
-    PlayerTradeMoneyFrame:Hide();
-    PlayerTradeMoneyFrame:SetSize(200, 30);
+    local Frame = CreateFrame("Frame", nil, Parent or TradeFrame);
+    Frame:Hide();
+    Frame:SetSize(200, 30);
 
     -- Hide on click
-    PlayerTradeMoneyFrame:SetScript("OnMouseUp", function ()
-        PlayerTradeMoneyFrame:Hide();
+    Frame:EnableMouse(true);
+    Frame:SetScript("OnMouseUp", function ()
+        Frame:Hide();
     end);
 
-    PlayerTradeMoneyFrame:SetBackdrop({
-        bgFile = "Interface/Buttons/WHITE8x8",
-        edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
-        edgeSize = 16,
-        insets = { left = 4, right = 4, top = 4, bottom = 4, },
-    });
-    -- Red border + dark background
-    PlayerTradeMoneyFrame:SetBackdropColor(0, 0, 0, 1);
-    PlayerTradeMoneyFrame:SetBackdropBorderColor(1, 0, 0, 1);
+    Frame.Surface = UI:surface(Frame, "card");
+    Frame.text = UI.Text(Frame):font("bold"):justify("CENTER"):fitHeight();
+    Frame.text:SetPoint("LEFT", 4, 0);
+    Frame.text:SetPoint("RIGHT", -4, 0);
 
-    PlayerTradeMoneyFrame.text = PlayerTradeMoneyFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight");
-    PlayerTradeMoneyFrame.text:SetPoint("CENTER");
-    PlayerTradeMoneyFrame.text:SetText("");
+    UI:adopt(Frame, nil, GoldWarning);
+    Frame:restyle();
 
-    return PlayerTradeMoneyFrame;
-end;
+    return Frame;
+end
 
 --- Shrink the "Announce Trade" label so that it and its cogwheel never overlap
 --- whatever element sits to the right of it (UI addons move the Trade button around)
@@ -270,7 +288,7 @@ function TradeWindow:_init()
     end);
 
     ---@type Frame
-    local TradeConfirmGoldInsight = createPlayerTradeMoneyFrame();
+    local TradeConfirmGoldInsight = self:createGoldWarning();
     self.TradeConfirmGoldInsight = TradeConfirmGoldInsight;
 
     -- Tie the frame to the default StaticPopup position
@@ -281,7 +299,7 @@ function TradeWindow:_init()
     end
 
     ---@type Frame
-    local PlayerTradeMoneyInsight = createPlayerTradeMoneyFrame();
+    local PlayerTradeMoneyInsight = self:createGoldWarning();
     self.PlayerTradeMoneyInsight = PlayerTradeMoneyInsight;
 
     -- Make sure the insight overlay is always on top and positioned correctly
@@ -314,8 +332,8 @@ function TradeWindow:showTradeConfirmGoldInsight(State)
         self:hideTradeConfirmGoldInsight();
     end);
 
-    self.TradeConfirmGoldInsight.text:SetText(L["You are giving: %s to %s"]:format(GL:copperToMoneyTexture(State.myGold), GL:formatPlayerName(State.partner, { colorize = true, })));
     self.TradeConfirmGoldInsight:Show();
+    self.TradeConfirmGoldInsight:message(L["You are giving: %s to %s"]:format(GL:copperToMoneyTexture(State.myGold), GL:formatPlayerName(State.partner, { colorize = true, })));
 
     -- This is to make sure this window is always on top
     self.TradeConfirmGoldInsight:SetFrameLevel(GOLD_INSIGHT_FRAME_LEVEL);
@@ -396,9 +414,9 @@ end
 ---@return nil
 function TradeWindow:showGoldOverlay(copper)
     local Overlay = self.PlayerTradeMoneyInsight;
-    GL.Interface:addTooltip(Overlay, L["%s will be traded to %s. Click to add gold manually instead"]:format(GL:copperToMoneyTexture(copper), GL:formatPlayerName(self.State.partner, { colorize = true, })));
-    Overlay.text:SetText(GL:copperToMoneyTexture(copper));
+    Overlay:tooltip(L["%s will be traded to %s. Click to add gold manually instead"]:format(GL:copperToMoneyTexture(copper), GL:formatPlayerName(self.State.partner, { colorize = true, })));
     Overlay:Show();
+    Overlay:message(GL:copperToMoneyTexture(copper));
 end
 
 ---@return nil

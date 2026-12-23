@@ -361,6 +361,14 @@ The multi-auction can hold hundreds of items, so every list is a pooled `UI.List
 - Settings: `GearOverview.rows` (bottom grip), `GearOverview.scale` (menu). Style: `Theme.GearOverview`.
 - Test harness: `Test:themeGear()` / `Test:themeGearClose()` swaps in fake gear for a simulated group.
 
+## Side panel contracts
+
+`UI.SidePanel(Host, globalName?)` (`UI/Widgets/SidePanel.lua`) is a themed panel stuck to a game frame: `title`, `dock(Host, offsetY?)`, `open`, widgets go in `Panel.Body`. It's a child of the host and stays closed once the host closes. Style: `Theme.SidePanel`, surface from `Theme.Window`.
+- `GL.Interface.GDKP.TradePanel` (`Interface/GDKP/TradePanel.lua`, global `GargulUI_GDKPTrade_Window`): `open(Details, Host?)`, `close`. `GDKPSession:tradeInitiated` fills it.
+- `GL.Interface.ShortcutKeysLegend` (`draw(Host?)`, `close`) and `GL.Interface.ReminderToAssignLootUsingGargul` (`draw(Host?)`, `close`), right-click turns them off.
+- `GL.TradeWindow:createGoldWarning(Parent?)` builds the gold warning boxes (`message(text)` after showing it, grows with the text), style `Theme.TradeGold`.
+- Test harness: `Test:themeSidePanels()` / `Test:themeSidePanelsClose()`.
+
 ## Dialog contracts
 
 `Interface/Dialogs/` (all built on `UI.Dialog`, pooled windows, position shared as `PopupDialog`):

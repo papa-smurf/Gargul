@@ -3,66 +3,48 @@ local L = Gargul_L;
 ---@type GL
 local _, GL = ...;
 
-GL.AceGUI = GL.AceGUI or LibStub("AceGUI-3.0");
-
-local AceGUI = GL.AceGUI;
+local UI = GL.UI; ---@type UI
 
 ---@class ReminderToAssignLootUsingGargulInterface
-GL.Interface.ReminderToAssignLootUsingGargul = {
-    isVisible = false,
+local ReminderToAssignLootUsingGargul = {
+    Panel = nil,
 };
-local ReminderToAssignLootUsingGargul = GL.Interface.ReminderToAssignLootUsingGargul; ---@type ReminderToAssignLootUsingGargulInterface
+GL.Interface.ReminderToAssignLootUsingGargul = ReminderToAssignLootUsingGargul; ---@type ReminderToAssignLootUsingGargulInterface
 
----@return nil
-function ReminderToAssignLootUsingGargul:draw()
-    -- The reminder is already visible
-    if (self.isVisible) then
-        return;
+---@param Host Frame
+---@return table
+function ReminderToAssignLootUsingGargul:build(Host)
+    if (self.Panel) then
+        return self.Panel;
     end
 
-    self.isVisible = true;
+    local Panel = UI.SidePanel(Host):title("Gargul");
+    self.Panel = Panel;
 
-    -- Create a container/parent frame
-    local Window = AceGUI:Create("InlineGroup");
-    Window:SetLayout("Flow");
-    Window:SetWidth(240);
-    Window:SetHeight(30);
-    Window:SetCallback("OnClose", function ()
-        self:close();
-    end);
-    Window.frame:SetScript("OnMouseDown", function (_, button)
+    UI.Text(Panel.Body):text(L["Don't forget to use Gargul instead if you wish to export loot later"]):wrap(true):justify("CENTER");
+    UI.Text(Panel.Body):text(L["Right-click to disable"]):size("xs"):color("dim"):justify("CENTER");
+
+    Panel:SetScript("OnMouseUp", function (_, button)
         if (button == "RightButton") then
             GL.Settings:set("ExportingLoot.showLootAssignmentReminder", false);
             self:close();
         end
     end);
-    Window.frame:SetParent(MasterLooterFrame);
-    GL.Interface:set(self, "Window", Window);
 
-    Window:SetPoint("TOPLEFT", MasterLooterFrame, "TOPRIGHT", 0, 9);
+    return Panel;
+end
 
-    --[[
-        DESCRIPTION LABEL
-    ]]
-    local DescriptionLabel = AceGUI:Create("Label");
-    DescriptionLabel:SetFullWidth(true);
-    DescriptionLabel:SetFontObject(_G.GameFontNormalSmall);
-    DescriptionLabel:SetText(L["\nDon't forget to use Gargul instead\nif you wish to export loot later\n\n\n-- Right-click to disable this window --"]);
-    DescriptionLabel:SetColor(1, .95686, .40784);
-    DescriptionLabel:SetJustifyH("CENTER")
-    Window:AddChild(DescriptionLabel);
+---@param Host? Frame Defaults to the game's master looter menu
+---@return nil
+function ReminderToAssignLootUsingGargul:draw(Host)
+    Host = Host or MasterLooterFrame;
+
+    self:build(Host):dock(Host):open();
 end
 
 ---@return nil
 function ReminderToAssignLootUsingGargul:close()
-    local Window = GL.Interface:get(self, "Window");
-
-    if (not self.isVisible
-        or not Window
-    ) then
-        return;
+    if (self.Panel) then
+        self.Panel:Hide();
     end
-
-    Window.frame:Hide();
-    self.isVisible = false;
 end

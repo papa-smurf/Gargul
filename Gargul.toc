@@ -117,6 +117,7 @@ UI/Widgets/Window.lua
 UI/Widgets/Dialog.lua
 UI/Widgets/GearPanel.lua
 UI/Widgets/PlayerGrid.lua
+UI/Widgets/SidePanel.lua
 
 # Class objects
 Classes/Events.lua
@@ -237,6 +238,7 @@ Interface/GDKP/Distribute/AddRaider.lua
 Interface/GDKP/Distribute/EditRaider.lua
 Interface/GDKP/Distribute/MailCuts.lua
 Interface/GDKP/GoldTrades/Overview.lua
+Interface/GDKP/TradePanel.lua
 Interface/GDKP/CreateSession.lua
 Interface/GDKP/EditSession.lua
 Interface/GDKP/AddGold.lua

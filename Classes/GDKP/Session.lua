@@ -205,6 +205,8 @@ function Session:tradeInitiated(Details)
         return;
     end
 
+    GL.Interface.GDKP.TradePanel:close();
+
     local Instance = self:getActive();
 
     -- Check if the GDKP session exists and is locked for payout
@@ -212,161 +214,39 @@ function Session:tradeInitiated(Details)
         return;
     end
 
-    local due = false;
-    local dueTexture = false;
-    local message = "";
     local partnerGUID = GDKP:playerGUID(Details.partner);
-    local playerCut = GDKPPot:getCut(partnerGUID);
-
     local copperGiven, copperReceived = self:goldTradedWithPlayer(partnerGUID);
-    local playerCutInCopper = GL:goldToCopper(playerCut);
-    local copperSpentByPlayer = GL:goldToCopper(self:goldSpentByPlayer(partnerGUID));
     local balance = tonumber(self:copperOwedToPlayer(partnerGUID, Instance.ID) or 0);
 
-    local balanceMessage = " ";
-    local whisperMessage = nil;
-    local showGoldInput = balance > 0 and Settings:get("GDKP.precision") == 0;
+    if (balance ~= 0 and Settings:get("GDKP.whisperGoldDetails")) then
+        local message = balance > 0
+            and L.CHAT["I owe you %s. Enjoy!"]:format(GL:copperToMoney(balance))
+            or L.CHAT["You owe me %s. Thank you!"]:format(GL:copperToMoney(balance * -1));
 
-    if (balance > 0) then
-        due = GL:copperToMoney(balance);
-        dueTexture = GL:copperToMoneyTexture(balance);
-        balanceMessage = "|c00F7922E" .. L["To give: %s"]:format(dueTexture) .. "|r";
-        whisperMessage = L.CHAT["I owe you %s. Enjoy!"]:format(due);
-
-    elseif (balance < 0) then
-        local owed = GL:copperToMoney(balance * -1);
-        local owedTexture = GL:copperToMoneyTexture(balance * -1);
-        balanceMessage = "|c0092FF00" .. L["To receive: %s"]:format(owedTexture) .. "|r";
-        whisperMessage = L.CHAT["You owe me %s. Thank you!"]:format(owed);
+        GL:sendChatMessage(message, "WHISPER", nil, Details.partner);
     end
-
-    if (whisperMessage and Settings:get("GDKP.whisperGoldDetails")) then
-        GL:sendChatMessage(whisperMessage, "WHISPER", nil, Details.partner);
-    end
-
-    message = (L["\n|c00967FD2GDKP Session\nSpent by player: %s\nGiven: %s\nReceived: %s\nPlayer cut: %s\n\n%s\n"]):format(
-        GL:copperToMoneyTexture(copperSpentByPlayer),
-        GL:copperToMoneyTexture(copperGiven),
-        GL:copperToMoneyTexture(copperReceived),
-        GL:copperToMoneyTexture(playerCutInCopper),
-        balanceMessage
-    );
 
     -- Just to be sure!
     if (not TradeFrame:IsShown()) then
         return;
     end
 
-    -- Show the gold details window
-    do
-        self.includeTradeInSession = true;
+    self.includeTradeInSession = true;
 
-        local Window = GL.AceGUI:Create("InlineGroup");
-        Window:SetLayout("Flow");
-        Window:SetWidth(190);
-        Window:SetHeight(30);
-        Window.frame:SetParent(TradeFrame);
-        Window.frame:SetScript("OnHide", function ()
-            GL.Interface:release(Window);
-            Window.frame:Hide();
-        end);
-        Window:SetPoint("TOPLEFT", TradeFrame, "TOPRIGHT", 0, 9);
-        Window.frame:Show();
-
-        local DescriptionLabel = GL.AceGUI:Create("Label");
-        DescriptionLabel:SetFullWidth(true);
-        DescriptionLabel:SetFontObject(_G.GameFontNormalSmall);
-        DescriptionLabel:SetText(message);
-        DescriptionLabel:SetColor(1, .95686, .40784);
-        Window:AddChild(DescriptionLabel);
-
-        -- Add a buton that allows the loot master to pick up and drop gold in the trade window
-        if (due) then
-            -- Good job Blizzard, now it's even easier for people to make mistakes whilst trading gold
-            -- local insufficientFunds = GetMoney() < balance;
-            -- local PickupGoldButton = GL.AceGUI:Create("Button");
-
-            -- PickupGoldButton:SetText(insufficientFunds and L["Not enough gold"] or L["Pick up %s"]:format(dueTexture));
-            -- PickupGoldButton:SetFullWidth(true);
-            -- PickupGoldButton:SetCallback("OnClick", function ()
-            --     if (insufficientFunds) then
-            --         GL:warning(L["Not enough gold"]);
-            --         return;
-            --     elseif (GetPlayerTradeMoney() > 0) then
-            --         GL:warning(L["You already added %s to the trade window"]:format(GL:copperToMoneyTexture(GetPlayerTradeMoney())));
-            --         return;
-            --     end
-
-            --     PickupPlayerMoney(balance);
-            -- end);
-            -- Window:AddChild(PickupGoldButton);
-
-            -- -- Add breathing effect to the button for increased visibility
-            -- do
-            --     local Text = PickupGoldButton.frame:GetFontString();
-            --     local AnimationGroup = Text:CreateAnimationGroup();
-
-            --     local FadeOut = AnimationGroup:CreateAnimation("Alpha");
-            --     FadeOut:SetFromAlpha(1);
-            --     FadeOut:SetToAlpha(0.2);
-            --     FadeOut:SetDuration(.4);
-            --     FadeOut:SetSmoothing("IN_OUT");
-
-            --     local FadeIn = AnimationGroup:CreateAnimation("Alpha");
-            --     FadeIn:SetFromAlpha(0.2);
-            --     FadeIn:SetToAlpha(1);
-            --     FadeIn:SetDuration(.4);
-            --     FadeIn:SetSmoothing("IN_OUT");
-            --     FadeIn:SetStartDelay(.4) -- Wait until FadeOut is done
-
-            --     AnimationGroup:SetLooping("REPEAT");
-            --     AnimationGroup:Play();
-            -- end
-
-            -- GL.Interface:addTooltip(PickupGoldButton, L["Click button, then click your item side of the trade window to add %s"]:format(dueTexture));
-
-            --[[ GOLD INPUT ]]
-            if (showGoldInput) then
-                local GoldInput = GL.AceGUI:Create("EditBox");
-                GoldInput:DisableButton(true);
-                GoldInput:SetHeight(20);
-                GoldInput:SetWidth(80);
-                GoldInput:SetMaxLetters(7);
-                GoldInput:SetText(balance / 10000);
-                GoldInput.editbox:SetJustifyH("CENTER");
-                GoldInput.editbox:SetTextInsets(0, 14, 0, 0);
-                Window:AddChild(GoldInput);
-
-                GoldInput.editbox:HighlightText();
-                GoldInput.editbox:SetFocus();
-
-                -- Gold Icon
-                local GoldInputGoldIcon = GoldInput.editbox:CreateTexture(nil, "OVERLAY");
-                GoldInputGoldIcon:SetTexture("Interface/MoneyFrame/UI-GoldIcon");
-                GoldInputGoldIcon:SetPoint("RIGHT", -3, 0);
-                GoldInputGoldIcon:SetSize(11, 11);
-            end
-        end
-
-        local IncludeTradeInSession = GL.AceGUI:Create("CheckBox");
-        IncludeTradeInSession:SetValue(false);
-        IncludeTradeInSession:SetLabel(L["Exclude from GDKP"]);
-        IncludeTradeInSession:SetDescription(L["Gold traded will not be added to amount given or received"]);
-        IncludeTradeInSession:SetFullWidth(true);
-        IncludeTradeInSession.text:SetTextColor(1, .95686, .40784);
-        IncludeTradeInSession:SetCallback("OnValueChanged", function ()
-            self.includeTradeInSession = not IncludeTradeInSession:GetValue();
-        end);
-        Window:AddChild(IncludeTradeInSession);
-
-        local TradeHistoryButton = GL.AceGUI:Create("Button");
-        TradeHistoryButton:SetText(L["Gold Trades"]);
-        TradeHistoryButton:SetFullWidth(true);
-        TradeHistoryButton:SetCallback("OnClick", function ()
+    GL.Interface.GDKP.TradePanel:open({
+        balance = balance,
+        cut = GL:goldToCopper(GDKPPot:getCut(partnerGUID)),
+        spent = GL:goldToCopper(self:goldSpentByPlayer(partnerGUID)),
+        given = copperGiven,
+        received = copperReceived,
+        copyable = Settings:get("GDKP.precision") == 0,
+        onExclude = function (excluded)
+            self.includeTradeInSession = not excluded;
+        end,
+        onGoldTrades = function ()
             GL.Interface.GDKP.GoldTrades.Overview:open(self:activeSessionID(), partnerGUID);
-        end);
-        Window:AddChild(TradeHistoryButton);
-    end
+        end,
+    });
 
     -- Add the gold to the trade window
     if (balance
