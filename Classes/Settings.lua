@@ -191,11 +191,23 @@ end
 ---@param section string|nil
 ---@param onCloseCallback function|nil What to do after closing the settings again
 function Settings:draw(section, onCloseCallback)
+    local SettingsWindow = GL.Interface.SettingsWindow;
+    local pageID = SettingsWindow:routeSection(section);
+
+    if (pageID) then
+        SettingsWindow:open(pageID, onCloseCallback);
+        return;
+    end
+
     GL.Interface.Settings.Overview:draw(section, onCloseCallback);
 end
 
 function Settings:close()
-    GL.Interface.Settings.Overview:close();
+    GL.Interface.SettingsWindow:close();
+
+    if (GL.Interface.Settings.Overview.isVisible) then
+        GL.Interface.Settings.Overview:close();
+    end
 end
 
 --- Reset the addon to its default settings

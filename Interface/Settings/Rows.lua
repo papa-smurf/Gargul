@@ -19,7 +19,7 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 
     {
         id = "GDKP.showBidWindow",  -- The setting key, or a unique name for buttons and custom rows
-        type = "checkbox",          -- checkbox, slider, select, number, text, sound, button or custom
+        type = "checkbox",          -- checkbox, slider, select, number, text, sound, button, info or custom
         label = L["..."],
         description = L["..."],     -- Optional
         keywords = L["..."],        -- Optional, extra words the search should find it by
@@ -34,8 +34,14 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 
         min, max, step, format = function (value) end, saveOnRelease = true, -- slider
         options = function () return { { value, text, }, } end,              -- select
+        multiple = L["Nothing picked"],                                      -- select: pick several, the value is a set
+        dynamicOptions = true,                                               -- select: read options again on every refresh
         min, max, integer = true,                                            -- number
+        parse = function (text) return value or nil end,                     -- number and text: nil is invalid (red)
+        display = function (value) return text end,                          -- number: how the saved value is shown
+        width = number,                                                      -- number and text: other than the default
         buttonText, action = function () end, confirm = L["..."],            -- button
+                                                                             -- info: only label and description
         build = function (Parent, Row) return Widget; end,                   -- custom, full width below the label
     }
 ]]
@@ -71,7 +77,36 @@ end
 ---@param Setting table
 ---@return boolean
 function Rows:hasValue(Setting)
-    return Setting.type ~= "button" and Setting.type ~= "custom";
+    return Setting.type ~= "button" and Setting.type ~= "custom" and Setting.type ~= "info";
+end
+
+--- Sets (multiple selects) and lists compare by content
+---
+---@param left any
+---@param right any
+---@return boolean
+local function sameValue(left, right)
+    if (type(left) ~= "table" or type(right) ~= "table") then
+        if (type(left) == "number" or type(right) == "number") then
+            return tonumber(left) == tonumber(right);
+        end
+
+        return left == right;
+    end
+
+    for key, value in pairs(left) do
+        if (not sameValue(value, right[key])) then
+            return false;
+        end
+    end
+
+    for key in pairs(right) do
+        if (left[key] == nil) then
+            return false;
+        end
+    end
+
+    return true;
 end
 
 ---@param Setting table
@@ -125,11 +160,7 @@ function Rows:isDefault(Setting)
         return true;
     end
 
-    if (type(value) == "number" or type(default) == "number") then
-        return tonumber(value) == tonumber(default);
-    end
-
-    return value == default;
+    return sameValue(value, default);
 end
 
 ---@param Setting table
@@ -166,7 +197,14 @@ function Rows:reset(Setting)
         return;
     end
 
-    self:save(Setting, self:default(Setting));
+    local default = self:default(Setting);
+
+    -- Never hand out the defaults table itself, edits would change the defaults
+    if (type(default) == "table") then
+        default = GL:cloneTable(default);
+    end
+
+    self:save(Setting, default);
 end
 
 --- Whether the parent (and its parents) are on and showIf agrees
@@ -197,6 +235,22 @@ function Rows:describeValue(Setting, value)
 
     if (Setting.type == "slider" and Setting.format) then
         return Setting.format(value);
+    end
+
+    if (Setting.type == "select" and Setting.multiple) then
+        local Picked = {};
+
+        for _, Option in ipairs(self:options(Setting)) do
+            if (type(value) == "table" and value[Option.value]) then
+                table.insert(Picked, Option.text);
+            end
+        end
+
+        return #Picked > 0 and table.concat(Picked, ", ") or Setting.multiple;
+    end
+
+    if (Setting.type == "number" and Setting.display) then
+        return Setting.display(value);
     end
 
     if (Setting.type == "select" or Setting.type == "sound") then
@@ -285,12 +339,23 @@ end
 ---@param Setting table
 ---@return table
 function Controls.select(Row, Setting)
-    local Select = UI.Select(Row.Line):width(UI:theme().Settings.controlWidth):options(Rows:options(Setting));
+    local Select = UI.Select(Row.Line):width(Setting.width or UI:theme().Settings.controlWidth);
+
+    if (Setting.multiple) then
+        Select:multiple(Setting.multiple);
+    end
+
+    Select:options(Rows:options(Setting));
     Select:onChange(function (_, value)
         Rows:save(Setting, value);
     end);
 
     Row.fill = function ()
+        -- Options can depend on the game (guild ranks, themes), set them again when they change
+        if (Setting.dynamicOptions) then
+            Select:options(Rows:options(Setting));
+        end
+
         Select:value(Rows:value(Setting));
     end;
 
@@ -327,9 +392,13 @@ end
 ---@param Setting table
 ---@return table
 function Controls.number(Row, Setting)
-    local Input = UI.Input(Row.Line):width(UI:theme().Settings.numberWidth);
+    local Input = UI.Input(Row.Line):width(Setting.width or UI:theme().Settings.numberWidth);
 
     local function parse(text)
+        if (Setting.parse) then
+            return Setting.parse(strtrim(text or ""));
+        end
+
         local value = tonumber(strtrim(text or ""));
 
         if (not value
@@ -346,11 +415,14 @@ function Controls.number(Row, Setting)
     Input:onChange(function (_, text)
         local value = parse(text);
 
+        Input:invalid(value == nil and strtrim(text or "") ~= "");
+
         if (value ~= nil) then
             Rows:save(Setting, value);
         end
     end);
     Input:onBlur(function ()
+        Input:invalid(false);
         Row.fill();
     end);
     Input:onSubmit(function ()
@@ -359,7 +431,13 @@ function Controls.number(Row, Setting)
 
     Row.fill = function ()
         if (not Input.hasFocus) then
-            Input:text(tostring(Rows:value(Setting) or ""));
+            local value = Rows:value(Setting);
+
+            if (Setting.display) then
+                Input:text(value ~= nil and Setting.display(value) or "");
+            else
+                Input:text(value ~= nil and tostring(value) or "");
+            end
         end
     end;
 
@@ -370,10 +448,24 @@ end
 ---@param Setting table
 ---@return table
 function Controls.text(Row, Setting)
-    local Input = UI.Input(Row.Line):width(UI:theme().Settings.controlWidth);
+    local Input = UI.Input(Row.Line):width(Setting.width or UI:theme().Settings.controlWidth);
 
     Input:onChange(function (_, text)
-        Rows:save(Setting, text);
+        local value = text;
+
+        if (Setting.parse) then
+            value = Setting.parse(text);
+        end
+
+        Input:invalid(value == nil);
+
+        if (value ~= nil) then
+            Rows:save(Setting, value);
+        end
+    end);
+    Input:onBlur(function ()
+        Input:invalid(false);
+        Row.fill();
     end);
     Input:onSubmit(function ()
         Input:clearFocus();

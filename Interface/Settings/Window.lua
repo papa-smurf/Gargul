@@ -21,6 +21,9 @@ SettingsWindow.NavItems = {};
 SettingsWindow.SearchRows = {};
 SettingsWindow.SearchGroups = {};
 
+-- Cleanup per page that has to run whenever the window hides (item pickers, timers), keyed by page
+SettingsWindow.OnClosed = {};
+
 local LISTENER = "SettingsWindowSettingChangedListener";
 
 --[[ SIDEBAR ITEMS ]]
@@ -93,11 +96,16 @@ end
 --- Open the window. A page id, setting id or section name opens that, anything else is searched for
 ---
 ---@param argument? string
+---@param onClose? function Runs once after the window closes, e.g. to reopen the window it was opened from
 ---@return nil
-function SettingsWindow:open(argument)
+function SettingsWindow:open(argument, onClose)
     -- Only one settings window at a time
     if (GL.Interface.Settings.Overview.isVisible) then
-        GL.Settings:close();
+        GL.Interface.Settings.Overview:close();
+    end
+
+    if (onClose) then
+        self.onClose = onClose;
     end
 
     local Window = self:build();
@@ -140,9 +148,15 @@ end
 function SettingsWindow:closed()
     GL.Events:unregister(LISTENER);
 
-    if (SettingsWindow.Prices.Picker) then
-        SettingsWindow.Prices.Picker:release();
-        GL.Interface.ItemPicker:hideSuggestions();
+    for _, release in pairs(self.OnClosed) do
+        release();
+    end
+
+    local onClose = self.onClose;
+    self.onClose = nil;
+
+    if (onClose) then
+        onClose();
     end
 end
 
@@ -240,6 +254,10 @@ function SettingsWindow:view(Page)
 
     local Header = UI.Row(View):gap("sm");
     UI.Text(Header):text(Page.title):font("bold"):size(Style.pageTitleSize):grow();
+
+    if (Page.description) then
+        UI.Text(View):text(Page.description):themeColor("Settings", "descriptionColor"):fitHeight();
+    end
 
     for _, Action in ipairs(Page.Actions or {}) do
         UI.Button(Header):text(Action.text):onClick(Action.onClick);
@@ -388,12 +406,15 @@ end
 ---@param Page table
 ---@return nil
 function SettingsWindow:openLegacy(Page)
+    -- Whatever opened this window gets its callback once the player is done with both
+    local onClose = self.onClose;
+    self.onClose = nil;
     self:close();
 
-    GL.Settings:draw(Page.legacy, function ()
+    GL.Interface.Settings.Overview:draw(Page.legacy, function ()
         -- The old window is still busy closing
         C_Timer.After(0, function ()
-            self:open();
+            self:open(nil, onClose);
         end);
     end);
 end

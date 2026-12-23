@@ -209,6 +209,25 @@ test("Back to default compares like the control shows it", function ()
     Stored["GDKP.precision"] = nil;
 
     check(Rows:isDefault(Minimize), "a checkbox without a default counts as off");
+
+    local Ranks = { id = "Test.ranks", type = "select", multiple = "none", default = { [1] = true, [3] = true, }, };
+    Stored["Test.ranks"] = { [3] = true, [1] = true, };
+    check(Rows:isDefault(Ranks), "a set with the same picks is the default");
+    Stored["Test.ranks"] = { [1] = true, };
+    check(not Rows:isDefault(Ranks), "a set with fewer picks isn't");
+    Stored["Test.ranks"] = nil;
+end);
+
+test("Old section names open their new page", function ()
+    equals(Window:routeSection("GDKPPrices"), "gdkpPrices", "an old GDKP section");
+    equals(Window:routeSection("Rolling"), "rollWindow", "the old roll section");
+    equals(Window:routeSection("PackMule"), nil, "PackMule stays in the old window");
+    equals(Window:routeSection("AutoRollRules"), nil, "Auto roll stays in the old window");
+
+    for section, pageID in pairs(Window.SectionRoutes) do
+        local Page = Window:findPage(pageID);
+        check(Page and not Page.legacy, section .. " routes to a rebuilt page");
+    end
 end);
 
 test("Definitions are complete", function ()

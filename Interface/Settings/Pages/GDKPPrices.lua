@@ -319,6 +319,10 @@ function Prices:buildItemPrices(Parent, SettingRow)
             GL.GDKP:setItemPrice(itemID, Current.minimum, Current.increment, true);
         end,
     });
+    SettingsWindow.OnClosed.gdkpPrices = function ()
+        self.Picker:release();
+        GL.Interface.ItemPicker:hideSuggestions();
+    end;
     UI.Button(AddRow):text(L["Import"]):tooltip(L["Import item prices and increments"]):onClick(function ()
         GL.Interface.GDKP.ImportPrices:open();
     end);

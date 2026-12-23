@@ -108,6 +108,27 @@ SettingsWindow.Sections = {
     },
 };
 
+--[[ OLD SECTION NAMES
+
+    Settings:draw("<old section>") opens these pages. Sections that aren't listed open the old window
+]]
+SettingsWindow.SectionRoutes = {
+    GDKP = "gdkpBidding",
+    GDKPCommunication = "gdkpAnnouncements",
+    GDKPMutators = "gdkpCuts",
+    GDKPPrices = "gdkpPrices",
+    GDKPQueues = "gdkpQueue",
+    Rolling = "rollWindow",
+};
+
+--- The page that replaces an old settings section, nil when the old window still shows it
+---
+---@param section? string
+---@return string|nil
+function SettingsWindow:routeSection(section)
+    return self.SectionRoutes[strtrim(section or "")];
+end
+
 --[[ LOOKUPS ]]
 
 local PagesByID, SettingsByID, PageBySettingID;
