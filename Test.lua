@@ -5183,7 +5183,10 @@ do
             loot = ("%d > Tanks > Rogues\n%d > Warriors, Rogues > Hunters"):format(ITEM_IDS[1], ITEM_IDS[2]),
         });
 
-        return GL.Base64.encode(LibStub:GetLibrary("LibDeflate"):CompressZlib(json));
+        -- CompressZlib also returns a number, encode would take it for its encoder
+        local compressed = LibStub:GetLibrary("LibDeflate"):CompressZlib(json);
+
+        return GL.Base64.encode(compressed);
     end
 
     --- Put fake TMB data in place
