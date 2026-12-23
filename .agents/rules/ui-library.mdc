@@ -11,7 +11,7 @@ Before adding or changing windows, widgets or themes, read `.agents/reference/ui
 ## Rules
 
 1. New UI is built with `GL.UI` (`UI/`). Don't use `GL.LegacyUI`, `GL.Interface` or AceGUI for it.
-2. No hardcoded colors, fonts, font sizes, radii or spacing in widgets or windows. Use theme tokens (`"muted"`, `"sm"`, `"md"`) or component styles. A new visual value becomes a new token or component key in Obsidian (the default theme every other theme falls back to), other themes only override it when needed.
+2. No hardcoded colors, fonts, font sizes, radii or spacing in widgets or windows. Use theme tokens (`"muted"`, `"sm"`, `"md"`) or component styles. A new visual value becomes a new token or component key in Obsidian (the default theme every other theme falls back to), other themes only override it when needed. That includes the sizes of windows, text areas, lists and rows; only the small distances between things inside one row may be constants at the top of the file.
 3. Everything that depends on the theme is set in the widget's `applyStyle(Theme)`, so `UI:activateTheme()` restyles live widgets.
 4. Lay out with `UI.Stack`/`UI.Row` (`gap`, `padding`, `grow`, `wrap`, `alignSelf`). Only use manual `SetPoint` for overlays and fixed columns.
 5. Keep the public API, global frame names and fields that other code or the E2E tests use (listed in the reference).
