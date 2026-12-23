@@ -19,7 +19,6 @@ GL.Interface.Settings.Overview = {
     Sections = {
         { L["Softres"], "SoftRes", },
         { L["TMB and DFT"], "TMB", },
-        { L["Dropped Loot"], "DroppedLoot", },
         { L["Exporting Loot"], "ExportingLoot", },
         { L["Loot trade timers"], "LootTradeTimers", },
         { L["Autoloot with PackMule"], "PackMule", },

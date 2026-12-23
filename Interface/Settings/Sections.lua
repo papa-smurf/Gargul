@@ -55,7 +55,7 @@ SettingsWindow.Sections = {
             Pages.rollTracking,
             Pages.awarding,
             Pages.lootCouncil,
-            legacy("droppedLoot", L["Dropped loot"], "DroppedLoot"),
+            Pages.droppedLoot,
         },
     },
     {
@@ -116,6 +116,7 @@ SettingsWindow.Sections = {
 SettingsWindow.SectionRoutes = {
     Advanced = "troubleshooting",
     AwardingLoot = "awarding",
+    DroppedLoot = "droppedLoot",
     GDKP = "gdkpBidding",
     GDKPCommunication = "gdkpAnnouncements",
     GDKPMutators = "gdkpCuts",

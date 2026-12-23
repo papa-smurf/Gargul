@@ -746,3 +746,103 @@ Pages.lootCouncil = {
         },
     },
 };
+
+--[[ DROPPED LOOT ]]
+
+--- Something you reserved or have on TMB, so the simulated announcement shows your own info
+---
+---@return string
+local function testItems()
+    local name = strlower(GL.User.name);
+    local ItemIDs = {};
+
+    for itemID in pairs(GL.SoftRes:getDetailsForPlayer(name).Items or {}) do
+        table.insert(ItemIDs, itemID);
+        break;
+    end
+
+    if (GL.TMB:available()) then
+        for itemID, Entries in pairs(GL.DB:get("TMB.Items", {})) do
+            for _, Entry in pairs(Entries) do
+                if (string.gsub(strlower(GL:disambiguateName(Entry.character)), "%(os%)", "") == name) then
+                    table.insert(ItemIDs, itemID);
+
+                    return table.concat(ItemIDs, ";");
+                end
+            end
+        end
+    end
+
+    return table.concat(ItemIDs, ";");
+end
+
+Pages.droppedLoot = {
+    id = "droppedLoot",
+    title = L["Dropped loot"],
+    keywords = L["announce boss drops chat"],
+    Groups = {
+        {
+            title = L["Announcing"],
+            help = L["Only while you're master looter in a group"],
+            Settings = {
+                {
+                    id = "DroppedLoot.announceLootToChat",
+                    type = "checkbox",
+                    label = L["Announce dropped loot"],
+                    description = L["Post the loot of a boss in group or raid chat"],
+                },
+                {
+                    id = "DroppedLoot.announceDroppedLootInRW",
+                    type = "checkbox",
+                    label = L["Use raid warning"],
+                    keywords = L["rw"],
+                    parent = "DroppedLoot.announceLootToChat",
+                },
+                {
+                    id = "DroppedLoot.minimumQualityOfAnnouncedLoot",
+                    type = "select",
+                    label = L["Minimum quality"],
+                    parent = "DroppedLoot.announceLootToChat",
+                    options = function ()
+                        return Options.quality(0, 5);
+                    end,
+                },
+                {
+                    id = "droppedLoot.simulate",
+                    type = "custom",
+                    label = L["Simulate a drop"],
+                    description = L["Item IDs or links, separated by ;"],
+                    keywords = L["test preview"],
+                    parent = "DroppedLoot.announceLootToChat",
+                    build = function (_, Row)
+                        local Input = UI.Input(Row.Line):width(UI:theme().Settings.controlWidth):text(testItems());
+
+                        UI.Button(Row.Line):text(L["Simulate"]):onClick(function ()
+                            GL.DroppedLoot:announceTest(GL:explode(Input:getText(), ";"));
+                        end);
+
+                        return Input;
+                    end,
+                },
+            },
+        },
+        {
+            title = L["Received loot"],
+            Settings = {
+                {
+                    id = "DroppedLoot.minimumQualityOfLoggedLoot",
+                    type = "select",
+                    label = L["Minimum quality"],
+                    description = L["Loot players receive of this quality or better is picked up, for logging loot handed out without Gargul, the GDKP queue and bonus loot"],
+                    keywords = L["ledger log received"],
+                    options = function ()
+                        return Options.quality(0, 5);
+                    end,
+                    onChange = function (quality)
+                        GL.DroppedLootLedger:setMinimumQuality(quality);
+                    end,
+                },
+            },
+        },
+    },
+};
