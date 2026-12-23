@@ -8,20 +8,28 @@ local UI = GL.UI; ---@type UI
 --[[ CONSTANTS ]]
 local GLOBAL_NAME = "GargulUI_PlayerSelector_Window";
 
---- Pick one of the given group members, e.g. who gets an item or who disenchants
+---@class PlayerSelectorDetails
+---@field description? string
+---@field Players UIPlayerGridPlayer[]
+---@field onPick fun(Player: UIPlayerGridPlayer)
+---@field onOther? fun(name: string) Allows typing the name of someone who isn't listed
+
+--- Pick a player, e.g. who gets an item, who disenchants or who goes in a raid group
 ---@class PlayerSelectorInterface
 ---@field Window table|nil Built once, hidden and shown from then on
 ---@field Description table|nil
 ---@field Search table|nil
 ---@field Grid table|nil
----@field callback function|nil Gets the name of the player that was picked
+---@field OtherButton table|nil Picks the typed name when it isn't listed
+---@field Details PlayerSelectorDetails|nil What it's open for, nil while hidden
 ---@field isVisible boolean
 local PlayerSelector = {
     Window = nil,
     Description = nil,
     Search = nil,
     Grid = nil,
-    callback = nil,
+    OtherButton = nil,
+    Details = nil,
     isVisible = false,
 };
 
@@ -40,6 +48,8 @@ local function raiseDialogs()
     end
 end
 
+--- Pick one of the given group members
+---
 ---@param description string
 ---@param PlayerNames string|table
 ---@param callback function
@@ -48,9 +58,6 @@ function PlayerSelector:draw(description, PlayerNames, callback)
     if (type(PlayerNames) ~= "table") then
         PlayerNames = { PlayerNames, };
     end
-
-    local Window = self:window();
-    self.callback = callback;
 
     local Players = {};
     for _, Member in pairs(GL.User:groupMembers()) do
@@ -69,9 +76,30 @@ function PlayerSelector:draw(description, PlayerNames, callback)
         end
     end
 
-    self.Description:text(description or "");
+    self:open({
+        description = description,
+        Players = Players,
+        onPick = function (Player)
+            if (callback) then
+                callback(GL:formatPlayerName(Player.name));
+                raiseDialogs();
+            end
+        end,
+    });
+end
+
+--- Pick one of the given players, in the group or not. Whoever opens it closes it
+---
+---@param Details PlayerSelectorDetails
+---@return nil
+function PlayerSelector:open(Details)
+    local Window = self:window();
+    self.Details = Details;
+
+    self.Description:text(Details.description or "");
     self.Search:text("");
-    self.Grid:players(Players);
+    self.Grid:players(Details.Players):shown(Details.Players[1] ~= nil);
+    self:refreshOtherButton();
 
     Window:Show();
     Window:Raise();
@@ -85,6 +113,41 @@ end
 function PlayerSelector:close()
     if (self.Window and self.Window:IsShown()) then
         self.Window:Hide();
+    end
+end
+
+--- The typed name, nil when it's a listed player or when only listed players can be picked
+---
+---@return string|nil
+function PlayerSelector:otherName()
+    local typed = strtrim(self.Search:getText());
+
+    if (typed == "" or not self.Details or not self.Details.onOther) then
+        return;
+    end
+
+    for _, Tile in ipairs(self.Grid.Tiles) do
+        if (Tile.Player and Tile.searchName == strlower(typed)) then
+            return;
+        end
+    end
+
+    return GL:capitalize(typed);
+end
+
+---@return nil
+function PlayerSelector:refreshOtherButton()
+    local name = self:otherName();
+
+    self.OtherButton:text(name and (L["Add %s"]):format(name) or ""):shown(name ~= nil);
+end
+
+---@return nil
+function PlayerSelector:pickOther()
+    local name = self:otherName();
+
+    if (name) then
+        self.Details.onOther(name);
     end
 end
 
@@ -109,16 +172,30 @@ function PlayerSelector:window()
 
     self.Grid = UI.PlayerGrid(Body)
         :onPick(function (Player)
-            if (self.callback) then
-                self.callback(GL:formatPlayerName(Player.name));
-                raiseDialogs();
+            if (self.Details) then
+                self.Details.onPick(Player);
             end
         end)
         :attachSearch(self.Search);
 
+    self.OtherButton = UI.Button(Body):shown(false):onClick(function ()
+        self:pickOther();
+    end);
+
+    self.Search.EditBox:HookScript("OnTextChanged", function ()
+        self:refreshOtherButton();
+    end);
+    self.Search:onSubmit(function ()
+        if (self.Grid:matches()[1]) then
+            self.Grid:pickMatch();
+        else
+            self:pickOther();
+        end
+    end);
+
     Window:HookScript("OnHide", function ()
         self.isVisible = false;
-        self.callback = nil;
+        self.Details = nil;
         self.Search:text("");
     end);
 

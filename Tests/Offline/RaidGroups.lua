@@ -3,7 +3,8 @@
         Scripts/bin/lua5.1 Tests/Offline/RaidGroups.lua
 
     Loads the real Classes/RaidGroups.lua with a simulated raid and a fake clock. Covers sorting (moves that arrive late
-    or never, combat, people joining), main tank roles, inviting, same-name players, kicking and pasted rosters.
+    or never, combat, people joining), main tank roles, inviting, same-name players, filling slots, roster names, kicking
+    and pasted rosters.
     Not part of the TOC.
 ]]
 
@@ -469,6 +470,50 @@ do
 
     reset({ { name = "Foo-Other", subgroup = 1, }, { name = "Me", subgroup = 1, }, }, { "Me", "Foo", });
     equals(#RaidGroups:extras(), 0, "a name without a realm still finds someone from another realm");
+end
+
+--[[ FILLING SLOTS ]]
+
+do
+    local function names(List)
+        local Names = {};
+        for _, Entry in ipairs(List) do
+            table.insert(Names, (Entry.fqn and RaidGroups:unitName(Entry) or Entry.name) .. (Entry.group and ("=" .. Entry.group) or ""));
+        end
+
+        return table.concat(Names, ",");
+    end
+
+    reset({
+        { name = "zed", subgroup = 1, }, { name = "Me", subgroup = 1, }, { name = "Bob-Other", subgroup = 1, },
+        { name = "Bob", subgroup = 1, }, { name = "Anna", subgroup = 1, },
+    }, { [1] = "Me", [6] = "Away", });
+    equals(names(RaidGroups:extras()), "Anna,Bob,Bob-Other,zed", "players not on the roster are sorted by name");
+    equals(names(RaidGroups:candidates(2)), "Anna,Bob,Bob-Other,zed,Away=2", "players in the slot's own group are left out");
+    equals(names(RaidGroups:candidates(7)), "Anna,Bob,Bob-Other,zed,Me=1", "players in another group come with their group");
+
+    RaidGroups:roster().Classes = { away = "ROGUE", };
+    local Candidates = RaidGroups:candidates(2);
+    equals(Candidates[#Candidates].classFile, "ROGUE", "someone who isn't here keeps their class");
+
+    RaidGroups:place(2, "Away");
+    equals(RaidGroups:roster().Slots[2], "Away", "picking an assigned player moves them");
+    equals(RaidGroups:roster().Slots[6], nil, "their old slot is empty");
+
+    reset(nil, { [1] = "A", });
+    equals(names(RaidGroups:candidates(6)), "A=1", "outside of a group only the roster is listed");
+end
+
+--[[ ROSTER NAMES ]]
+
+do
+    reset();
+    equals(RaidGroups:defaultName(), "Roster 3", "the default name counts the rosters");
+    RaidGroups:createRoster("Roster 4");
+    equals(RaidGroups:defaultName(), "Roster 5", "the default name skips names that are taken");
+    equals(RaidGroups:createRoster("  ").name, "Roster 5", "an empty name falls back to the default");
+    equals(RaidGroups:createRoster(" Alts ").name, "Alts", "a given name is used");
+    equals(RaidGroups:roster().name, "Alts", "a new roster is opened");
 end
 
 --[[ KICKING ]]

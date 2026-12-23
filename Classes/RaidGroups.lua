@@ -103,6 +103,25 @@ function RaidGroups:activate(index)
     GL.DB:set(ACTIVE_KEY, index);
 end
 
+--- The name a new roster gets by default, one that isn't taken yet
+---
+---@return string
+function RaidGroups:defaultName()
+    local Rosters = self:rosters();
+    local number = #Rosters + 1;
+    local Taken = {};
+
+    for _, Roster in ipairs(Rosters) do
+        Taken[Roster.name or ""] = true;
+    end
+
+    while (Taken[(L["Roster %d"]):format(number)]) do
+        number = number + 1;
+    end
+
+    return (L["Roster %d"]):format(number);
+end
+
 --- Add a roster and switch to it
 ---
 ---@param name? string
@@ -110,7 +129,9 @@ end
 ---@return table
 function RaidGroups:createRoster(name, Parsed)
     local Rosters = self:rosters();
-    local Roster = newRoster(name or (L["Roster %d"]):format(#Rosters + 1), Parsed);
+    name = strtrim(name or "");
+
+    local Roster = newRoster(name ~= "" and name or self:defaultName(), Parsed);
 
     table.insert(Rosters, Roster);
     self:activate(#Rosters);
@@ -607,7 +628,7 @@ function RaidGroups:missing(Names)
     return Missing;
 end
 
---- Group members who aren't on the roster
+--- Group members who aren't on the roster, sorted by name
 ---
 ---@return table[]
 function RaidGroups:extras()
@@ -629,7 +650,41 @@ function RaidGroups:extras()
         end
     end
 
+    table.sort(Extras, function (a, b)
+        return self:key(self:unitName(a)) < self:key(self:unitName(b));
+    end);
+
     return Extras;
+end
+
+--- Who can go in a slot: group members without a slot and everyone assigned to another group.
+--- Players in the slot's own group are left out, their order doesn't matter
+---
+---@param slot number
+---@return table[] { name, classFile, group, }, group is nil for players who aren't on the roster
+function RaidGroups:candidates(slot)
+    local Roster = self:roster();
+    local Lookup = self:memberLookup(self:members());
+    local ownGroup = math.ceil(slot / GROUP_SIZE);
+    local Candidates = {};
+
+    for _, Member in ipairs(self:extras()) do
+        table.insert(Candidates, { name = self:unitName(Member), classFile = Member.classFile, });
+    end
+
+    for assigned = 1, GROUPS * GROUP_SIZE do
+        local name = Roster.Slots[assigned];
+        local group = math.ceil(assigned / GROUP_SIZE);
+
+        if (name and group ~= ownGroup) then
+            local key = self:key(name);
+            local Member = Lookup[key];
+
+            table.insert(Candidates, { name = name, classFile = Member and Member.classFile or Roster.Classes[key], group = group, });
+        end
+    end
+
+    return Candidates;
 end
 
 --- The name to hand to Blizzard for a group member

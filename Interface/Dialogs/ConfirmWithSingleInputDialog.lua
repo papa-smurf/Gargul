@@ -33,7 +33,7 @@ local function create(number)
     return Window;
 end
 
---- Ask a question with an input. Details: question, OnYes(text), OnNo(text), inputValue, focus
+--- Ask a question with an input. Details: question, OnYes(text), OnNo(text), inputValue, focus, selected (typing replaces inputValue)
 ---
 ---@param Details table
 ---@return nil
@@ -61,4 +61,7 @@ function Dialog:open(Details)
     if (Details.focus) then
         Window.Input:focus();
     end
+
+    -- Windows are pooled, the previous dialog may have left its text selected
+    Window.Input.EditBox:HighlightText(0, Details.selected and -1 or 0);
 end

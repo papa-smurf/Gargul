@@ -598,6 +598,8 @@ UI:registerTheme("Obsidian", {
                 hoverRingAlpha = .75,
                 highlightRing = C.accent,
                 dimmedAlpha = .25,
+                inactiveRing = UI:fade(white, .07),
+                inactiveText = UI:fade(C.dim, .75),
                 disabledAlpha = .4,
                 fullBagsAlpha = .45,
                 fullBags = C.danger,

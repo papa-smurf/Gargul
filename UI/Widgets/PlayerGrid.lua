@@ -11,6 +11,8 @@ local UI = GL.UI; ---@type UI
 ---@field classFile? string
 ---@field bagsFull? boolean
 ---@field highlight? boolean Enter in an empty search box picks this player
+---@field inactive? boolean Gray and listed last, can still be picked
+---@field note? string Extra line in the tooltip
 
 ---@class UIPlayerGrid
 local PlayerGrid = {};
@@ -75,6 +77,12 @@ local function styleTile(Tile)
     Tile.Surface:colors(UI:fade(Color, hovered and Style.hoverFillAlpha or Style.fillAlpha), Ring);
     Tile.Name:SetTextColor(Color[1], Color[2], Color[3], Player.bagsFull and Style.fullBagsAlpha or 1);
     Tile:SetAlpha((Tile.matches and 1 or Style.dimmedAlpha) * (Grid.isEnabled and 1 or Style.disabledAlpha));
+
+    -- Class colors come back on hover, a faded one is too easily mistaken for a dark one
+    if (Player.inactive and not hovered) then
+        Tile.Surface:colors(UI:color("clear"), Style.inactiveRing);
+        Tile.Name:SetTextColor(unpack(Style.inactiveText));
+    end
 end
 
 ---@param Tile Button
@@ -136,6 +144,11 @@ function PlayerGrid:tile(index)
             GameTooltip:AddLine(L["Bags full"], Danger[1], Danger[2], Danger[3]);
         end
 
+        if (Tile.Player and Tile.Player.note) then
+            local Text = UI:color("text");
+            GameTooltip:AddLine(Tile.Player.note, Text[1], Text[2], Text[3]);
+        end
+
         GameTooltip:Show();
     end);
     Tile:SetScript("OnLeave", function ()
@@ -150,7 +163,7 @@ function PlayerGrid:tile(index)
     return Tile;
 end
 
---- Show these players, sorted by name
+--- Show these players sorted by name, inactive ones last
 ---
 ---@param Players UIPlayerGridPlayer[]
 ---@return table
@@ -165,6 +178,10 @@ function PlayerGrid:players(Players)
     end
 
     table.sort(Sorted, function (a, b)
+        if ((a.inactive or false) ~= (b.inactive or false)) then
+            return not a.inactive;
+        end
+
         return strlower(ShortNames[a]) < strlower(ShortNames[b]);
     end);
 
@@ -366,7 +383,7 @@ function UI.FullBagsIcon(Parent)
 end
 
 --- Class colored buttons to pick a player with. Stretches to its parent's width, the buttons share that width.
---- UI.PlayerGrid(Parent):onPick(fn):attachSearch(Input):players({ { id, name, classFile, bagsFull, highlight, }, })
+--- UI.PlayerGrid(Parent):onPick(fn):attachSearch(Input):players({ { id, name, classFile, bagsFull, highlight, inactive, note, }, })
 ---
 ---@param Parent Frame
 ---@return table

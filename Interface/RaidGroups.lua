@@ -22,6 +22,7 @@ local Board = {
     Window = nil,
     Slots = {},
     Dragging = nil,
+    Picking = nil, -- The empty slot the player selector is open for
     inCombat = false,
 };
 
@@ -142,18 +143,58 @@ function Board:clickSlot(Widget, mouseButton)
         return;
     end
 
-    if (mouseButton ~= "LeftButton") then
-        return;
+    if (mouseButton == "LeftButton") then
+        self:pickPlayer(Widget.index);
+    end
+end
+
+--- Ask who goes in an empty slot. Players in another group are gray, picking one moves them
+---
+---@param slot number
+---@return nil
+function Board:pickPlayer(slot)
+    local Players = {};
+
+    for _, Candidate in ipairs(RaidGroups:candidates(slot)) do
+        table.insert(Players, {
+            id = Candidate.name,
+            name = Candidate.name,
+            classFile = Candidate.classFile,
+            inactive = Candidate.group ~= nil,
+            note = Candidate.group and (L["Assigned to group %d"]):format(Candidate.group) or nil,
+        });
     end
 
-    GL.Interface.Dialogs.ConfirmWithSingleInputDialog:open({
-        question = L["Who goes in this slot?"],
-        focus = true,
-        OnYes = function (name)
-            RaidGroups:place(Widget.index, GL:capitalize(strtrim(name or "")));
-            self:refresh();
+    -- The refresh closes the selector once the slot is taken
+    local function place(name)
+        RaidGroups:place(slot, name);
+        self:refresh();
+    end
+
+    self.Picking = {
+        slot = slot,
+        Roster = RaidGroups:roster(),
+        description = L["Who goes in this slot?"],
+        Players = Players,
+        onPick = function (Player)
+            place(Player.name);
         end,
-    });
+        onOther = place,
+    };
+    GL.Interface.PlayerSelector:open(self.Picking);
+end
+
+--- Close the player selector, unless something else is using it by now
+---
+---@return nil
+function Board:stopPicking()
+    local Selector = GL.Interface.PlayerSelector;
+
+    if (self.Picking and Selector.Details == self.Picking) then
+        Selector:close();
+    end
+
+    self.Picking = nil;
 end
 
 --- Right click options of the player in self.menuSlot
@@ -372,6 +413,28 @@ function Board:confirmCopy()
     });
 end
 
+--- Ask for a name, then add the roster
+---
+---@param Parsed? table A pasted roster
+---@return nil
+function Board:createRoster(Parsed)
+    GL.Interface.Dialogs.ConfirmWithSingleInputDialog:open({
+        question = L["New roster"],
+        inputValue = RaidGroups:defaultName(),
+        focus = true,
+        selected = true,
+        OnYes = function (name)
+            RaidGroups:createRoster(name, Parsed);
+
+            if (Parsed) then
+                self.Import:Hide();
+            end
+
+            self:refresh();
+        end,
+    });
+end
+
 ---@return table
 function Board:rosterMenu()
     if (self.RosterMenu) then
@@ -501,8 +564,7 @@ function Board:build()
         self:refresh();
     end);
     UI.Button(Toolbar):text(L["New roster"]):onClick(function ()
-        RaidGroups:createRoster();
-        self:refresh();
+        self:createRoster();
     end);
     UI.Button(Toolbar):text(L["Paste roster"]):onClick(function ()
         self:openImport();
@@ -555,6 +617,7 @@ function Board:build()
         GL.Events:unregister(COMBAT_START_LISTENER);
         GL.Events:unregister(COMBAT_END_LISTENER);
         self:stopDrag(true);
+        self:stopPicking();
         self:detachSecureButton();
     end);
 
@@ -568,6 +631,11 @@ function Board:refresh()
     end
 
     local Roster = RaidGroups:roster();
+
+    if (self.Picking and (self.Picking.Roster ~= Roster or Roster.Slots[self.Picking.slot])) then
+        self:stopPicking();
+    end
+
     local inGroup = RaidGroups:inGroup();
     local Lookup = RaidGroups:memberLookup(RaidGroups:members());
 
@@ -763,9 +831,7 @@ function Board:buildImport()
         self:refresh();
     end);
     Import.SaveNew = UI.Button(Buttons):text(L["Save as new roster"]):grow(true, 0):onClick(function ()
-        RaidGroups:createRoster(nil, Import.Parsed);
-        Import:Hide();
-        self:refresh();
+        self:createRoster(Import.Parsed);
     end);
     UI.Button(Buttons):text(L["Cancel"]):grow(true, 0):onClick(function ()
         Import:Hide();
