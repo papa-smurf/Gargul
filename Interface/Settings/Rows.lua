@@ -72,6 +72,37 @@ function Rows.Format.percentage(value)
     return ("%d%%"):format(math.floor(value * 100 + .5));
 end
 
+--- For values that are already 0 to 100
+---
+---@param value number
+---@return string
+function Rows.Format.percent(value)
+    return ("%d%%"):format(value);
+end
+
+--[[ OPTIONS ]]
+
+Rows.Options = {};
+
+--- Item qualities in their own color, for select options
+---
+---@param first? number Defaults to poor
+---@param last? number Defaults to legendary
+---@return table
+function Rows.Options.quality(first, last)
+    local Options = {};
+    local Colors = GL.Data.Constants.ItemQualityColors;
+
+    for quality = first or 0, last or 5 do
+        table.insert(Options, {
+            value = quality,
+            text = ("|c00%s%s|r"):format(Colors[quality].hex, _G["ITEM_QUALITY" .. quality .. "_DESC"] or Colors[quality].description),
+        });
+    end
+
+    return Options;
+end
+
 --[[ VALUES ]]
 
 ---@param Setting table

@@ -51,7 +51,7 @@ SettingsWindow.Sections = {
         id = "masterLooting",
         title = L["Master looting"],
         Pages = {
-            legacy("rollingOut", L["Rolling out loot"], "MasterLooting"),
+            Pages.rollingOut,
             legacy("rollTracking", L["Roll tracking"], "RollTracking", L["brackets"]),
             legacy("awarding", L["Awarding"], "AwardingLoot"),
             legacy("lootCouncil", L["Loot council"], "LootCouncil", L["vote"]),
@@ -122,6 +122,7 @@ SettingsWindow.SectionRoutes = {
     GDKPQueues = "gdkpQueue",
     General = "alerts",
     LootHighlighting = "highlighting",
+    MasterLooting = "rollingOut",
     MinimapButton = "minimap",
     Rolling = "rollWindow",
     ShortcutKeys = "hotkeys",
