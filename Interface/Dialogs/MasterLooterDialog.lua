@@ -114,7 +114,6 @@ function MasterLooterDialog:window()
         :title((L["Gargul v%s"]):format(GL.version))
         :width(500)
         :closeOnRightClick(true);
-    Window.ownedByGargul = true;
     Window:SetScript("OnHide", function ()
         self.isVisible = false;
     end);
@@ -216,7 +215,7 @@ function MasterLooterDialog:announceConflictingAddons()
 
     for _, addon in pairs(GL.Data.Constants.GargulConflictsWith) do
         if (addonLoadedFunction(addon)) then
-            tinsert(ConflictingAddons, addon);
+            table.insert(ConflictingAddons, addon);
         end
     end
 

@@ -645,7 +645,6 @@ function AuctioneerUI:build()
         :onCompact(function (_, compact)
             self:applyCompact(compact);
         end);
-    Window.ownedByGargul = true;
     Window:scaleSetting("GDKP.auctioneerScale");
     self.Window = Window;
 
@@ -1143,7 +1142,6 @@ function AuctioneerUI:buildQueue()
     local Style = UI:theme().GDKP;
 
     local Panel = UI.Window("GDKPAuctioneerQueue", QUEUE_GLOBAL_NAME):title(L["Queue"]):width(Style.queueWidth);
-    Panel.ownedByGargul = true;
     Panel:onClose(function ()
         Settings:set("GDKP.showQueueWindow", false);
         Panel:Hide();

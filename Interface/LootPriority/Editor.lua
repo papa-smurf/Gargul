@@ -31,7 +31,6 @@ function Editor:window()
     end
 
     local Window = UI.Window("LootPriority", GLOBAL_NAME):title(L["Loot Prio"]):width(WIDTH);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     Window:escape();

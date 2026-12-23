@@ -117,7 +117,6 @@ function Overview:window()
 
     local Style = UI:theme().GDKP;
     local Window = UI.Window("GDKPDistribute", GLOBAL_NAME):title(L["Cuts"]):width(Style.cutsWidth);
-    Window.ownedByGargul = true;
     -- Shared with the GDKP overview, the cuts window takes its place
     Window:scaleSetting("GDKP.overviewScale", function (_, scale)
         if (GDKPOverview().Window) then

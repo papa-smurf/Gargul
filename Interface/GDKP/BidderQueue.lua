@@ -368,7 +368,6 @@ function BidderQueue:build()
         :onCompact(function (_, compact)
             self:applyCompact(compact);
         end);
-    Window.ownedByGargul = true;
     Window:scaleSetting("GDKP.bidderQueueScale");
     self.Window = Window;
 

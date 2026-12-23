@@ -103,7 +103,6 @@ function Export:window()
     end
 
     local Window = UI.Window("GDKPExport", GLOBAL_NAME):title(L["Export GDKP Session"]):width(WIDTH);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     Window:escape();
@@ -212,7 +211,7 @@ function Export:refresh()
             and type(Auction.itemID) == "number"
         ) then
             -- We use cloneTable to tie any table references
-            tinsert(Auctions, GL:cloneTable(Auction));
+            table.insert(Auctions, GL:cloneTable(Auction));
         end
     end
 
@@ -233,7 +232,7 @@ function Export:refresh()
                     return;
                 end
 
-                tinsert(DisenchantedItems, {
+                table.insert(DisenchantedItems, {
                     checksum = checksum,
                     ID = checksum,
                     itemLink = AwardEntry.itemLink,
@@ -296,7 +295,7 @@ function Export:exportAuctionsToCustomFormat(Session, Auctions)
     -- Determine the start of the raid, determined by the item that was awarded first
     local timestamps = {};
     for _, Details in pairs(Auctions or {}) do
-        tinsert(timestamps, Details.createdAt);
+        table.insert(timestamps, Details.createdAt);
     end
     table.sort(timestamps);
     local startedAt = timestamps[1] and date(L["%Y-%m-%d %H:%M"], timestamps[1]) or "";

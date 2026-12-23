@@ -447,7 +447,6 @@ function AuctioneerUI:buildBroadcast()
     local Window = UI.Window(BROADCAST_IDENTIFIER, BROADCAST_GLOBAL_NAME)
         :title(L["Broadcasting..."])
         :width(UI:theme().GDKP.broadcastWidth);
-    Window.ownedByGargul = true;
     self.BroadcastWindow = Window;
 
     local Progress = UI.Row(Window.Body):gap("sm");
@@ -616,7 +615,6 @@ function AuctioneerUI:build()
     local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
         :title(L["Multi-Auction setup"])
         :width(Style.multiAuctionSetupWidth);
-    Window.ownedByGargul = true;
     Window:scaleSetting("GDKP.MultiAuction.setupScale");
     self.Window = Window;
 

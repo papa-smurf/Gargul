@@ -1522,7 +1522,6 @@ function ClientInterface:build()
         :onCompact(function (_, compact)
             self:applyCompact(compact);
         end);
-    Window.ownedByGargul = true;
     Window:scaleSetting("GDKP.MultiAuction.scale");
     self.Window = Window;
 

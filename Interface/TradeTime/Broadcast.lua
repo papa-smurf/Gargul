@@ -168,7 +168,6 @@ function Broadcast:build()
     local Window = UI.Window(IDENTIFIER, self.windowName)
         :title(L["Broadcast"])
         :width(WIDTH);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     local Body = Window.Body;
@@ -278,7 +277,7 @@ function Broadcast:getTradeTimeDetails(includeAwarded, includeDisenchanted, incl
                 end
             end
 
-            tinsert(Filtered, {
+            table.insert(Filtered, {
                 isBoE = Details.isBoE,
                 itemLink = Details.itemLink,
                 secondsRemaining = secondsRemaining,

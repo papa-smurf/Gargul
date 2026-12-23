@@ -489,7 +489,6 @@ function Board:build()
 
     local Style = UI:theme().RaidGroups;
     local Window = UI.Window(IDENTIFIER, GLOBAL_NAME):title(L["Raid groups"]):width(Style.width);
-    Window.ownedByGargul = true;
     Window:scaleSetting(SCALE_SETTING);
     self.Window = Window;
     Window:escape();
@@ -717,7 +716,6 @@ function Board:buildImport()
     end
 
     local Import = UI.Window("RaidGroupsImport", "GargulUI_RaidGroupsImport_Window"):title(L["Paste roster"]):width(440);
-    Import.ownedByGargul = true;
     self.Import = Import;
     Import:escape();
 

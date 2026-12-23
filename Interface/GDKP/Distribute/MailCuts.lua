@@ -184,7 +184,6 @@ function MailCuts:window()
 
     local Style = UI:theme().GDKP;
     local Window = UI.Window("GDKPMailCuts", GLOBAL_NAME):title(L["Mail cuts"]):width(Style.mailWidth);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     -- Stays put next to the mailbox

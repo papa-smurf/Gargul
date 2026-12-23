@@ -177,7 +177,6 @@ function AwardDialog:build()
         :title(L["Award"])
         :width(WIDTH)
         :closeOnRightClick(true);
-    Window.ownedByGargul = true;
     self.Current = Window;
     Window:escape();
 

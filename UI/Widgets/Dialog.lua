@@ -85,7 +85,6 @@ end
 function UI.Dialog(identifier, globalName, width)
     local Window = UI.Window(identifier, globalName):title(L["Gargul"]):width(width or 340);
 
-    Window.ownedByGargul = true;
     Window.positionIdentifier = identifier;
     UI:mix(Window, Dialog);
 
@@ -127,7 +126,7 @@ function UI:freeDialog(Pool, create)
     end
 
     local Window = create(#Pool + 1);
-    tinsert(Pool, Window);
+    table.insert(Pool, Window);
 
     return Window;
 end

@@ -43,7 +43,6 @@ function TextExport:show(title, text, Options)
 
     if (not Window) then
         Window = UI.Window("TextExport", GLOBAL_NAME);
-        Window.ownedByGargul = true;
         self.Window = Window;
         Window:escape();
 

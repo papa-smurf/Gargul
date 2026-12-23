@@ -508,7 +508,7 @@ function ItemPicker:filterResults(Results)
                     Filtered[index] = Result;
                 end
             elseif (#Filtered < MAX_RESULTS) then
-                tinsert(Filtered, Result);
+                table.insert(Filtered, Result);
 
                 if (name) then
                     IndexByName[name] = #Filtered;

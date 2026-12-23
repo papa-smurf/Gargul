@@ -180,7 +180,6 @@ function Overview:window()
 
     local Style = UI:theme().GDKP;
     local Window = UI.Window("GDKPOverview", GLOBAL_NAME):title(L["GDKP"]):width(WIDTH);
-    Window.ownedByGargul = true;
     -- Shared with the cuts window, which takes our place
     Window:scaleSetting("GDKP.overviewScale", function (_, scale)
         local Cuts = GL.Interface.GDKP.Distribute.Overview;
@@ -902,7 +901,6 @@ function Overview:panel(identifier, globalName, onHide, Host)
         :dock(Host or function ()
             return self.Window;
         end);
-    Panel.ownedByGargul = true;
 
     if (onHide) then
         Panel:HookScript("OnHide", onHide);

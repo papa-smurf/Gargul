@@ -401,7 +401,6 @@ function BonusFeatures:build()
     local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
         :title(L["Bonus Features"])
         :width(UI:theme().BonusFeatures.width);
-    Window.ownedByGargul = true;
     Window:scaleSetting("BonusFeatures.scale");
     self.Window = Window;
 

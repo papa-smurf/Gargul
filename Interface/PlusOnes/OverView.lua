@@ -186,7 +186,7 @@ function Overview:fillRow(Row, Entry)
 
     Row.Name:text(Entry.name):color(UI:classColor(Entry.class));
     Row.Count:text(Entry.total):color(counted and Style.counted or "muted");
-    Row.Count:SetAlpha(counted and 1 or Style.emptyAlpha);
+    Row.Count:SetAlpha(counted and 1 or UI:theme().List.emptyAlpha);
     Row.Minus:enabled(counted);
 end
 
@@ -204,7 +204,7 @@ function Overview:showAwards(Row)
         local Award = Awards[index];
         local offSpec = Award.OS and (" (%s)"):format(L["OS"]) or "";
 
-        table.insert(Lines, ("%s%s  |cff999999%s|r"):format(Award.itemLink, offSpec, date(L["%Y-%m-%d"], Award.timestamp)));
+        table.insert(Lines, ("%s%s  |c%s%s|r"):format(Award.itemLink, offSpec, UI:hex(UI:color("muted")), date(L["%Y-%m-%d"], Award.timestamp)));
     end
 
     UI:showTooltip(Row, Lines);
@@ -222,7 +222,6 @@ function Overview:window()
 
     local Style = UI:theme().PlusOnes;
     local Window = UI.Window("PlusOnesOverview", GLOBAL_NAME):title(L["Plus Ones"]):width(WIDTH);
-    Window.ownedByGargul = true;
     Window:scaleSetting("PlusOnes.scale");
     self.Window = Window;
 
@@ -364,18 +363,8 @@ end
 function Overview:refreshHeader()
     local importedAt = DB:get("PlusOnes.MetaData.importedAt");
     local updatedAt = DB:get("PlusOnes.MetaData.updatedAt");
-    local text = "";
 
-    if (importedAt) then
-        text = (L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"]):format(
-            date(L["%Y-%m-%d"], importedAt),
-            date(L["%H:%M"], importedAt),
-            date(L["%Y-%m-%d"], updatedAt or importedAt),
-            date(L["%H:%M"], updatedAt or importedAt)
-        );
-    end
-
-    self.Updated:text(text):shown(text ~= "");
+    self.Updated:text(importedAt and UI:importedText(importedAt, updatedAt or importedAt) or ""):shown(importedAt ~= nil);
 end
 
 ---@return nil

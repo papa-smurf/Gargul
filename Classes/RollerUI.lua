@@ -788,7 +788,6 @@ function RollerUI:build()
         :onCompact(function (_, compact)
             self:applyCompact(compact);
         end);
-    Window.ownedByGargul = true;
     self.Frame = Window;
     self.ButtonPool = {};
 

@@ -422,7 +422,6 @@ function Overview:window()
     end
 
     local Window = UI.Window("BoostedRollsOverview", GLOBAL_NAME):title(L["Boosted Rolls"]):width(WIDTH);
-    Window.ownedByGargul = true;
     Window:scaleSetting("BoostedRolls.scale");
     self.Window = Window;
 
@@ -579,7 +578,7 @@ function Overview:buildDetailColumn(Main)
     -- The bonuses per item, Softres brings its own
     self.ItemBonuses = UI.Stack(self.Editor):gap("sm");
     UI.Text(self.ItemBonuses):text(L["Item bonuses"]):size("sm"):color("muted");
-    local itemHeight = Style.itemRows * Style.itemRowHeight + listPadding * 2;
+    local itemHeight = Style.itemRows * UI:theme().List.itemRowHeight + listPadding * 2;
     self.ItemHolder, self.ItemList = self:itemList(self.ItemBonuses, itemHeight, Style.itemRows, function (Row)
         self:buildBonusRow(Row);
     end, function (Row, Item)
@@ -621,7 +620,7 @@ function Overview:buildDetailColumn(Main)
     end);
 
     local allHeight = self.holderHeight;
-    self.AllHolder, self.AllList = self:itemList(Right, allHeight, math.floor((allHeight - listPadding * 2) / Style.itemRowHeight), function (Row)
+    self.AllHolder, self.AllList = self:itemList(Right, allHeight, math.floor((allHeight - listPadding * 2) / UI:theme().List.itemRowHeight), function (Row)
         self:buildItemRow(Row);
     end, function (Row, Item)
         self:fillItemRow(Row, Item);
@@ -642,7 +641,7 @@ function Overview:itemList(Parent, height, rows, builder, filler)
     UI:adopt(Holder, Parent):height(height);
 
     local List = UI.List(Holder)
-        :rowHeight(UI:theme().BoostedRolls.itemRowHeight)
+        :rowHeight(UI:theme().List.itemRowHeight)
         :maxRows(rows)
         :minHeight(height)
         :rowBuilder(builder)
@@ -786,7 +785,7 @@ function Overview:fillPlayerRow(Row, Entry)
     end
 
     Row.Name:text(Entry.name):color(UI:classColor(Entry.class));
-    Row.Name:SetAlpha(Details and 1 or Style.emptyAlpha);
+    Row.Name:SetAlpha(Details and 1 or UI:theme().List.emptyAlpha);
     Row.Value:text(value):color(Details and Style.bonus or "muted");
     Row.Extra:text(extra):color("muted");
     Row.selected = Entry.key == self.selectedKey;
@@ -800,7 +799,7 @@ end
 function Overview:buildItemLines(Row, rightInset)
     local Style = UI:theme().BoostedRolls;
 
-    Row.Icon = UI.ItemIcon(Row):size(Style.itemIconSize, Style.itemIconSize);
+    Row.Icon = UI.ItemIcon(Row):size(UI:theme().List.itemIconSize, UI:theme().List.itemIconSize);
     Row.Icon:SetPoint("LEFT", Row, "LEFT", 8, 0);
     Row.Name = UI.Text(Row):size(Style.nameSize);
     Row.Sub = UI.Text(Row):size(Style.itemNoteSize);
@@ -938,16 +937,7 @@ function Overview:refreshHeader()
     end
     self.Explanation:text(explanation):shown(explanation ~= "");
 
-    local imported = "";
-    if (available) then
-        imported = (L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"]):format(
-            date(L["%Y-%m-%d"], importedAt),
-            date(L["%H:%M"], importedAt),
-            date(L["%Y-%m-%d"], updatedAt),
-            date(L["%H:%M"], updatedAt)
-        );
-    end
-    self.Imported:text(imported):shown(imported ~= "");
+    self.Imported:text(available and UI:importedText(importedAt, updatedAt) or ""):shown(available);
 
     self.Disabled:shown(not BoostedRolls:enabled());
     self.Header:shown(available or not BoostedRolls:enabled());
@@ -1030,7 +1020,7 @@ function Overview:refreshDetails()
     -- Fewer rows when the item input and aliases need the room
     local Style = UI:theme().BoostedRolls;
     local itemRows = softres and Style.itemRows or Style.manualItemRows;
-    local itemHeight = itemRows * Style.itemRowHeight + UI:theme().List.padding * 2;
+    local itemHeight = itemRows * UI:theme().List.itemRowHeight + UI:theme().List.padding * 2;
     self.ItemHolder:height(itemHeight);
     self.ItemList:maxRows(itemRows);
     self.ItemList:minHeight(itemHeight);

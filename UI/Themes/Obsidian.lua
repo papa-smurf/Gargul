@@ -315,6 +315,9 @@ UI:registerTheme("Obsidian", {
                 lineInset = 12, -- Name and sub line, see UI:placeLines
                 lineGap = 8,
                 lineShift = 7,
+                itemRowHeight = 38, -- Rows with an item: icon, name and a sub line
+                itemIconSize = 30,
+                emptyAlpha = .55, -- Players without anything to show
             },
 
             TextArea = {
@@ -521,7 +524,6 @@ UI:registerTheme("Obsidian", {
                 pickedSlot = { fill = C.accent, ring = C.accentHover, },
                 slotInset = 2,
                 inspectedAlpha = .6,
-                emptyAlpha = .55,
                 rowHeight = 26,
 
                 -- Rows shown until the player drags the bottom grip ("GearOverview.rows")
@@ -595,14 +597,11 @@ UI:registerTheme("Obsidian", {
                 rowHeight = 24,
                 nameSize = "md",
                 countSize = "sm",
-                itemRowHeight = 38,
-                itemIconSize = 30,
                 itemNoteSize = "sm",
                 countColumnWidth = 30,
                 partial = C.barWarn,
                 missing = C.danger,
                 reserved = C.success,
-                emptyAlpha = .55,
             },
 
             -- The boosted rolls window: players on the left, the selected player or all item bonuses on the right
@@ -615,14 +614,11 @@ UI:registerTheme("Obsidian", {
                 countColumnWidth = 44,
                 itemRows = 6,
                 manualItemRows = 4, -- Below these are the item input and aliases
-                itemRowHeight = 38,
-                itemIconSize = 30,
                 itemNoteSize = "sm",
                 valueWidth = 34,
                 stepSize = 18,
                 stepButtonWidth = 52,
                 bonus = C.success,
-                emptyAlpha = .55,
             },
 
             -- The plus ones window: a row per player
@@ -634,7 +630,6 @@ UI:registerTheme("Obsidian", {
                 countWidth = 30,
                 stepSize = 18,
                 counted = C.accent,
-                emptyAlpha = .55,
                 latestAwards = 5,
             },
 
@@ -663,14 +658,11 @@ UI:registerTheme("Obsidian", {
                 rowHeight = 24,
                 nameSize = "md",
                 countSize = "sm",
-                itemRowHeight = 38,
-                itemIconSize = 30,
                 itemNoteSize = "sm",
                 countColumnWidth = 24,
                 prio = C.tagPrio,
                 wish = C.tagTMB,
                 missing = C.danger,
-                emptyAlpha = .55,
 
                 -- The loot priority editor
                 editorHeight = 300,
@@ -687,8 +679,6 @@ UI:registerTheme("Obsidian", {
                 width = 740,
                 dateWidth = 230,
                 dateRowHeight = 36,
-                itemRowHeight = 38,
-                itemIconSize = 30,
                 checkInset = 12,
                 nameSize = "md",
                 subSize = "sm",

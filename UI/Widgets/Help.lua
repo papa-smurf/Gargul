@@ -6,19 +6,11 @@ local UI = GL.UI; ---@type UI
 ---@class UIHelp
 local Help = {};
 
---- After a cold start the "?" can stay blank in its new font until the font is switched away and back
----
 ---@return nil
 function Help:refreshFont()
-    local face, size, flags = self.Label:GetFont();
-
-    if (not face) then
-        return;
+    if (UI:refreshFont(self.Label)) then
+        self.Label:SetText("?");
     end
-
-    self.Label:SetFont(STANDARD_TEXT_FONT, size, "");
-    self.Label:SetFont(face, size, flags or "");
-    self.Label:SetText("?");
 end
 
 ---@param Theme table

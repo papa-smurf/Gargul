@@ -1,5 +1,6 @@
 ---@type GL
 local _, GL = ...;
+local L = Gargul_L;
 
 ---@class UI
 local UI = {
@@ -57,6 +58,26 @@ function UI:classColor(class)
     local key = strlower(gsub(tostring(class or ""), "[%s_]", ""));
 
     return self:theme().class[key] or self:theme().color.text;
+end
+
+--- "Imported on 2026-01-31 at 20:00", with the dates in the accent color
+---
+---@param importedAt number
+---@param updatedAt? number Adds when it was last updated
+---@return string
+function UI:importedText(importedAt, updatedAt)
+    local text = updatedAt and L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"]
+        or L["Imported on |c00A79EFF%s at |c00A79EFF%s"];
+
+    text = gsub(text, "|c%x%x%x%x%x%x%x%x%%s", "|c" .. self:hex(self:color("accent")) .. "%%s|r");
+    updatedAt = updatedAt or importedAt;
+
+    return text:format(
+        date(L["%Y-%m-%d"], importedAt),
+        date(L["%H:%M"], importedAt),
+        date(L["%Y-%m-%d"], updatedAt),
+        date(L["%H:%M"], updatedAt)
+    );
 end
 
 ---@param itemLinkOrID string|number
@@ -374,6 +395,24 @@ function Widget:naturalSize()
 end
 
 --[[ TEXT ]]
+
+--- After a cold start a text can stay blank in its new font until the font is switched away and back, set the text again
+--- afterwards
+---
+---@param FontString FontString
+---@return boolean False while it has no font
+function UI:refreshFont(FontString)
+    local face, size, flags = FontString:GetFont();
+
+    if (not face) then
+        return false;
+    end
+
+    FontString:SetFont(STANDARD_TEXT_FONT, size, "");
+    FontString:SetFont(face, size, flags or "");
+
+    return true;
+end
 
 --- Apply a theme font to a font string, falling back to the game font if the file is missing
 ---

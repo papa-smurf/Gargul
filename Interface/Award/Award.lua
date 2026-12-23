@@ -91,7 +91,6 @@ function Award:window()
     end
 
     local Window = UI.Window("Award", GLOBAL_NAME):title(L["Award"]):width(WIDTH);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     -- Closes on escape, and whenever it's hidden the search starts over
@@ -323,11 +322,11 @@ function Award:topPrioForItem(itemID)
     for _, Entry in pairs(TMB:byItemID(itemID, true)) do
         -- Priolist entry
         if (Entry.type == 1) then
-            tinsert(PrioListEntries, Entry);
+            table.insert(PrioListEntries, Entry);
 
             -- Wishlist entry
         elseif (Entry.type == 2) then
-            tinsert(WishListEntries, Entry);
+            table.insert(WishListEntries, Entry);
         end
     end
 

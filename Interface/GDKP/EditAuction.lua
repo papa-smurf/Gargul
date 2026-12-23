@@ -92,7 +92,7 @@ function EditAuction:sessionOptions()
         if (Entry.ID == self.sessionID
             or (not Session.deletedAt and not Session.lockedAt)
         ) then
-            tinsert(Options, { value = Entry.ID, text = Session.title or Entry.ID, });
+            table.insert(Options, { value = Entry.ID, text = Session.title or Entry.ID, });
         end
     end
 

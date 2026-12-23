@@ -733,7 +733,6 @@ function Overview:build()
         end);
     Window.Close:shown(false);
     Window.CompactClose:shown(false);
-    Window.ownedByGargul = true;
     Window:scaleSetting("LootTradeTimers.scale");
     self.Frame = Window;
 

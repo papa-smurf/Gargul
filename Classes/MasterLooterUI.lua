@@ -730,7 +730,6 @@ function MasterLooterUI:window()
     end
 
     local Window = UI.Window("MasterLooterUI", GLOBAL_NAME):title(L["Master Looter"]):width(WIDTH);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     Window:escape();

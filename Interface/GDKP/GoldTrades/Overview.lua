@@ -46,7 +46,6 @@ function Overview:window()
 
     local Style = UI:theme().GDKP;
     local Window = UI.Window("GDKPGoldTrades", GLOBAL_NAME):title(L["Gold Trades"]):width(Style.tradesWidth);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     Window:escape();
@@ -223,7 +222,7 @@ function Overview:refresh()
     local Trades = {};
     for _, Trade in pairs(GL:tableGet(Session, "GoldLedger", {})[self.playerGUID] or {}) do
         if (type(Trade) == "table") then
-            tinsert(Trades, Trade);
+            table.insert(Trades, Trade);
         end
     end
 

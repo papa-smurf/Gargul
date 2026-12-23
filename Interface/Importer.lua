@@ -28,7 +28,6 @@ function Importer:build()
     end
 
     local Window = UI.Window("ImportOverview", GLOBAL_NAME):title(L["Import"]):width(WIDTH);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     Window:escape();

@@ -128,7 +128,7 @@ function LedgerList:window()
     Window:SetScript("OnHide", function ()
         self:handleHide();
     end);
-    tinsert(UISpecialFrames, GLOBAL_NAME);
+    table.insert(UISpecialFrames, GLOBAL_NAME);
 
     Window.Fill = Window:CreateTexture(nil, "BACKGROUND");
     Window.Fill:SetAllPoints();

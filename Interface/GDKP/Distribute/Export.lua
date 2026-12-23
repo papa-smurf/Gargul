@@ -88,7 +88,6 @@ function Export:window()
     end
 
     local Window = UI.Window("GDKPPotExport", GLOBAL_NAME):title(L["Export"]):width(UI:theme().GDKP.cutsExportWidth);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     Window:escape();
@@ -155,7 +154,7 @@ function Export:refresh()
 
     local Players = {};
     for player in pairs(Cuts) do
-        tinsert(Players, player);
+        table.insert(Players, player);
     end
     table.sort(Players);
 
@@ -181,7 +180,7 @@ function Export:customFormat(Session, Players, Cuts)
     -- The raid started when the first item was awarded
     local timestamps = {};
     for _, Auction in pairs(Session.Auctions or {}) do
-        tinsert(timestamps, Auction.createdAt);
+        table.insert(timestamps, Auction.createdAt);
     end
     table.sort(timestamps);
     local startedAt = timestamps[1] and date(L["%Y-%m-%d %H:%M"], timestamps[1]) or "";
@@ -195,7 +194,7 @@ function Export:customFormat(Session, Players, Cuts)
             local Mutators = {};
             for mutator, value in pairs(Details) do
                 if (value and not Identifiers[mutator]) then
-                    tinsert(Mutators, mutator);
+                    table.insert(Mutators, mutator);
                 end
             end
             table.sort(Mutators);

@@ -50,19 +50,11 @@ function Button:variant(name)
     return self:invalidate();
 end
 
---- After a cold start a label can stay blank in its new font until the font is switched away and back
----
 ---@return nil
 function Button:refreshFont()
-    local face, size, flags = self.Label:GetFont();
-
-    if (not face) then
-        return;
+    if (UI:refreshFont(self.Label)) then
+        self:SetText(self:GetText() or "");
     end
-
-    self.Label:SetFont(STANDARD_TEXT_FONT, size, "");
-    self.Label:SetFont(face, size, flags or "");
-    self:SetText(self:GetText() or "");
 end
 
 --- Refresh the font once more on the first show, the immediate refresh isn't always enough after a cold start

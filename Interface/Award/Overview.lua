@@ -205,7 +205,6 @@ function Overview:window()
 
     local Style = UI:theme().AwardHistory;
     local Window = UI.Window(POSITION_IDENTIFIER, GLOBAL_NAME):title(L["Award history"]):width(Style.width);
-    Window.ownedByGargul = true;
     Window:scaleSetting("AwardHistory.scale");
     self.Window = Window;
 
@@ -274,7 +273,7 @@ function Overview:window()
     UI:adopt(ItemHolder, Main):grow(true, 0);
     self.ItemHolder = ItemHolder;
     self.ItemList = UI.List(ItemHolder)
-        :rowHeight(Style.itemRowHeight)
+        :rowHeight(UI:theme().List.itemRowHeight)
         :rowBuilder(function (Row)
             self:buildItemRow(Row);
         end)
@@ -399,7 +398,7 @@ function Overview:applyRows(rows)
     local Style = UI:theme().AwardHistory;
     local padding = UI:theme().List.padding;
 
-    local height = rows * Style.itemRowHeight + padding * 2;
+    local height = rows * UI:theme().List.itemRowHeight + padding * 2;
 
     self.DateHolder:height(height);
     self.ItemHolder:height(height);
@@ -526,7 +525,7 @@ function Overview:buildItemRow(Row)
 
     Row:RegisterForClicks("LeftButtonUp", "RightButtonUp");
 
-    Row.Icon = UI.ItemIcon(Row):size(Style.itemIconSize, Style.itemIconSize):interactive();
+    Row.Icon = UI.ItemIcon(Row):size(UI:theme().List.itemIconSize, UI:theme().List.itemIconSize):interactive();
     Row.Icon:SetPoint("LEFT", Row, "LEFT", 8, 0);
 
     Row.Actions = UI.Button(Row):variant("ghost"):glyph("menu"):size(22, 22);

@@ -154,10 +154,10 @@ function AuctionDetails:facts(Auction, Description)
     local Facts = {};
 
     if (not Description.isAdjustment and not Description.isDeleted) then
-        tinsert(Facts, fact(L["Price"], GL:goldToMoney(tonumber(Auction.price) or 0)));
+        table.insert(Facts, fact(L["Price"], GL:goldToMoney(tonumber(Auction.price) or 0)));
 
         if (tonumber(Auction.paid)) then
-            tinsert(Facts, fact(L["Paid"], GL:goldToMoney(tonumber(Auction.paid))));
+            table.insert(Facts, fact(L["Paid"], GL:goldToMoney(tonumber(Auction.paid))));
         end
 
         local Winner = Auction.Winner or {};
@@ -167,14 +167,14 @@ function AuctionDetails:facts(Auction, Description)
             winner = ("%s <%s>"):format(winner, Winner.guild);
         end
 
-        tinsert(Facts, fact(L["Won by"], winner));
+        table.insert(Facts, fact(L["Won by"], winner));
     end
 
     local CreatedBy = Auction.CreatedBy or {};
-    tinsert(Facts, fact(L["Created by"], Overview:playerName(CreatedBy.name, CreatedBy.class)));
+    table.insert(Facts, fact(L["Created by"], Overview:playerName(CreatedBy.name, CreatedBy.class)));
 
     if (not Description.isAdjustment and not GL:empty(Auction.note)) then
-        tinsert(Facts, fact(L["Note"], Auction.note));
+        table.insert(Facts, fact(L["Note"], Auction.note));
     end
 
     return Facts;
@@ -187,7 +187,7 @@ function AuctionDetails:sortedBids(Auction)
 
     for _, Bid in pairs(Auction.Bids or {}) do
         if (type(Bid) == "table") then
-            tinsert(Bids, Bid);
+            table.insert(Bids, Bid);
         end
     end
 

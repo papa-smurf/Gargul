@@ -43,18 +43,6 @@ GL.Interface.SoftRes.Overview = Overview; ---@type SoftResOverview
 
 --[[ HELPERS ]]
 
---- Give a wrapped text a width and the height its text needs, a layout can't measure wrapped text
----
----@param Text table
----@param width number
----@param value string
----@return nil
-local function fitText(Text, width, value)
-    Text:width(width);
-    Text:text(value);
-    Text:height(Text:wrappedHeight());
-end
-
 ---@return number
 local function innerWidth()
     return WIDTH - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
@@ -324,7 +312,6 @@ function Overview:window()
 
     local Style = UI:theme().SoftRes;
     local Window = UI.Window("SoftReserveOverview", GLOBAL_NAME):title(L["Soft-Reserves"]):icon("Interface\\AddOns\\Gargul\\Assets\\Icons\\softres"):width(WIDTH);
-    Window.ownedByGargul = true;
     Window:scaleSetting("SoftRes.scale");
     self.Window = Window;
 
@@ -435,8 +422,8 @@ function Overview:window()
     UI:adopt(DetailHolder, Right):height(holderHeight);
     self.DetailHolder = DetailHolder;
     self.DetailList = UI.List(DetailHolder)
-        :rowHeight(Style.itemRowHeight)
-        :maxRows(math.floor((holderHeight - listPadding * 2) / Style.itemRowHeight))
+        :rowHeight(UI:theme().List.itemRowHeight)
+        :maxRows(math.floor((holderHeight - listPadding * 2) / UI:theme().List.itemRowHeight))
         :rowBuilder(function (Row)
             self:buildDetailRow(Row);
         end)
@@ -578,7 +565,7 @@ function Overview:fillPlayerRow(Row, Entry)
     local partial = reserved and Entry.srCount < Entry.limit;
 
     Row.Name:text(Entry.name):color(UI:classColor(Entry.class));
-    Row.Name:SetAlpha(reserved and 1 or Style.emptyAlpha);
+    Row.Name:SetAlpha(reserved and 1 or UI:theme().List.emptyAlpha);
     Row.Count:text(Entry.limit > 1 and ("%d/%d"):format(Entry.srCount, Entry.limit) or Entry.srCount);
     Row.Count:color((partial and Style.partial) or (reserved and Style.reserved) or Style.missing);
     Row.Plus:text(Entry.plusOnes > 0 and (L["+"] .. Entry.plusOnes) or "");
@@ -626,7 +613,7 @@ end
 function Overview:buildDetailRow(Row)
     local Style = UI:theme().SoftRes;
 
-    Row.Icon = UI.ItemIcon(Row):size(Style.itemIconSize, Style.itemIconSize);
+    Row.Icon = UI.ItemIcon(Row):size(UI:theme().List.itemIconSize, UI:theme().List.itemIconSize);
     Row.Icon:SetPoint("LEFT", Row, "LEFT", 8, 0);
     Row.Chips = UI.Row(Row):gap("xxs");
     Row.Chips:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
@@ -695,10 +682,10 @@ function Overview:refreshDetails()
         emptyText = L["Nothing has been reserved yet"];
     end
 
-    fitText(self.DetailNote, width, note);
-    local noteHeight = math.min(self.DetailNote.fixedHeight, (self.DetailNote.lineHeight or 14) * 3);
-    self.DetailNote:height(noteHeight);
-    self.DetailNote:shown(not GL:empty(note));
+    -- Three lines at most, measured here because the list gets what's left
+    self.DetailNote:width(width):text(note);
+    local noteHeight = math.min(self.DetailNote:wrappedHeight(), self.DetailNote.lineHeight * 3);
+    self.DetailNote:height(noteHeight):shown(not GL:empty(note));
 
     -- The note takes space from the list so the window never grows taller than the player column
     local holderHeight = self.holderHeight;
@@ -708,7 +695,7 @@ function Overview:refreshDetails()
 
     local listPadding = UI:theme().List.padding;
     self.DetailHolder:height(holderHeight);
-    self.DetailList:maxRows(math.floor((holderHeight - listPadding * 2) / UI:theme().SoftRes.itemRowHeight));
+    self.DetailList:maxRows(math.floor((holderHeight - listPadding * 2) / UI:theme().List.itemRowHeight));
     self.DetailList:minHeight(#Rows == 0 and holderHeight or 0);
     self.DetailList:items(Rows);
     self.DetailList:shown(true);
@@ -740,25 +727,10 @@ function Overview:refreshHeader()
     self.ReservesChip:text((L["Reserves: %s"]):format(totalReserves));
     self.HardChip:text((L["Hard-reserves: %s"]):format(hardReserves)):shown(hardReserves > 0);
 
-    local imported = (L["Imported on |c00A79EFF%s at |c00A79EFF%s"]):format(
-        date(L["%Y-%m-%d"], importedAt),
-        date(L["%H:%M"], importedAt)
-    );
-
-    if (updatedAt > 0) then
-        imported = (L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"]):format(
-            date(L["%Y-%m-%d"], importedAt),
-            date(L["%H:%M"], importedAt),
-            date(L["%Y-%m-%d"], updatedAt),
-            date(L["%H:%M"], updatedAt)
-        );
-    end
-
-    self.Imported:text(imported);
+    self.Imported:text(UI:importedText(importedAt, updatedAt > 0 and updatedAt or nil));
 
     local note = MetaData.note or "";
-    fitText(self.SheetNote, innerWidth() - UI:space("lg") * 2, note);
-    self.SheetNote:shown(not GL:empty(note));
+    self.SheetNote:text(note):shown(not GL:empty(note));
 
     self.Progress:value(totalPlayers > 0 and reservedPlayers / totalPlayers or 0):tone("fill");
     self.ProgressText:text((L["%s of %s players reserved"]):format(reservedPlayers, totalPlayers));

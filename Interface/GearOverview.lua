@@ -458,7 +458,7 @@ function GearOverview:fillRow(Row, Player)
 
     Row.selected = isKnown and self.GearPanel:IsShown() and self.GearPanel.playerKey == Player.key;
     Row.Name:text(Player.name):color(UI:classColor(Player.class));
-    Row.Name:SetAlpha(isKnown and 1 or Style.emptyAlpha);
+    Row.Name:SetAlpha(isKnown and 1 or UI:theme().List.emptyAlpha);
     Row.Warning:SetShown(Player.wasInspected and true or false);
     Row.Seen:text(ageLabel(Player.receivedAt));
     Row.Status:SetShown(not isKnown);
@@ -630,7 +630,6 @@ function GearOverview:build()
 
     local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
         :title(L["Gear"]);
-    Window.ownedByGargul = true;
     Window:scaleSetting("GearOverview.scale");
     self.Window = Window;
 

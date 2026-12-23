@@ -36,7 +36,6 @@ function TextImporter:window()
 
     local Definition, Style = self.Definition, UI:theme().TextImporter;
     local Window = UI.Window(Definition.identifier, Definition.globalName):title(Definition.title):width(Definition.width or Style.width);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     Window:escape();

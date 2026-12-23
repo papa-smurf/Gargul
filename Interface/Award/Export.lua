@@ -90,7 +90,6 @@ function Export:window()
 
     local Style = UI:theme().AwardHistory;
     local Window = UI.Window("AwardHistoryExport", GLOBAL_NAME):title(L["Export"]):width(Style.exportWidth);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     Window:escape();

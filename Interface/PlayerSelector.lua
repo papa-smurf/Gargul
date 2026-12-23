@@ -59,7 +59,7 @@ function PlayerSelector:draw(description, PlayerNames, callback)
 
         for _, playerName in pairs(PlayerNames) do
             if (GL:playerNamesMatch(realmlessMemberName, GL:stripRealm(playerName))) then
-                tinsert(Players, {
+                table.insert(Players, {
                     id = Member.fqn,
                     name = Member.fqn,
                     classFile = Member.classFile,
@@ -101,7 +101,6 @@ function PlayerSelector:window()
         :title(L["Gargul"])
         :width(WIDTH)
         :closeOnRightClick(true);
-    Window.ownedByGargul = true;
     self.Window = Window;
     Window:escape();
 

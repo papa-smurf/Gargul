@@ -136,7 +136,6 @@ function Assign:window()
         :width(Style.assignWidth);
     Window.Close:shown(false);
     Window.CompactClose:shown(false);
-    Window.ownedByGargul = true;
     Window:scaleSetting("GargulMasterLoot.assignScale");
 
     local Menu = UI.Menu();

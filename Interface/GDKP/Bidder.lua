@@ -305,7 +305,6 @@ function Bidder:build()
         :onCompact(function (_, compact)
             self:applyCompact(compact);
         end);
-    Window.ownedByGargul = true;
     self.Frame = Window;
 
     local Body = Window.Body;

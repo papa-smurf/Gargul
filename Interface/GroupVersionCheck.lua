@@ -380,7 +380,6 @@ function GroupVersionCheck:build()
     local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
         :title(L["Version check"])
         :width(Style.width);
-    Window.ownedByGargul = true;
     Window:scaleSetting("versionCheckScale");
     self.Window = Window;
     self.ButtonPool = {};

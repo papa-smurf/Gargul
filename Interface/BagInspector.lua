@@ -531,7 +531,6 @@ function Overview:build()
 
     local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
         :title(L["Bag check"]);
-    Window.ownedByGargul = true;
     Window:scaleSetting("BagInspector.scale");
     self.Window = Window;
 

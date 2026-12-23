@@ -47,11 +47,6 @@ GL.Interface.TMB.Overview = Overview; ---@type TMBOverview
 
 --[[ HELPERS ]]
 
----@return number
-local function innerWidth()
-    return WIDTH - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
-end
-
 ---@param idString string
 ---@return string, boolean The link (or a dehydrated one) and whether the item is cached
 local function itemLink(idString)
@@ -340,7 +335,6 @@ function Overview:window()
 
     local Style = UI:theme().TMB;
     local Window = UI.Window("TMBOverview", GLOBAL_NAME):title(L["TMB Data"]):width(WIDTH);
-    Window.ownedByGargul = true;
     Window:scaleSetting("TMB.scale");
     self.Window = Window;
 
@@ -445,8 +439,8 @@ function Overview:window()
     UI:adopt(DetailHolder, Right):height(holderHeight);
     self.DetailHolder = DetailHolder;
     self.DetailList = UI.List(DetailHolder)
-        :rowHeight(Style.itemRowHeight)
-        :maxRows(math.floor((holderHeight - listPadding * 2) / Style.itemRowHeight))
+        :rowHeight(UI:theme().List.itemRowHeight)
+        :maxRows(math.floor((holderHeight - listPadding * 2) / UI:theme().List.itemRowHeight))
         :rowBuilder(function (Row)
             self:buildDetailRow(Row);
         end)
@@ -582,7 +576,7 @@ function Overview:fillPlayerRow(Row, Entry)
     local hasEntries = Entry.total > 0;
 
     Row.Name:text(Entry.name):color(UI:classColor(Entry.class));
-    Row.Name:SetAlpha(hasEntries and 1 or Style.emptyAlpha);
+    Row.Name:SetAlpha(hasEntries and 1 or UI:theme().List.emptyAlpha);
 
     -- A player without entries gets a single dash instead of two zeros
     Row.Prio:text(Entry.prioCount > 0 and Entry.prioCount or ""):color(Style.prio);
@@ -631,7 +625,7 @@ end
 function Overview:buildDetailRow(Row)
     local Style = UI:theme().TMB;
 
-    Row.Icon = UI.ItemIcon(Row):size(Style.itemIconSize, Style.itemIconSize);
+    Row.Icon = UI.ItemIcon(Row):size(UI:theme().List.itemIconSize, UI:theme().List.itemIconSize);
     Row.Icon:SetPoint("LEFT", Row, "LEFT", 8, 0);
     Row.Chips = UI.Row(Row):gap("xxs");
     Row.Chips:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
@@ -727,10 +721,7 @@ function Overview:refreshHeader()
     self.NotesChip:shown(not GL:empty(DB.LootPriority));
     self.ShareChip:shown(GL.Settings:get("TMB.automaticallyShareData", false) and true or false);
 
-    self.Imported:text((L["Imported on |c00A79EFF%s at |c00A79EFF%s"]):format(
-        date(L["%Y-%m-%d"], importedAt),
-        date(L["%H:%M"], importedAt)
-    ));
+    self.Imported:text(UI:importedText(importedAt));
 end
 
 --- Called while broadcasting (see TMB:broadcast)

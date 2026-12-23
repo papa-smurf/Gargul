@@ -29,7 +29,6 @@ function Import:window()
     end
 
     local Window = UI.Window("GDKPImport", GLOBAL_NAME):title(L["Import GDKP Session"]):width(WIDTH);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     Window:escape();

@@ -36,7 +36,6 @@ function Importer:window()
     end
 
     local Window = UI.Window("SoftReserveImport", GLOBAL_NAME):title(L["Soft-Reserves"]):icon("Interface\\AddOns\\Gargul\\Assets\\Icons\\softres"):width(WIDTH);
-    Window.ownedByGargul = true;
     self.Window = Window;
 
     Window:escape();
