@@ -33,7 +33,6 @@ GL.Interface.Settings.Overview = {
         { "    " .. L["Loot Council"], "LootCouncil", },
         { "    " .. L["Gargul Master Loot"], "GargulMasterLoot", },
         { "        " .. L["Item Rules"], "GargulMasterLootItemRules", },
-        { L["Shortcut Keys"], "ShortcutKeys", },
         { L["Trade Announcements"], "TradeAnnouncements", },
         { L["Auto Roll Rules"], "AutoRollRules", },
         { L["Loot Highlighting"], "LootHighlighting", },

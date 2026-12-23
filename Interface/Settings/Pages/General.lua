@@ -331,3 +331,110 @@ Pages.minimap = {
     keywords = L["minimap button click"],
     Groups = minimapGroups(),
 };
+
+--[[ HOTKEYS ]]
+
+---@return table
+local function hotkeyOptions()
+    return {
+        { value = "DISABLED", text = L["Disable"], },
+        { value = "SHIFT_CLICK", text = L["Shift + Click"], },
+        { value = "ALT_CLICK", text = L["Alt + Click"], },
+        { value = "ALT_SHIFT_CLICK", text = L["Alt + Shift + Click"], },
+        { value = "CTRL_CLICK", text = L["Control + Click"], },
+        { value = "CTRL_SHIFT_CLICK", text = L["Control + Shift + Click"], },
+        { value = "CTRL_ALT_CLICK", text = L["Control + Alt + Click"], },
+        { value = "CTRL_ALT_SHIFT_CLICK", text = L["Control + Alt + Shift + Click"], },
+    };
+end
+
+Pages.hotkeys = {
+    id = "hotkeys",
+    title = L["Hotkeys"],
+    description = L["Click an item in your bags or the loot window with these keys held. Hotkeys don't work while the auction house, mail, shop or bank is open."],
+    keywords = L["shortcut keybind modifier"],
+    Groups = {
+        {
+            title = L["Hotkeys"],
+            Settings = {
+                {
+                    id = "ShortcutKeys.rollOffOrAuction",
+                    type = "select",
+                    label = L["Roll out or auction"],
+                    description = L["Opens the auctioneer when you run a GDKP session, the roll out window otherwise"],
+                    keywords = L["roll off gdkp"],
+                    options = hotkeyOptions,
+                },
+                {
+                    id = "ShortcutKeys.award",
+                    type = "select",
+                    label = L["Award"],
+                    description = L["Opens the award window for the item"],
+                    options = hotkeyOptions,
+                },
+                {
+                    id = "ShortcutKeys.disenchant",
+                    type = "select",
+                    label = L["Disenchant"],
+                    description = L["Awards the item to your disenchanter"],
+                    keywords = L["de enchanter"],
+                    options = hotkeyOptions,
+                },
+                {
+                    id = "ShortcutKeys.rollOff",
+                    type = "select",
+                    label = L["Roll out only"],
+                    description = L["Always opens the roll out window, also during a GDKP session"],
+                    keywords = L["roll off"],
+                    options = hotkeyOptions,
+                },
+                {
+                    id = "ShortcutKeys.auction",
+                    type = "select",
+                    label = L["Auction only"],
+                    description = L["Always opens the auctioneer"],
+                    keywords = L["gdkp"],
+                    options = hotkeyOptions,
+                },
+            },
+        },
+        {
+            title = L["Options"],
+            Settings = {
+                {
+                    id = "ShortcutKeys.onlyInGroup",
+                    type = "checkbox",
+                    label = L["Only in a group"],
+                    description = L["Hotkeys do nothing while you're solo"],
+                    keywords = L["party raid solo"],
+                },
+                {
+                    id = "ShortcutKeys.showLegend",
+                    type = "checkbox",
+                    label = L["Hotkey reminder"],
+                    description = L["Show your hotkeys when you loot an enemy"],
+                    keywords = L["legend"],
+                },
+                {
+                    id = "ShortcutKeys.doubleClickToTrade",
+                    type = "checkbox",
+                    label = L["Double-click to trade"],
+                    description = L["Double-click an item on the trade timers to trade it to your target, or add it to the open trade window"],
+                    keywords = L["trade timers"],
+                },
+                {
+                    id = "ShortcutKeys.disableWhenCLMIsActive",
+                    type = "checkbox",
+                    label = L["Disable when CLM raid is active"],
+                    description = L["Leave the hotkeys to Classic Loot Manager while its raid is running"],
+                    keywords = L["classic loot manager"],
+                    showIf = function ()
+                        local ok, CLM = pcall(LibStub, "ClassicLootManager", true);
+
+                        return ok and CLM ~= nil;
+                    end,
+                },
+            },
+        },
+    },
+};
