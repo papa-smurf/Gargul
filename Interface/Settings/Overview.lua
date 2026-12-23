@@ -25,7 +25,6 @@ GL.Interface.Settings.Overview = {
         { "", "", },
         { L["Trade Announcements"], "TradeAnnouncements", },
         { L["Auto Roll Rules"], "AutoRollRules", },
-        { L["Plus Ones"], "PlusOnes", },
         { "", "", },
     },
     SectionIndexes = false,

@@ -199,7 +199,6 @@ Interface/Settings/PackMuleRules.lua
 Interface/Settings/PackMuleIgnores.lua
 Interface/Settings/LootTradeTimers.lua
 Interface/Settings/AutoRollRules.lua
-Interface/Settings/PlusOnes.lua
 Interface/Settings/ExportingLoot.lua
 Interface/Settings/Rows.lua
 Interface/Settings/Pages/General.lua

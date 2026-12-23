@@ -86,7 +86,7 @@ SettingsWindow.Sections = {
             Pages.softRes,
             Pages.tmb,
             Pages.boostedRolls,
-            legacy("plusOnes", L["Plus ones"], "PlusOnes", L["+1"]),
+            Pages.plusOnes,
         },
     },
     {
@@ -130,6 +130,7 @@ SettingsWindow.SectionRoutes = {
     LootHighlighting = "highlighting",
     MasterLooting = "rollingOut",
     MinimapButton = "minimap",
+    PlusOnes = "plusOnes",
     RollTracking = "rollTracking",
     Rolling = "rollWindow",
     ShortcutKeys = "hotkeys",

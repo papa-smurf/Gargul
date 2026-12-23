@@ -439,3 +439,52 @@ Pages.boostedRolls = {
         },
     },
 };
+
+--[[ PLUS ONES ]]
+
+Pages.plusOnes = {
+    id = "plusOnes",
+    title = L["Plus ones"],
+    description = L["With plus ones you can keep track of how many items have been awarded to each player. Players with a lower plus one value can be given a higher priority on rolls to help equalize loot distribution amongst players"],
+    keywords = L["+1"],
+    Actions = {
+        openAction(L["Open plus ones"], "plusone"),
+    },
+    Groups = {
+        {
+            title = L["Sharing"],
+            Settings = {
+                {
+                    id = "PlusOnes.automaticallyShareData",
+                    type = "checkbox",
+                    label = L["Automatically share data"],
+                    description = L["Automatically share PlusOnes data with players who join your raid."],
+                },
+                {
+                    id = "PlusOnes.blockShareData",
+                    type = "checkbox",
+                    label = L["Block shared data"],
+                    description = L["Block shared +1s data from other players in your raid.\nEnabling this also blocks players on your allowed list."],
+                },
+                {
+                    id = "PlusOnes.automaticallyAcceptDataFrom",
+                    type = "text",
+                    label = L["Accept data from"],
+                    description = L["Player names separated by commas. They can overwrite your data without asking"],
+                    keywords = L["allowed whitelist"],
+                    parse = nameList,
+                    showIf = function ()
+                        return not Settings:get("PlusOnes.blockShareData");
+                    end,
+                },
+                {
+                    id = "PlusOnes.enableWhisperCommand",
+                    type = "checkbox",
+                    label = L["Whisper command"],
+                    description = L["Players can whisper !plusone, !po or !+1 to you to get their plus ones. Add a name to ask for someone else's"],
+                    keywords = L["!plusone !po !+1"],
+                },
+            },
+        },
+    },
+};
