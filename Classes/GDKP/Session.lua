@@ -551,36 +551,40 @@ function Session:itemHistory(itemLinkOrID)
     return self.ItemHistory[itemID];
 end
 
+--- What this item sold for before
+---
+---@param Tooltip table See GL.ItemTooltip:build
 ---@param itemLink string
----@return table
-function Session:tooltipLines(itemLink)
+---@return nil
+function Session:buildTooltip(Tooltip, itemLink)
     if (not Settings:get("GDKP.showHistoryOnTooltip")) then
-        return {};
+        return;
     end
 
     local Details = self:itemHistory(itemLink);
 
-    if (not Details
-        or Details.timesSold <= 0
-    ) then
-        return {};
+    if (not Details or Details.timesSold <= 0) then
+        return;
     end
 
     local itemID = GL:getItemIDFromLink(itemLink);
 
     if (GDKP.Auction:concernsManualAdjustment(itemID)) then
-        return {};
+        return;
     end
 
     local PerItemSettings = GDKP:settingsForItemID(itemID);
-    return GL:explode((L["\n\n|c00967FD2GDKP Data (sold %sx)\nLast sold for: %s\nAverage price: %s\nMinimum bid: %s\nIncrement: %s\n\n"]):format(
-        Details.timesSold,
-        GL:goldToMoneyTexture(Details.lastSoldPrice),
-        GL:goldToMoneyTexture(Details.averageSaleValue),
-        GL:goldToMoneyTexture(PerItemSettings.minimum),
-        GL:goldToMoneyTexture(PerItemSettings.increment)
-    ), "\n");
+    local Section = Tooltip:section(L["GDKP"], { detail = (L["Sold %sx"]):format(Details.timesSold), });
+
+    Section:row(L["Last sold for"], GL:goldToMoneyTexture(Details.lastSoldPrice));
+    Section:row(L["Average price"], GL:goldToMoneyTexture(Details.averageSaleValue));
+    Section:row(L["Minimum bid"], GL:goldToMoneyTexture(PerItemSettings.minimum));
+    Section:row(L["Increment"], GL:goldToMoneyTexture(PerItemSettings.increment));
 end
+
+GL.ItemTooltip:register("GDKP", 500, function (Tooltip, itemLink)
+    Session:buildTooltip(Tooltip, itemLink);
+end);
 
 ---@return table|boolean
 function Session:getActive()

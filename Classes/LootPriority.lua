@@ -44,29 +44,27 @@ function LootPriority:getPriority(itemLink, itemName)
     end
 end
 
---- Append the loot prio as defined in DB:get("LootPriority to an item's tooltip
+--- The imported loot priority of an item
 ---
+---@param Tooltip table See GL.ItemTooltip:build
 ---@param itemLink string
----@param itemName string?
----@return table
-function LootPriority:tooltipLines(itemLink, itemName)
-    local itemPriority = self:getPriority(itemLink, itemName);
+---@return nil
+function LootPriority:buildTooltip(Tooltip, itemLink)
+    local itemPriority = self:getPriority(itemLink);
 
-    -- No prio defined for this item
     if (not itemPriority) then
-        return {};
+        return;
     end
 
-    -- Add the header
-    local Lines = { ("\n|c00EFB8CD%s|r"):format(L["Loot Prio"]) };
-
-    -- Add the actual item prio
-    for priorityLevel, value in pairs(itemPriority) do
-        tinsert(Lines, ("|c008AECFF    %s: %s"):format(priorityLevel, value));
+    local Section = Tooltip:section(L["Loot Prio"]);
+    for priorityLevel, value in ipairs(itemPriority) do
+        Section:row(priorityLevel, GL.ItemTooltip:colorNames(value));
     end
-
-    return Lines;
 end
+
+GL.ItemTooltip:register("LootPriority", 400, function (Tooltip, itemLink)
+    LootPriority:buildTooltip(Tooltip, itemLink);
+end);
 
 --- Open the loot priority editor
 ---@return nil

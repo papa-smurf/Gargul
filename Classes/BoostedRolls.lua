@@ -390,6 +390,59 @@ function BoostedRolls:rollOptions(name, itemID)
     return { { suffix = "", points = self:pointsForItem(name, itemID), }, };
 end
 
+--- Who has a bonus on this item
+---
+---@param Tooltip table See GL.ItemTooltip:build
+---@param itemLink string
+---@return nil
+function BoostedRolls:buildTooltip(Tooltip, itemLink)
+    if (not self:enabled() or not self:available()) then
+        return;
+    end
+
+    -- Softres bonuses show next to the reservation itself, unless those are hidden
+    local fromSoftres = self:importedFromSoftres();
+    if (fromSoftres and GL.Settings:get("SoftRes.enableTooltips")) then
+        return;
+    end
+
+    local itemID = GL:getItemIDFromLink(itemLink);
+    local Players = {};
+
+    for name in pairs(self.MaterializedData.DetailsByPlayerName or {}) do
+        local bonus = self:itemBonusOnWin(name, itemID);
+
+        if (bonus > 0) then
+            table.insert(Players, {
+                name = name,
+                bonus = bonus,
+                points = fromSoftres and SOFTRES_BASE_POINTS + bonus or self:pointsForItem(name, itemID),
+            });
+        end
+    end
+
+    if (#Players == 0) then
+        return;
+    end
+
+    table.sort(Players, function (a, b)
+        if (a.points ~= b.points) then
+            return a.points > b.points;
+        end
+
+        return a.name < b.name;
+    end);
+
+    local Section = Tooltip:section(L["Boosted Rolls"], { limit = 10, });
+    for _, Player in ipairs(Players) do
+        Section:player(Player.name, ("%s (+%s)"):format(Player.points, Player.bonus));
+    end
+end
+
+GL.ItemTooltip:register("BoostedRolls", 250, function (Tooltip, itemLink)
+    BoostedRolls:buildTooltip(Tooltip, itemLink);
+end);
+
 --[[ ROLL MATH ]]
 
 --- Format a boosted roll.

@@ -41,6 +41,7 @@ Tests/
     BagInspector.lua -- /gl inspect asking, answers, lists and the consumable scan, outside the game (not in the TOC)
     RaidGroups.lua -- /gl groups sorting, invites, kicks and pasted rosters, outside the game (not in the TOC)
     WhisperTransport.lua -- Whisper transport chunking and reassembly, outside the game (not in the TOC)
+    ItemTooltip.lua -- Item tooltip sections and every provider, outside the game (not in the TOC)
 ```
 
 - **Tests/Base.lua** – Loaded first (TOC). Provides `GL.Tests.Assert` (assert, assertEquals, isNil) and `GL.Tests.log(message)` for any test type.
@@ -67,6 +68,7 @@ Scripts\bin\lua5.1.exe Tests\Offline\GargulMasterLoot.lua  # Windows
 Scripts\bin\lua5.1.exe Tests\Offline\BagInspector.lua      # Windows, bag check
 Scripts\bin\lua5.1.exe Tests\Offline\RaidGroups.lua        # Windows, raid groups
 Scripts\bin\lua5.1.exe Tests\Offline\WhisperTransport.lua  # Windows, whisper transport
+Scripts\bin\lua5.1.exe Tests\Offline\ItemTooltip.lua       # Windows, item tooltips
 ```
 
 ### E2E tests (Launcher)

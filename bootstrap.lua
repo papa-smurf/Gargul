@@ -220,50 +220,7 @@ function GL:hookTooltipSetItemEvents()
             return;
         end
 
-        local Lines = {};
-        local clientTime = GetTime();
-
-        if (self.lastTooltipTime
-            and self.lastTooltipItemLink == itemLink
-            and self.lastTooltipTime >= clientTime - .4
-        ) then
-            -- Use cached data
-            Lines = self.LastTooltipLines;
-        else
-            for _, line in pairs(GL.AwardedLoot:tooltipLines(itemLink) or {}) do
-                tinsert(Lines, line);
-            end
-
-            for _, line in pairs(GL.SoftRes:tooltipLines(itemLink) or {}) do
-                tinsert(Lines, line);
-            end
-
-            for _, line in pairs(GL.TMB:tooltipLines(itemLink) or {}) do
-                tinsert(Lines, line);
-            end
-
-            for _, line in pairs(GL.LootPriority:tooltipLines(itemLink) or {}) do
-                tinsert(Lines, line);
-            end
-
-            for _, line in pairs(GL.GDKP.Session:tooltipLines(itemLink) or {}) do
-                tinsert(Lines, line);
-            end
-        end
-
-        self.lastTooltipItemLink = itemLink;
-        self.lastTooltipTime = clientTime;
-        self.LastTooltipLines = Lines;
-
-        local linesAdded = false;
-        for _, line in pairs(Lines or {}) do
-            Tooltip:AddLine(line);
-            linesAdded = true;
-        end
-
-        if (linesAdded) then
-            Tooltip:AddLine(" ");
-        end
+        GL.ItemTooltip:append(Tooltip, itemLink);
     end;
 
     -- Bind the appendAwardedLootToTooltip method to the OnTooltipSetItem event

@@ -132,90 +132,85 @@ function AwardedLoot:_init()
     self._initialized = true;
 end
 
---- Fetch all the tooltip lines that include award info, this allows for easy caching
+--- Who recently got this item
 ---
+---@param Tooltip table See GL.ItemTooltip:build
 ---@param itemLink string
----@return table
-function AwardedLoot:tooltipLines(itemLink)
+---@return nil
+function AwardedLoot:buildTooltip(Tooltip, itemLink)
     local itemID = GL:getItemIDFromLink(itemLink);
 
-    local fiveHoursAgo = GetServerTime() - 18000;
-    local loadItemsGTE = math.min(fiveHoursAgo, GL.loadedOn);
-    local winnersAvailable = false;
-    local Lines = { ("\n|c00efb8cd%s|r"):format(L["Awarded To"]) };
+    -- The last five hours, or the whole play session when that's longer
+    local loadItemsGTE = math.min(GetServerTime() - 18000, GL.loadedOn);
+
+    local Awards = {};
     for _, Loot in pairs(DB:get("AwardHistory")) do
-        (function ()
-            -- loadItemsGTE will equal five hours, or however long the players
-            -- current playsession is ongoing (whichever is longest)
-            if (Loot.timestamp < loadItemsGTE
-                or Loot.itemID ~= itemID -- This is not the item we're looking for
-            ) then
-                return;
-            end
+        if (Loot.timestamp >= loadItemsGTE and Loot.itemID == itemID) then
+            table.insert(Awards, Loot);
+        end
+    end
 
-            local Details = {};
+    if (#Awards == 0) then
+        return;
+    end
 
-            if (Loot.OS) then
-                tinsert(Details, L["OS"]);
-            end
+    table.sort(Awards, function (a, b)
+        return a.timestamp < b.timestamp;
+    end);
 
-            if (GL:higherThanZero(Loot.BRCost)) then
-                tinsert(Details, (L["BR: %s"]):format(Loot.BRCost));
-            end
+    local Section = Tooltip:section(L["Awarded To"]);
+    for _, Loot in ipairs(Awards) do
+        local Details = {};
 
-            if (GL:higherThanZero(Loot.GDKPCost)) then
-                tinsert(Details, (L["Price: %s"]):format(GL:goldToMoneyTexture(Loot.GDKPCost)));
-            end
+        if (Loot.OS) then
+            table.insert(Details, L["OS"]);
+        end
 
-            local receivedString = L["Given: yes"];
-            if (not Loot.received) then
-                receivedString = L["Given: no"];
-            end
-            tinsert(Details, receivedString);
+        if (GL:higherThanZero(Loot.BRCost)) then
+            table.insert(Details, (L["BR: %s"]):format(Loot.BRCost));
+        end
 
-            if (Loot.GDKPSession and GL:higherThanZero(Loot.GDKPCost)) then
-                for _, Award in pairs(DB:get("GDKP.Ledger." .. Loot.GDKPSession .. ".Auctions", {})) do
-                    if (Award.awardChecksum == Loot.checksum) then
-                        local Bids = GL:tableValues(Award.Bids);
-                        table.sort(Bids, function (a, b)
-                            if (a.bid and b.bid) then
-                                return a.bid > b.bid;
-                            end
+        if (GL:higherThanZero(Loot.GDKPCost)) then
+            table.insert(Details, GL:goldToMoneyTexture(Loot.GDKPCost));
+        end
 
-                            return false;
-                        end);
+        Section:player(Loot.awardedTo, table.concat(Details, " · "));
 
-                        local SecondHighestBid = Bids[2];
-                        if (not SecondHighestBid) then
-                            break;
+        -- Only the exception is worth a line
+        if (not Loot.received) then
+            Section:detail(L["Given: no"], "warn");
+        end
+
+        if (Loot.GDKPSession and GL:higherThanZero(Loot.GDKPCost)) then
+            for _, Award in pairs(DB:get("GDKP.Ledger." .. Loot.GDKPSession .. ".Auctions", {})) do
+                if (Award.awardChecksum == Loot.checksum) then
+                    local Bids = GL:tableValues(Award.Bids);
+                    table.sort(Bids, function (a, b)
+                        if (a.bid and b.bid) then
+                            return a.bid > b.bid;
                         end
 
-                        tinsert(Details, (L["2nd bid: %s by %s"]):format(GL:goldToMoneyTexture(SecondHighestBid.bid), GL:disambiguateName(
-                            SecondHighestBid.bidder,
-                            { colorize = true, }
-                        )));
+                        return false;
+                    end);
 
-                        break;
+                    local SecondHighestBid = Bids[2];
+                    if (SecondHighestBid) then
+                        Section:detail((L["2nd bid: %s by %s"]):format(
+                            GL:goldToMoneyTexture(SecondHighestBid.bid),
+                            GL.ItemTooltip:playerName(SecondHighestBid.bidder, nil, GL:disambiguateName(SecondHighestBid.bidder))
+                        ));
                     end
+
+                    break;
                 end
             end
-
-            local line = ("    %s | %s"):format(
-                GL:formatPlayerName(Loot.awardedTo, { colorize = true, }),
-                table.concat(Details, " | ")
-            );
-            tinsert(Lines, line);
-            winnersAvailable = true;
-        end)();
+        end
     end
-
-    -- Nothing to show
-    if (not winnersAvailable) then
-        return {};
-    end
-
-    return Lines;
 end
+
+GL.ItemTooltip:register("AwardedLoot", 100, function (Tooltip, itemLink)
+    AwardedLoot:buildTooltip(Tooltip, itemLink);
+end);
 
 --- Return all the players who still need to receive this item
 ---

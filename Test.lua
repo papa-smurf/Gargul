@@ -8729,6 +8729,231 @@ do
     end
 end
 
+--[[ ITEM TOOLTIPS
+
+/run Gargul.Test:themeItemTooltips()
+/run Gargul.Test:themeItemTooltipsClose()
+
+Runs the real item tooltip providers on fake data. The fakes only exist while the tooltip is being built.
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local ITEM_ID = 19019;
+    local ITEM_LINK = ("|cffff8000|Hitem:%d::::::::|h[Thunderfury]|h|r"):format(ITEM_ID);
+    local CLASSES = { aldric = "warrior", mira = "priest", thessa = "mage", borin = "paladin", kessa = "rogue", };
+
+    local Harness, Preview;
+
+    ---@param Scenario table
+    ---@return table Sections
+    local function buildWithFakes(Scenario)
+        local Originals = {};
+        local function fake(Object, key, value)
+            table.insert(Originals, { Object, key, rawget(Object, key), });
+            rawset(Object, key, value);
+        end
+
+        local function returns(value)
+            return function () return value; end;
+        end
+
+        local Forced = {
+            ["SoftRes.enableTooltips"] = true,
+            ["GDKP.showHistoryOnTooltip"] = true,
+            ["TMB.showItemInfoOnTooltips"] = true,
+            ["TMB.showPrioListInfoOnTooltips"] = true,
+            ["TMB.showWishListInfoOnTooltips"] = true,
+            ["TMB.hideWishListInfoIfPriorityIsPresent"] = false,
+            ["TMB.showEntriesWhenSolo"] = true,
+            ["TMB.showRaidGroup"] = true,
+            ["TMB.maximumNumberOfTooltipEntries"] = Scenario.limit or 10,
+        };
+        local getSetting = GL.Settings.get;
+        fake(GL.Settings, "get", function (Self, key, default)
+            if (Forced[key] ~= nil) then
+                return Forced[key];
+            end
+
+            return getSetting(Self, key, default);
+        end);
+
+        local now = GetServerTime();
+        local getFromDB = GL.DB.get;
+        fake(GL.DB, "get", function (Self, key, default)
+            if (key == "AwardHistory") then
+                return Scenario.Awards and {
+                    { itemID = ITEM_ID, timestamp = now - 60, awardedTo = "Aldric", received = true, OS = true, GDKPCost = 1200, GDKPSession = "fake", checksum = "fake", },
+                    { itemID = ITEM_ID, timestamp = now - 30, awardedTo = "Mira", received = false, BRCost = 10, },
+                } or {};
+            elseif (key == "GDKP.Ledger.fake.Auctions") then
+                return { { awardChecksum = "fake", Bids = { { bid = 1200, bidder = "Aldric", }, { bid = 1100, bidder = "Thessa", }, }, }, };
+            elseif (key == "TMB.RaidGroups") then
+                return { "Team A", "Team B", };
+            end
+
+            return getFromDB(Self, key, default);
+        end);
+
+        fake(GL.Player, "classByName", function (_, name, default)
+            return CLASSES[strlower(tostring(name))] or default;
+        end);
+
+        fake(GL.SoftRes, "IDIsHardReserved", returns(Scenario.hardReserved or false));
+        fake(GL.SoftRes, "getHardReserveDetailsByID", function ()
+            return "Borin", "Reserved for the raid's main tank, don't roll on this one";
+        end);
+        fake(GL.SoftRes, "byItemLink", returns(Scenario.Reserves or {}));
+        fake(GL.SoftRes, "getPlayerClass", function (_, name)
+            return CLASSES[strlower(name)] or 0;
+        end);
+
+        local Entries = Scenario.Entries or {};
+        fake(GL.TMB, "available", returns(Scenario.Entries ~= nil));
+        fake(GL.TMB, "byItemID", returns(CopyTable(Entries)));
+        fake(GL.TMB, "tierByItemID", returns(Scenario.tier or ""));
+        fake(GL.TMB, "noteByItemID", returns(Scenario.note or ""));
+        fake(GL.TMB, "source", returns(Scenario.source or "TMB"));
+        fake(GL.TMB, "shouldOnlyIncludeRaiders", returns(false));
+        fake(GL.TMB, "wasImportedFromDFT", returns(Scenario.source == "DFT"));
+        fake(GL.TMB, "wasImportedFromCPR", returns(false));
+        fake(GL.TMB, "wasImportedFromRRobin", returns(Scenario.source == "RRobin"));
+        fake(GL.TMB, "groupByPlayerName", function (_, name)
+            return 1, strlower(name):find("aldric") and "Team A" or "Team B";
+        end);
+
+        local Boosts = Scenario.Boosts or {};
+        local Details = {};
+        for name in pairs(Boosts) do
+            Details[name] = {};
+        end
+        fake(GL.BoostedRolls, "enabled", returns(true));
+        fake(GL.BoostedRolls, "available", returns(true));
+        fake(GL.BoostedRolls, "importedFromSoftres", returns(Scenario.softresBoosts or false));
+        fake(GL.BoostedRolls, "MaterializedData", { DetailsByPlayerName = Details, });
+        fake(GL.BoostedRolls, "itemBonusOnWin", function (_, name)
+            return Boosts[strlower(name)] or 0;
+        end);
+        fake(GL.BoostedRolls, "pointsForItem", function (_, name)
+            return 100 + (Boosts[strlower(name)] or 0);
+        end);
+
+        fake(GL.LootPriority, "getPriority", returns(Scenario.Priority));
+
+        fake(GL.GDKP.Session, "itemHistory", returns(Scenario.sold and { timesSold = 4, lastSoldPrice = 1200, averageSaleValue = 950, }));
+        fake(GL.GDKP, "settingsForItemID", returns({ minimum = 500, increment = 50, }));
+        fake(GL.GDKP.Auction, "concernsManualAdjustment", returns(false));
+
+        local success, result = pcall(GL.ItemTooltip.build, GL.ItemTooltip, ITEM_LINK);
+
+        for index = #Originals, 1, -1 do
+            local Object, key, value = unpack(Originals[index], 1, 3);
+            rawset(Object, key, value);
+        end
+
+        assert(success, result);
+        return result;
+    end
+
+    local Wishes = {
+        { character = "aldric", prio = 1, type = GL.Data.Constants.tmbTypePrio, },
+        { character = "kessa(os)", prio = 2, type = GL.Data.Constants.tmbTypePrio, },
+        { character = "mira", prio = 1, type = GL.Data.Constants.tmbTypeWish, },
+        { character = "thessa", prio = 3, type = GL.Data.Constants.tmbTypeWish, },
+    };
+
+    local SCENARIOS = {
+        {
+            label = "Everything",
+            Awards = true,
+            Reserves = { "aldric", "aldric", "mira", },
+            softresBoosts = true,
+            Boosts = { aldric = 20, },
+            Entries = Wishes,
+            tier = "S",
+            note = "Main tanks first",
+            Priority = { "Aldric", "Holy Paladin, Rogue", },
+            sold = true,
+        },
+        { label = "Hard-reserved", hardReserved = true, },
+        { label = "Boosted rolls", Boosts = { aldric = 40, mira = 20, thessa = 10, }, },
+        {
+            label = "DFT prio list",
+            source = "DFT",
+            Entries = { { character = "aldric", prio = 80, }, { character = "kessa(os)", prio = 40, }, },
+        },
+        {
+            label = "RRobin",
+            source = "RRobin",
+            Entries = { { character = "aldric", prio = 12, }, { character = "mira", prio = 11, }, { character = "thessa", prio = 5, }, },
+        },
+        {
+            label = "Long lists",
+            limit = 2,
+            Reserves = { "aldric", "mira", "thessa", "borin", "kessa", },
+            Entries = Wishes,
+        },
+    };
+
+    ---@param Scenario table
+    ---@return nil
+    local function show(Scenario)
+        local Sections = buildWithFakes(Scenario);
+
+        Preview:SetOwner(UIParent, "ANCHOR_NONE");
+        Preview:ClearAllPoints();
+        Preview:SetPoint("TOPLEFT", UIParent, "CENTER", 0, 200);
+        Preview:ClearLines();
+        Preview:SetText("Thunderfury (preview)", unpack(UI:theme().quality.legendary));
+        GL.ItemTooltip:render(Preview, Sections);
+        Preview:Show();
+
+        Test:linkHarness(Harness, Preview);
+    end
+
+    ---@return table
+    local function buildHarness()
+        local Window = UI.Window("ItemTooltipTestHarness"):title("Tooltip test"):width(220);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeItemTooltipsClose();
+        end);
+
+        for _, Scenario in ipairs(SCENARIOS) do
+            UI.Button(Window.Body):text(Scenario.label):onClick(function () show(Scenario); end);
+        end
+
+        return Window;
+    end
+
+    ---@test /run Gargul.Test:themeItemTooltips()
+    ---@return nil
+    function Test:themeItemTooltips()
+        Harness = Harness or buildHarness();
+
+        if (not Preview) then
+            Preview = CreateFrame("GameTooltip", "GargulUI_ItemTooltipPreview", UIParent, "GameTooltipTemplate");
+            Preview:SetMovable(true);
+        end
+
+        Harness:Show();
+        show(SCENARIOS[1]);
+        UI:flush();
+    end
+
+    ---@test /run Gargul.Test:themeItemTooltipsClose()
+    ---@return nil
+    function Test:themeItemTooltipsClose()
+        if (not Harness or not Harness:IsShown()) then
+            return;
+        end
+
+        Harness:Hide();
+        Preview:Hide();
+        Test:themeRestore();
+    end
+end
+
 --[[ TEST WINDOW ENTRIES
 
 Everything the /gl t window lists below the E2E scenarios. Every UI test harness and every test or tool that
@@ -8765,6 +8990,7 @@ Test.Harnesses = {
     { label = "Bonus features", description = "The /gl extras window with every status on, off or your own. Clicking a tile opens the real feature", open = function () Test:themeBonusFeatures(); end, close = function () Test:themeBonusFeaturesClose(); end, },
     { label = "Master loot", description = "The Gargul Master Loot assign window, opt-in, warnings and roster check with fake data, nothing is assigned or saved", open = function () Test:themeGargulMasterLoot(); end, close = function () Test:themeGargulMasterLootClose(); end, },
     { label = "Profiler", description = "The CPU and memory window with your real usage, your profiler setting comes back on close", open = function () Test:themeProfiler(); end, close = function () Test:themeProfilerClose(); end, },
+    { label = "Item tooltips", description = "What Gargul adds to item tooltips, with fake awards, reserves, TMB lists, priorities and GDKP history. Nothing is saved", open = function () Test:themeItemTooltips(); end, close = function () Test:themeItemTooltipsClose(); end, },
     { label = "Theme tuner", description = "Tweak theme tokens live on a preview of every widget", open = function () Test:themeTuner(); end, close = function () Test:themeTunerClose(); end, },
 };
 

@@ -788,96 +788,77 @@ end
 
 --- Append the soft reserves as defined in DB.SoftRes to an item's tooltip
 ---
+---@param Tooltip table See GL.ItemTooltip:build
 ---@param itemLink string
----@return table
-function SoftRes:tooltipLines(itemLink)
+---@return nil
+function SoftRes:buildTooltip(Tooltip, itemLink)
     -- The player doesn't want to see softres details on tooltips
     if (not Settings:get("SoftRes.enableTooltips")) then
-        return {};
+        return;
     end
 
-    local Lines = {};
-
-    -- Check if the item is hard-reserved
     local itemID = GL:getItemIDFromLink(itemLink);
     if (self:IDIsHardReserved(itemID)) then
         local hardReservedFor, hardReservedNote = self:getHardReserveDetailsByID(itemID);
-
-        tinsert(Lines, ("\n|cFFcc2743%s|r"):format(L["This item is hard-reserved"]));
+        local Section = Tooltip:section(L["This item is hard-reserved"], { style = "danger", keepEmpty = true, });
 
         if (hardReservedFor) then
-            tinsert(Lines, ("|cFFcc2743 %s|r"):format(
-                (L["For: %s"]):format(GL:formatPlayerName(hardReservedFor, { colorize = true, })))
-            );
+            Section:text((L["For: %s"]):format(GL.ItemTooltip:playerName(hardReservedFor)));
         end
 
         if (hardReservedNote) then
-            tinsert(Lines, (L["|c00CC2743 Note: %s"]):format(hardReservedNote));
+            Section:text((L["Note: %s"]):format(hardReservedNote), "note");
         end
 
-        return Lines;
+        return;
     end
 
-    local Reservations = self:byItemLink(itemLink);
+    local Counts = {};
+    for _, playerName in pairs(self:byItemLink(itemLink)) do
+        Counts[playerName] = (Counts[playerName] or 0) + 1;
+    end
 
-    local itemHasActiveReservations = false;
-    local ReservationsByPlayerName = {};
-    for _, playerName in pairs(Reservations) do
-        if (not ReservationsByPlayerName[playerName]) then
-            ReservationsByPlayerName[playerName] = 1;
-        else
-            ReservationsByPlayerName[playerName] = ReservationsByPlayerName[playerName] + 1;
+    local Reservations = {};
+    for playerName, count in pairs(Counts) do
+        table.insert(Reservations, { player = playerName, count = count, });
+    end
+
+    if (#Reservations == 0) then
+        return;
+    end
+
+    -- Most reserves first
+    table.sort(Reservations, function (a, b)
+        if (a.count ~= b.count) then
+            return a.count > b.count;
         end
 
-        itemHasActiveReservations = true;
-    end
-
-    -- No active reservations were found for this item
-    if (not itemHasActiveReservations) then
-        return {};
-    end
-
-    -- Add the header
-    tinsert(Lines, ("\n|cFFEFB8CD%s|r"):format(L["Reserved by"]));
-
-    -- This is necessary so we can sort the table based on number of reserves per item
-    local ActiveReservations = {};
-    for playerName, reservations in pairs(ReservationsByPlayerName) do
-        tinsert(ActiveReservations, {
-            player = playerName,
-            reservations = reservations,
-        });
-    end
-    ReservationsByPlayerName = {}; -- We no longer need this table, clean it up!
-
-    -- Sort the reservations based on whoever reserved it more often (highest to lowest)
-    table.sort(ActiveReservations, function (a, b)
-        if (a.reservations and b.reservations) then
-            return a.reservations > b.reservations;
-        end
-
-        return false;
+        return a.player < b.player;
     end);
 
-    -- Add the reservation details to ActiveReservations (add 2x / 3x etc when same item was reserved multiple times)
-    for _, Entry in pairs(ActiveReservations) do
-        local class = self:getPlayerClass(Entry.player, 0);
-        local entryString = ("|c00%s%s"):format(
-            GL:classHexColor(class, GL.Data.Constants.disabledTextColor),
-            GL:capitalize(Entry.player)
-        );
+    local Section = Tooltip:section(L["Reserved by"]);
+    local BoostedRolls = GL.BoostedRolls;
 
-        -- User reserved the same item multiple times
-        if (Entry.reservations > 1) then
-            entryString = (L["%s (%sx)"]):format(entryString, Entry.reservations);
+    for _, Entry in ipairs(Reservations) do
+        local Values = {};
+
+        if (Entry.count > 1) then
+            table.insert(Values, (L["%sx"]):format(Entry.count));
         end
 
-        -- Add the actual soft reserves to the tooltip
-        tinsert(Lines, entryString);
-    end
+        -- Their softres.it bonus on this item, manual boosts have their own section
+        local bonus = BoostedRolls:importedFromSoftres() and BoostedRolls:itemBonusOnWin(Entry.player, itemID) or 0;
+        if (bonus > 0) then
+            table.insert(Values, ("%s +%s"):format(GL.Settings:get("BoostedRolls.identifier", "BR"), bonus));
+        end
 
-    return Lines;
+        Section:player(Entry.player, table.concat(Values, " · "), { class = self:getPlayerClass(Entry.player, 0), });
+    end
 end
+
+GL.ItemTooltip:register("SoftRes", 200, function (Tooltip, itemLink)
+    SoftRes:buildTooltip(Tooltip, itemLink);
+end);
 
 --- How many times did the given player reserve the given item?
 ---

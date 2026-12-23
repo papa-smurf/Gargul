@@ -334,6 +334,18 @@ UI:registerTheme("Obsidian", {
                 duration = 2,
             },
 
+            -- Gargul's lines on the game's item tooltips (Classes/ItemTooltip.lua)
+            ItemTooltip = {
+                title = UI:rgba("A98BE0"),
+                value = C.text,
+                label = C.muted,
+                dim = C.dim,
+                note = C.accent,
+                warn = C.barWarn,
+                danger = C.danger,
+                indent = "  ",
+            },
+
             -- Panels stuck to game frames (trade, loot), they share the window's surface
             SidePanel = {
                 width = 240,

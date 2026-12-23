@@ -128,6 +128,7 @@ Classes/DB.lua
 Classes/Settings.lua
 Classes/Profiles.lua
 Classes/Profiler.lua
+Classes/ItemTooltip.lua
 Classes/SoftRes.lua
 Classes/GDKP/GDKP.lua
 Classes/GDKP/Session.lua

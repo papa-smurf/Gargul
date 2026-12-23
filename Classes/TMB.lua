@@ -318,114 +318,82 @@ function TMB:groupByPlayerName(player)
     return false, false;
 end
 
---- Add tooltip lines for RRobin entries
----@param Lines table
----@param Entries table
----@return table
-function TMB:RRobinTooltipLines(Lines, Entries)
-    if (GL:empty(Entries)) then
-        return {};
+--- A player on one of the lists, their prio on the right
+---
+---@param Section ItemTooltipSection
+---@param character string Possibly with "(os)" behind it
+---@param prio? number|string
+---@param group? string
+---@return nil
+local function addEntry(Section, character, prio, group)
+    local Suffixes = {};
+
+    -- TMB is not case-sensitive so people get creative with capital letters sometimes
+    character = strlower(character);
+
+    if (strfind(character, OFFSPEC_IDENTIFIER)) then
+        table.insert(Suffixes, L["(OS)"]);
+        character = strtrim((character:gsub(OFFSPEC_IDENTIFIER, "")));
     end
 
-    -- Add the header
-    tinsert(Lines, ("\n|c00FF7A0A%s|r"):format(self:source()));
+    if (group) then
+        table.insert(Suffixes, "- " .. group);
+    end
 
+    Section:player(character, prio, {
+        suffix = #Suffixes > 0 and table.concat(Suffixes, " ") or nil,
+        valueStyle = "label",
+    });
+end
+
+--- RRobin colors the prio by how close it is to the highest one
+---
+---@param Tooltip table
+---@param Entries table Sorted, highest prio first
+---@return nil
+function TMB:RRobinTooltip(Tooltip, Entries)
+    local Section = Tooltip:section(self:source(), { limit = GL.Settings:get("TMB.maximumNumberOfTooltipEntries"), });
     local topPrio = Entries[1].prio;
-    local entriesAdded = 0;
-    for _, Entry in pairs(Entries) do
-        local priorityColor;
-        if (entriesAdded == 0) then
-            -- If there's only one contender, color their priority blue (RARE). Green (UNCOMMON) otherwise
+
+    for index, Entry in ipairs(Entries) do
+        local priorityColor = GL.Interface.Colors.POOR;
+
+        if (index == 1) then
+            -- Blue (RARE) for a lone front runner, green (UNCOMMON) when someone's close
             priorityColor = GL.Interface.Colors.RARE;
             if (Entries[2] and topPrio - Entries[2].prio <= 1) then
                 priorityColor = GL.Interface.Colors.UNCOMMON;
             end
         elseif (topPrio - Entry.prio <= 1) then
             priorityColor = GL.Interface.Colors.UNCOMMON;
-        else
-            priorityColor = GL.Interface.Colors.POOR;
         end
 
-        tinsert(Lines, ("    |c00%s%s|r: %s"):format(
-            priorityColor,
-            Entry.prio,
-            GL:formatPlayerName(Entry.character, { colorize = true, defaultColor = Constants.disabledTextColor, })
-        ));
-
-        entriesAdded = entriesAdded + 1;
-        if (entriesAdded >= GL.Settings:get("TMB.maximumNumberOfTooltipEntries")) then
-            break;
-        end
+        addEntry(Section, Entry.character, ("|c00%s%s|r"):format(priorityColor, Entry.prio));
     end
-
-    return Lines;
 end
 
---- Add tooltip lines for DFT entries
----@param Lines any
----@param Entries any
----@return table
-function TMB:DFTTooltipLines(Lines, Entries)
-    if (GL:empty(Entries)) then
-        return {};
-    end
-
-    -- Add the header
-    tinsert(Lines, ("\n|c00FF7A0A%s|r"):format((L["%s Prio List"]):format(self:source())));
-
-    Entries = self:sortEntries(Entries, "prio");
-
-    -- Add the entries to the tooltip
-    local entriesAdded = 0;
-    for _, Entry in pairs(Entries) do
-        local playerName = Entry.character:lower();
-        entriesAdded = entriesAdded + 1;
-
-        local color = GL:classHexColor(GL.Player:classByName(playerName:gsub(OFFSPEC_IDENTIFIER, ""), 0), Constants.disabledTextColor);
-        tinsert(Lines, ("|c00%s%s[%s]|r"):format(
-            color,
-            GL:formatPlayerName(playerName),
-            Entry.prio
-        ));
-
-        -- Make sure we don't add more names to the tooltip than the user allowed
-        if (entriesAdded >= GL.Settings:get("TMB.maximumNumberOfTooltipEntries")) then
-            break;
-        end
-    end
-
-    return Lines;
-end
-
---- Add tooltip lines for CPR entries
----@param Lines any
----@param Entries any
----@return table
-function TMB:CPRTooltipLines(Lines, Entries)
-    return self:DFTTooltipLines(Lines, Entries);
-end
-
---- Append the TMB info as defined in GL.DB.TMB.Items to an item's tooltip
+--- What TMB/DFT/CPR/RRobin know about an item
+---
+---@param Tooltip table See GL.ItemTooltip:build
 ---@param itemLink string
----@return table
-function TMB:tooltipLines(itemLink)
+---@return nil
+function TMB:buildTooltip(Tooltip, itemLink)
     if (not self:available()) then
-        return {};
+        return;
     end
 
     -- If we're not in a group there's no point in showing anything! (unless the non-raider setting is active)
     if ((not GL.User.isInGroup and GL.Settings:get("TMB.hideInfoOfPeopleNotInGroup"))
         and (not GL.User.isInGroup and not GL.Settings:get("TMB.showEntriesWhenSolo"))
     ) then
-        return {};
+        return;
     end
 
     local itemID = GL:getItemIDFromLink(itemLink);
     if (not itemID) then
-        return {};
+        return;
     end
 
-    local Lines = {};
     local Entries = self:byItemID(itemID);
 
     if (self:shouldOnlyIncludeRaiders()) then
@@ -436,188 +404,97 @@ function TMB:tooltipLines(itemLink)
     if (GL.Settings:get("TMB.showItemInfoOnTooltips")) then
         local tier = self:tierByItemID(itemID);
         local note = self:noteByItemID(itemID);
+        local Section = Tooltip:section(self:source());
 
-        local sourceHeaderAdded = false;
-        local addSourceHeader = function ()
-            if (sourceHeaderAdded) then
-                return;
-            end
-
-            tinsert(Lines, ("\n|c00%s%s|r"):format(
-                Constants.addonHexColor,
-                self:source()
-            ));
-
-            sourceHeaderAdded = true;
-        end;
-
-        -- This item has a tier, show it!
-        if (not GL:empty(tier)
-            and Constants.TMBTierHexColors[tier]
-        ) then
-            local tierString = ("|c00%s%s|r"):format(
-                Constants.TMBTierHexColors[tier],
-                tier
-            );
-
-            -- Add the source header (TMB/DFT etc)
-            addSourceHeader();
-
-            -- Add the tier string
-            tinsert(Lines, (L["|c00FFFFFF    Tier: %s"]):format(tierString));
+        if (not GL:empty(tier) and Constants.TMBTierHexColors[tier]) then
+            Section:text((L["Tier: %s"]):format(("|c00%s%s|r"):format(Constants.TMBTierHexColors[tier], tier)));
         end
 
-        -- This item has a note, show it!
         if (not GL:empty(note)) then
-            -- Add the source header (TMB/DFT etc)
-            addSourceHeader();
-
-            -- Add the note
-            tinsert(Lines, (L["|c00FFFFFF    Note: |c00FFF569%s"]):format(note));
+            Section:text((L["Note: %s"]):format(note), "note");
         end
     end
 
     -- There are no player details for this item
     if (GL:empty(Entries)) then
-        return Lines;
+        return;
     end
 
     -- Sort the entries on a per-source basis
     Entries = self:sortEntries(Entries);
 
-    -- RRobin
     if (self:wasImportedFromRRobin()) then
-        return self:RRobinTooltipLines(Lines, Entries);
+        return self:RRobinTooltip(Tooltip, Entries);
     end
 
-    -- DFT
-    if (self:wasImportedFromDFT()) then
-        return self:DFTTooltipLines(Lines, Entries);
-    end
+    local limit = GL.Settings:get("TMB.maximumNumberOfTooltipEntries");
+    local prioTitle = (L["%s Prio List"]):format(self:source());
 
-    -- CPR
-    if (self:wasImportedFromCPR()) then
-        return self:CPRTooltipLines(Lines, Entries);
+    if (self:wasImportedFromDFT() or self:wasImportedFromCPR()) then
+        local Section = Tooltip:section(prioTitle, { limit = limit, });
+
+        for _, Entry in ipairs(Entries) do
+            addEntry(Section, Entry.character, Entry.prio);
+        end
+
+        return;
     end
 
     local showPlayerGroups = GL:count(GL.DB:get("TMB.RaidGroups", {})) > 1 and Settings:get("TMB.showRaidGroup");
 
     local WishListEntries = {};
     local PrioListEntries = {};
-    local itemIsOnSomeonesWishlist = false;
-    local itemIsOnSomeonesPriolist = false;
-    local entriesAdded = 0;
+
     for _, Entry in pairs(Entries) do
-        local playerName = Entry.character:lower();
-        local playerGroup = false;
+        local playerGroup;
 
         if (showPlayerGroups) then
-            _, playerGroup = self:groupByPlayerName(playerName);
+            _, playerGroup = self:groupByPlayerName(Entry.character:lower());
         end
 
-        local prio = Entry.prio;
-        local entryType = Entry.type or Constants.tmbTypeWish;
-        local isOffSpec = GL:strContains(Entry.character, OFFSPEC_IDENTIFIER);
-        local prioOffset = 0;
-        local sortingOrder = prio;
-        local color = GL:classHexColor(GL.Player:classByName(playerName:gsub(OFFSPEC_IDENTIFIER, ""), 0), Constants.disabledTextColor);
+        -- Entries without a usable prio go to the bottom, off specs below main specs when wanted
+        local sortingOrder = 1000;
+        if (type(Entry.prio) == "number") then
+            sortingOrder = Entry.prio;
 
-        -- We add 100 to the prio (first key) of the object
-        -- This object is used for sorting later and is not visible to the player
-        if (isOffSpec and GL.Settings:get("TMB.OSHasLowerPriority")) then
-            prioOffset = 100;
-        end
-
-        if (type(sortingOrder) == "number") then
-            sortingOrder = prio + prioOffset;
-        else
-            -- If for whatever reason we can't determine the
-            -- item prio then we add it to the end of the list by default
-            sortingOrder = 1000;
-        end
-
-        local groupString = "";
-        if (playerGroup) then
-            groupString = " - " .. playerGroup;
-        end
-
-        -- TMB is not case-sensitive so people get creative with capital letters sometimes
-        playerName = GL:capitalize(playerName);
-        if (entryType == Constants.tmbTypePrio) then
-            tinsert(PrioListEntries, { sortingOrder, ("|c00%s    %s[%s]%s|r"):format(color, playerName, prio, groupString) });
-            itemIsOnSomeonesPriolist = true;
-        else
-            tinsert(WishListEntries, { sortingOrder, ("|c00%s    %s[%s]%s|r"):format(color, playerName, prio, groupString) });
-            itemIsOnSomeonesWishlist = true;
-        end
-    end
-
-    -- Only add the 'Prio List' header if the item is actually on someone's character prio list
-    if (itemIsOnSomeonesPriolist
-        and (GL.Settings:get("TMB.showPrioListInfoOnTooltips")
-            or (not GL.User.isInGroup and GL.Settings:get("TMB.showEntriesWhenSolo"))
-        )
-    ) then
-        -- Add the header
-        local source = self:source();
-        tinsert(Lines, ("\n|c00FF7A0A%s|r"):format((L["%s Prio List"]):format(source)));
-
-        PrioListEntries = self:sortEntries(PrioListEntries, 1);
-
-        -- Add the entries to the tooltip
-        entriesAdded = 0;
-        for _, Entry in pairs(PrioListEntries) do
-            entriesAdded = entriesAdded + 1;
-
-            tinsert(Lines, ("|c00%s%s|r"):format(
-                GL:classHexColor(GL.Player:classByName(Entry[2], 0), Constants.disabledTextColor),
-                GL:capitalize(Entry[2]):gsub(OFFSPEC_IDENTIFIER, " " .. L["(OS)"])
-            ));
-
-            -- Make sure we don't add more names to the tooltip than the user allowed
-            if (entriesAdded >= GL.Settings:get("TMB.maximumNumberOfTooltipEntries")) then
-                break;
+            if (GL:strContains(Entry.character, OFFSPEC_IDENTIFIER) and GL.Settings:get("TMB.OSHasLowerPriority")) then
+                sortingOrder = sortingOrder + 100;
             end
         end
+
+        local List = (Entry.type or Constants.tmbTypeWish) == Constants.tmbTypePrio and PrioListEntries or WishListEntries;
+        table.insert(List, { sortingOrder, Entry.character, Entry.prio, playerGroup or nil, });
+    end
+
+    local showWhenSolo = not GL.User.isInGroup and GL.Settings:get("TMB.showEntriesWhenSolo");
+    local addList = function (title, List)
+        local Section = Tooltip:section(title, { limit = limit, });
+
+        for _, Entry in ipairs(self:sortEntries(List, 1)) do
+            addEntry(Section, Entry[2], Entry[3], Entry[4]);
+        end
+    end;
+
+    local itemIsOnSomeonesPriolist = #PrioListEntries > 0;
+    if (itemIsOnSomeonesPriolist and (GL.Settings:get("TMB.showPrioListInfoOnTooltips") or showWhenSolo)) then
+        addList(prioTitle, PrioListEntries);
     end
 
     -- The item is on someone's prio list and the user is not interested in wishlist entries
     if (GL.Settings:get("TMB.hideWishListInfoIfPriorityIsPresent") and itemIsOnSomeonesPriolist)
         and (GL.User.isInGroup or not GL.Settings:get("TMB.showEntriesWhenSolo"))
     then
-        return Lines;
+        return;
     end
 
-    -- Only add the 'Wish List' header if the item is actually on someone's wishlist
-    if (itemIsOnSomeonesWishlist
-        and (GL.Settings:get("TMB.showWishListInfoOnTooltips")
-            or (not GL.User.isInGroup and GL.Settings:get("TMB.showEntriesWhenSolo"))
-        )
-    ) then
-        -- Add the header
-        tinsert(Lines, ("\n|c00FFFFFF%s|r"):format(L["TMB Wish List"]));
-
-        WishListEntries = self:sortEntries(WishListEntries, 1);
-
-        -- Add the entries to the tooltip
-        entriesAdded = 0;
-        for _, Entry in pairs(WishListEntries) do
-            entriesAdded = entriesAdded + 1;
-
-            tinsert(Lines, ("|c00%s%s|r"):format(
-                GL:classHexColor(GL.Player:classByName(Entry[2], 0), Constants.disabledTextColor),
-                GL:capitalize(Entry[2]):gsub(OFFSPEC_IDENTIFIER, " " .. L["(OS)"])
-            ));
-
-            -- Make sure we don't add more names to the tooltip than the user allowed
-            if (entriesAdded >= GL.Settings:get("TMB.maximumNumberOfTooltipEntries")) then
-                break;
-            end
-        end
+    if (#WishListEntries > 0 and (GL.Settings:get("TMB.showWishListInfoOnTooltips") or showWhenSolo)) then
+        addList(L["TMB Wish List"], WishListEntries);
     end
-
-    return Lines;
 end
+
+GL.ItemTooltip:register("TMB", 300, function (Tooltip, itemLink)
+    TMB:buildTooltip(Tooltip, itemLink);
+end);
 
 --- Draw either the importer or overview
 --- based on the current TMB data
