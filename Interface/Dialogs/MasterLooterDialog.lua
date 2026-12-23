@@ -112,7 +112,7 @@ function MasterLooterDialog:window()
 
     local Window = UI.Window("MasterLooterDialog", "GargulUI_MasterLooterDialog_Window")
         :title((L["Gargul v%s"]):format(GL.version))
-        :width(500)
+        :width(UI:theme().Windows.masterLooterDialogWidth)
         :closeOnRightClick(true);
     Window:SetScript("OnHide", function ()
         self.isVisible = false;

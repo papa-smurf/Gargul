@@ -83,7 +83,7 @@ end
 ---@param width? number
 ---@return table
 function UI.Dialog(identifier, globalName, width)
-    local Window = UI.Window(identifier, globalName):title(L["Gargul"]):width(width or 340);
+    local Window = UI.Window(identifier, globalName):title(L["Gargul"]):width(width or UI:theme().Windows.dialogWidth);
 
     Window.positionIdentifier = identifier;
     UI:mix(Window, Dialog);

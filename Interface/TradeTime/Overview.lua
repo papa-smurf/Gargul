@@ -44,8 +44,6 @@ GL.Interface.TradeTime.Overview = Overview; ---@type TradeTimeOverviewInterface
 
 -- Same identifier as the old window, so players keep its position
 local IDENTIFIER = "Gargul.Interface.TradeTime.Overview.Window";
-local WIDTH = 300;
-local COMPACT_WIDTH = 270;
 local TRADE_DURATION = 7200;
 local HINT_INTERVAL = 10;
 local TROPHY_ICON = "Interface/AddOns/Gargul/Assets/Icons/trophy";
@@ -726,7 +724,7 @@ function Overview:build()
 
     local Window = UI.Window(IDENTIFIER, "GargulUI_TradeTimers_Window")
         :title(L["Loot trade timers"])
-        :width(WIDTH, COMPACT_WIDTH)
+        :width(UI:theme().TradeTimers.width, UI:theme().TradeTimers.compactWidth)
         :minimizable(true)
         :onCompact(function (_, compact)
             self:applyCompact(compact);

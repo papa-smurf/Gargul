@@ -118,7 +118,7 @@ function ItemDataManager:promptSetup()
     local needsEnable = not self:isEnabled();
 
     -- Its own window: the buttons get their own labels
-    self.SetupDialog = self.SetupDialog or GL.UI.Dialog("PopupDialog", "GargulUI_ItemDataSetup_Window", 380);
+    self.SetupDialog = self.SetupDialog or GL.UI.Dialog("PopupDialog", "GargulUI_ItemDataSetup_Window", GL.UI:theme().Windows.itemDataDialogWidth);
 
     local Window = self.SetupDialog;
     Window.Yes:text(needsEnable and L["Enable & Reload"] or L["Start Scan"]);

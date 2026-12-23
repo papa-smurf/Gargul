@@ -17,7 +17,6 @@ local TMB = GL.TMB;
 local GDKPAuction = GL.GDKP.Auction;
 
 --[[ CONSTANTS ]]
-local WIDTH = 480;
 local GLOBAL_NAME = "GargulUI_Award_Window";
 
 ---@class AwardInterface
@@ -90,7 +89,7 @@ function Award:window()
         return self.Window;
     end
 
-    local Window = UI.Window("Award", GLOBAL_NAME):title(L["Award"]):width(WIDTH);
+    local Window = UI.Window("Award", GLOBAL_NAME):title(L["Award"]):width(UI:theme().Windows.awardWidth);
     self.Window = Window;
 
     -- Closes on escape, and whenever it's hidden the search starts over

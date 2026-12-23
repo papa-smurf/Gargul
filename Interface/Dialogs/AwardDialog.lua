@@ -5,7 +5,6 @@ local _, GL = ...;
 
 local UI = GL.UI; ---@type UI
 
-local WIDTH = 340;
 local GLOBAL_NAME = "GargulUI_AwardDialog_Window";
 
 --- The confirmation shown before an item is awarded, with the award options (+1, offspec, boosted roll cost, GDKP price)
@@ -175,7 +174,7 @@ function AwardDialog:build()
 
     local Window = UI.Window("AwardDialog", GLOBAL_NAME)
         :title(L["Award"])
-        :width(WIDTH)
+        :width(UI:theme().Windows.awardDialogWidth)
         :closeOnRightClick(true);
     self.Current = Window;
     Window:escape();

@@ -180,7 +180,7 @@ end
 function Profiler:build()
     local UI = GL.UI; ---@type UI
 
-    local Window = UI.Window("Profiler", "GargulUI_Profiler_Window"):title((L["Gargul v%s"]):format(GL.version)):width(360);
+    local Window = UI.Window("Profiler", "GargulUI_Profiler_Window"):title((L["Gargul v%s"]):format(GL.version)):width(UI:theme().Windows.profilerWidth);
     Window:SetFrameStrata("MEDIUM"); -- It stays on screen, don't cover the game's own windows
     Window:onClose(function ()
         GL.Settings:set("profilerEnabled", false);

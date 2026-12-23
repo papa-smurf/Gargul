@@ -11,7 +11,6 @@ local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
 local GDKPAuction = GL.GDKP.Auction; ---@type GDKPAuction
 
 --[[ CONSTANTS ]]
-local WIDTH = 760;
 local GLOBAL_NAME = "GargulUI_GDKPOverview_Window";
 local POT_ICON = "Interface/AddOns/Gargul/Assets/Icons/achievement_guildperk_cashflow";
 local GUIDE_STEPS = 4;
@@ -49,7 +48,7 @@ GL.Interface.GDKP.Overview = Overview; ---@type GDKPOverview
 
 ---@return number
 local function innerWidth()
-    return WIDTH - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
+    return UI:theme().GDKP.width - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
 end
 
 ---@return number
@@ -179,7 +178,7 @@ function Overview:window()
     end
 
     local Style = UI:theme().GDKP;
-    local Window = UI.Window("GDKPOverview", GLOBAL_NAME):title(L["GDKP"]):width(WIDTH);
+    local Window = UI.Window("GDKPOverview", GLOBAL_NAME):title(L["GDKP"]):width(Style.width);
     -- Shared with the cuts window, which takes our place
     Window:scaleSetting("GDKP.overviewScale", function (_, scale)
         local Cuts = GL.Interface.GDKP.Distribute.Overview;

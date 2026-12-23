@@ -6,7 +6,6 @@ local _, GL = ...;
 local UI = GL.UI; ---@type UI
 
 --[[ CONSTANTS ]]
-local WIDTH = 520;
 local GLOBAL_NAME = "GargulUI_GDKPImport_Window";
 
 ---@class GDKPImport
@@ -28,7 +27,7 @@ function Import:window()
         return self.Window;
     end
 
-    local Window = UI.Window("GDKPImport", GLOBAL_NAME):title(L["Import GDKP Session"]):width(WIDTH);
+    local Window = UI.Window("GDKPImport", GLOBAL_NAME):title(L["Import GDKP Session"]):width(UI:theme().TextImporter.wideWidth);
     self.Window = Window;
 
     Window:escape();
@@ -40,7 +39,7 @@ function Import:window()
 
     UI.Text(Body):color("muted"):fitHeight(true):text(L["Here you can import (and continue) a GDKP session. In order to get a GDKP session from someone they need to export it in |c00FFF569/gdkp|r where they select the 'Share (can be imported by other players)' format"]);
 
-    self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(170):placeholder(L["Paste your GDKP session here"]);
+    self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(UI:theme().TextImporter.inputHeight):placeholder(L["Paste your GDKP session here"]);
     self.Input:onChange(function (_, text)
         self:update(text);
     end);

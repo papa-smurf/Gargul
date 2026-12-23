@@ -9,7 +9,6 @@ local Settings = GL.Settings; ---@type Settings
 local GDKPSession = GL.GDKP.Session; ---@type GDKPSession
 
 --[[ CONSTANTS ]]
-local WIDTH = 560;
 local GLOBAL_NAME = "GargulUI_GDKPExport_Window";
 local CUSTOM_FORMAT = 1;
 local JSON_FORMAT = 2;
@@ -102,7 +101,7 @@ function Export:window()
         return self.Window;
     end
 
-    local Window = UI.Window("GDKPExport", GLOBAL_NAME):title(L["Export GDKP Session"]):width(WIDTH);
+    local Window = UI.Window("GDKPExport", GLOBAL_NAME):title(L["Export GDKP Session"]):width(UI:theme().GDKP.exportWidth);
     self.Window = Window;
 
     Window:escape();
@@ -155,7 +154,7 @@ function Export:window()
         self:refresh();
     end);
 
-    self.Output = UI.TextArea(Body):height(260);
+    self.Output = UI.TextArea(Body):height(UI:theme().GDKP.exportHeight);
 
     local Footer = UI.Row(Body):gap("sm");
     UI.Button(Footer):text(L["Close"]):grow(true, 0):onClick(function ()

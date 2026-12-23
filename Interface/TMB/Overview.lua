@@ -10,7 +10,6 @@ local DB = GL.DB; ---@type DB
 local Constants = GL.Data.Constants; ---@type Data
 
 --[[ CONSTANTS ]]
-local WIDTH = 590;
 local GLOBAL_NAME = "GargulUI_TMBOverview_Window";
 local MODE_PLAYER, MODE_ITEMS = "player", "items";
 local FILTER_ALL, FILTER_MISSING, FILTER_PRIO = "all", "missing", "prio";
@@ -334,7 +333,7 @@ function Overview:window()
     end
 
     local Style = UI:theme().TMB;
-    local Window = UI.Window("TMBOverview", GLOBAL_NAME):title(L["TMB Data"]):width(WIDTH);
+    local Window = UI.Window("TMBOverview", GLOBAL_NAME):title(L["TMB Data"]):width(Style.width);
     Window:scaleSetting("TMB.scale");
     Window:onThemeChange(function ()
         self:refresh();

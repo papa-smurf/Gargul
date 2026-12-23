@@ -87,6 +87,7 @@ UI:registerTheme("Obsidian", {
                 radius = "window",
                 divider = C.divider,
                 inset = 1,
+                width = 380, -- Unless a window sets its own
                 titleHeight = 38,
                 padding = "lg",
                 gap = "lg",
@@ -104,6 +105,34 @@ UI:registerTheme("Obsidian", {
                 -- Soft drop shadow: { spread, alpha } per layer, offset downwards
                 shadow = { { 3, .20, }, { 6, .12, }, { 10, .06, }, },
                 shadowOffset = 5,
+            },
+
+            -- Sizes of windows that don't have a section of their own
+            Windows = {
+                dialogWidth = 340,
+                awardDialogWidth = 340,
+                incomingDataWidth = 460,
+                itemDataDialogWidth = 380,
+                masterLooterDialogWidth = 500,
+                nameFixWidth = 420,
+
+                awardWidth = 480,
+                importWidth = 380,
+                localeWidth = 580,
+                onboardingWidth = 580,
+                onboardingSlideHeight = 420,
+                playerSelectorWidth = 480,
+                profilerWidth = 360,
+                rollOffWidth = 520,
+                rollerWidth = 380,
+                rollerCompactWidth = 340,
+                textExportWidth = 440,
+                textExportHeight = 240,
+
+                -- The /gl t windows
+                testsWidth = 420,
+                testsLogHeight = 130,
+                virtualGroupWidth = 340,
             },
 
             Text = {
@@ -592,6 +621,7 @@ UI:registerTheme("Obsidian", {
 
             -- The soft-reserve overview: a player list next to the reservations of the selected player
             SoftRes = {
+                width = 590,
                 listWidth = 200,
                 listRows = 14,
                 rowHeight = 24,
@@ -606,6 +636,7 @@ UI:registerTheme("Obsidian", {
 
             -- The boosted rolls window: players on the left, the selected player or all item bonuses on the right
             BoostedRolls = {
+                width = 620,
                 listWidth = 220,
                 listRows = 14,
                 rowHeight = 24,
@@ -623,6 +654,7 @@ UI:registerTheme("Obsidian", {
 
             -- The plus ones window: a row per player
             PlusOnes = {
+                width = 380,
                 rows = 14,
                 rowHeight = 26,
                 nameSize = "md",
@@ -636,6 +668,8 @@ UI:registerTheme("Obsidian", {
             -- The raid groups board: eight groups of five, people not on the roster on the right
             RaidGroups = {
                 width = 760,
+                importWidth = 440,
+                importHeight = 140,
                 listWidth = 150,
                 listRows = 12,
                 slotHeight = 22,
@@ -653,6 +687,7 @@ UI:registerTheme("Obsidian", {
 
             -- The TMB overview: players on the left, their entries on the right
             TMB = {
+                width = 590,
                 listWidth = 200,
                 listRows = 14,
                 rowHeight = 24,
@@ -665,12 +700,14 @@ UI:registerTheme("Obsidian", {
                 missing = C.danger,
 
                 -- The loot priority editor
+                editorWidth = 560,
                 editorHeight = 300,
             },
 
             -- The windows that import pasted text (TMB, plus ones, boosted rolls, GDKP prices)
             TextImporter = {
                 width = 440,
+                wideWidth = 520, -- Imports with longer instructions
                 inputHeight = 170,
             },
 
@@ -696,6 +733,7 @@ UI:registerTheme("Obsidian", {
 
             -- The GDKP overview: the sessions next to the ledger of the selected session
             GDKP = {
+                width = 760,
                 listWidth = 210,
                 listRows = 12,
                 sessionRowHeight = 36,
@@ -768,6 +806,13 @@ UI:registerTheme("Obsidian", {
                 tradesRows = 8,
                 tradeRowHeight = 36,
 
+                exportWidth = 560,
+                exportHeight = 260,
+
+                -- The window raiders bid in
+                bidderWidth = 320,
+                bidderCompactWidth = 300,
+
                 -- The auctioneer (/gl auction), its compact view and the bid list
                 auctioneerWidth = 420,
                 auctioneerCompactWidth = 320,
@@ -839,6 +884,9 @@ UI:registerTheme("Obsidian", {
             },
 
             TradeTimers = {
+                width = 300,
+                compactWidth = 270,
+                broadcastWidth = 300,
                 rowHeight = 36,
                 iconSize = 26,
                 badgeSize = 18,

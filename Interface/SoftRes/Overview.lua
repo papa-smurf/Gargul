@@ -10,7 +10,6 @@ local DB = GL.DB; ---@type DB
 local SoftRes = GL.SoftRes; ---@type SoftRes
 
 --[[ CONSTANTS ]]
-local WIDTH = 590;
 local GLOBAL_NAME = "GargulUI_SoftRes_Window";
 local MODE_PLAYER, MODE_HARD, MODE_ITEMS = "player", "hard", "items";
 local FILTER_ALL, FILTER_MISSING, FILTER_PLUSONE = "all", "missing", "plusone";
@@ -45,7 +44,7 @@ GL.Interface.SoftRes.Overview = Overview; ---@type SoftResOverview
 
 ---@return number
 local function innerWidth()
-    return WIDTH - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
+    return UI:theme().SoftRes.width - UI:theme().Window.inset * 2 - UI:space(UI:theme().Window.padding) * 2;
 end
 
 ---@param idString string
@@ -311,7 +310,7 @@ function Overview:window()
     end
 
     local Style = UI:theme().SoftRes;
-    local Window = UI.Window("SoftReserveOverview", GLOBAL_NAME):title(L["Soft-Reserves"]):icon("Interface\\AddOns\\Gargul\\Assets\\Icons\\softres"):width(WIDTH);
+    local Window = UI.Window("SoftReserveOverview", GLOBAL_NAME):title(L["Soft-Reserves"]):icon("Interface\\AddOns\\Gargul\\Assets\\Icons\\softres"):width(Style.width);
     Window:scaleSetting("SoftRes.scale");
     Window:onThemeChange(function ()
         self:refresh();

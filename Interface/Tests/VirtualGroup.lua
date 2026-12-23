@@ -13,7 +13,6 @@ local VirtualGroupWindow = {
 };
 GL.Interface.Tests.VirtualGroup = VirtualGroupWindow; ---@type VirtualGroupWindow
 
-local WIDTH = 340;
 local MEMBER_ROWS = 8;
 local REFRESH_TIMER_ID = "GargulTestsVirtualGroup.Refresh";
 
@@ -158,7 +157,7 @@ function VirtualGroupWindow:build()
         return self.Frame;
     end
 
-    local Window = UI.Window("TestsVirtualGroup", "GargulUI_TestsVirtualGroup_Window"):title("Virtual group"):width(WIDTH);
+    local Window = UI.Window("TestsVirtualGroup", "GargulUI_TestsVirtualGroup_Window"):title("Virtual group"):width(UI:theme().Windows.virtualGroupWidth);
     Window:escape();
     Window:HookScript("OnHide", function ()
         GL:cancelTimer(REFRESH_TIMER_ID);

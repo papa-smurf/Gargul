@@ -9,7 +9,6 @@ local UI = GL.UI; ---@type UI
 local DB = GL.DB; ---@type DB
 
 --[[ CONSTANTS ]]
-local WIDTH = 380;
 local GLOBAL_NAME = "GargulUI_PlusOnes_Window";
 local FILTER_ALL, FILTER_GROUP, FILTER_COUNTED = "all", "group", "counted";
 local SORT_NAME, SORT_COUNT = "name", "count";
@@ -221,7 +220,7 @@ function Overview:window()
     end
 
     local Style = UI:theme().PlusOnes;
-    local Window = UI.Window("PlusOnesOverview", GLOBAL_NAME):title(L["Plus Ones"]):width(WIDTH);
+    local Window = UI.Window("PlusOnesOverview", GLOBAL_NAME):title(L["Plus Ones"]):width(Style.width);
     Window:scaleSetting("PlusOnes.scale");
     Window:onThemeChange(function ()
         self:refresh();

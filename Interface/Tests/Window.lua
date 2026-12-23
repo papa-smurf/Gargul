@@ -20,11 +20,9 @@ local TestsWindow = {
 };
 Tests.Window = TestsWindow; ---@type TestsWindow
 
-local WIDTH = 420;
 local RUN_ROWS = 10;
 local SCENARIO_ROWS = 6;
 local ENTRY_ROWS = 6;
-local LOG_HEIGHT = 130;
 
 -- Row columns: checkbox or expand toggle, step status icon, labels and the info on the right
 local COLUMNS = {
@@ -370,7 +368,7 @@ function TestsWindow:build()
         return self.Frame;
     end
 
-    local Window = UI.Window("Tests", "GargulUI_Tests_Window"):width(WIDTH);
+    local Window = UI.Window("Tests", "GargulUI_Tests_Window"):width(UI:theme().Windows.testsWidth);
     Window:escape();
 
     -- Stay below the windows the tests open and the /gl xda output
@@ -403,7 +401,7 @@ function TestsWindow:build()
 
     self.LogPanel = UI.Stack(Body):gap("xs");
     self.LogTitle = UI.Text(self.LogPanel):size("sm"):color("muted");
-    self.Log = UI.TextArea(self.LogPanel):height(LOG_HEIGHT);
+    self.Log = UI.TextArea(self.LogPanel):height(UI:theme().Windows.testsLogHeight);
 
     self.Search = UI.Input(Body, "GargulUI_Tests_Search"):placeholder("Search UI harnesses and dev tools");
     self.Search.EditBox:HookScript("OnTextChanged", function ()

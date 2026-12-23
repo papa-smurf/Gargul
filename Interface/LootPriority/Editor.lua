@@ -8,7 +8,6 @@ GL.Interface.LootPriority = GL.Interface.LootPriority or {};
 local UI = GL.UI; ---@type UI
 
 --[[ CONSTANTS ]]
-local WIDTH = 560;
 local GLOBAL_NAME = "GargulUI_LootPriority_Window";
 
 ---@class LootPriorityEditor
@@ -30,7 +29,7 @@ function Editor:window()
         return self.Window;
     end
 
-    local Window = UI.Window("LootPriority", GLOBAL_NAME):title(L["Loot Prio"]):width(WIDTH);
+    local Window = UI.Window("LootPriority", GLOBAL_NAME):title(L["Loot Prio"]):width(UI:theme().TMB.editorWidth);
     self.Window = Window;
 
     Window:escape();

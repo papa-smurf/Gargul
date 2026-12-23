@@ -9,7 +9,6 @@ local UI = GL.UI; ---@type UI
 local SoftRes = GL.SoftRes; ---@type SoftRes
 
 --[[ CONSTANTS ]]
-local WIDTH = 520;
 local GLOBAL_NAME = "GargulUI_SoftResImporter_Window";
 
 ---@class SoftResImporter
@@ -35,7 +34,7 @@ function Importer:window()
         return self.Window;
     end
 
-    local Window = UI.Window("SoftReserveImport", GLOBAL_NAME):title(L["Soft-Reserves"]):icon("Interface\\AddOns\\Gargul\\Assets\\Icons\\softres"):width(WIDTH);
+    local Window = UI.Window("SoftReserveImport", GLOBAL_NAME):title(L["Soft-Reserves"]):icon("Interface\\AddOns\\Gargul\\Assets\\Icons\\softres"):width(UI:theme().TextImporter.wideWidth);
     self.Window = Window;
 
     Window:escape();
@@ -48,7 +47,7 @@ function Importer:window()
     self.Description = UI.Text(Body):wrap(true):color("muted");
     self.Description:text(L["To get started, create a raid on softres.it. Then click \"Gargul\" and \"Copy to Clipboard\". Paste it in the form below."]);
 
-    self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(170):placeholder(L["Paste your softres.it Gargul export here"]);
+    self.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(UI:theme().TextImporter.inputHeight):placeholder(L["Paste your softres.it Gargul export here"]);
     self.Input.EditBox:SetMaxLetters(0);
     self.Input:onChange(function (_, text)
         self:update(text);

@@ -707,7 +707,7 @@ function UI.Window(identifier, globalName)
         Frame:close();
     end);
 
-    Frame:width(380);
+    Frame:width(UI:theme().Window.width);
     Frame:restyle();
     UI:restorePosition(Frame, identifier);
 

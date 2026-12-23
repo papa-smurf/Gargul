@@ -6,8 +6,6 @@ local _, GL = ...;
 local UI = GL.UI; ---@type UI
 
 --[[ CONSTANTS ]]
-local WIDTH = 440;
-local HEIGHT = 240;
 local GLOBAL_NAME = "GargulUI_TextExport_Window";
 
 --- A window with text to copy
@@ -50,8 +48,8 @@ function TextExport:show(title, text, Options)
     end
 
     -- The window is shared, so every caller gets its own size
-    Window:width(Options.width or WIDTH):title(title);
-    self.Output:height(Options.height or HEIGHT);
+    Window:width(Options.width or UI:theme().Windows.textExportWidth):title(title);
+    self.Output:height(Options.height or UI:theme().Windows.textExportHeight);
     Window:Show();
     self.Output:text(text);
     UI:flush();

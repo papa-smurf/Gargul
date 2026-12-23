@@ -9,7 +9,6 @@ local UI = GL.UI; ---@type UI
 local TextImporter = GL.Interface.TextImporter; ---@type TextImporter
 
 --[[ CONSTANTS ]]
-local WIDTH = 520;
 local GUIDE_URL = "https://github.com/papa-smurf/Gargul/wiki/Gargul-and-ThatsMyBIS";
 
 --- What to tell the player for the kind of data we're about to receive
@@ -48,7 +47,7 @@ local Importer = TextImporter.new({
     title = L["TMB"],
     description = L["Paste your TMB export contents as-is in the box below and click 'Import'"],
     placeholder = L["Paste your TMB export here"],
-    width = WIDTH,
+    wide = true,
     buildIntro = buildGuide,
     import = function (text)
         local TMBImporter = GL.Interface.TMB.Importer;

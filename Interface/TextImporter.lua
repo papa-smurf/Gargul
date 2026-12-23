@@ -18,7 +18,7 @@ GL.Interface.TextImporter = TextImporter; ---@type TextImporter
 ---     preview(text) returning the number of entries, skipped lines, preview data and what's wrong. Without it
 ---     anything can be imported and import(text) reports what's wrong through setStatus
 ---     hasData() and confirmation, to ask before replacing data. keep(text) makes answering no import too
----     readyMessage, buildPreview(Body), fillPreview(Widget, Data), buildIntro(Body) (below the description) and width
+---     readyMessage, buildPreview(Body), fillPreview(Widget, Data), buildIntro(Body) (below the description) and wide
 ---
 ---@param Definition table
 ---@return table
@@ -35,7 +35,7 @@ function TextImporter:window()
     end
 
     local Definition, Style = self.Definition, UI:theme().TextImporter;
-    local Window = UI.Window(Definition.identifier, Definition.globalName):title(Definition.title):width(Definition.width or Style.width);
+    local Window = UI.Window(Definition.identifier, Definition.globalName):title(Definition.title):width(Definition.wide and Style.wideWidth or Style.width);
     self.Window = Window;
 
     Window:escape();

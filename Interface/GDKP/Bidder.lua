@@ -18,9 +18,6 @@ local Bidder = {
 };
 GL.Interface.GDKP.Bidder = Bidder; ---@type GDKPBidderInterface
 
-local WIDTH = 320;
-local COMPACT_WIDTH = 300;
-
 --[[ PUBLIC API ]]
 
 ---@param time number
@@ -295,7 +292,7 @@ function Bidder:build()
 
     local Window = UI.Window("Bidder", "GargulUI_Bidder_Window")
         :title(L["Auction"])
-        :width(WIDTH, COMPACT_WIDTH)
+        :width(UI:theme().GDKP.bidderWidth, UI:theme().GDKP.bidderCompactWidth)
         :minimizable(true)
         :closeOnRightClick(true)
         :tooltip(L["Right click to close"])

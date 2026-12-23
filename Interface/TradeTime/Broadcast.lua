@@ -35,7 +35,6 @@ local CHANNEL_WHISPER = 3;
 local CHANNEL_OFFICER = 4;
 local INTERVAL_IDENTIFIER = "TRADETIME_BROADCAST";
 local IDENTIFIER = "TradeTimeBroadcast";
-local WIDTH = 300;
 
 ---@return table
 function Broadcast:open()
@@ -175,7 +174,7 @@ function Broadcast:build()
 
     local Window = UI.Window(IDENTIFIER, self.windowName)
         :title(L["Broadcast"])
-        :width(WIDTH);
+        :width(UI:theme().TradeTimers.broadcastWidth);
     self.Window = Window;
 
     local Body = Window.Body;

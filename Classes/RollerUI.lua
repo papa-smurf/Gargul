@@ -15,8 +15,6 @@ GL.RollerUI = GL.RollerUI or {
 };
 local RollerUI = GL.RollerUI; ---@type RollerUI
 
-local WIDTH = 380;
-local COMPACT_WIDTH = 340;
 local MIN_TRACKER_ROWS = 3;
 local DIE_ICON = "Interface\\Buttons\\UI-GroupLoot-Dice-Up";
 local NO_ICON = "Interface\\RaidFrame\\ReadyCheck-NotReady";
@@ -777,7 +775,7 @@ function RollerUI:build()
 
     local Window = UI.Window("Roller", "GargulUI_RollerUI_Window")
         :title(L["Roll"])
-        :width(WIDTH, COMPACT_WIDTH)
+        :width(UI:theme().Windows.rollerWidth, UI:theme().Windows.rollerCompactWidth)
         :minimizable(true)
         :closeOnRightClick(true)
         :tooltip(L["Right click to close"])

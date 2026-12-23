@@ -9,7 +9,6 @@ local UI = GL.UI; ---@type UI
 local Settings = GL.Settings;
 
 --[[ CONSTANTS ]]
-local WIDTH = 520;
 local GLOBAL_NAME = "GargulUI_MasterLooterUI_Window";
 local VISIBLE_ROWS = 8;
 local DEFAULT_ICON = "Interface/Icons/INV_Misc_QuestionMark";
@@ -729,7 +728,7 @@ function MasterLooterUI:window()
         return self.Window;
     end
 
-    local Window = UI.Window("MasterLooterUI", GLOBAL_NAME):title(L["Master Looter"]):width(WIDTH);
+    local Window = UI.Window("MasterLooterUI", GLOBAL_NAME):title(L["Master Looter"]):width(UI:theme().Windows.rollOffWidth);
     self.Window = Window;
 
     Window:escape();

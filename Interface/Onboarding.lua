@@ -17,8 +17,6 @@ local Onboarding = {
 };
 GL.Interface.Onboarding = Onboarding; ---@type OnboardingInterface
 
-local WIDTH = 580;
-local SLIDE_HEIGHT = 420;
 local ICON_PATH = "Interface/AddOns/Gargul/Assets/Icons/";
 local BUTTON_ICON_PATH = "Interface/AddOns/Gargul/Assets/Buttons/";
 
@@ -368,7 +366,7 @@ end
 ---@param Config table
 ---@return table
 local function buildSlide(Body, Config)
-    local Slide = UI.Stack(Body):gap("md"):height(SLIDE_HEIGHT):shown(false);
+    local Slide = UI.Stack(Body):gap("md"):height(UI:theme().Windows.onboardingSlideHeight):shown(false);
     local Header = UI.Row(Slide):gap("md");
 
     UI.ItemIcon(Header):size(32, 32):texture(Config.icon);
@@ -402,7 +400,7 @@ function Onboarding:build()
         return self.Window;
     end
 
-    local Window = UI.Window("Onboarding", self.windowName):title(L["Quick start"]):width(WIDTH);
+    local Window = UI.Window("Onboarding", self.windowName):title(L["Quick start"]):width(UI:theme().Windows.onboardingWidth);
     Window:escape();
 
     -- The guide stays open while its buttons open other windows, keep it below them

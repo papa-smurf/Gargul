@@ -6,7 +6,6 @@ local _, GL = ...;
 local UI = GL.UI; ---@type UI
 
 --[[ CONSTANTS ]]
-local WIDTH = 380;
 local GLOBAL_NAME = "GargulUI_Importer_Window";
 
 --- The window behind /gl import, a shortcut to every importer
@@ -27,7 +26,7 @@ function Importer:build()
         return self.Window;
     end
 
-    local Window = UI.Window("ImportOverview", GLOBAL_NAME):title(L["Import"]):width(WIDTH);
+    local Window = UI.Window("ImportOverview", GLOBAL_NAME):title(L["Import"]):width(UI:theme().Windows.importWidth);
     self.Window = Window;
 
     Window:escape();

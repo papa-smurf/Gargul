@@ -21,8 +21,6 @@ local Locale = {
 };
 GL.Interface.Locale = Locale; ---@type LocaleInterface
 
-local WIDTH = 580;
-
 ---@return table[]
 local function locales()
     return {
@@ -265,7 +263,7 @@ function Locale:build()
         return self.Window;
     end
 
-    local Window = UI.Window("Locale", "GargulUI_Locale_Window"):title(L["Language and theme"]):width(WIDTH);
+    local Window = UI.Window("Locale", "GargulUI_Locale_Window"):title(L["Language and theme"]):width(UI:theme().Windows.localeWidth);
     Window:escape();
     self.Window = Window;
 

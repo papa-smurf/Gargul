@@ -715,7 +715,7 @@ function Board:buildImport()
         return self.Import;
     end
 
-    local Import = UI.Window("RaidGroupsImport", "GargulUI_RaidGroupsImport_Window"):title(L["Paste roster"]):width(440);
+    local Import = UI.Window("RaidGroupsImport", "GargulUI_RaidGroupsImport_Window"):title(L["Paste roster"]):width(UI:theme().RaidGroups.importWidth);
     self.Import = Import;
     Import:escape();
 
@@ -748,7 +748,7 @@ function Board:buildImport()
         });
     end);
 
-    Import.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(140);
+    Import.Input = UI.TextArea(Body):readOnly(false):stickToEnd(false):height(UI:theme().RaidGroups.importHeight);
     Import.Input.EditBox:SetMaxLetters(0);
     Import.Input:onChange(function (_, text)
         self:previewImport(text);

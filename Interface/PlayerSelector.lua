@@ -6,7 +6,6 @@ local _, GL = ...;
 local UI = GL.UI; ---@type UI
 
 --[[ CONSTANTS ]]
-local WIDTH = 480;
 local GLOBAL_NAME = "GargulUI_PlayerSelector_Window";
 
 --- Pick one of the given group members, e.g. who gets an item or who disenchants
@@ -99,7 +98,7 @@ function PlayerSelector:window()
 
     local Window = UI.Window("PlayerSelector", GLOBAL_NAME)
         :title(L["Gargul"])
-        :width(WIDTH)
+        :width(UI:theme().Windows.playerSelectorWidth)
         :closeOnRightClick(true);
     self.Window = Window;
     Window:escape();

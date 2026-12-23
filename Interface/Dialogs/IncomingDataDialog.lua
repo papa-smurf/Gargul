@@ -5,8 +5,6 @@ local _, GL = ...;
 
 local UI = GL.UI; ---@type UI
 
-local WIDTH = 460;
-
 --- Confirm data (+1s, boosted rolls) broadcasted by another player, with the option to always trust that player
 ---@class IncomingDataDialog
 GL:tableSet(GL, "Interface.Dialogs.IncomingDataDialog", {});
@@ -23,7 +21,7 @@ function IncomingDataDialog:new(Config)
     ---@return table
     local function create(number)
         local globalName = ("GargulUI_%s_Window%d"):format(Config.name, number);
-        local Window = UI.Dialog("PopupDialog", globalName, WIDTH);
+        local Window = UI.Dialog("PopupDialog", globalName, UI:theme().Windows.incomingDataWidth);
 
         Window.Content:shown(true);
         Window.Trust = UI.Checkbox(Window.Content, globalName .. "_Trust");

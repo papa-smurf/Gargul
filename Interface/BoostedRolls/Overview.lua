@@ -10,7 +10,6 @@ local DB = GL.DB; ---@type DB
 local BoostedRolls = GL.BoostedRolls; ---@type BoostedRolls
 
 --[[ CONSTANTS ]]
-local WIDTH = 620;
 local GLOBAL_NAME = "GargulUI_BoostedRolls_Window";
 local MODE_PLAYER, MODE_ITEMS = "player", "items";
 local FILTER_ALL, FILTER_GROUP = "all", "group";
@@ -421,7 +420,7 @@ function Overview:window()
         return self.Window;
     end
 
-    local Window = UI.Window("BoostedRollsOverview", GLOBAL_NAME):title(L["Boosted Rolls"]):width(WIDTH);
+    local Window = UI.Window("BoostedRollsOverview", GLOBAL_NAME):title(L["Boosted Rolls"]):width(UI:theme().BoostedRolls.width);
     Window:scaleSetting("BoostedRolls.scale");
     Window:onThemeChange(function ()
         self:refresh();

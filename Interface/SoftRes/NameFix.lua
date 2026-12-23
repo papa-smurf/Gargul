@@ -9,7 +9,6 @@ local UI = GL.UI; ---@type UI
 
 --[[ CONSTANTS ]]
 local GLOBAL_NAME = "GargulUI_SoftResNameFix_Window";
-local WIDTH = 420;
 
 ---@class SoftResNameFix
 ---@field Window table|nil
@@ -27,7 +26,7 @@ function NameFix:window()
         return self.Window;
     end
 
-    local Window = UI.Dialog("PopupDialog", GLOBAL_NAME, WIDTH);
+    local Window = UI.Dialog("PopupDialog", GLOBAL_NAME, UI:theme().Windows.nameFixWidth);
     Window.Content:shown(true);
     Window.Pairings = {};
     self.Window = Window;
