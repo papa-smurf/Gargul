@@ -623,7 +623,7 @@ end
 ---@return table
 local function field(Parent, label, help)
     local Column = UI.Stack(Parent):gap("xs"):grow(true, 0);
-    GL.Interface.GDKP.Overview:fieldLabel(Column, label, help);
+    UI.FieldLabel(Column, label, help);
 
     return UI.Input(Column);
 end
@@ -646,12 +646,7 @@ function AuctioneerUI:build()
             self:applyCompact(compact);
         end);
     Window.ownedByGargul = true;
-    Window:scaleSetting("GDKP.auctioneerScale", function (_, scale)
-        if (self.Queue) then
-            self.Queue:SetScale(scale);
-            GL.Interface.GDKP.Overview:anchor(self.Queue, false, Window);
-        end
-    end);
+    Window:scaleSetting("GDKP.auctioneerScale");
     self.Window = Window;
 
     Window:escape();
@@ -1146,7 +1141,6 @@ function AuctioneerUI:buildQueue()
     end
 
     local Style = UI:theme().GDKP;
-    local Overview = GL.Interface.GDKP.Overview;
 
     local Panel = UI.Window("GDKPAuctioneerQueue", QUEUE_GLOBAL_NAME):title(L["Queue"]):width(Style.queueWidth);
     Panel.ownedByGargul = true;
@@ -1154,7 +1148,7 @@ function AuctioneerUI:buildQueue()
         Settings:set("GDKP.showQueueWindow", false);
         Panel:Hide();
     end);
-    Overview:dock(Panel, self.Window);
+    Panel:dock(self.Window);
     self.Queue = Panel;
 
     Panel.Actions:add(UI.Help(Panel.Actions):tooltip({

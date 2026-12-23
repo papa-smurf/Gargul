@@ -90,13 +90,13 @@ function CreateSession:window()
 
     local Fields = UI.Stack(Body):gap("xs");
 
-    Overview:fieldLabel(Fields, L["Name"]);
+    UI.FieldLabel(Fields, L["Name"]);
     self.Name = UI.Input(Fields):onSubmit(save);
 
-    Overview:fieldLabel(Fields, L["Management Cut %"]);
+    UI.FieldLabel(Fields, L["Management Cut %"]);
     self.ManagementCut = UI.Input(Fields):onSubmit(save);
 
-    Overview:fieldLabel(Fields, L["Auction type"], self:typeHelp());
+    UI.FieldLabel(Fields, L["Auction type"], self:typeHelp());
     self.Type = UI.Select(Fields):options(self:typeOptions());
 
     self.Switch = UI.Checkbox(Body):text(L["Switch to this session"]);

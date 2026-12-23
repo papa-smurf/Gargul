@@ -7,6 +7,9 @@ local UI = GL.UI; ---@type UI
 ---@class UIWindow
 local Window = {};
 
+--- Every window that's docked to another one
+local DockedWindows = {};
+
 ---@param text string
 ---@return table
 function Window:title(text)
@@ -215,7 +218,7 @@ function Window:dragHandle(Handle)
     return self;
 end
 
---- Change the scale without moving the top right corner, e.g. a scale button stays under the mouse
+--- Change the scale without moving the top right corner, e.g. a scale button stays under the mouse. Docked windows scale along
 ---
 ---@param scale number
 ---@return table
@@ -230,13 +233,76 @@ function Window:rescale(scale)
         UI:savePosition(self, self.identifier);
     end
 
+    for _, Docked in ipairs(DockedWindows) do
+        if (Docked:IsShown() and Docked:dockHost() == self) then
+            Docked:placeDocked();
+        end
+    end
+
     return self;
+end
+
+--- Keep the window to the right of another one, also when its height changes. It takes over the host's scale and
+--- dragging it drags the host
+---
+---@param Host Frame|function The host, or a function that returns it for when it's built later or can change
+---@param fixed? boolean Keep our own scale and don't drag anything, for game frames
+---@return table
+function Window:dock(Host, fixed)
+    self.DockedTo = Host;
+    self.dockFixed = fixed and true or false;
+    table.insert(DockedWindows, self);
+
+    self:HookScript("OnShow", self.placeDocked);
+
+    self:SetScript("OnDragStart", not fixed and function ()
+        local Target = self:dockHost();
+
+        if (Target) then
+            Target:StartMoving();
+        end
+    end or nil);
+    self:SetScript("OnDragStop", not fixed and function ()
+        local Target = self:dockHost();
+
+        if (Target) then
+            Target:StopMovingOrSizing();
+            UI:savePosition(Target, Target.identifier);
+        end
+    end or nil);
+
+    return self;
+end
+
+---@return Frame|nil
+function Window:dockHost()
+    if (type(self.DockedTo) == "function") then
+        return self.DockedTo();
+    end
+
+    return self.DockedTo;
+end
+
+---@return nil
+function Window:placeDocked()
+    local Host = self:dockHost();
+
+    if (not Host) then
+        return;
+    end
+
+    if (not self.dockFixed) then
+        self:SetScale(Host:GetScale());
+    end
+
+    self:ClearAllPoints();
+    self:SetPoint("TOPLEFT", Host, "TOPRIGHT", UI:space("xs"), 0);
 end
 
 --- Remember the scale under this setting, and use the one that was saved. UI.Menu's windowScale lets players change it
 ---
 ---@param key string
----@param onRescale? function (Window, scale) Called when the player changes it, e.g. to scale docked windows along
+---@param onRescale? function (Window, scale) Called when the player changes it, e.g. for another window that shares the setting
 ---@return table
 function Window:scaleSetting(key, onRescale)
     self.scaleKey = key;
@@ -339,6 +405,7 @@ function Window:fitToBody(bodyHeight)
 
     UI:pinTopLeft(self);
     self:SetHeight(top + bodyHeight + Style.inset);
+    self:placeDocked();
 end
 
 ---@param Theme table

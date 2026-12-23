@@ -206,13 +206,7 @@ function Overview:window()
     local Style = UI:theme().AwardHistory;
     local Window = UI.Window(POSITION_IDENTIFIER, GLOBAL_NAME):title(L["Award history"]):width(Style.width);
     Window.ownedByGargul = true;
-    Window:scaleSetting("AwardHistory.scale", function (_, scale)
-        local Export = GL.Interface.Award.Export;
-
-        if (Export.Window) then
-            Export.Window:SetScale(scale);
-        end
-    end);
+    Window:scaleSetting("AwardHistory.scale");
     self.Window = Window;
 
     Window:escape();

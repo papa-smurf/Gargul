@@ -1523,14 +1523,7 @@ function ClientInterface:build()
             self:applyCompact(compact);
         end);
     Window.ownedByGargul = true;
-    Window:scaleSetting("GDKP.MultiAuction.scale", function (_, scale)
-        local AddItem = MultiAuction.AddItem;
-
-        if (AddItem and AddItem.Window and AddItem.Window:IsShown()) then
-            AddItem.Window:SetScale(scale);
-            GL.Interface.GDKP.Overview:anchor(AddItem.Window, false, Window);
-        end
-    end);
+    Window:scaleSetting("GDKP.MultiAuction.scale");
     self.Window = Window;
 
     Window:HookScript("OnHide", function ()

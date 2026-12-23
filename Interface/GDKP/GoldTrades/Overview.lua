@@ -93,11 +93,11 @@ function Overview:window()
     end;
 
     local Given = UI.Stack(Form):gap("xs"):grow(true, 0);
-    GL.Interface.GDKP.Overview:fieldLabel(Given, L["Gold you gave"]);
+    UI.FieldLabel(Given, L["Gold you gave"]);
     self.Given = UI.Input(Given):onSubmit(add);
 
     local Received = UI.Stack(Form):gap("xs"):grow(true, 0);
-    GL.Interface.GDKP.Overview:fieldLabel(Received, L["Gold you received"]);
+    UI.FieldLabel(Received, L["Gold you received"]);
     self.Received = UI.Input(Received):onSubmit(add);
 
     self.AddButton = UI.Button(Form):text(L["Add trade"]):variant("primary"):onClick(add);

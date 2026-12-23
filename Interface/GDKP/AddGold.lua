@@ -43,13 +43,13 @@ function AddGold:window()
 
     local Fields = UI.Stack(Body):gap("xs");
 
-    Overview:fieldLabel(Fields, L["Gold (- for removing gold)"]);
+    UI.FieldLabel(Fields, L["Gold (- for removing gold)"]);
     self.Gold = UI.Input(Fields):onSubmit(save);
 
-    Overview:fieldLabel(Fields, L["Paid for by"]);
+    UI.FieldLabel(Fields, L["Paid for by"]);
     self.PaidForBy = UI.Input(Fields):onSubmit(save);
 
-    Overview:fieldLabel(Fields, L["Note"]);
+    UI.FieldLabel(Fields, L["Note"]);
     self.Note = UI.Input(Fields):onSubmit(save);
     self.Note.EditBox:SetMaxLetters(0);
 

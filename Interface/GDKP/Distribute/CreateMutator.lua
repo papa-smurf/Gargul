@@ -37,20 +37,19 @@ end
 ---@param save function Called when enter is pressed in any of the fields
 ---@return table { Name, Percentage, Flat, AutoApplyTo }
 function CreateMutator:buildFields(Parent, save)
-    local Overview = GL.Interface.GDKP.Overview;
     local Fields = UI.Stack(Parent):gap("xs");
     local Inputs = {};
 
-    Overview:fieldLabel(Fields, L["Name [example: Tanks]"]);
+    UI.FieldLabel(Fields, L["Name [example: Tanks]"]);
     Inputs.Name = UI.Input(Fields):onSubmit(save);
 
-    Overview:fieldLabel(Fields, L["Percentage [example: 10]"]);
+    UI.FieldLabel(Fields, L["Percentage [example: 10]"]);
     Inputs.Percentage = UI.Input(Fields):onSubmit(save);
 
-    Overview:fieldLabel(Fields, L["Flat gold rate [example: 250]"]);
+    UI.FieldLabel(Fields, L["Flat gold rate [example: 250]"]);
     Inputs.Flat = UI.Input(Fields):onSubmit(save);
 
-    Overview:fieldLabel(Fields, L["Auto apply to"], function (Owner)
+    UI.FieldLabel(Fields, L["Auto apply to"], function (Owner)
         local color = UI:hex(UI:color("accent"));
 
         GameTooltip:SetOwner(Owner, "ANCHOR_RIGHT");

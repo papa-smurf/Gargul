@@ -117,7 +117,6 @@ function MailCuts:open()
 
     if (self:refreshPlayerCuts()) then
         Window:Show();
-        self:anchor();
     else
         Window:Hide();
     end
@@ -175,18 +174,6 @@ end
 
 --[[ WINDOW ]]
 
----@return nil
-function MailCuts:anchor()
-    local Host = self:host();
-
-    if (not Host) then
-        return;
-    end
-
-    self.Window:ClearAllPoints();
-    self.Window:SetPoint("TOPLEFT", Host, "TOPRIGHT", UI:space("xs"), 0);
-end
-
 --- Build the window once, it's hidden and shown from then on
 ---
 ---@return table
@@ -201,19 +188,14 @@ function MailCuts:window()
     self.Window = Window;
 
     -- Stays put next to the mailbox
-    Window:SetScript("OnDragStart", nil);
-    Window:SetScript("OnDragStop", nil);
+    Window:dock(function ()
+        return self:host();
+    end, true);
     Window:HookScript("OnHide", function ()
         self.isVisible = false;
         self:stopMailAll();
         UI:hideTooltip();
     end);
-
-    local fitToBody = Window.fitToBody;
-    Window.fitToBody = function (Target, bodyHeight)
-        fitToBody(Target, bodyHeight);
-        self:anchor();
-    end;
 
     local Body = Window.Body;
 

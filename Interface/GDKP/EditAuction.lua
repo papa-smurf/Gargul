@@ -55,18 +55,18 @@ function EditAuction:window()
 
     local Fields = UI.Stack(Body):gap("xs");
 
-    Overview:fieldLabel(Fields, L["Session"]);
+    UI.FieldLabel(Fields, L["Session"]);
     self.Session = UI.Select(Fields);
 
-    Overview:fieldLabel(Fields, L["Player"]);
+    UI.FieldLabel(Fields, L["Player"]);
     self.Player = UI.Input(Fields):onSubmit(save);
 
-    Overview:fieldLabel(Fields, L["Note"]);
+    UI.FieldLabel(Fields, L["Note"]);
     self.Note = UI.Input(Fields):onSubmit(save);
     self.Note.EditBox:SetMaxLetters(0);
 
     local paidHelp = strtrim(L["\n\nGargul automatically keeps track of gold traded. As long as players pay\nfor what they bought then you shouldn't ever need this field\n\n'Paid amount' refers to the amount of gold the buyer already traded you.\nThis does not change the actual price of the item!\n\nWarning: only set a value here if the player promises to pay\noutside of the raid or trades the gold from an alt / mail etc!\n\n\n"]);
-    Overview:fieldLabel(Fields, L["Paid"], paidHelp);
+    UI.FieldLabel(Fields, L["Paid"], paidHelp);
     self.Paid = UI.Input(Fields):onSubmit(save):tooltip(paidHelp);
 
     local Footer = UI.Row(Body):gap("sm");

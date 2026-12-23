@@ -110,12 +110,12 @@ function FillFromInventory:build()
         Qualities[quality] = { value = quality - 1, text = ("|c%s%s|r"):format(UI:hex(Colors[Details[1]]), Details[2]), };
     end
 
-    Overview:fieldLabel(Fields, L["Minimum Quality"]);
+    UI.FieldLabel(Fields, L["Minimum Quality"]);
     self.Quality = UI.Select(Fields):options(Qualities):onChange(function (_, value)
         Settings:set("GDKP.MultiAuction.minimumFillQuality", value);
     end);
 
-    Overview:fieldLabel(Fields, L["Minimum item level"]);
+    UI.FieldLabel(Fields, L["Minimum item level"]);
     self.ItemLevel = UI.Input(Fields):onSubmit(function ()
         self:fill();
     end);

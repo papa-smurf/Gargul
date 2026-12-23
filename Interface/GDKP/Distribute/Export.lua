@@ -87,7 +87,6 @@ function Export:window()
         return self.Window;
     end
 
-    local Overview = GL.Interface.GDKP.Overview;
     local Window = UI.Window("GDKPPotExport", GLOBAL_NAME):title(L["Export"]):width(UI:theme().GDKP.cutsExportWidth);
     Window.ownedByGargul = true;
     self.Window = Window;
@@ -103,7 +102,7 @@ function Export:window()
     self.Title = UI.Text(Body):font("bold"):size("lg");
 
     local Fields = UI.Stack(Body):gap("xs");
-    Overview:fieldLabel(Fields, L["Header"]);
+    UI.FieldLabel(Fields, L["Header"]);
     self.Header = UI.Input(Fields);
     self.Header.EditBox:SetMaxLetters(0);
     self.Header.EditBox:HookScript("OnTextChanged", function (_, userInput)
@@ -113,7 +112,7 @@ function Export:window()
         end
     end);
 
-    Overview:fieldLabel(Fields, L["Format"], self:customFormatHelp());
+    UI.FieldLabel(Fields, L["Format"], self:customFormatHelp());
     self.Entry = UI.Input(Fields);
     self.Entry.EditBox:SetMaxLetters(0);
     self.Entry.EditBox:HookScript("OnTextChanged", function (_, userInput)

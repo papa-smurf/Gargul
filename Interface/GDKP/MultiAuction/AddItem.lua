@@ -104,7 +104,7 @@ end
 ---@return table
 local function field(Parent, label)
     local Column = UI.Stack(Parent):gap("xs"):grow(true, 0);
-    GL.Interface.GDKP.Overview:fieldLabel(Column, label);
+    UI.FieldLabel(Column, label);
 
     return UI.Input(Column):onSubmit(function ()
         AddItem:add();

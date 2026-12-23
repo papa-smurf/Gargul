@@ -888,68 +888,7 @@ function Overview:toggleLock()
     });
 end
 
---- Dock a sub window (create session, add gold, auction details...) to the right of the overview
----
----@param Frame Frame
----@param stretch? boolean Also line up the bottom edges
----@param Host? Frame Dock to this window instead of the overview
----@return nil
-function Overview:anchor(Frame, stretch, Host)
-    Host = Host or self.Window;
-
-    if (not Host) then
-        return;
-    end
-
-    Frame:ClearAllPoints();
-    Frame:SetPoint("TOPLEFT", Host, "TOPRIGHT", UI:space("xs"), 0);
-
-    if (stretch) then
-        Frame:SetPoint("BOTTOMLEFT", Host, "BOTTOMRIGHT", UI:space("xs"), 0);
-    end
-end
-
---- Keep a GL.UI panel docked to the right of the overview: it stays there when its height changes and dragging it
---- drags the overview along
----
----@param Panel table A UI.Window
----@param Host? Frame Dock to this window instead of the overview
----@return nil
-function Overview:dock(Panel, Host)
-    local fitToBody = Panel.fitToBody;
-    local function host()
-        return Host or self.Window;
-    end
-
-    Panel.fitToBody = function (Target, bodyHeight)
-        fitToBody(Target, bodyHeight);
-        self:anchor(Target, false, host());
-    end;
-
-    Panel:HookScript("OnShow", function ()
-        if (host()) then
-            Panel:SetScale(host():GetScale());
-        end
-
-        self:anchor(Panel, false, host());
-    end);
-
-    Panel:SetScript("OnDragStart", function ()
-        if (host()) then
-            host():StartMoving();
-        end
-    end);
-    Panel:SetScript("OnDragStop", function ()
-        local Window = host();
-
-        if (Window) then
-            Window:StopMovingOrSizing();
-            UI:savePosition(Window, Window.identifier);
-        end
-    end);
-end
-
---- A GL.UI sub window docked to the right of the overview, closes with Escape
+--- A sub window docked to the right of the overview, closes with Escape
 ---
 ---@param identifier string
 ---@param globalName string
@@ -957,34 +896,19 @@ end
 ---@param Host? Frame Dock to this window instead of the overview
 ---@return table
 function Overview:panel(identifier, globalName, onHide, Host)
-    local Panel = UI.Window(identifier, globalName):width(UI:theme().GDKP.panelWidth);
+    local Panel = UI.Window(identifier, globalName)
+        :width(UI:theme().GDKP.panelWidth)
+        :escape()
+        :dock(Host or function ()
+            return self.Window;
+        end);
     Panel.ownedByGargul = true;
-
-    Panel:escape();
-    self:dock(Panel, Host);
 
     if (onHide) then
         Panel:HookScript("OnHide", onHide);
     end
 
     return Panel;
-end
-
---- A muted label above a form field, with a "?" that explains it when help is given
----
----@param Parent table
----@param text string
----@param help? string|function Tooltip content
----@return table The row holding the label
-function Overview:fieldLabel(Parent, text, help)
-    local Row = UI.Row(Parent):gap("sm");
-    UI.Text(Row):text(text):size("sm"):color("muted");
-
-    if (help) then
-        UI.Help(Row):tooltip(help);
-    end
-
-    return Row;
 end
 
 ---@return nil

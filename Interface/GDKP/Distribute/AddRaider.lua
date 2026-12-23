@@ -41,7 +41,7 @@ function AddRaider:window()
     end;
 
     local Fields = UI.Stack(Body):gap("xs");
-    GL.Interface.GDKP.Overview:fieldLabel(Fields, L["Name"]);
+    UI.FieldLabel(Fields, L["Name"]);
     self.Name = UI.Input(Fields):onSubmit(save);
 
     local Footer = UI.Row(Body):gap("sm");

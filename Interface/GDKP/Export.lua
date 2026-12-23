@@ -102,7 +102,6 @@ function Export:window()
         return self.Window;
     end
 
-    local Overview = GL.Interface.GDKP.Overview;
     local Window = UI.Window("GDKPExport", GLOBAL_NAME):title(L["Export GDKP Session"]):width(WIDTH);
     Window.ownedByGargul = true;
     self.Window = Window;
@@ -118,7 +117,7 @@ function Export:window()
     self.Title = UI.Text(Body):font("bold"):size("lg");
 
     local Fields = UI.Stack(Body):gap("xs");
-    Overview:fieldLabel(Fields, L["Format"]);
+    UI.FieldLabel(Fields, L["Format"]);
     self.Format = UI.Select(Fields)
         :options({
             { value = CUSTOM_FORMAT, text = L["Custom (create your own format)"], },
@@ -134,7 +133,7 @@ function Export:window()
     -- Only for the custom format
     self.Custom = UI.Stack(Body):gap("xs");
 
-    Overview:fieldLabel(self.Custom, L["Your custom header"]);
+    UI.FieldLabel(self.Custom, L["Your custom header"]);
     self.Header = UI.Input(self.Custom);
     self.Header.EditBox:SetMaxLetters(0);
     self.Header.EditBox:HookScript("OnTextChanged", function (_, userInput)
@@ -144,7 +143,7 @@ function Export:window()
         end
     end);
 
-    Overview:fieldLabel(self.Custom, L["Your custom format"], self:customFormatHelp());
+    UI.FieldLabel(self.Custom, L["Your custom format"], self:customFormatHelp());
     self.Entry = UI.Input(self.Custom);
     self.Entry.EditBox:SetMaxLetters(0);
     self.Entry.EditBox:HookScript("OnTextChanged", function (_, userInput)

@@ -80,54 +80,6 @@ local function customFormatHelp()
     };
 end
 
---- Keep the panel to the right of the history: it stays there when its height changes and dragging it drags the history
----
----@param Panel table
----@return nil
-local function dock(Panel)
-    local fitToBody = Panel.fitToBody;
-
-    local function place()
-        local Host = History().Window;
-
-        if (Host) then
-            Panel:ClearAllPoints();
-            Panel:SetPoint("TOPLEFT", Host, "TOPRIGHT", UI:space("xs"), 0);
-        end
-    end
-
-    Panel.fitToBody = function (Target, bodyHeight)
-        fitToBody(Target, bodyHeight);
-        place();
-    end;
-
-    Panel:HookScript("OnShow", function ()
-        local Host = History().Window;
-
-        if (Host) then
-            Panel:SetScale(Host:GetScale());
-        end
-
-        place();
-    end);
-
-    Panel:SetScript("OnDragStart", function ()
-        local Host = History().Window;
-
-        if (Host) then
-            Host:StartMoving();
-        end
-    end);
-    Panel:SetScript("OnDragStop", function ()
-        local Host = History().Window;
-
-        if (Host) then
-            Host:StopMovingOrSizing();
-            UI:savePosition(Host, Host.identifier);
-        end
-    end);
-end
-
 --- Build the panel once, it's hidden and shown from then on
 ---
 ---@return table
@@ -142,7 +94,9 @@ function Export:window()
     self.Window = Window;
 
     Window:escape();
-    dock(Window);
+    Window:dock(function ()
+        return History().Window;
+    end);
     Window:HookScript("OnHide", function ()
         self.isVisible = false;
         GL:cancelTimer(REFRESH_TIMER);
@@ -162,9 +116,7 @@ function Export:window()
 
     -- Only for the custom format
     self.Custom = UI.Stack(Body):gap("xs");
-    local CustomLabel = UI.Row(self.Custom):gap("sm");
-    UI.Text(CustomLabel):text(L["Your custom format"]):size("sm"):color("muted");
-    UI.Help(CustomLabel):tooltip(customFormatHelp());
+    UI.FieldLabel(self.Custom, L["Your custom format"], customFormatHelp());
 
     self.CustomFormat = UI.Input(self.Custom);
     self.CustomFormat.EditBox:SetMaxLetters(0);

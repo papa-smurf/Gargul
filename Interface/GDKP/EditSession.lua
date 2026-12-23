@@ -43,13 +43,13 @@ function EditSession:window()
 
     local Fields = UI.Stack(Body):gap("xs");
 
-    Overview:fieldLabel(Fields, L["Name"]);
+    UI.FieldLabel(Fields, L["Name"]);
     self.Name = UI.Input(Fields):onSubmit(save);
 
-    Overview:fieldLabel(Fields, L["Management Cut %"]);
+    UI.FieldLabel(Fields, L["Management Cut %"]);
     self.ManagementCut = UI.Input(Fields):onSubmit(save);
 
-    Overview:fieldLabel(Fields, L["Auction type"], CreateSession:typeHelp());
+    UI.FieldLabel(Fields, L["Auction type"], CreateSession:typeHelp());
     self.Type = UI.Select(Fields):options(CreateSession:typeOptions());
 
     local Footer = UI.Row(Body):gap("sm");

@@ -581,7 +581,7 @@ end
 ---@return table
 local function field(Parent, label, help)
     local Column = UI.Stack(Parent):gap("xs"):grow(true, 0);
-    GL.Interface.GDKP.Overview:fieldLabel(Column, label, help);
+    UI.FieldLabel(Column, label, help);
 
     local Input = UI.Input(Column);
     Input.EditBox:SetNumeric(true);
@@ -617,14 +617,7 @@ function AuctioneerUI:build()
         :title(L["Multi-Auction setup"])
         :width(Style.multiAuctionSetupWidth);
     Window.ownedByGargul = true;
-    Window:scaleSetting("GDKP.MultiAuction.setupScale", function (_, scale)
-        local Fill = MultiAuction.FillFromInventory;
-
-        if (Fill and Fill.Window and Fill.Window:IsShown()) then
-            Fill.Window:SetScale(scale);
-            GL.Interface.GDKP.Overview:anchor(Fill.Window, false, Window);
-        end
-    end);
+    Window:scaleSetting("GDKP.MultiAuction.setupScale");
     self.Window = Window;
 
     Window:escape();

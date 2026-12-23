@@ -82,3 +82,20 @@ function UI.Help(Parent)
 
     return Frame;
 end
+
+--- A muted label above a form field, with a "?" that explains it when help is given
+---
+---@param Parent table
+---@param text string
+---@param help? string|table|function Tooltip content
+---@return table The row holding the label
+function UI.FieldLabel(Parent, text, help)
+    local Row = UI.Row(Parent):gap("sm");
+    UI.Text(Row):text(text):size("sm"):color("muted");
+
+    if (help) then
+        UI.Help(Row):tooltip(help);
+    end
+
+    return Row;
+end
