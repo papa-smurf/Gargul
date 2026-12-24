@@ -129,9 +129,16 @@ UI:registerTheme("Azeroth", {
                 },
             },
 
-            -- The undo button of a changed setting, red like the close button
             Settings = {
+                -- The undo button of a changed setting and the search's clear button, red like the close button
+                clearVariant = "ghost",
                 resetVariant = "ghost",
+
+                -- Gold headings like the game's own panels
+                sectionColor = C.accent,
+                navSelectedText = C.accent,
+                pageTitleColor = C.text,
+                cardTitleColor = C.accent,
             },
 
             -- The game's own yellow check on a stone box

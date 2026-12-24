@@ -47,7 +47,15 @@ function NavItem:applyStyle(Theme)
     UI:styleRow(self, self.isSelected);
 
     UI:applyFont(self.Label, "regular", Style.navSize);
-    self.Label:SetTextColor(unpack(self.isLegacy and not self.isHovered and Style.legacy or Style.navText));
+    local color = Style.navText;
+
+    if (self.isLegacy and not self.isHovered) then
+        color = Style.legacy;
+    elseif (self.isSelected) then
+        color = Style.navSelectedText;
+    end
+
+    self.Label:SetTextColor(unpack(color));
     self.Label:ClearAllPoints();
     self.Label:SetPoint("LEFT", self, "LEFT", UI:space(Style.navPaddingX), 0);
     self.Label:SetPoint("RIGHT", self.Chip or self, self.Chip and "LEFT" or "RIGHT", -UI:space("xs"), 0);
@@ -188,10 +196,17 @@ function SettingsWindow:build()
     self.Search:onSubmit(function ()
         self.Search:clearFocus();
     end);
-    self.ClearSearch = UI.Button(Top):glyph("close"):variant("ghost"):tooltip(L["Clear"]):shown(false):onClick(function ()
+    self.ClearSearch = UI.Button(Top):glyph("close"):tooltip(L["Clear"]):shown(false):onClick(function ()
         self.Search:text(""):clearFocus();
         self:search("");
     end);
+
+    local applyClearStyle = self.ClearSearch.applyStyle;
+    self.ClearSearch.applyStyle = function (Button, Theme)
+        Button.variantName = Theme.Settings.clearVariant;
+        applyClearStyle(Button, Theme);
+    end;
+    self.ClearSearch:restyle();
     UI.Spacer(Top);
 
     self.Notice = UI.Card(Top):padding("xs", "sm"):gap("sm"):shown(false);
@@ -253,7 +268,7 @@ function SettingsWindow:view(Page)
     View.Rows = {};
 
     local Header = UI.Row(View):gap("sm");
-    UI.Text(Header):text(Page.title):font("bold"):size(Style.pageTitleSize):grow();
+    UI.Text(Header):text(Page.title):font("bold"):size(Style.pageTitleSize):themeColor("Settings", "pageTitleColor"):grow();
 
     if (Page.description) then
         UI.Text(View):text(Page.description):themeColor("Settings", "descriptionColor"):fitHeight();
@@ -287,7 +302,7 @@ function SettingsWindow:view(Page)
 
         if (Group.title) then
             local Title = UI.Row(Card):gap("xs");
-            UI.Text(Title):text(Group.title):font("bold"):size(Style.cardTitleSize);
+            UI.Text(Title):text(Group.title):font("bold"):size(Style.cardTitleSize):themeColor("Settings", "cardTitleColor");
 
             if (Group.help) then
                 UI.Help(Title):tooltip(Group.help);

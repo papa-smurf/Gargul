@@ -9,6 +9,7 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 SettingsWindow.Pages = SettingsWindow.Pages or {};
 
 local Pages = SettingsWindow.Pages;
+local ICON_PATH = "Interface/AddOns/Gargul/Assets/Icons/";
 
 ---@param description string
 ---@param hyperlink string
@@ -63,6 +64,7 @@ Pages.gettingStarted = {
                     id = "gettingStarted.discord",
                     type = "button",
                     label = L["Discord"],
+                    icon = ICON_PATH .. "discord",
                     description = L["Questions, ideas or bugs? Come say hi"],
                     keywords = L["community help bug support"],
                     buttonText = L["Join"],
@@ -74,6 +76,7 @@ Pages.gettingStarted = {
                     id = "gettingStarted.kofi",
                     type = "button",
                     label = L["Ko-fi"],
+                    icon = ICON_PATH .. "kofi",
                     description = L["Like Gargul? Buy us a coffee"],
                     keywords = L["donate support"],
                     buttonText = L["Support"],
@@ -85,6 +88,7 @@ Pages.gettingStarted = {
                     id = "gettingStarted.patreon",
                     type = "button",
                     label = L["Patreon"],
+                    icon = ICON_PATH .. "patreon",
                     description = L["Support Gargul every month"],
                     keywords = L["donate support patron"],
                     buttonText = L["Support"],

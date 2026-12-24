@@ -35,6 +35,7 @@ UI:registerTheme("Obsidian", {
         accentHover = "F5C86A",
         accentPressed = "DCA847",
         accentText = "1F1606",
+        brand = "A98BE0", -- Gargul's purple
         danger = "FF6B5E",
         success = "56D08A",
         background = { "1E1E26", .95, },
@@ -393,16 +394,20 @@ UI:registerTheme("Obsidian", {
                 navPaddingX = "md",
                 navSize = "md",
                 navText = C.text,
+                navSelectedText = C.accent,
                 sectionSize = "sm",
-                sectionColor = C.muted,
+                sectionColor = C.brand,
                 sectionGap = "md",
 
                 pageTitleSize = "xl",
+                pageTitleColor = C.textHover,
                 pageGap = "lg",
                 cardPadding = "lg",
                 cardGap = "md",
                 cardTitleSize = "lg",
+                cardTitleColor = C.accent,
                 labelSize = "md",
+                iconSize = 28, -- In front of a setting's label, e.g. the Discord logo
                 descriptionSize = "sm",
                 descriptionColor = C.muted,
                 rowGap = "lg",
@@ -411,6 +416,7 @@ UI:registerTheme("Obsidian", {
                 controlWidth = 190,
                 resetSize = 22, -- The undo button of a changed setting
                 resetVariant = "outline",
+                clearVariant = "outline", -- The clear button next to the search
                 numberWidth = 90,
                 sliderWidth = 150,
 
@@ -434,7 +440,7 @@ UI:registerTheme("Obsidian", {
 
             -- Gargul's lines on the game's item tooltips (Classes/ItemTooltip.lua)
             ItemTooltip = {
-                title = UI:rgba("A98BE0"),
+                title = C.brand,
                 value = C.text,
                 label = C.muted,
                 dim = C.dim,

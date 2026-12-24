@@ -22,6 +22,7 @@ local SettingsWindow = GL.Interface.SettingsWindow;
         type = "checkbox",          -- checkbox, slider, select, number, text, sound, button, info or custom
         label = L["..."],
         description = L["..."],     -- Optional
+        icon = "Interface/...",     -- Optional, a texture in front of the label
         keywords = L["..."],        -- Optional, extra words the search should find it by
         parent = "GDKP.x",          -- Optional, only shown while that checkbox is on
         showIf = function () end,   -- Optional, only shown while this returns true
@@ -675,6 +676,11 @@ function Rows:build(Parent, Setting, Options)
 
     local Line = UI.Row(Frame):gap("lg");
     Frame.Line = Line;
+
+    if (Setting.icon) then
+        local iconSize = UI:theme().Settings.iconSize;
+        Frame.Icon = UI.ItemIcon(Line):size(iconSize, iconSize):texture(Setting.icon);
+    end
 
     local Info = UI.Stack(Line):gap("xxs"):grow();
     Frame.Info = Info;
