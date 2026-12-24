@@ -587,13 +587,18 @@ function TradeWindow:updateState()
     -- Fetch the player name of whomever we're trading with
     partnerName = strtrim(_G.TradeFrameRecipientNameText:GetText());
 
-    -- Retail can add (*) or similar to the trade window's partner name ie "Name (*)". Hence the explode+replace
-    partnerName = sanitizePartnerName(GL:explode(partnerName, " ")[1]);
+    if (GL.isForever) then
+        -- The space is part of the name, and hyphens mustn't be stripped
+        partnerName = GL:storedPlayerName(strtrim((partnerName:gsub("[%(%)%*]", ""))));
+    else
+        -- Retail can add (*) or similar to the trade window's partner name ie "Name (*)". Hence the explode+replace
+        partnerName = sanitizePartnerName(GL:explode(partnerName, " ")[1]);
+    end
 
     -- If the frame doesn't hold the player name that we set earlier then override it
     -- This should never happen and is nothing but a failsafe
     -- An empty frame is no reason to wipe a perfectly good partner name though
-    -- On Forever UnitName("NPC") holds the full name, the frame text might be hyphenated which the sanitizer mangles
+    -- On Forever UnitName("NPC") holds the full name, the frame text is only a fallback
     if (not GL:empty(partnerName)
         and not (GL.isForever and not GL:empty(self.State.partner))
         and not GL:strStartsWith(self.State.partner, partnerName)
