@@ -4,7 +4,7 @@ local L = Gargul_L;
 local _, GL = ...;
 
 --- Reusable profiles module for namespaced settings (e.g. AutoRoll, PackMule).
---- Profiles are shared between all characters. The active profile is stored per character.
+--- Profiles are shared between all characters and all settings profiles, which only store the active one.
 ---
 ---@class Profiles
 ---@field NAMESPACE_AUTOROLL string
@@ -14,7 +14,8 @@ local Profiles = {
 GL.Profiles = Profiles;
 
 local PROFILES = "Profiles";
-local ACTIVE_PROFILE_BY_CHAR = "ActiveProfileByChar";
+local ACTIVE_PROFILE = "activeProfile";
+local ACTIVE_PROFILE_BY_CHAR = "ActiveProfileByChar"; -- From before settings profiles, still read as a fallback
 
 ---@param namespace string
 ---@return table
@@ -34,9 +35,26 @@ end
 ---@param namespace string
 ---@return string|nil
 function Profiles:getActiveProfileID(namespace)
-    local key = namespace;
-    local byChar = GL.Settings:get(key .. "." .. ACTIVE_PROFILE_BY_CHAR, {});
-    return byChar[GL.User.fqn];
+    local profiles = self:getProfiles(namespace);
+    local id = GL.Settings:get(namespace .. "." .. ACTIVE_PROFILE);
+
+    if (not id or not profiles[id]) then
+        local byChar = GL.Settings:get(namespace .. "." .. ACTIVE_PROFILE_BY_CHAR, {});
+        id = byChar[GL.User.fqn];
+    end
+
+    if (id and profiles[id]) then
+        return id;
+    end
+
+    -- A settings profile that never picked one
+    for profileID, profile in pairs(profiles) do
+        if (GL:iEquals(profile.name, L["Default"])) then
+            return profileID;
+        end
+    end
+
+    return next(profiles);
 end
 
 ---@param namespace string
@@ -177,8 +195,5 @@ end
 ---@param profileID string|nil
 ---@return nil
 function Profiles:setActiveProfile(namespace, profileID)
-    local key = namespace;
-    local charKey = GL.User.fqn;
-    local path = ("%s.%s.%s"):format(key, ACTIVE_PROFILE_BY_CHAR, charKey);
-    GL.Settings:set(path, profileID);
+    GL.Settings:set(namespace .. "." .. ACTIVE_PROFILE, profileID);
 end

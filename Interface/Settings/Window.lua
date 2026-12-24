@@ -25,6 +25,7 @@ SettingsWindow.SearchGroups = {};
 SettingsWindow.OnClosed = {};
 
 local LISTENER = "SettingsWindowSettingChangedListener";
+local PROFILES_LISTENER = "SettingsWindowProfilesChangedListener";
 local MINIMUM_SEARCH_LENGTH = 3; -- Characters, fewer shows the page you were on
 
 --[[ SIDEBAR ITEMS ]]
@@ -124,8 +125,16 @@ function SettingsWindow:open(argument, onClose)
     Window:Raise();
 
     GL.Events:register(LISTENER, "GL.SETTING_CHANGED", function (_, key)
-        self:refreshView(key);
+        -- Switching profiles changes many settings at once, the view refreshes once afterwards
+        if (not GL.Settings.switchingProfile) then
+            self:refreshView(key);
+        end
     end);
+    GL.Events:register(PROFILES_LISTENER, "GL.SETTINGS_PROFILES_CHANGED", function ()
+        self:refreshProfiles();
+        self:refreshView();
+    end);
+    self:refreshProfiles();
 
     argument = strtrim(argument or "");
     if (argument ~= "") then
@@ -186,6 +195,7 @@ end
 ---@return nil
 function SettingsWindow:closed()
     GL.Events:unregister(LISTENER);
+    GL.Events:unregister(PROFILES_LISTENER);
 
     for _, release in pairs(self.OnClosed) do
         release();
@@ -251,6 +261,8 @@ function SettingsWindow:build()
         GL.ReloadUI();
     end);
 
+    self:buildProfiles(Top);
+
     -- Sidebar and page
     local Main = UI.Row(Window.Body):gap("lg"):align("start");
     self.Nav = UI.Scroll(Main):width(Style.navWidth):height(Style.height);
@@ -281,6 +293,141 @@ function SettingsWindow:build()
     self.NoResults = UI.Text(self.SearchView):color("muted"):fitHeight();
 
     return Window;
+end
+
+--[[ PROFILES ]]
+
+---@param Parent table
+---@return nil
+function SettingsWindow:buildProfiles(Parent)
+    local Settings = GL.Settings;
+
+    self.ProfileSelect = UI.Select(Parent):width(UI:theme().Settings.profileWidth):onChange(function (_, id)
+        if (id ~= Settings:activeProfileID()) then
+            self:changeProfiles(function ()
+                Settings:switchProfile(id);
+            end);
+        end
+    end):tooltip({
+        L["Settings profile"],
+        L["A profile holds all of your settings, every character can use any profile. Window positions and scales, the theme and Auto roll profiles are the same in every profile"],
+    });
+
+    local Menu = UI.Menu();
+    local MenuButton = UI.Button(Parent):glyph("menu"):variant("outline"):tooltip(L["Manage profiles"]);
+    MenuButton:onClick(function ()
+        Menu:toggle(MenuButton);
+    end);
+
+    Menu:item(L["Create profile"], function ()
+        self:askProfileName(L["Create profile"], "", function (name)
+            return self:changeProfiles(function ()
+                return Settings:createProfile(name);
+            end);
+        end);
+    end):tooltip(L["Starts with every setting at its default"]);
+
+    Menu:item(L["Copy profile"], function ()
+        self:askProfileName(L["Copy profile"], ("%s %s"):format(Settings:activeProfile().name, L["(copy)"]), function (name)
+            return self:changeProfiles(function ()
+                return Settings:createProfile(name, Settings:activeProfileID());
+            end);
+        end);
+    end);
+
+    Menu:item(L["Rename profile"], function ()
+        self:askProfileName(L["Rename profile"], Settings:activeProfile().name, function (name)
+            return Settings:renameProfile(Settings:activeProfileID(), name);
+        end);
+    end);
+
+    local Delete = Menu:item(L["Delete profile"], function ()
+        local id, Profile = Settings:activeProfileID(), Settings:activeProfile();
+
+        GL.Interface.Dialogs.PopupDialog:open({
+            question = ("%s %s"):format(L["Delete profile \"%s\"?"]:format(Profile.name), L["Characters that use it go back to the Default profile"]),
+            OnYes = function ()
+                self:changeProfiles(function ()
+                    Settings:deleteProfile(id);
+                end);
+            end,
+        });
+    end);
+
+    Menu:onOpen(function ()
+        Delete:shown(Settings:activeProfileID() ~= "default");
+    end);
+end
+
+--- A profile name, a taken name keeps the dialog's question and warns
+---
+---@param question string
+---@param value string
+---@param save function (name) Returns something truthy when it worked
+---@return nil
+function SettingsWindow:askProfileName(question, value, save)
+    GL.Interface.Dialogs.ConfirmWithSingleInputDialog:open({
+        question = question,
+        inputValue = value,
+        focus = true,
+        selected = true,
+        OnYes = function (name)
+            name = strtrim(name or "");
+
+            if (name ~= "" and not save(name)) then
+                GL:warning(L["A profile with that name already exists."]);
+            end
+        end,
+    });
+end
+
+--- Run a change that may switch profiles, the reload notice shows when a setting that needs one changed
+---
+---@param change function
+---@return any What change returned
+function SettingsWindow:changeProfiles(change)
+    local Rows = SettingsWindow.Rows;
+    local ReloadSettings = {};
+
+    for _, Section in ipairs(self.Sections) do
+        for _, Page in ipairs(Section.Pages) do
+            for _, Setting in ipairs(self:pageSettings(Page)) do
+                if (Setting.reload and Rows:hasValue(Setting)) then
+                    ReloadSettings[Setting] = Rows:value(Setting);
+                end
+            end
+        end
+    end
+
+    local chatLocale = GL.Settings:get("chatLocale") or "enUS";
+    local result = change();
+
+    if ((GL.Settings:get("chatLocale") or "enUS") ~= chatLocale) then
+        self:needsReload();
+    end
+
+    for Setting, before in pairs(ReloadSettings) do
+        if (not Rows:sameValue(before, Rows:value(Setting))) then
+            self:needsReload();
+            break;
+        end
+    end
+
+    return result;
+end
+
+---@return nil
+function SettingsWindow:refreshProfiles()
+    if (not self.ProfileSelect) then
+        return;
+    end
+
+    local Options = {};
+    for _, Profile in ipairs(GL.Settings:profiles()) do
+        tinsert(Options, { value = Profile.id, text = Profile.name, });
+    end
+
+    self.ProfileSelect:options(Options):value(GL.Settings:activeProfileID());
 end
 
 --[[ PAGES ]]

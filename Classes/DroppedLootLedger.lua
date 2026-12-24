@@ -63,6 +63,7 @@ function DroppedLootLedger:_init()
             { "DroppedLootSettingChanged", "GL.SETTING_CHANGED", },
         },
         function ()
+            self.minimumQuality = Settings:get("DroppedLoot.minimumQualityOfLoggedLoot", 4);
             self:startOrStopTracking();
         end
     );

@@ -147,6 +147,13 @@ local function sameValue(left, right)
     return true;
 end
 
+---@param left any
+---@param right any
+---@return boolean
+function Rows:sameValue(left, right)
+    return sameValue(left, right);
+end
+
 ---@param Setting table
 ---@return any
 function Rows:value(Setting)
@@ -683,6 +690,10 @@ function Rows:build(Parent, Setting, Options)
     Frame.Label = UI.Text(Info):text(Setting.label):font("bold"):fitHeight();
     Frame.Description = UI.Text(Info):text(Setting.description or ""):fitHeight();
     Frame.Description:shown(not GL:empty(Setting.description));
+
+    if (self:hasValue(Setting) and Settings:isShared(Setting.id)) then
+        Frame.Shared = UI.Text(Info):text(L["Same in every settings profile"]):size("sm"):themeColor("Settings", "sharedColor"):fitHeight();
+    end
 
     Frame.Hint = UI.Text(Info):size("sm"):color("accent"):fitHeight();
     Frame.Hint:shown(false);

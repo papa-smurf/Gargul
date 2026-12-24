@@ -139,6 +139,7 @@ UI:registerTheme("Azeroth", {
                 navSelectedText = C.accent,
                 pageTitleColor = C.text,
                 cardTitleColor = C.accent,
+                sharedColor = C.muted,
             },
 
             -- The game's own yellow check on a stone box

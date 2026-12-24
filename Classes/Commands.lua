@@ -43,7 +43,7 @@ GL.Commands = GL.Commands or {
         plusones = "Open the PlusOnes window that allows you to check and manipulate all plus one values",
         raidcsv = "Output everyone currently in the group in a CSV format",
         resetui = "Reset Gargul's UI sizes and positions. Useful in case something went out of bounds!",
-        resetsettings = "Reset Gargul's settings. This can't be undone!",
+        resetsettings = "Reset the settings of the profile you're using. This can't be undone!",
         rolloff = "Open the RollOff UI where you can announce an item for players to roll on: /gl award [itemLink?]",
         rolls = "Reopen the roll window of the current (or last) roll off, rolls included. Useful if you closed it by accident or want to check the rolls again",
         settings = "Open the settings window. Add a page or words to search for: /gl settings gdkp, /gl settings outbid sound",
@@ -307,13 +307,12 @@ GL.Commands = GL.Commands or {
         end,
 
         resetui = function ()
-            Settings:set("UI", {});
+            Settings:resetUI();
             GL.ReloadUI();
         end,
 
         resetsettings = function ()
-            GL.Settings.Active = {};
-            GL.DB:set("Settings", nil);
+            Settings:resetToDefault();
             GL.ReloadUI();
         end,
 

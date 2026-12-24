@@ -666,10 +666,10 @@ Pages.troubleshooting = {
                     id = "troubleshooting.resetSettings",
                     type = "button",
                     label = L["Reset all settings"],
-                    description = L["Every setting goes back to its default, item prices and item rules included. Reloads your UI"],
-                    keywords = L["default"],
+                    description = L["Every setting in the profile you're using goes back to its default, item prices and item rules included. Other profiles, Auto roll profiles and window positions stay. Reloads your UI"],
+                    keywords = L["default profile"],
                     buttonText = L["Reset"],
-                    confirm = L["Are you sure you want to reset all of Gargul's settings? This can't be undone!"],
+                    confirm = L["Are you sure you want to reset every setting in the profile you're using? This can't be undone!"],
                     action = function ()
                         GL.Commands:call("resetsettings");
                     end,

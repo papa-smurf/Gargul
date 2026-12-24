@@ -28,7 +28,7 @@ end
 
 --[[ ITEM PRICES
 
-    DB.GDKP.SettingsPerItem[itemID] = { minimum, increment, fixed, allVersions, }
+    Settings GDKP.SettingsPerItem[itemID] = { minimum, increment, fixed, allVersions, }, part of a settings profile
     fixed: set or imported by the player, auctions never overwrite it. Entries without it were remembered from an auction.
     allVersions: the price covers every item with the same name (see ItemDataManager:keysByName).
 ]]
@@ -37,11 +37,11 @@ end
 ---
 ---@return table
 function GDKP:itemPrices()
-    local Prices = DB:get("GDKP.SettingsPerItem");
+    local Prices = Settings:get("GDKP.SettingsPerItem");
 
     if (type(Prices) ~= "table") then
         Prices = {};
-        DB:set("GDKP.SettingsPerItem", Prices);
+        Settings:set("GDKP.SettingsPerItem", Prices, true);
     end
 
     return Prices;
@@ -346,13 +346,13 @@ end
 ---
 ---@return nil
 function GDKP:deleteAllSessionData()
-    DB:set("GDKP", { SettingsPerItem = self:itemPrices(), });
+    DB:set("GDKP", {});
     GL.ReloadUI();
 end
 
 ---@return nil
 function GDKP:resetPerItemSettings()
-    DB:set("GDKP.SettingsPerItem", {});
+    Settings:set("GDKP.SettingsPerItem", {}, true);
     GL.Events:fire("GL.GDKP_ITEM_PRICES_CHANGED");
 end
 

@@ -1,0 +1,267 @@
+--[[
+    Offline tests for settings profiles, run outside the game with the bundled Lua 5.1:
+        Scripts/bin/lua5.1 Tests/Offline/SettingsProfiles.lua
+
+    Loads the real Utils/Tables.lua, Data/DefaultSettings.lua, Classes/Settings.lua and Classes/Profiles.lua.
+    Covers moving old settings into the Default profile, what every profile shares, switching (change events),
+    creating, copying, renaming, deleting, resetting, replacing a profile's data, GDKP item prices moving into the
+    Default profile and the Auto roll profile each settings profile remembers.
+    Not part of the TOC.
+]]
+
+local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
+
+local failures = 0;
+local function check(condition, message)
+    if (not condition) then
+        failures = failures + 1;
+        print("FAIL: " .. message);
+    end
+end
+
+local function equals(actual, expected, message)
+    check(actual == expected, ("%s (expected %s, got %s)"):format(message, tostring(expected), tostring(actual)));
+end
+
+local function readFile(path)
+    local File = assert(io.open(ROOT .. "/" .. path, "rb"));
+    local source = File:read("*a"):gsub("^\239\187\191", ""):gsub("\r\n", "\n");
+    File:close();
+
+    return source;
+end
+
+local function test(name, fn)
+    local ok, message = pcall(fn);
+    check(ok, name .. ": " .. tostring(message));
+end
+
+--[[ WORLD ]]
+
+_G.strtrim = function (value) return (value:gsub("^%s+", ""):gsub("%s+$", "")); end;
+_G.strmatch, _G.strsub, _G.strfind, _G.strlower, _G.strlen = string.match, string.sub, string.find, string.lower, string.len;
+_G.strjoin = function (delimiter, ...) return table.concat({ ... }, delimiter); end;
+_G.tinsert, _G.tremove = table.insert, table.remove;
+_G.UnitName = function () return "Me"; end;
+_G.GetRealmName = function () return "Realm"; end;
+_G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, });
+
+local Fired = {};
+local GL = {
+    Data = { Constants = {}, },
+    Interface = {},
+    User = { fqn = "Me-Realm", },
+};
+function GL:explode(s, delimiter)
+    local Result = {};
+    for match in (s .. delimiter):gmatch("(.-)%" .. delimiter) do
+        table.insert(Result, match);
+    end
+    return Result;
+end
+function GL:toboolean(value) return not GL:empty(value); end
+function GL:iEquals(a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower(); end
+function GL:warning() end
+
+local uuid = 0;
+function GL:uuid()
+    uuid = uuid + 1;
+    return "profile" .. uuid;
+end
+
+GL.Events = {
+    fire = function (_, name) Fired[name] = (Fired[name] or 0) + 1; end,
+    register = function () end,
+};
+
+local function load(path)
+    assert(loadstring(readFile(path), "@" .. path))("Gargul", GL);
+end
+
+load("Utils/Tables.lua");
+load("Data/DefaultSettings.lua");
+
+GL.DB = {
+    Settings = {
+        fontSize = 14,
+        UI = {
+            theme = "Azeroth",
+            RollOff = { timer = 20, },
+            Award = { Position = { point = "TOP", }, },
+            RaidGroups = { scale = .8, },
+        },
+        Rolling = { scale = 1.2, closeAfterRoll = true, },
+        AutoRoll = {
+            enabled = true,
+            Profiles = { a = { name = "Default", data = {}, }, b = { name = "Raid", data = {}, }, },
+            ActiveProfileByChar = { ["Me-Realm"] = "b", },
+        },
+        PackMule = { Rules = { { item = "Bolt", target = "Me", }, }, },
+        PerCharacter = { ["Me-Realm"] = { chatLocale = "deDE", }, },
+        _AutoRollRulesCleared = true,
+    },
+    SettingsProfiles = {},
+    GDKP = { SettingsPerItem = { ["19019"] = { minimum = 100, increment = 10, }, }, Ledger = {}, },
+};
+function GL.DB:set(key, value) return GL:tableSet(self, key, value); end
+function GL.DB:get(key, default) return GL:tableGet(self, key, default); end
+
+load("Classes/Settings.lua");
+load("Classes/Profiles.lua");
+
+local Settings = GL.Settings;
+local Profiles = GL.Profiles;
+
+Settings:prepareProfiles();
+Settings:overrideDefaultsWithUserSettings();
+
+--[[ TESTS ]]
+
+test("Old settings become the Default profile", function ()
+    local Store = GL.DB.SettingsProfiles;
+
+    equals(Settings:activeProfileID(), "default", "Default is active");
+    equals(Store.Profiles.default.name, "Default", "named Default");
+    equals(Settings:get("fontSize"), 14, "a profile setting kept its value");
+    equals(Store.Profiles.default.data.UI.RollOff.timer, 20, "UI settings that aren't layout live in the profile");
+    equals(Settings:get("PackMule.Rules")[1].item, "Bolt", "PackMule rules live in the profile");
+    equals(Store.Profiles.default.data.AutoRoll.enabled, true, "Auto roll on/off lives in the profile");
+    equals(GL.DB.Settings.fontSize, nil, "profile settings left the shared table");
+    equals(Settings:get("GDKP.SettingsPerItem")["19019"].minimum, 100, "GDKP item prices moved into the profile");
+    equals(GL.DB.GDKP.SettingsPerItem, nil, "and left the GDKP data");
+    check(GL.DB.GDKP.Ledger ~= nil, "other GDKP data stays");
+end);
+
+test("Layout, theme, module profiles and per-character settings are shared", function ()
+    local SharedSettings, Data = GL.DB.Settings, GL.DB.SettingsProfiles.Profiles.default.data;
+
+    equals(SharedSettings.UI.theme, "Azeroth", "theme");
+    equals(SharedSettings.UI.Award.Position.point, "TOP", "positions");
+    equals(SharedSettings.UI.RaidGroups.scale, .8, "scales under UI");
+    equals(SharedSettings.Rolling.scale, 1.2, "scales elsewhere");
+    equals(SharedSettings.AutoRoll.Profiles.a.name, "Default", "Auto roll profiles");
+    equals(SharedSettings._AutoRollRulesCleared, true, "internal flags");
+    equals(Data.UI.theme, nil, "the profile has no theme");
+    equals(Data.Rolling.scale, nil, "the profile has no copy of a shared default");
+    equals(Settings:get("Rolling.scale"), 1.2, "shared settings read from the shared table");
+    equals(Settings:get("LootTradeTimers.scale"), 1, "shared defaults come from DefaultSettings");
+    equals(Settings:get("chatLocale"), "deDE", "per-character overrides still win");
+    check(Settings:isShared("GDKP.MultiAuction.setupScale"), "nested scale keys are shared");
+    check(not Settings:isShared("GDKP.Mutators"), "regular settings aren't shared");
+end);
+
+test("Each settings profile remembers its Auto roll profile", function ()
+    equals(Profiles:getActiveProfileID("AutoRoll"), "b", "the old per-character choice is the fallback");
+
+    Profiles:setActiveProfile("AutoRoll", "a");
+    equals(GL.DB.SettingsProfiles.Profiles.default.data.AutoRoll.activeProfile, "a", "stored in the settings profile");
+    equals(Profiles:getActiveProfileID("AutoRoll"), "a", "and read from it");
+end);
+
+test("A new profile starts from the defaults and switches", function ()
+    Fired = {};
+    local id = Settings:createProfile("Raid night");
+
+    check(id ~= nil, "created");
+    equals(Settings:activeProfileID(), id, "switched to it");
+    equals(Settings:get("fontSize"), GL.Data.DefaultSettings.fontSize, "defaults");
+    equals(Settings:get("UI.theme"), "Azeroth", "the theme stays");
+    equals(Settings:get("Rolling.scale"), 1.2, "scales stay");
+    check((Fired["GL.SETTING_CHANGED.fontSize"] or 0) > 0, "changed settings fire their event");
+    check((Fired["GL.SETTING_CHANGED.PackMule.Rules"] or 0) > 0, "tables around a changed value fire too");
+    check(Fired["GL.SETTING_CHANGED.Rolling.scale"] == nil, "shared settings don't fire");
+    check((Fired["GL.SETTINGS_PROFILES_CHANGED"] or 0) > 0, "the profile list changed");
+    equals(Profiles:getActiveProfileID("AutoRoll"), "b", "no Auto roll choice yet falls back like before");
+    equals(Settings:createProfile("raid NIGHT"), nil, "names are unique, ignoring case");
+    equals(Settings:createProfile("   "), nil, "names can't be empty");
+end);
+
+test("Switching keeps every profile's own values", function ()
+    local raidID = Settings:activeProfileID();
+
+    Settings:set("fontSize", 16);
+    Settings:set("Rolling.scale", 2);
+    Settings:switchProfile("default");
+    equals(Settings:get("fontSize"), 14, "Default kept its value");
+    equals(Settings:get("Rolling.scale"), 2, "shared changes show in every profile");
+
+    Settings:switchProfile(raidID);
+    equals(Settings:get("fontSize"), 16, "the other profile kept its value");
+    equals(GL.DB.SettingsProfiles.ActiveByCharacter["Me-Realm"], raidID, "the character remembers it");
+end);
+
+test("Copy, rename and delete", function ()
+    local raidID = Settings:activeProfileID();
+    local copyID = Settings:createProfile("Raid copy", raidID);
+
+    equals(Settings:get("fontSize"), 16, "a copy starts with the same values");
+    Settings:set("fontSize", 12);
+    Settings:switchProfile(raidID);
+    equals(Settings:get("fontSize"), 16, "changing the copy leaves the original alone");
+
+    check(not Settings:renameProfile(copyID, "Raid night"), "renaming to a taken name fails");
+    check(Settings:renameProfile(copyID, "Alt raid"), "renaming works");
+    equals(GL.DB.SettingsProfiles.Profiles[copyID].name, "Alt raid", "new name");
+
+    check(not Settings:deleteProfile("default"), "Default can't be deleted");
+    check(Settings:deleteProfile(raidID), "deleting the active profile works");
+    equals(Settings:activeProfileID(), "default", "and goes back to Default");
+    equals(Settings:get("fontSize"), 14, "with Default's values");
+
+    local names = {};
+    for _, Profile in ipairs(Settings:profiles()) do
+        table.insert(names, Profile.name);
+    end
+    equals(table.concat(names, ","), "Default,Alt raid", "Default first, then by name");
+end);
+
+test("Replacing a profile's data, e.g. with shared settings", function ()
+    Fired = {};
+    Settings:replaceProfileData("default", { fontSize = 18, UI = { theme = "Obsidian", }, });
+
+    equals(Settings:get("fontSize"), 18, "the new data is used right away");
+    equals(Settings:get("MasterLooting.doCountdown"), GL.Data.DefaultSettings.MasterLooting.doCountdown, "missing settings are defaults");
+    equals(Settings:get("UI.theme"), "Azeroth", "shared settings in the data are ignored");
+    check((Fired["GL.SETTING_CHANGED.fontSize"] or 0) > 0, "changed settings fire their event");
+
+    local altID;
+    for id, Profile in pairs(GL.DB.SettingsProfiles.Profiles) do
+        if (Profile.name == "Alt raid") then
+            altID = id;
+        end
+    end
+
+    Settings:replaceProfileData(altID, { fontSize = 12, Rolling = { scale = 3, }, });
+    equals(Settings:get("fontSize"), 18, "another profile's data doesn't change the active settings");
+    equals(GL.DB.SettingsProfiles.Profiles[altID].data.fontSize, 12, "it's stored in that profile");
+    equals(GL.DB.SettingsProfiles.Profiles[altID].data.Rolling.scale, nil, "without shared settings");
+
+    local Brackets = Settings:withDefaults({ RollTracking = { Brackets = { { "MS", 1, 100, }, }, }, }).RollTracking.Brackets;
+    equals(#Brackets, 1, "data tables replace the default lists instead of merging into them");
+end);
+
+test("Resets only touch what they should", function ()
+    local altID;
+    for id, Profile in pairs(GL.DB.SettingsProfiles.Profiles) do
+        if (Profile.name == "Alt raid") then
+            altID = id;
+        end
+    end
+
+    Settings:resetToDefault();
+    equals(Settings:get("fontSize"), GL.Data.DefaultSettings.fontSize, "the active profile is reset");
+    equals(GL.DB.SettingsProfiles.Profiles[altID].data.fontSize, 12, "other profiles stay");
+    equals(Settings:get("UI.theme"), "Azeroth", "shared settings stay");
+    check(GL.DB.Settings.AutoRoll.Profiles.a ~= nil, "Auto roll profiles stay");
+
+    Settings:resetUI();
+    equals(GL.DB.Settings.UI, nil, "resetting the UI clears shared layout");
+    equals(GL.DB.SettingsProfiles.Profiles[altID].data.UI, nil, "and the UI settings in every profile");
+end);
+
+if (failures > 0) then
+    print(("SettingsProfiles: %d failure(s)"):format(failures));
+    os.exit(1);
+end
+
+print("SettingsProfiles: all tests passed");

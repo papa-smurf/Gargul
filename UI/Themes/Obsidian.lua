@@ -388,6 +388,7 @@ UI:registerTheme("Obsidian", {
                 width = 880,
                 height = 540,
                 searchWidth = 320,
+                profileWidth = 170,
 
                 navWidth = 210,
                 navItemHeight = 26,
@@ -410,6 +411,7 @@ UI:registerTheme("Obsidian", {
                 iconSize = 28, -- In front of a setting's label, e.g. the Discord logo
                 descriptionSize = "sm",
                 descriptionColor = C.muted,
+                sharedColor = C.brand, -- "Same in every settings profile" below a setting
                 rowGap = "lg",
 
                 -- Right side of a setting row

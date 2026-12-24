@@ -8632,7 +8632,7 @@ do
 
     ---@return nil
     local function restorePrices()
-        GL.DB.GDKP.SettingsPerItem = OriginalPrices;
+        GL.Settings:set("GDKP.SettingsPerItem", OriginalPrices, true);
     end
 
     ---@test /run Gargul.Test:themeImportPrices()
@@ -8640,10 +8640,10 @@ do
     function Test:themeImportPrices()
         self:themeImportPricesClose();
 
-        OriginalPrices = GL.DB.GDKP.SettingsPerItem or {};
+        OriginalPrices = GL.GDKP:itemPrices();
 
         -- Something to replace, so the confirmation shows up
-        GL.DB.GDKP.SettingsPerItem = { ["19019"] = { minimum = 100, increment = 10, }, };
+        GL.Settings:set("GDKP.SettingsPerItem", { ["19019"] = { minimum = 100, increment = 10, }, }, true);
         GL.Events:register(LOGOUT_LISTENER, "PLAYER_LOGOUT", restorePrices);
 
         Harness = Harness or buildHarness();
@@ -8727,7 +8727,7 @@ do
         end
 
         GL.Settings.Active.GDKP = OriginalSettings;
-        GL.DB.GDKP.SettingsPerItem = OriginalPrices;
+        GL.Settings:set("GDKP.SettingsPerItem", OriginalPrices, true);
         GL.Events:fire("GL.GDKP_ITEM_PRICES_CHANGED");
     end
 
@@ -8757,12 +8757,12 @@ do
         button("Search: hotkeys (old page)", function () SettingsWindow:open("hotkeys"); end);
         button("Search: nothing found", function () SettingsWindow:open("qwertyuiop"); end);
         button("300 remembered prices", function ()
-            GL.DB.GDKP.SettingsPerItem = fakePrices(300);
+            GL.Settings:set("GDKP.SettingsPerItem", fakePrices(300), true);
             GL.Events:fire("GL.GDKP_ITEM_PRICES_CHANGED");
             SettingsWindow:open("gdkpPrices");
         end);
         button("No prices", function ()
-            GL.DB.GDKP.SettingsPerItem = {};
+            GL.Settings:set("GDKP.SettingsPerItem", {}, true);
             GL.Events:fire("GL.GDKP_ITEM_PRICES_CHANGED");
             SettingsWindow:open("gdkpPrices");
         end);
@@ -8777,9 +8777,9 @@ do
         self:themeSettingsClose();
 
         OriginalSettings = GL:cloneTable(GL.Settings.Active.GDKP or {});
-        OriginalPrices = GL.DB.GDKP.SettingsPerItem or {};
+        OriginalPrices = GL.GDKP:itemPrices();
         GL.Settings.Active.GDKP = GL:cloneTable(OriginalSettings);
-        GL.DB.GDKP.SettingsPerItem = fakePrices(0);
+        GL.Settings:set("GDKP.SettingsPerItem", fakePrices(0), true);
         GL.Events:register(LOGOUT_LISTENER, "PLAYER_LOGOUT", restore);
 
         Harness = Harness or buildHarness();

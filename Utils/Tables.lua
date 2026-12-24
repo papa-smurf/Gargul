@@ -61,6 +61,28 @@ function GL:cloneTable(Original)
     return Copy;
 end
 
+--- Every value in a nested table by its dot path: { a = { b = 1, }, } -> { ["a.b"] = 1, }. Empty tables are left out
+---
+---@param Table table
+---@param Result? table
+---@param prefix? string
+---@return table
+function GL:tableFlatten(Table, Result, prefix)
+    Result = Result or {};
+
+    for key, value in pairs(Table or {}) do
+        local path = prefix and ("%s.%s"):format(prefix, tostring(key)) or tostring(key);
+
+        if (type(value) == "table") then
+            self:tableFlatten(value, Result, path);
+        else
+            Result[path] = value;
+        end
+    end
+
+    return Result;
+end
+
 --- Get a table value by a given key. Use dot notation to traverse multiple levels e.g:
 --- Settings.UI.Auctioneer.offsetX can be fetched using GL:tableGet(myTable, "Settings.UI.Auctioneer.offsetX", 0)
 --- without having to worry about tables or keys existing along the way.

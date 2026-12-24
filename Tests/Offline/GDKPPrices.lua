@@ -55,6 +55,7 @@ local GL = {
             end
             if (value == nil) then return default; end return value;
         end,
+        set = function (_, key, value) Settings[key] = value; end,
     },
     Events = { fire = function () Fired = Fired + 1; end, },
     ItemDataManager = nil,
@@ -209,10 +210,10 @@ equals(price(300), "500/100 default", "removed");
 --[[ OLD SAVED VARIABLES ]]
 
 reset();
-GL.DB.GDKP.SettingsPerItem = { ["300"] = { minimum = 1500, increment = 150, }, [200] = { minimum = 1, }, };
+Settings["GDKP.SettingsPerItem"] = { ["300"] = { minimum = 1500, increment = 150, }, [200] = { minimum = 1, }, };
 equals(price(300), "1500/150 remembered", "prices without a mark count as remembered");
 equals(price(200), "1/100 remembered", "a missing increment falls back");
-check(GL.DB.GDKP.SettingsPerItem[200].increment == nil, "looking a price up doesn't change what's stored");
+check(Settings["GDKP.SettingsPerItem"][200].increment == nil, "looking a price up doesn't change what's stored");
 
 --[[ IMPORT ]]
 

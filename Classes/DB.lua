@@ -18,6 +18,7 @@ local Events = GL.Events;
 ---@field RecentlyAwardedItems table
 ---@field RollOff table
 ---@field Settings table
+---@field SettingsProfiles table
 ---@field SoftRes table
 ---@field TMB table
 ---@field TradeTime table
@@ -39,6 +40,7 @@ local DB = {
         "RecentlyAwardedItems",
         "RollOff",
         "Settings",
+        "SettingsProfiles",
         "SoftRes",
         "TMB",
         "TradeTime",

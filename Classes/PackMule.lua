@@ -68,6 +68,11 @@ function PackMule:_init()
 
     self.Rules = Settings:get("PackMule.Rules");
 
+    -- Another settings profile has its own rules
+    Settings:onChange("PackMule.Rules", function ()
+        self.Rules = Settings:get("PackMule.Rules");
+    end);
+
     GL.Events:register("PackMuleZoneChangeListener", "ZONE_CHANGED_NEW_AREA", function ()
         self:zoneChanged();
 

@@ -41,6 +41,18 @@ GL.Interface.Settings.AutoRollRules = AutoRollRules;
 
 local PROFILE_ICON_PATH = "Interface/AddOns/Gargul/Assets/Buttons/";
 
+--- Auto roll profiles are the same in every settings profile, say so when there's more than one
+---
+---@param question string
+---@return string
+local function sharedWarning(question)
+    if (#GL.Settings:profiles() < 2) then
+        return question;
+    end
+
+    return ("%s %s"):format(question, L["This changes it in every settings profile"]);
+end
+
 ---@param RulesList table|nil
 ---@return nil
 function AutoRollRules:refreshProfileUI(RulesList)
@@ -252,7 +264,7 @@ function AutoRollRules:drawProfileBar(Parent)
             return;
         end
         GL.Interface.Dialogs.PopupDialog:open({
-            question = (L["Delete profile \"%s\"?"]):format(active.name),
+            question = sharedWarning((L["Delete profile \"%s\"?"]):format(active.name)),
             OnYes = function ()
                 Profiles:deleteProfile(GL.Profiles.NAMESPACE_AUTOROLL, activeID);
                 self:refreshProfileUI(self._rulesListRef);
@@ -291,7 +303,19 @@ function AutoRollRules:drawPreContent(Parent)
     Overview:drawCheckboxes(Checkboxes, Parent);
     addVerticalSpacer(Parent, 12);
     self:drawProfileBar(Parent);
-    addVerticalSpacer(Parent, 26);
+
+    if (#GL.Settings:profiles() > 1) then
+        addVerticalSpacer(Parent, 8);
+
+        local SharedNotice = GL.AceGUI:Create("Label");
+        SharedNotice:SetFullWidth(true);
+        SharedNotice:SetText(L["Auto roll profiles and their rules are the same in every settings profile: adding, changing or deleting them changes them everywhere. A settings profile only remembers which Auto roll profile it uses"]);
+        Parent:AddChild(SharedNotice);
+
+        addVerticalSpacer(Parent, 18);
+    else
+        addVerticalSpacer(Parent, 26);
+    end
 end
 
 ---@return nil
@@ -396,7 +420,7 @@ function AutoRollRules:draw(Parent)
     clearAllBtn:SetWidth(90);
     clearAllBtn:SetCallback("OnClick", function ()
         GL.Interface.Dialogs.PopupDialog:open({
-            question = L["Remove all rules from this profile?"],
+            question = sharedWarning(L["Remove all rules from this profile?"]),
             OnYes = function ()
                 GL.Profiles:setProfileData(GL.Profiles.NAMESPACE_AUTOROLL, {});
                 self:refreshRulesList(self._rulesListRef);

@@ -180,6 +180,22 @@ local function index()
     end
 end
 
+--- Every setting on a page in order, whatever card it's on
+---
+---@param Page table
+---@return table[]
+function SettingsWindow:pageSettings(Page)
+    local Result = {};
+
+    for _, Group in ipairs(Page.Groups or {}) do
+        for _, Setting in ipairs(Group.Settings or {}) do
+            tinsert(Result, Setting);
+        end
+    end
+
+    return Result;
+end
+
 ---@param id string
 ---@return table|nil
 function SettingsWindow:findPage(id)

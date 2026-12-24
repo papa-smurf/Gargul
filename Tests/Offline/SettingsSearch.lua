@@ -62,6 +62,7 @@ GL.Settings = {
         if (Stored[key] ~= nil) then return Stored[key]; end
         return GL:tableGet(GL.Data.DefaultSettings, key);
     end,
+    isShared = function () return false; end,
 };
 
 load("Classes/SettingsSearch.lua");

@@ -5,9 +5,6 @@ local _, GL = ...;
 
 local UI = GL.UI; ---@type UI
 
----@type DB
-local DB = GL.DB;
-
 ---@type GDKP
 local GDKP = GL.GDKP;
 
@@ -94,7 +91,7 @@ local ImportPrices = GL.Interface.TextImporter.new({
         return Items and #Items or 0, Items and #Problems or 0, Items, Problems[1];
     end,
     hasData = function ()
-        return not GL:empty(DB:get("GDKP.SettingsPerItem", {}));
+        return not GL:empty(GDKP:itemPrices());
     end,
     import = function (text)
         GDKP:resetPerItemSettings();

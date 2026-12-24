@@ -33,6 +33,53 @@ local Overrides;
 ---@type boolean
 local hasOverrides = false;
 
+--[[ PROFILES
+    Active holds the settings of the profile this character uses, they're stored in DB.SettingsProfiles:
+    { Profiles = { [id] = { name, data, }, }, ActiveByCharacter = { [character] = id, }, }.
+    DB.Settings holds what every profile shares (see isShared). The Default profile can't be deleted.
+]]
+local DEFAULT_PROFILE = "default";
+
+--- What every profile shares: module profiles (a profile only remembers which one is active), window positions
+--- and scales, the theme, per-character overrides and internal flags
+---
+---@param keyString string
+---@return boolean
+local function isShared(keyString)
+    local first, second = strmatch(keyString, "^([^.]*)%.?([^.]*)");
+
+    return first == "PerCharacter"
+        or strsub(first, 1, 1) == "_"
+        or keyString == "UI.theme"
+        or (first == "UI" and second == "ReopenAuctioneerButton")
+        or second == "Profiles"
+        or second == "ActiveProfileByChar"
+        or strfind(("." .. keyString .. "."), ".Position.", 1, true) ~= nil
+        or strfind(keyString, "[Ss]cale$") ~= nil;
+end
+
+--- Move everything shared out of Source into Target (or nowhere)
+---
+---@param Source table
+---@param Target? table
+---@param prefix? string
+---@return nil
+local function moveShared(Source, Target, prefix)
+    for key, value in pairs(Source) do
+        local path = prefix and ("%s.%s"):format(prefix, tostring(key)) or tostring(key);
+
+        if (isShared(path)) then
+            if (Target) then
+                GL:tableSet(Target, path, value);
+            end
+
+            Source[key] = nil;
+        elseif (type(value) == "table") then
+            moveShared(value, Target, path);
+        end
+    end
+end
+
 --- Dots are stripped since they're the settings path separator
 ---@return string
 local function characterKey()
@@ -53,6 +100,7 @@ function Settings:_init()
 
     -- Validate the settings and adjust discrepancies
     self:sanitizeSettings();
+    self:prepareProfiles();
 
     -- Combine defaults and user settings
     self:overrideDefaultsWithUserSettings();
@@ -106,8 +154,9 @@ function Settings:applyChatLocale()
     });
 
     self:onChange("chatLocale", function ()
-        -- No chat locale means English, switching between the two needs no reload
-        if ((self:get("chatLocale") or "enUS") ~= (chatLocale or "enUS")) then
+        -- No chat locale means English, switching between the two needs no reload. The settings window
+        -- offers one after switching profiles
+        if (not self.switchingProfile and (self:get("chatLocale") or "enUS") ~= (chatLocale or "enUS")) then
             GL.ReloadUI();
         end
     end);
@@ -210,22 +259,270 @@ function Settings:close()
     end
 end
 
---- Reset the addon to its default settings
+--- Reset the settings of the active profile, other profiles and what they share stay
 function Settings:resetToDefault()
-    self.Active = {};
-    DB:set("Settings", {});
+    self:activeProfile().data = {};
 
-    -- Combine defaults and user settings
     self:overrideDefaultsWithUserSettings();
-    self:refreshCharacterOverrides();
 end
 
---- Point Overrides at this character's PerCharacter subtree in Active
+--- Window sizes, positions and scales that live under UI, in every profile
+---@return nil
+function Settings:resetUI()
+    Shared.UI = nil;
+
+    for _, Profile in pairs(DB.SettingsProfiles.Profiles) do
+        if (type(Profile.data) == "table") then
+            Profile.data.UI = nil;
+        end
+    end
+end
+
+--- Point Overrides at this character's PerCharacter subtree
 ---@return nil
 function Settings:refreshCharacterOverrides()
-    Overrides = GL:tableGet(self.Active, ("PerCharacter.%s"):format(characterKey()));
+    Overrides = GL:tableGet(Shared, ("PerCharacter.%s"):format(characterKey()));
 
     hasOverrides = Overrides ~= nil and next(Overrides) ~= nil;
+end
+
+--[[ PROFILES ]]
+
+--- Settings from before profiles become the Default profile
+---@return nil
+function Settings:prepareProfiles()
+    local Store = DB.SettingsProfiles;
+    Store.Profiles = Store.Profiles or {};
+    Store.ActiveByCharacter = Store.ActiveByCharacter or {};
+
+    if (not Store.Profiles[DEFAULT_PROFILE]) then
+        local Data = DB.Settings;
+        local SharedSettings = {};
+
+        -- Existing profiles mean Default got lost somehow, its settings then have nothing to start from
+        if (next(Store.Profiles)) then
+            Data = {};
+        else
+            moveShared(Data, SharedSettings);
+            DB:set("Settings", SharedSettings);
+        end
+
+        Store.Profiles[DEFAULT_PROFILE] = { name = L["Default"], data = Data, };
+    end
+
+    -- GDKP item prices used to be stored outside the settings
+    local Prices = DB.GDKP and DB.GDKP.SettingsPerItem;
+    if (type(Prices) == "table") then
+        local Data = Store.Profiles[DEFAULT_PROFILE].data;
+
+        if (GL:empty(GL:tableGet(Data, "GDKP.SettingsPerItem"))) then
+            GL:tableSet(Data, "GDKP.SettingsPerItem", Prices);
+        end
+
+        DB.GDKP.SettingsPerItem = nil;
+    end
+
+    Shared = DB.Settings;
+end
+
+---@return string
+function Settings:activeProfileID()
+    local id = DB.SettingsProfiles.ActiveByCharacter[characterKey()];
+
+    if (not id or not DB.SettingsProfiles.Profiles[id]) then
+        return DEFAULT_PROFILE;
+    end
+
+    return id;
+end
+
+---@return table { name, data, }
+function Settings:activeProfile()
+    return DB.SettingsProfiles.Profiles[self:activeProfileID()];
+end
+
+--- Every profile, sorted by name with Default first
+---
+---@return table { { id, name, isDefault, }, }
+function Settings:profiles()
+    local Result = {};
+
+    for id, Profile in pairs(DB.SettingsProfiles.Profiles) do
+        tinsert(Result, { id = id, name = Profile.name, isDefault = id == DEFAULT_PROFILE, });
+    end
+
+    table.sort(Result, function (a, b)
+        if (a.isDefault ~= b.isDefault) then
+            return a.isDefault;
+        end
+
+        return strlower(a.name) < strlower(b.name);
+    end);
+
+    return Result;
+end
+
+---@param name string
+---@param exceptID? string
+---@return boolean
+function Settings:profileNameTaken(name, exceptID)
+    for id, Profile in pairs(DB.SettingsProfiles.Profiles) do
+        if (id ~= exceptID and GL:iEquals(Profile.name, name)) then
+            return true;
+        end
+    end
+
+    return false;
+end
+
+--- Make a profile and switch to it, starting from the defaults or a copy of another profile
+---
+---@param name string
+---@param copyFromID? string
+---@return string|nil id Nil when the name is empty or taken
+function Settings:createProfile(name, copyFromID)
+    name = strtrim(tostring(name or ""));
+
+    if (name == "" or self:profileNameTaken(name)) then
+        return;
+    end
+
+    local Source = copyFromID and DB.SettingsProfiles.Profiles[copyFromID];
+    local id = GL:uuid();
+
+    DB.SettingsProfiles.Profiles[id] = {
+        name = name,
+        data = Source and GL:cloneTable(Source.data or {}) or {},
+    };
+
+    self:switchProfile(id);
+
+    return id;
+end
+
+---@param id string
+---@param name string
+---@return boolean
+function Settings:renameProfile(id, name)
+    name = strtrim(tostring(name or ""));
+    local Profile = DB.SettingsProfiles.Profiles[id];
+
+    if (not Profile or name == "" or self:profileNameTaken(name, id)) then
+        return false;
+    end
+
+    Profile.name = name;
+    Events:fire("GL.SETTINGS_PROFILES_CHANGED");
+
+    return true;
+end
+
+--- Characters that used it go back to Default
+---
+---@param id string
+---@return boolean
+function Settings:deleteProfile(id)
+    if (id == DEFAULT_PROFILE or not DB.SettingsProfiles.Profiles[id]) then
+        return false;
+    end
+
+    local wasActive = self:activeProfileID() == id;
+
+    DB.SettingsProfiles.Profiles[id] = nil;
+
+    for character, profileID in pairs(DB.SettingsProfiles.ActiveByCharacter) do
+        if (profileID == id) then
+            DB.SettingsProfiles.ActiveByCharacter[character] = nil;
+        end
+    end
+
+    if (wasActive) then
+        self:switchProfile(DEFAULT_PROFILE);
+    else
+        Events:fire("GL.SETTINGS_PROFILES_CHANGED");
+    end
+
+    return true;
+end
+
+--- Use another profile on this character, every setting that differs fires its change event
+---
+---@param id string
+---@return nil
+function Settings:switchProfile(id)
+    if (not DB.SettingsProfiles.Profiles[id]) then
+        return;
+    end
+
+    self:rebuildActive(function ()
+        DB.SettingsProfiles.ActiveByCharacter[characterKey()] = id ~= DEFAULT_PROFILE and id or nil;
+    end);
+end
+
+--- Replace everything a profile holds, e.g. with settings someone shared
+---
+---@param id string
+---@param Data table
+---@return nil
+function Settings:replaceProfileData(id, Data)
+    local Profile = DB.SettingsProfiles.Profiles[id];
+
+    if (not Profile) then
+        return;
+    end
+
+    if (id ~= self:activeProfileID()) then
+        Profile.data = Data;
+        moveShared(Profile.data);
+        return;
+    end
+
+    self:rebuildActive(function ()
+        Profile.data = Data;
+    end);
+end
+
+--- Rebuild the active settings after a change to what they're built from, every setting that differs fires its change event
+---
+---@param change function
+---@return nil
+function Settings:rebuildActive(change)
+    local Before = GL:tableFlatten(self.Active);
+    change();
+    self:overrideDefaultsWithUserSettings();
+    local After = GL:tableFlatten(self.Active);
+
+    -- A changed value also changes every table it's in
+    local Changed = {};
+    for _, Values in ipairs({ Before, After, }) do
+        for path in pairs(Values) do
+            if (Before[path] ~= After[path]) then
+                local parent = path;
+
+                while (parent and not Changed[parent]) do
+                    Changed[parent] = true;
+                    parent = strmatch(parent, "^(.+)%.[^.]+$");
+                end
+            end
+        end
+    end
+
+    self.switchingProfile = true;
+    for path in pairs(Changed) do
+        local value = self:get(path);
+
+        Events:fire("GL.SETTING_CHANGED." .. path, value);
+        Events:fire("GL.SETTING_CHANGED", path, value);
+    end
+    self.switchingProfile = false;
+
+    Events:fire("GL.SETTINGS_PROFILES_CHANGED");
+end
+
+---@param keyString string
+---@return boolean
+function Settings:isShared(keyString)
+    return isShared(keyString);
 end
 
 --- Override the addon's default settings with the user's custom settings
@@ -233,8 +530,24 @@ function Settings:overrideDefaultsWithUserSettings()
     -- Reset the currently active settings table
     self.Active = {};
 
-    UserSettings = DB:get("Settings");
+    local Profile = self:activeProfile();
+    local UserSettings = self:withDefaults(Profile.data or {});
 
+    for key, value in pairs(UserSettings) do
+        self.Active[key] = value;
+    end
+
+    -- Shared defaults (scales, positions) are read from Defaults, the profile doesn't need a copy
+    moveShared(self.Active);
+    Profile.data = self.Active;
+    self:refreshCharacterOverrides();
+end
+
+--- Profile data completed with the defaults, the data's own tables end up in the result
+---
+---@param UserSettings table
+---@return table
+function Settings:withDefaults(UserSettings)
     -- Settings that hold tables need to be ignored when complementing with defaults, otherwise
     -- defaults will override user settings ( like RollTracking.Brackets when only one bracket is present )
     local DefaultsToIgnoreWhenUserDataIsPresent = { "RollTracking.Brackets", };
@@ -256,11 +569,7 @@ function Settings:overrideDefaultsWithUserSettings()
         GL:tableSet(UserSettings, setting, Value);
     end
 
-    for key, value in pairs(UserSettings) do
-        self.Active[key] = value;
-    end
-
-    DB:set("Settings", self.Active);
+    return UserSettings;
 end
 
 --- We use this method to make sure that the interface is only built
@@ -312,7 +621,15 @@ end
 ---@param keyString string
 ---@return boolean
 function Settings:has(keyString)
-    return GL:tableGet(self.Active, keyString) ~= nil;
+    return GL:tableGet(self:storeFor(keyString), keyString) ~= nil;
+end
+
+--- The shared settings or the active profile's, Active until the profiles are ready
+---
+---@param keyString string
+---@return table
+function Settings:storeFor(keyString)
+    return Shared and isShared(keyString) and Shared or self.Active;
 end
 
 --- Get a setting by a given key. Use dot notation to traverse multiple levels e.g:
@@ -335,7 +652,7 @@ function Settings:get(keyString, default)
         default = GL:tableGet(self.Defaults, keyString);
     end
 
-    return GL:tableGet(self.Active, keyString, default);
+    return GL:tableGet(self:storeFor(keyString), keyString, default);
 end
 
 --- Set a setting by a given key and value. Use dot notation to traverse multiple levels e.g:
@@ -350,7 +667,7 @@ function Settings:set(keyString, value, quiet)
     if (hasOverrides and GL:tableGet(Overrides, keyString) ~= nil) then
         success = GL:tableSet(Overrides, keyString, value);
     else
-        success = GL:tableSet(self.Active, keyString, value);
+        success = GL:tableSet(self:storeFor(keyString), keyString, value);
     end
 
     if (success and not quiet) then
@@ -384,7 +701,7 @@ function Settings:setPerCharacter(keyString, enabled, quiet)
     if (enabled) then
         if (not Overrides) then
             Overrides = {};
-            GL:tableSet(self.Active, ("PerCharacter.%s"):format(characterKey()), Overrides);
+            GL:tableSet(Shared, ("PerCharacter.%s"):format(characterKey()), Overrides);
         end
 
         GL:tableSet(Overrides, keyString, self:get(keyString));
