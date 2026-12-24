@@ -16,6 +16,7 @@ local GLOBAL_NAME = "GargulUI_SoftResImporter_Window";
 ---@field Input table|nil
 ---@field Preview table|nil
 ---@field ImportButton table|nil
+---@field StartButton table|nil
 local Importer = {
     isVisible = false,
     Window = nil,
@@ -76,6 +77,9 @@ function Importer:window()
     self.ImportButton = UI.Button(Buttons):text(L["Import"]):variant("primary"):enabled(false):grow(true, 0):onClick(function ()
         self:import();
     end);
+    self.StartButton = UI.Button(Buttons):text(L["Start session"]):grow(true, 0):onClick(function ()
+        GL.Interface.SoftRes.StartSession:open();
+    end):tooltip(L["No softres.it needed: players reserve items in Gargul or with a whisper"]);
     UI.Button(Buttons):text(L["Cancel"]):grow(true, 0):onClick(function ()
         self:close();
     end);
@@ -110,6 +114,7 @@ function Importer:update(text)
 
     self.Preview:shown(false);
     self.ImportButton:enabled(false);
+    self.StartButton:enabled(text == "");
 
     if (text == "") then
         self:setStatus("");

@@ -695,6 +695,9 @@ GL.Data.Constants = {
             gmlActions = 47,
             shareSoftResURL = 48,
             shareSettings = 49,
+            broadcastSoftResSession = 50,
+            submitSoftReserves = 51,
+            broadcastSoftResChanges = 52,
         },
     },
 

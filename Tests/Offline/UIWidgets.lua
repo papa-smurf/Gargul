@@ -310,6 +310,25 @@ test("Cut-off labels show in full while the menu is open", function ()
     check(not Select.showsFullText and not Select.isHovered, "hidden along with the menu");
 end);
 
+--[[ TEXT ]]
+
+test("Text that's cut off shows in full on hover", function ()
+    local Text = UI.Text(Window):text("Molten Core, Onyxia's Lair"):width(1000):tooltipWhenCut();
+    local Host = Text:GetParent();
+    local original, shown = UI.showTooltip, nil;
+    UI.showTooltip = function (_, _, content) shown = content; end;
+
+    run(Host, "OnEnter");
+    equals(shown, nil, "not when it fits");
+    Text:width(50);
+    run(Host, "OnEnter");
+    equals(shown, "Molten Core, Onyxia's Lair", "the full text");
+    Text:linkTooltips();
+    equals(Text:GetParent(), Host, "shares its frame with links");
+
+    UI.showTooltip = original;
+end);
+
 --[[ INPUT ]]
 
 test("Text set before the box has a size is scrolled into view", function ()

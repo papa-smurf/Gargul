@@ -41,7 +41,7 @@ end
 Pages.softRes = {
     id = "softRes",
     title = L["Softres"],
-    description = L["Make a soft reserve on softres.it, then type /gl sr in-game to import it."],
+    description = L["Type /gl sr to import soft-reserves from softres.it, or to start a session where players reserve in-game."],
     keywords = L["soft reserve"],
     Actions = {
         openAction(L["Open Softres"], "softreserves"),
@@ -71,7 +71,7 @@ Pages.softRes = {
                     id = "SoftRes.enableWhisperCommand",
                     type = "checkbox",
                     label = L["Whisper command"],
-                    description = L["Players can whisper !sr or !softres to you to check their soft reserves"],
+                    description = L["Players can whisper !sr to you to check their soft-reserves, or to reserve items while a session is open"],
                     keywords = L["!sr !softres"],
                 },
             },

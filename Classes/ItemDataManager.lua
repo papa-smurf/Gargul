@@ -57,6 +57,27 @@ function ItemDataManager:enable()
     return true;
 end
 
+--- Load the item data when it's enabled. Is there anything in it to search?
+---
+---@return boolean
+function ItemDataManager:isReady()
+    if (not self:isLoaded() and self:isEnabled()) then
+        self:load();
+    end
+
+    if (not self:isLoaded()) then
+        return false;
+    end
+
+    -- ADDON_LOADED of a load on demand add-on can still be queued
+    local ItemData = _G.Gargul_ItemData;
+    if (not ItemData.DB) then
+        ItemData:_init();
+    end
+
+    return self:countItems() > 0;
+end
+
 --- Register a progress callback for item population
 ---
 ---@param callback function Called with (progress: number 0-100, done: boolean|nil)

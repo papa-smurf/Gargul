@@ -116,6 +116,7 @@ end
 
 local Entries, Reserves, hardReserved, source = {}, {}, false, "TMB";
 local Boosts, fromSoftres = {}, false;
+local Added, Lost = {}, {}; -- Soft-reserves changed in-game
 
 function GL.BoostedRolls:enabled() return true; end
 function GL.BoostedRolls:available() return true; end
@@ -127,6 +128,8 @@ function GL.SoftRes:IDIsHardReserved() return hardReserved; end
 function GL.SoftRes:getHardReserveDetailsByID() end
 function GL.SoftRes:byItemLink() return Reserves; end
 function GL.SoftRes:getPlayerClass() return 0; end
+function GL.SoftRes:itemWasAdded(_, name) return Added[name] == true; end
+function GL.SoftRes:playersWhoLostItem() return Lost; end
 function GL.TMB:available() return true; end
 function GL.TMB:byItemID() local Copy = {}; for i, Entry in ipairs(Entries) do Copy[i] = Entry; end return Copy; end
 function GL.TMB:shouldOnlyIncludeRaiders() return false; end
@@ -189,6 +192,14 @@ check(has(output, "... and 1 more"), "lists say how many entries are left out");
 check(has(output, "1 = |c00C79C6EWarrior|r"), "loot priority with class colors");
 check(has(output, "GDKP = Sold 4x"), "GDKP header");
 check(select(1, output:find("Awarded To", 1, true)) < select(1, output:find("Reserved by", 1, true)), "providers keep their order");
+
+Added, Lost = { mira = true, }, { "borin", };
+output = render();
+check(has(output, "Mira|r") and has(output, "(added in-game)"), "reserves added in-game are marked");
+check(has(output, "Removed in-game"), "and so are removed ones");
+Reserves = {};
+check(has(render(), "Removed in-game"), "also when nobody else reserved it");
+Added, Lost, Reserves = {}, {}, { "mira", "mira", "borin", };
 
 hardReserved = true;
 check(has(render(), "This item is hard-reserved"), "hard reserve without details still shows");

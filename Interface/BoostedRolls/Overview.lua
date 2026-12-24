@@ -174,13 +174,12 @@ end
 ---@return table[]
 function Overview:itemRows()
     local Items = {};
-    local softres = BoostedRolls:importedFromSoftres();
 
     for _, Entry in ipairs(self.Entries) do
         for itemID, bonus in pairs(Entry.Details and Entry.Details.ItemBonuses or {}) do
             if (bonus > 0 and canUse(itemID, Entry.key)) then
-                -- Your own boosts cover every item with the name, so those share a row. Softres reserves are per ID
-                local group = softres and itemID or itemName(itemID);
+                -- A bonus covers every item with the name, so those share a row
+                local group = itemName(itemID);
                 Items[group] = Items[group] or { itemID = itemID, Holders = {}, };
                 table.insert(Items[group].Holders, { Entry = Entry, bonus = bonus, });
             end
@@ -1138,6 +1137,7 @@ function Overview:draw()
             self:refresh();
         end);
         GL.Events:register("BoostedRollsOverviewSoftResListener", "GL.SOFTRES_IMPORTED", function () self:refresh(); end);
+        GL.Events:register("BoostedRollsOverviewSoftResChangedListener", "GL.SOFTRES_CHANGED", function () self:refresh(); end);
         GL.Events:register("BoostedRollsOverviewRosterListener", "GROUP_ROSTER_UPDATE", function ()
             GL:after(1.5, "BoostedRollsOverviewRosterRefresh", function ()
                 self:refresh();
@@ -1159,6 +1159,7 @@ function Overview:handleHide()
     self.isVisible = false;
     GL.Events:unregister("BoostedRollsOverviewImportedListener");
     GL.Events:unregister("BoostedRollsOverviewSoftResListener");
+    GL.Events:unregister("BoostedRollsOverviewSoftResChangedListener");
     GL.Events:unregister("BoostedRollsOverviewRosterListener");
     GL.Events:unregister("BoostedRollsOverviewBroadcastStartedListener");
     GL.Events:unregister("BoostedRollsOverviewBroadcastEndedListener");

@@ -159,6 +159,9 @@ function MasterLooterDialog:window()
     GL.Events:register("MasterLooterSoftResImportedListener", "GL.SOFTRES_IMPORTED", function ()
         self:refreshButtons();
     end);
+    GL.Events:register("MasterLooterSoftResChangedListener", "GL.SOFTRES_CHANGED", function ()
+        self:refreshButtons();
+    end);
     GL.Events:register("MasterLooterTMBImportedListener", "GL.TMB_IMPORTED", function ()
         self:refreshButtons();
     end);

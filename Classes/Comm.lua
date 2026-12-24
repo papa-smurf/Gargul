@@ -42,6 +42,7 @@ local PriorityByAction = {
     [Actions.gmlAssign] = "ALERT",
     [Actions.gmlRollReceived] = "ALERT",
     [Actions.gmlActions] = "NORMAL",
+    [Actions.submitSoftReserves] = "NORMAL",
 };
 
 Comm.Actions = {
@@ -78,6 +79,15 @@ Comm.Actions = {
     end,
     [Actions.shareSoftResURL] = function (Message)
         GL.SoftRes:receiveURL(Message);
+    end,
+    [Actions.broadcastSoftResSession] = function (Message)
+        GL.SoftResSession:receiveState(Message);
+    end,
+    [Actions.submitSoftReserves] = function (Message)
+        GL.SoftResSession:receiveSubmission(Message);
+    end,
+    [Actions.broadcastSoftResChanges] = function (Message)
+        GL.SoftResSession:receiveChanges(Message);
     end,
     [Actions.shareSettings] = function (Message)
         GL.SettingsShare:receive(Message);
@@ -432,8 +442,9 @@ function Comm:listen(payload, distribution, playerName)
         local ciSenderFqn = strlower(strtrim(GL:storedPlayerName(payload.senderFqn)));
         local ciPlayerName = strlower(strtrim(GL:storedPlayerName(playerName)));
 
-        -- This indicates potential source code tampering
-        if (not GL:strStartsWith(ciSenderFqn, ciPlayerName)) then
+        -- This indicates potential source code tampering. Bob can't be Bobby either, only a realm or last name may follow
+        local remainder = strsub(ciSenderFqn, strlen(ciPlayerName) + 1);
+        if (not GL:strStartsWith(ciSenderFqn, ciPlayerName) or (remainder ~= "" and not strfind(remainder, "^[%- ]"))) then
             GL.CommRecorder:recordDrop(GL.CommRecorder.DropReason.tamper, payload.action, playerName);
             return false;
         end

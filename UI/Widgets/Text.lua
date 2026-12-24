@@ -101,18 +101,51 @@ function Text:fitHeight(enable)
     return self:invalidate();
 end
 
+--- Font strings can't handle the mouse themselves, a frame that owns them can
+---
+---@return Frame
+function Text:mouseHost()
+    if (not self.MouseHost) then
+        local Host = CreateFrame("Frame", nil, self:GetParent());
+        Host:SetAllPoints(self);
+        Host:EnableMouse(true);
+
+        self:SetParent(Host);
+        self.MouseHost = Host;
+    end
+
+    return self.MouseHost;
+end
+
+--- Show the full text on hover when it's cut off with an ellipsis
+---
+---@return table
+function Text:tooltipWhenCut()
+    local Host = self:mouseHost();
+    Host.tooltipWraps = true;
+
+    -- Only hovering, so clicks and dragging still reach the window underneath (from memory, unverified)
+    if (Host.SetMouseClickEnabled) then
+        Host:SetMouseClickEnabled(false);
+    end
+
+    Host:SetScript("OnEnter", function ()
+        if (self:IsTruncated()) then
+            UI:showTooltip(Host, self:getText());
+        end
+    end);
+    Host:SetScript("OnLeave", function ()
+        UI:hideTooltip(Host);
+    end);
+
+    return self;
+end
+
 --- Hovering an item link in the text shows its tooltip, clicking it works like a chat link (shift-click to link it)
 ---
 ---@return table
 function Text:linkTooltips()
-    if (self.LinkHost) then
-        return self;
-    end
-
-    -- Font strings can't handle links themselves, a frame that owns them can
-    local Host = CreateFrame("Frame", nil, self:GetParent());
-    Host:SetAllPoints(self);
-    Host:EnableMouse(true);
+    local Host = self:mouseHost();
     Host:SetHyperlinksEnabled(true);
     Host:SetScript("OnHyperlinkEnter", function (_, link)
         if (type(link) ~= "string" or not strfind(link, "^item:")) then
@@ -129,9 +162,6 @@ function Text:linkTooltips()
     Host:SetScript("OnHyperlinkClick", function (_, link, text, button)
         SetItemRef(link, text, button);
     end);
-
-    self:SetParent(Host);
-    self.LinkHost = Host;
 
     return self;
 end

@@ -137,6 +137,8 @@ Classes/Profiles.lua
 Classes/Profiler.lua
 Classes/ItemTooltip.lua
 Classes/SoftRes.lua
+Classes/SoftResSession.lua
+Classes/SoftResWhispers.lua
 Classes/GDKP/GDKP.lua
 Classes/GDKP/Session.lua
 Classes/GDKP/Auction.lua
@@ -214,6 +216,8 @@ Interface/SoftRes/Importer.lua
 Interface/SoftRes/LinkAlert.lua
 Interface/SoftRes/NameFix.lua
 Interface/SoftRes/Overview.lua
+Interface/SoftRes/Reserve.lua
+Interface/SoftRes/StartSession.lua
 Interface/GDKP/Auctioneer.lua
 Interface/GDKP/Bidder.lua
 Interface/GDKP/BidderQueue.lua

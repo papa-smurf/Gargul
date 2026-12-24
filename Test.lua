@@ -4551,6 +4551,15 @@ do
         button("Soft-reserves imported", function ()
             GL.SoftRes:showImportedAlert();
         end);
+        button("Soft-reserves open", function ()
+            GL.SoftResSession:showOpenedAlert();
+        end);
+        button("Soft-reserves locked", function ()
+            GL.SoftResSession:showLockedAlert();
+        end);
+        button("Soft-reserves changed", function ()
+            GL.SoftResSession:showChangedAlert({ "brakkus", "zhorax", });
+        end);
         button("Softres link", function ()
             GL.Interface.SoftRes.LinkAlert:show("https://softres.it/raid/abc123", GL.User.fqn);
         end);
@@ -4658,8 +4667,9 @@ end
 
 Opens the real soft-reserve overview (Interface/SoftRes/Overview.lua) with fake soft-reserves for a simulated group,
 next to a panel that opens the importer (with a fake softres.it export to paste), the name fix dialog and switches
-between a full raid, nothing reserved and no hard-reserves. Nothing is saved, announced or broadcast, closing
-restores your real soft-reserves.
+between imported lists (full raid, nothing reserved, no hard-reserves, changed by hand) and sessions (open, hidden,
+locked, changed after the lock), as the host or as a player. Reserving, editing, locking and starting a session work,
+but nothing is saved, announced or broadcast. Closing restores your real soft-reserves.
 
 /run Gargul.Test:themeSoftRes()
 /run Gargul.Test:themeSoftResClose()
@@ -4670,7 +4680,14 @@ do
 
     local ITEM_IDS = { 19019, 19364, 17076, 18814, 19137, 16922, 19347, 21126, 18832, 19348, };
     local GROUP_SIZES = { 10, 25, 40, };
-    local SCENARIOS = { "Full raid", "Nothing reserved", "No hard-reserves", };
+    local SCENARIOS = {
+        "Full raid", "Nothing reserved", "No hard-reserves", "Changed after import",
+        "Session open", "Session hidden", "Session locked", "Changed after lock",
+    };
+    local HAS_SESSION = { ["Session open"] = true, ["Session hidden"] = true, ["Session locked"] = true, ["Changed after lock"] = true, };
+    local HAS_CHANGES = { ["Changed after import"] = true, ["Changed after lock"] = true, };
+    local HOST = "Brakkus";
+    local LOGOUT_LISTENER = "SoftResTestHarnessLogout";
 
     ---@type table|nil Everything the harness changed, nil while it's closed
     local State;
@@ -4799,16 +4816,35 @@ do
             State.PlusOnes[GL:playerNameKey(Entry.name)] = Entry.plusOnes;
         end
 
+        local scenario = SCENARIOS[State.scenarioIndex];
+        local isInGame = HAS_SESSION[scenario];
+        local isLocked = scenario == "Session locked" or scenario == "Changed after lock";
+
         GL.DB:set("SoftRes", {
             SoftReserves = SoftReserves,
             HardReserves = buildHardReserves(),
+            Changes = {},
+            Session = isInGame and {
+                id = "TEST",
+                host = State.isPlayer and HOST or GL.User.fqn,
+                createdBySelf = not State.isPlayer or nil,
+                maxReserves = 3,
+                maxPerItem = 2,
+                endsAt = scenario == "Session open" and now + 600 or nil,
+                openedAt = now - 60,
+                locked = isLocked,
+                hideReserves = scenario == "Session hidden",
+                note = "One weapon each please",
+            } or nil,
             MetaData = {
+                inGame = isInGame or nil,
+                revision = HAS_CHANGES[scenario] and 3 or 0,
                 id = "TESTRAID",
                 url = "https://softres.it/raid/TESTRAID",
                 importedAt = now,
                 updatedAt = now - 3600,
-                lockedAt = now - 1800,
-                hidden = true,
+                lockedAt = (not isInGame or isLocked) and now - 1800 or 0,
+                hidden = not isInGame,
                 instances = { "molten_core", "onyxias_lair", },
                 note = "Bring flasks and keep your reserves up to date",
                 importedBySelf = true, -- The harness stands in for the player who imported
@@ -4825,6 +4861,26 @@ do
             SoftReservedItemIDs = {},
         };
         SoftRes:materializeData();
+
+        -- Two players got something else, one lost everything
+        for index = 1, HAS_CHANGES[scenario] and math.min(3, #SoftReserves) or 0 do
+            local Reservation = SoftReserves[index];
+
+            GL.DB.SoftRes.Changes[GL:playerNameKey(Reservation.name)] = { by = HOST, at = now - 300 * index, Original = GL:cloneTable(Reservation), };
+            GL.SoftResSession:replaceEntry(GL:playerNameKey(Reservation.name), index < 3 and {
+                name = Reservation.name,
+                class = Reservation.class,
+                Items = { Reservation.Items[1], ITEM_IDS[index], },
+            } or nil);
+        end
+
+        -- Only the host has a hidden list
+        if (scenario == "Session hidden" and State.isPlayer) then
+            GL.DB.SoftRes.MetaData.partial = true;
+            GL.DB.SoftRes.SoftReserves = {};
+        end
+
+        SoftRes:materializeData();
     end
 
     ---@return nil
@@ -4834,8 +4890,10 @@ do
                 return;
             end
 
+            GL.Interface.SoftRes.Overview:close();
+            GL.Interface.SoftRes.Reserve:close();
             applyData();
-            GL.Interface.SoftRes.Overview:draw();
+            SoftRes:draw();
             UI:flush();
         end);
     end
@@ -4863,6 +4921,23 @@ do
         stub(SoftRes, "postMissingSoftReserves", function ()
             GL:success("Soft-reserve preview: the missing soft-reserves would be posted");
         end);
+        -- Sessions run for real, but nothing leaves this client
+        for _, method in ipairs({ "shareAll", "sendList", "sendState", "requestList", }) do
+            stub(GL.SoftResSession, method, function () end);
+        end
+        stub(GL.SoftResSession, "queueShare", function () end);
+        stub(GL.SoftResSession, "close", function () end);
+        stub(GL.SoftResSession, "queueAnnouncement", function () end);
+        stub(SoftRes, "userIsAllowedToBroadcast", function () return not State.isPlayer; end);
+        stub(GL.SoftResSession, "requestReserves", function (Self, Items, callback)
+            GL:after(.5, nil, function ()
+                if (State) then
+                    local success, Reason = Self:submit(Self:ownName(), Items, true);
+                    callback(success, Reason);
+                end
+            end);
+        end);
+        stub(GL.User, "unitInGroup", function () return true; end);
         stub(GL.RaidGroups, "invite", function (Self, Names)
             GL:success("Soft-reserve preview: would invite " .. table.concat(Self:missing(Names), ", "));
         end);
@@ -4894,12 +4969,23 @@ do
             showOverview();
             Window:refreshLabels();
         end);
+        local Role = button("", function ()
+            State.isPlayer = not State.isPlayer;
+            showOverview();
+            Window:refreshLabels();
+        end);
         local Size = button("", function ()
             State.sizeIndex = State.sizeIndex % #GROUP_SIZES + 1;
             simulate();
             Window:refreshLabels();
         end);
 
+        button("My reserves", function ()
+            GL.Interface.SoftRes.Reserve:open();
+        end);
+        button("Start session dialog", function ()
+            GL.Interface.SoftRes.StartSession:open();
+        end);
         button("Open importer", function ()
             GL.Interface.SoftRes.Importer:close();
             GL.Interface.SoftRes.Importer:draw();
@@ -4943,6 +5029,7 @@ do
 
         function Window:refreshLabels()
             Scenario:text(SCENARIOS[State.scenarioIndex]);
+            Role:text(State.isPlayer and "As a player" or "As the host");
             Size:text(("Group size: %d"):format(GROUP_SIZES[State.sizeIndex]));
         end
 
@@ -4965,7 +5052,17 @@ do
             OriginalSoftRes = GL.DB:get("SoftRes"),
             OriginalMaterializedData = SoftRes.MaterializedData,
             OriginalIsInGroup = GL.User.isInGroup,
+            OriginalOptions = GL:cloneTable(GL.Settings:get("SoftRes.Session")),
         };
+
+        -- The fake soft-reserves must never be what gets saved
+        GL.Events:register(LOGOUT_LISTENER, "PLAYER_LOGOUT", function ()
+            if (State) then
+                GL.DB.SoftRes = State.OriginalSoftRes;
+                GargulDB.SoftRes = State.OriginalSoftRes;
+                GL.Settings:set("SoftRes.Session", State.OriginalOptions);
+            end
+        end);
 
         -- The overview only lists group members (including those without reserves) when you're in a group
         GL.User.isInGroup = true;
@@ -5004,15 +5101,22 @@ do
             Stub.Owner[Stub.key] = Stub.original;
         end
 
+        GL.Events:unregister(LOGOUT_LISTENER);
+        GL:cancelTimer("SoftResSessionLock");
         GL.Interface.SoftRes.Overview:close();
         GL.Interface.SoftRes.Importer:close();
+        GL.Interface.SoftRes.Reserve:close();
+        GL.Interface.SoftRes.StartSession:close();
 
         if (GL.Interface.SoftRes.NameFix.Window) then
             GL.Interface.SoftRes.NameFix.Window:Hide();
         end
 
         GL.DB:set("SoftRes", Saved.OriginalSoftRes);
+        GL.Settings:set("SoftRes.Session", Saved.OriginalOptions);
         SoftRes.MaterializedData = Saved.OriginalMaterializedData;
+        GL.SoftResSession.ShareCache = nil;
+        GL.SoftResSession:scheduleLock();
         GL.User.isInGroup = Saved.OriginalIsInGroup;
 
         if (Saved.startedSimulation) then

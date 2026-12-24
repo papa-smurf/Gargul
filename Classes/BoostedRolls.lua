@@ -288,7 +288,8 @@ function BoostedRolls:softresRollOptions(name, itemID)
         return Options;
     end
 
-    local itemBonus = reserved and Details.ItemBonuses[itemID] or 0;
+    local boostedID = reserved and self:boostedItemID(name, itemID);
+    local itemBonus = boostedID and Details.ItemBonuses[boostedID] or 0;
     local sharedBonus = math.max(0, Details.points - SOFTRES_BASE_POINTS);
 
     if (itemBonus > 0) then
@@ -329,33 +330,34 @@ function BoostedRolls:softresRollOptionForRange(name, itemID, low, high)
     end
 end
 
---- The item a player's boost for itemID is stored under: itself, or another with the same name. Without
---- Softres data only, that has options of its own (see softresRollOptions) and reserves specific item IDs
+--- The item a player's bonus for itemID is stored under: itself, or another that counts as the same item
 ---
 ---@param name string
 ---@param itemID number|string
 ---@return number|nil
 function BoostedRolls:boostedItemID(name, itemID)
-    if (self:importedFromSoftres() or not self:hasPoints(name)) then
+    if (not self:hasPoints(name)) then
         return;
     end
 
     local Boosts = self.MaterializedData.DetailsByPlayerName[self:normalizedName(name)].ItemBonuses;
+    local Keys = self:importedFromSoftres() and GL.SoftRes:sameItemKeys(Boosts, itemID)
+        or GL.ItemDataManager:keysByName(Boosts, itemID);
 
-    for _, boostedID in ipairs(GL.ItemDataManager:keysByName(Boosts, itemID)) do
+    for _, boostedID in ipairs(Keys) do
         if (Boosts[boostedID] > 0) then
             return boostedID;
         end
     end
 end
 
---- The extra points a player gets on one item, without Softres data
+--- The extra points a player gets on one item, without Softres data. That has options of its own, see softresRollOptions
 ---
 ---@param name string
 ---@param itemID number|string
 ---@return number
 function BoostedRolls:itemBoost(name, itemID)
-    local boostedID = self:boostedItemID(name, itemID);
+    local boostedID = not self:importedFromSoftres() and self:boostedItemID(name, itemID);
 
     if (not boostedID) then
         return 0;
@@ -765,11 +767,9 @@ function BoostedRolls:itemBonusOnWin(name, itemID)
         return self:itemBoost(name, itemID);
     end
 
-    itemID = tonumber(itemID);
+    local boostedID = GL.SoftRes:itemIDIsReservedByPlayer(itemID, name) and self:boostedItemID(name, itemID);
 
-    return GL.SoftRes:itemIDIsReservedByPlayer(itemID, name)
-        and self.MaterializedData.DetailsByPlayerName[self:normalizedName(name)].ItemBonuses[itemID]
-        or 0;
+    return boostedID and self.MaterializedData.DetailsByPlayerName[self:normalizedName(name)].ItemBonuses[boostedID] or 0;
 end
 
 --- Use up what a player spends by winning an item
@@ -815,12 +815,12 @@ function BoostedRolls:consumeSoftresBonus(playerName, itemID, low, high, usesIte
     local Option = self:softresRollOptionForRange(playerName, itemID, low, high);
     local normalizedName = self:normalizedName(playerName);
     local Details = self.MaterializedData.DetailsByPlayerName[normalizedName];
-    itemID = tonumber(itemID);
+    itemID = self:boostedItemID(playerName, itemID);
 
     if (usesItemBonus == nil) then
         usesItemBonus = Option ~= nil and Option.kind ~= "shared";
     end
-    usesItemBonus = usesItemBonus and GL:higherThanZero(Details.ItemBonuses[itemID]);
+    usesItemBonus = usesItemBonus and itemID ~= nil;
 
     if (not Option and not usesItemBonus) then
         return;

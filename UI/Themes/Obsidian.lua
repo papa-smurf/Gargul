@@ -313,6 +313,7 @@ UI:registerTheme("Obsidian", {
                 fill = C.card,
                 ring = C.cardBorder,
                 radius = "card",
+                danger = { fill = UI:fade(C.danger, .14), ring = UI:fade(C.danger, .60), },
             },
 
             ItemIcon = {
@@ -646,6 +647,10 @@ UI:registerTheme("Obsidian", {
                 partial = C.barWarn,
                 missing = C.danger,
                 reserved = C.success,
+                buttonSize = 18, -- Remove or restore an item
+                reserveWidth = 400, -- Your own reserves during a session
+                reserveRows = 5,
+                startWidth = 400,
             },
 
             -- The boosted rolls window: players on the left, the selected player or all item bonuses on the right

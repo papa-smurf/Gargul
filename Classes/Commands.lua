@@ -51,7 +51,7 @@ GL.Commands = GL.Commands or {
         rolls = L["Reopen the roll window of the current (or last) roll off, rolls included. Useful if you closed it by accident or want to check the rolls again"],
         settings = L["Open the settings window. Add a page or words to search for: /gl settings gdkp, /gl settings outbid sound"],
         start = L["Open the quick start guide for GDKP, Softres, loot council, auto looting and auto roll"],
-        softreserves = L["Open either the Softres import window if there's no data available or open the Softres overview"],
+        softreserves = L["See or change your soft-reserves, import them from softres.it or start a soft-reserve session"],
         thatsmybis = L["Open the TMB importer. Data exported from tmb.com can be imported here"],
         version = L["Compare your Gargul version with everyone in your group and shows you exactly who needs to upgrade or who doesn't have the addon installed"],
     },

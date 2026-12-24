@@ -221,6 +221,14 @@ GL.Data.DefaultSettings = {
         fixPlayerNames = true,
         hideInfoOfPeopleNotInGroup = true,
         scale = 1,
+
+        -- What the last in-game session was started with
+        Session = {
+            hideReserves = false,
+            maxPerItem = 1,
+            maxReserves = 2,
+            minutes = 0,
+        },
     },
     BoostedRolls = {
         automaticallyAcceptDataFrom = "",

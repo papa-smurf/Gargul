@@ -142,6 +142,7 @@ function Overview:_init()
 
     Events:register({
         { "TradeTimeOverviewSoftresImported", "GL.SOFTRES_IMPORTED", },
+        { "TradeTimeOverviewSoftresChanged", "GL.SOFTRES_CHANGED", },
         { "TradeTimeOverviewSoftresCleared", "GL.SOFTRES_CLEARED", },
         { "TradeTimeOverviewTMBImported", "GL.TMB_IMPORTED", },
         { "TradeTimeOverviewTMBCleared", "GL.TMB_CLEARED", },

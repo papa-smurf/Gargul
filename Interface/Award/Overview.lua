@@ -386,7 +386,7 @@ function Overview:buildActionsMenu()
         local Entry = self.ActionsEntry;
 
         Disenchant:shown(Entry ~= nil and not Entry.isDisenchanted);
-        SoftRes:shown(Entry ~= nil and not GL:empty(Entry.Award.softresID));
+        SoftRes:shown(Entry ~= nil and not GL:empty(Entry.Award.softresID) and not GL.SoftResSession:isGeneratedID(Entry.Award.softresID));
     end);
 end
 

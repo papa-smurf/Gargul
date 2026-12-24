@@ -167,6 +167,7 @@ function Auctioneer:_init()
     -- Softres/TMB details changed, update the icon glows if needed
     Events:register({
         "GL.SOFTRES_IMPORTED",
+        "GL.SOFTRES_CHANGED",
         "GL.SOFTRES_CLEARED",
         "GL.TMB_IMPORTED",
         "GL.TMB_CLEARED",

@@ -418,20 +418,8 @@ end
 function ItemPicker:itemDataReady()
     local Manager = GL.ItemDataManager;
 
-    if (not Manager:isLoaded() and Manager:isEnabled()) then
-        Manager:load();
-    end
-
-    if (Manager:isLoaded()) then
-        -- ADDON_LOADED of a load on demand add-on can still be queued
-        local ItemData = _G.Gargul_ItemData;
-        if (ItemData and not ItemData.DB) then
-            ItemData:_init();
-        end
-
-        if (Manager:countItems() > 0) then
-            return true;
-        end
+    if (Manager:isReady()) then
+        return true;
     end
 
     if (not ItemPicker._itemDataPromptShown) then
@@ -463,7 +451,7 @@ function ItemPicker:search()
             return;
         end
 
-        self:showSuggestions(self:filterResults(Results));
+        self:showSuggestions(ItemPicker.filterResults(Results));
     end, self.Options.includeConsumables);
 end
 
@@ -485,12 +473,14 @@ function ItemPicker.isPlaceholderName(name)
     return false;
 end
 
+--- What to show of ItemDataManager:search results: no placeholders and one item per name
+---
 ---@param Results table
 ---@return table
-function ItemPicker:filterResults(Results)
+function ItemPicker.filterResults(Results)
     local Filtered, IndexByName = {}, {};
 
-    -- One suggestion per name, picking an item covers every item that has it (see ItemDataManager:keysByName)
+    -- Picking an item covers every item that has it (see ItemDataManager:keysByName)
     local requiresLevel = function (Result)
         local minLevel = Result.itemID and select(5, GL.GetItemInfo(Result.itemID));
         return (minLevel or 0) > 0;

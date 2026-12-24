@@ -71,6 +71,7 @@ function Methods:GetText() return self.content; end
 function Methods:SetFont(face, size, flags) self.face = { face, size, flags, }; return true; end
 function Methods:GetFont() if (self.face) then return unpack(self.face); end end
 function Methods:GetStringWidth() return #self.content * 6; end
+function Methods:IsTruncated() return self:GetStringWidth() > self.w; end
 function Methods:GetStringHeight() return 12; end
 function Methods:SetFontString(label) self.Label = label; self.SetText = function (_, text) label:SetText(text); end; self.GetText = function () return label:GetText(); end; end
 function Methods:CreateTexture() return newFrame("Texture", self); end
@@ -80,6 +81,7 @@ function Methods:Enable() self.isDisabled = false; end
 function Methods:Disable() self.isDisabled = true; end
 function Methods:IsEnabled() return not self.isDisabled; end
 function Methods:IsMouseOver() return true; end
+function Methods:Raise() end
 function Methods:Click() run(self, "OnClick", "LeftButton"); end
 function Methods:SetVerticalScroll(value) self.scroll = value; run(self, "OnVerticalScroll", value); end
 function Methods:GetVerticalScroll() return self.scroll; end

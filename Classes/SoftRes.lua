@@ -71,12 +71,12 @@ function SoftRes:_init()
     end);
 
     --- Register listener for whisper command.
-    GL.Events:register("SoftResWhisperListener", "CHAT_MSG_WHISPER", function (event, message, sender)
+    GL.Events:register("SoftResWhisperListener", "CHAT_MSG_WHISPER", function (_, message, sender)
         if (self:available()
             and self:userIsAllowedToBroadcast()
             and GL.Settings:get("SoftRes.enableWhisperCommand", true)
         ) then
-            self:handleWhisperCommand(event, message, sender);
+            GL.SoftResSession:handleWhisper(message, sender);
         end
     end);
 
@@ -85,9 +85,10 @@ function SoftRes:_init()
         self:showImportedAlert();
     end);
 
-    -- Remove old SoftRes data if it's more than 10h old
+    -- Remove SoftRes data that wasn't imported or changed in the last 10h, unless it's our own session
     if (self:available()
-        and DB:get("SoftRes.MetaData.importedAt") < GetServerTime() - 36000
+        and not DB:get("SoftRes.Session.createdBySelf")
+        and math.max(DB:get("SoftRes.MetaData.importedAt"), DB:get("SoftRes.MetaData.changedAt", 0)) < GetServerTime() - 36000
     ) then
         self:clear();
     end
@@ -104,89 +105,10 @@ function SoftRes:_init()
         self:requestData();
     end);
 
-    local reportStatus = false; -- No need to notify of "fixed" names after every /reload
-    self:materializeData(reportStatus);
+    self:materializeData();
 
     self._initialized = true;
     return true;
-end
-
---- Checks and handles whisper commands if enabled.
----
----@param _ string
----@param message string
----@param sender string
----@return nil
-function SoftRes:handleWhisperCommand(_, message, sender)
-    local validPrefixDetected = false;
-    for _, prefix in pairs(GL:explode(L["!sr|!softres|!softreserve"], "|") or {}) do
-        if (GL:strStartsWith(message, prefix)) then
-            validPrefixDetected = true;
-            break;
-        end
-    end
-
-    if (not validPrefixDetected) then
-        return;
-    end
-
-    local name = GL:disambiguateName(sender);
-
-    -- Fetch everything soft-reserved by the sender
-    local Reserves = GL:tableGet(self.MaterializedData.DetailsByPlayerName, ("%s.Items"):format(
-        GL:playerNameKey(name)
-    ), {});
-
-    -- Nothing reserved
-    if (GL:empty(Reserves)) then
-        GL:sendChatMessage(
-            L.CHAT["It seems like you didn't soft-reserve anything yet, check the soft-res sheet or ask your loot master"],
-            "WHISPER", nil, sender
-        );
-
-        return;
-    end
-
-    -- Make sure to preload all items with their corresponding item link before moving on
-    local ItemIDs = {};
-    for itemID in pairs(Reserves) do
-        tinsert(ItemIDs, itemID);
-    end
-
-    GL:onItemLoadDo(ItemIDs, function (Details)
-        local Entries = {};
-
-        for _, Entry in pairs(Details) do
-            local itemIDString = tostring(Entry.id);
-            local entryString = Entry.link;
-
-            if (Reserves[itemIDString] > 1) then
-                entryString = (L.CHAT["%s (%sx)"]):format(entryString, Reserves[itemIDString]);
-            end
-
-            tinsert(Entries, entryString);
-        end
-
-        -- Let the sender know what he/she soft-reserved
-        if (not GL:empty(Entries)) then
-            GL:sendChatMessage(
-                (L.CHAT["You reserved %s"]):format(table.concat(Entries, " ")),
-                "WHISPER", nil, sender
-            );
-
-            -- Nudge players who didn't use all their reserves
-            local reserved = self:reserveCount(self:getDetailsForPlayer(name));
-            local limit = self:reserveLimitFor(name);
-            if (reserved > 0 and reserved < limit) then
-                GL:sendChatMessage(
-                    (L.CHAT["You only reserved %s of %s items, add the rest on softres.it"]):format(reserved, limit),
-                    "WHISPER", nil, sender
-                );
-            end
-
-            return;
-        end
-    end);
 end
 
 --- Check whether there are soft-reserves available
@@ -254,15 +176,24 @@ function SoftRes:requestData()
     -- He will compare the ID and updatedAt timestamp on his end to see if we actually need his data
     GL.CommMessage.new({
         action = CommActions.requestSoftResData,
-        content = {
-            currentSoftResID = GL.DB:get("SoftRes.MetaData.id"),
-            softResDataUpdatedAt = GL.DB:get("SoftRes.MetaData.updatedAt"),
-        },
+        content = self:requestContent(),
         channel = "WHISPER",
         recipient = playerToRequestFrom,
     }):send();
 
     self.requestingData = false;
+end
+
+--- What we already have, so we only get something when it's newer
+---
+---@return table
+function SoftRes:requestContent()
+    return {
+        currentSoftResID = DB:get("SoftRes.MetaData.id"),
+        softResDataUpdatedAt = DB:get("SoftRes.MetaData.updatedAt"),
+        revision = GL.SoftResSession:revision(),
+        partial = DB:get("SoftRes.MetaData.partial"),
+    };
 end
 
 --- Reply to a player's SoftRes data request
@@ -280,30 +211,39 @@ function SoftRes:replyToDataRequest(CommMessage)
         return;
     end
 
-    -- Nice try, but our SoftRes is marked as "hidden", no data for you!
-    if (GL.DB:get("SoftRes.MetaData.hidden", true)) then
+    if (CommMessage.Sender.isSelf) then
         return;
     end
 
-    local playerSoftResID = CommMessage.content.currentSoftResID or "";
-    local playerSoftResUpdatedAt = tonumber(CommMessage.content.softResDataUpdatedAt) or 0;
+    GL.SoftResSession:reply(CommMessage.senderFqn, type(CommMessage.content) == "table" and CommMessage.content or {});
+end
 
-    -- Your data is newer than mine, leave me alone!
-    if (not GL:empty(playerSoftResID)
-        and playerSoftResUpdatedAt > 0
-        and playerSoftResID == GL.DB:get("SoftRes.MetaData.id", "")
-        and playerSoftResUpdatedAt > GL.DB:get("SoftRes.MetaData.updatedAt", 0)
-    ) then
-        return;
+--- The keys of an item ID keyed table that count as this item, for everything that asks whether an item is reserved:
+--- the item itself, items with the same name (players can't tell those apart) and linked ones (head of Onyxia for example)
+---
+---@param Table? table
+---@param itemID number|string
+---@return table
+function SoftRes:sameItemKeys(Table, itemID)
+    if (not Table or not next(Table)) then
+        return {};
     end
 
-    -- Looks like you need my data, here it is!
-    GL.CommMessage.new({
-        action = CommActions.broadcastSoftRes,
-        content = DB:get("SoftRes.MetaData.importString"),
-        channel = "WHISPER",
-        recipient = CommMessage.senderFqn,
-    }):send();
+    local Keys, Seen = GL.ItemDataManager:keysByName(Table, itemID), {};
+    for _, key in ipairs(Keys) do
+        Seen[key] = true;
+    end
+
+    for _, linkedID in pairs(GL:getLinkedItemsForID(itemID, true)) do
+        for _, key in ipairs({ linkedID, tostring(linkedID), }) do
+            if (Table[key] ~= nil and not Seen[key]) then
+                Seen[key] = true;
+                tinsert(Keys, key);
+            end
+        end
+    end
+
+    return Keys;
 end
 
 --- Check if an item is reserved by the current player
@@ -344,10 +284,13 @@ function SoftRes:itemLinkIsReservedByMe(itemLink)
     return self:itemIDIsReservedByMe(GL:getItemIDFromLink(itemLink));
 end
 
---- Materialize the SoftRes data to make it more accessible during runtime
+--- Materialize the SoftRes data to make it more accessible during runtime. Items that don't exist in this
+--- version of the game are skipped
 ---
----@return boolean
+---@return boolean False when nothing usable was left and the data got cleared
+---@return number|nil The number of items that were skipped
 function SoftRes:materializeData()
+    local UnknownItemIDs = {};
     local ReservedItemIDs = {}; -- All reserved item ids (both soft- and hard)
     local SoftReservedItemIDs = {}; -- Soft-reserved item ids
     local DetailsByPlayerName = {}; -- Item ids per player name
@@ -394,13 +337,13 @@ function SoftRes:materializeData()
             end
 
             for _, itemID in pairs(SoftResEntry.Items or {}) do
+                local _, itemType;
                 if (GL:higherThanZero(itemID)) then
-                    local _, itemType = GL.GetItemInfoInstant(itemID);
-                    if (not itemType) then
-                        self:clearCorrupted();
-                        return false;
-                    end
+                    _, itemType = GL.GetItemInfoInstant(itemID);
+                    UnknownItemIDs[itemID] = not itemType or nil;
+                end
 
+                if (itemType) then
                     -- This seems very counterintuitive, but using numeric keys
                     -- in a lua tables has some insanely annoying drawbacks
                     local idString = tostring(itemID);
@@ -433,12 +376,22 @@ function SoftRes:materializeData()
         local note = HardResEntry.note or "";
 
         if (GL:higherThanZero(id)) then
-            HardReserveDetailsByID[tostring(id)] = {
-                id = id,
-                reservedFor = reservedFor,
-                note = note,
-            };
+            if (select(2, GL.GetItemInfoInstant(id))) then
+                HardReserveDetailsByID[tostring(id)] = {
+                    id = id,
+                    reservedFor = reservedFor,
+                    note = note,
+                };
+            else
+                UnknownItemIDs[id] = true;
+            end
         end
+    end
+
+    -- Everything is for another version of the game
+    if (next(UnknownItemIDs) and not next(PlayerNamesByItemID) and not next(HardReserveDetailsByID)) then
+        self:clearCorrupted();
+        return false;
     end
 
     local reservedItemIDsIndex = 1;
@@ -462,10 +415,14 @@ function SoftRes:materializeData()
     self.MaterializedData.ReservedItemIDs = GL:tableFlip(ReservedItemIDs);
     self.MaterializedData.SoftReservedItemIDs = SoftReservedItemIDs;
 
-    return true;
+    -- Items are matched by name, see sameItemKeys
+    GL.ItemDataManager:preloadNames(PlayerNamesByItemID);
+    GL.ItemDataManager:preloadNames(HardReserveDetailsByID);
+
+    return true, GL:count(UnknownItemIDs);
 end
 
---- Draw either the importer or overview
+--- Draw the importer, the reserve window (while players can change their reserves) or the overview
 --- based on the current soft-reserve data
 function SoftRes:draw()
     -- No data available, show importer
@@ -474,23 +431,23 @@ function SoftRes:draw()
         return;
     end
 
-    -- No items were reserved yet (this is possible!)
-    if (GL:empty(self.MaterializedData.ReservedItemIDs)) then
-        return GL.Interface.SoftRes.Overview:draw();
+    if (GL.SoftResSession:isOpen() and not GL.SoftResSession:isHost()) then
+        GL.Interface.SoftRes.Reserve:open();
+        return;
     end
 
-    -- Show the soft-reserve overview after all items are loaded
-    -- This is to ensure that all item data is available before we draw the UI
-    GL:onItemLoadDo(
-        self.MaterializedData.ReservedItemIDs or {},
-        function (_, error)
-            if (not error) then
-                return GL.Interface.SoftRes.Overview:draw();
-            end
+    self:drawOverview();
+end
 
-            self:clearCorrupted();
+--- Show everyone's reserves once their items are loaded. Items that take too long show without a name
+---
+---@return nil
+function SoftRes:drawOverview()
+    GL.SoftResSession:withLinks(GL.SoftResSession:itemIDs(), function ()
+        if (self:available()) then
+            GL.Interface.SoftRes.Overview:draw();
         end
-    );
+    end);
 end
 
 --- Empty values are returned as nil so callers can skip them
@@ -498,11 +455,14 @@ end
 ---@param itemID number|string
 ---@return nil|string, nil|string
 function SoftRes:getHardReserveDetailsByID(itemID)
-    local Details = GL:tableGet(SoftRes, "MaterializedData.HardReserveDetailsByID." .. tostring(itemID));
+    local HardReserves = self.MaterializedData.HardReserveDetailsByID;
+    local key = self:sameItemKeys(HardReserves, itemID)[1];
 
-    if (not Details) then
+    if (key == nil) then
         return;
     end
+
+    local Details = HardReserves[key];
 
     local reservedFor = not GL:empty(Details.reservedFor) and Details.reservedFor or nil;
     local note = not GL:empty(Details.note) and Details.note or nil;
@@ -562,22 +522,16 @@ function SoftRes:idIsReserved(itemID, inRaidOnly)
         return true;
     end
 
-    -- The item linked to this id can have multiple IDs (head of Onyxia for example)
-    local AllLinkedItemIDs = GL:getLinkedItemsForID(itemID, true);
+    local Reserves = self.MaterializedData.PlayerNamesByItemID;
 
-    for _, itemID in pairs(AllLinkedItemIDs or {}) do
-        local idString = tostring(itemID);
-        local Reserves = self.MaterializedData.PlayerNamesByItemID[idString];
+    for _, key in ipairs(self:sameItemKeys(Reserves, itemID)) do
+        if (not inRaidOnly) then
+            return true;
+        end
 
-        if (Reserves) then
-            if (not inRaidOnly) then
+        for _, name in pairs(Reserves[key]) do
+            if (GL.User:unitInGroup(name)) then
                 return true;
-            end
-
-            for _, name in pairs(Reserves) do
-                if (GL.User:unitInGroup(name)) then
-                    return true;
-                end
             end
         end
     end
@@ -599,16 +553,7 @@ end
 ---@param itemID number|string
 ---@return boolean
 function SoftRes:IDIsHardReserved(itemID)
-    -- The item linked to this id can have multiple IDs (head of Onyxia for example)
-    local AllLinkedItemIDs = GL:getLinkedItemsForID(itemID, true);
-
-    for _, itemID in pairs(AllLinkedItemIDs or {}) do
-        if (self.MaterializedData.HardReserveDetailsByID[tostring(itemID)] ~= nil) then
-            return true;
-        end
-    end
-
-    return false;
+    return self:sameItemKeys(self.MaterializedData.HardReserveDetailsByID, itemID)[1] ~= nil;
 end
 
 --- Check whether a given itemlink is hard-reserved
@@ -623,6 +568,8 @@ end
 ---
 ---@return nil
 function SoftRes:clear()
+    GL.SoftResSession:close();
+
     DB:set("SoftRes", {});
     self.MaterializedData = {
         ClassByPlayerName = {},
@@ -634,6 +581,7 @@ function SoftRes:clear()
     };
 
     GL.Interface.SoftRes.Overview:close();
+    GL.Interface.SoftRes.Reserve:close();
 
     GL.Events:fire("GL.SOFTRES_CLEARED");
 end
@@ -651,21 +599,9 @@ end
 ---@param playerName string
 ---@return boolean
 function SoftRes:itemIDIsReservedByPlayer(itemID, playerName)
-    local SoftResData = self.MaterializedData.PlayerNamesByItemID or {};
+    local Details = (self.MaterializedData.DetailsByPlayerName or {})[GL:playerNameKey(GL:disambiguateName(playerName))];
 
-    -- The item linked to this id can have multiple IDs (head of Onyxia for example)
-    local AllLinkedItemIDs = GL:getLinkedItemsForID(itemID, true);
-
-    for _, itemID in pairs(AllLinkedItemIDs or {}) do
-        if (GL:inTable(
-            SoftResData[tostring(itemID)] or {},
-            GL:playerNameKey(GL:disambiguateName(playerName))
-        )) then
-            return true;
-        end
-    end
-
-    return false;
+    return self:sameItemKeys(Details and Details.Items, itemID)[1] ~= nil;
 end
 
 --- Fetch an item's reservations based on its ID
@@ -687,20 +623,16 @@ function SoftRes:byItemID(itemID, inRaidOnly)
         inRaidOnly = GL.User.isInGroup and Settings:get("SoftRes.hideInfoOfPeopleNotInGroup");
     end
 
-    -- The item linked to this id can have multiple IDs (head of Onyxia for example)
-    local AllLinkedItemIDs = GL:getLinkedItemsForID(itemID, true);
-
     local GroupMemberNames = {};
     if (inRaidOnly) then
         GroupMemberNames = GL.User:groupMemberNames();
     end
 
+    local Reserves = self.MaterializedData.PlayerNamesByItemID;
     local ActiveReservations = {};
-    for _, id in pairs(AllLinkedItemIDs) do
-        local idString = tostring(id);
-
+    for _, key in ipairs(self:sameItemKeys(Reserves, itemID)) do
         -- If inRaidOnly is true we need to make sure we only return details of people who are actually in the raid
-        for _, playerName in pairs(GL:tableGet(self.MaterializedData.PlayerNamesByItemID or {}, idString, {})) do
+        for _, playerName in pairs(Reserves[key]) do
             if (not inRaidOnly or GL:inTable(GroupMemberNames, playerName)) then
                 tinsert(ActiveReservations, playerName);
             end
@@ -823,7 +755,9 @@ function SoftRes:buildTooltip(Tooltip, itemLink)
         table.insert(Reservations, { player = playerName, count = count, });
     end
 
-    if (#Reservations == 0) then
+    local RemovedFrom = self:playersWhoLostItem(itemID);
+
+    if (#Reservations == 0 and #RemovedFrom == 0) then
         return;
     end
 
@@ -852,8 +786,51 @@ function SoftRes:buildTooltip(Tooltip, itemLink)
             table.insert(Values, ("%s +%s"):format(GL.Settings:get("BoostedRolls.identifier", "BR"), bonus));
         end
 
-        Section:player(Entry.player, table.concat(Values, " · "), { class = self:getPlayerClass(Entry.player, 0), });
+        Section:player(Entry.player, table.concat(Values, " · "), {
+            class = self:getPlayerClass(Entry.player, 0),
+            suffix = self:itemWasAdded(itemID, Entry.player) and L["(added in-game)"] or nil,
+        });
     end
+
+    for _, playerName in ipairs(RemovedFrom) do
+        Section:player(playerName, L["Removed in-game"], { class = self:getPlayerClass(playerName, 0), valueStyle = "danger", });
+    end
+end
+
+--- Did the player get this item after the import?
+---
+---@param itemID number
+---@param playerName string
+---@return boolean
+function SoftRes:itemWasAdded(itemID, playerName)
+    local _, Added = GL.SoftResSession:changeFor(playerName);
+
+    return self:sameItemKeys(Added and GL:tableFlip(Added), itemID)[1] ~= nil;
+end
+
+--- Players who had this item on the imported list, but don't anymore
+---
+---@param itemID number
+---@return string[]
+function SoftRes:playersWhoLostItem(itemID)
+    local Names = {};
+
+    if (GL:empty(DB:get("SoftRes.Changes"))) then
+        return Names;
+    end
+
+    local inGroupOnly = GL.User.isInGroup and Settings:get("SoftRes.hideInfoOfPeopleNotInGroup");
+
+    for _, Change in ipairs(GL.SoftResSession:changes()) do
+        if (self:sameItemKeys(GL:tableFlip(Change.Removed), itemID)[1] ~= nil
+            and self:playerReservesOnItem(itemID, Change.key) < 1
+            and (not inGroupOnly or GL.User:unitInGroup(Change.key))
+        ) then
+            table.insert(Names, Change.key);
+        end
+    end
+
+    return Names;
 end
 
 GL.ItemTooltip:register("SoftRes", 200, function (Tooltip, itemLink)
@@ -875,16 +852,12 @@ function SoftRes:playerReservesOnItem(idOrLink, playerName)
         itemID = GL:getItemIDFromLink(idOrLink);
     end
 
-    -- The item linked to this id can have multiple IDs (head of Onyxia for example)
-    local AllLinkedItemIDs = GL:getLinkedItemsForID(itemID, true);
-
+    local Details = (self.MaterializedData.DetailsByPlayerName or {})[GL:playerNameKey(playerName)];
+    local Items = Details and Details.Items;
     local reserved = 0;
 
-    for _, itemID in pairs(AllLinkedItemIDs or {}) do
-        reserved = reserved + GL:tableGet(self.MaterializedData.DetailsByPlayerName, ("%s.Items.%s"):format(
-            GL:playerNameKey(playerName),
-            itemID
-        ), 0);
+    for _, key in ipairs(self:sameItemKeys(Items, itemID)) do
+        reserved = reserved + Items[key];
     end
 
     return reserved;
@@ -893,15 +866,30 @@ end
 --- Try to import the data provided in the import window
 ---
 ---@param data string
+---@param openOverview? boolean We're importing this ourselves
+---@param isConfirmed? boolean Replacing our session or in-game changes is fine
 ---@return boolean
-function SoftRes:import(data, openOverview)
+function SoftRes:import(data, openOverview, isConfirmed)
     openOverview = GL:toboolean(openOverview);
+
+    if (openOverview and not isConfirmed and GL.SoftResSession:hasInGameData()) then
+        GL.Interface.Dialogs.PopupDialog:open({
+            question = L["This replaces your current soft-reserves and every change made in-game. Do you want to continue?"],
+            OnYes = function ()
+                self:import(data, openOverview, true);
+            end,
+        });
+
+        return false;
+    end
+
     local broadcast = openOverview; -- Automatically broadcast after importing?
     local reportStatus = openOverview; -- Notify of fixed names and other messages?
     local success = false;
     -- Captured first: importing replaces MetaData, and a later broadcast of the same raid must not forget who imported it
     local previousID = DB:get("SoftRes.MetaData.id");
     local wasImporter = GL:toboolean(DB:get("SoftRes.MetaData.importedBySelf"));
+    local previousRevision = GL.SoftResSession:revision();
 
     -- Cleared here so a CSV/Weakaura import (which never sets it) can't reuse stale bonus rolls
     self.PendingBonusRolls = nil;
@@ -923,6 +911,12 @@ function SoftRes:import(data, openOverview)
     -- Whatever the data was, we couldn't import it
     if (not success) then
         return false;
+    end
+
+    -- A newer version of a list that was changed in-game: others only drop those changes when the revision goes up
+    if (openOverview and previousRevision > 0 and previousID == DB:get("SoftRes.MetaData.id")) then
+        DB.SoftRes.MetaData.revision = previousRevision;
+        GL.SoftResSession:touch();
     end
 
     -- The rest of the import only runs once we know which name fixes to apply,
@@ -960,8 +954,13 @@ function SoftRes:import(data, openOverview)
         };
 
         -- Materialize the data for ease of use
-        if (not self:materializeData()) then
+        local materialized, unknownItems = self:materializeData();
+        if (not materialized) then
             return false;
+        end
+
+        if (reportStatus and unknownItems > 0) then
+            GL:warning((L["Items skipped because they don't exist in this version of the game: %s"]):format(unknownItems));
         end
 
         -- Only the player who pasted the export is the importer. Receiving the same raid again keeps that
@@ -1106,6 +1105,16 @@ function SoftRes:importLootReserveData(Reserves)
         return;
     end
 
+    -- LootReserve sends its list again with every change, that would undo ours
+    if (GL.SoftResSession:hasInGameData()) then
+        if (not self.ignoredLootReserve) then
+            self.ignoredLootReserve = true;
+            GL:warning(L["LootReserve's soft-reserves are ignored, clear the ones in Gargul first if you want to use them"]);
+        end
+
+        return;
+    end
+
     -- Reset the materialized data
     self.MaterializedData = {
         ClassByPlayerName = {},
@@ -1177,22 +1186,13 @@ function SoftRes:decodeGargulData(data)
     return data;
 end
 
---- Import a Gargul data string
+--- Turn a decoded Gargul export into what we store, nothing is changed yet
 ---
----@param data string
----@return boolean
-function SoftRes:importGargulData(data)
-    local importString = data;
-    local errorMessage;
-    data, errorMessage = self:decodeGargulData(data);
-
-    if (not data) then
-        GL.Interface.SoftRes.Importer:setStatus(errorMessage);
-
-        return false;
-    end
-
-    -- Store softres meta data (id, url etc)
+---@param data table See decodeGargulData
+---@param importString string
+---@return table List { MetaData, SoftReserves, HardReserves, PlusOnes, }
+function SoftRes:readGargulData(data, importString)
+    -- Softres meta data (id, url etc)
     local Metadata = data.metadata;
     local createdAt = tonumber(Metadata.created_at or Metadata.createdAt) or 0;
     local updatedAt = tonumber(Metadata.updated_at or Metadata.updatedAt) or 0;
@@ -1200,7 +1200,11 @@ function SoftRes:importGargulData(data)
     local discordUrl = tostring(Metadata.discordUrl or "");
     local hidden = GL:toboolean(Metadata.hidden or false);
     local id = tostring(Metadata.id) or "";
-    local url = Metadata.url;
+    local url = not GL:empty(Metadata.url) and Metadata.url or nil;
+    if (not url and not GL.SoftResSession:isGeneratedID(id)) then
+        url = "https://softres.it/raid/" .. id;
+    end
+
     local raidStartsAt = tonumber(Metadata.raidStartsAt) or 0;
     local bonusRollsConsumedOnUse = GL:toboolean(Metadata.bonusrolls_consumed_on_use or false);
     local bonusRollsReservedOnly = Metadata.bonusrolls_reserved_only ~= false;
@@ -1215,7 +1219,7 @@ function SoftRes:importGargulData(data)
         end
     end
 
-    DB.SoftRes.MetaData = {
+    local MetaData = {
         bonusRollsConsumedOnUse = bonusRollsConsumedOnUse,
         bonusRollsReservedOnly = bonusRollsReservedOnly,
         createdAt = createdAt,
@@ -1229,13 +1233,9 @@ function SoftRes:importGargulData(data)
         note = note,
         raidStartsAt = raidStartsAt,
         updatedAt = updatedAt,
-        url = url or ( "https://softres.it/raid/" .. id ),
+        url = url,
     };
 
-    -- Consumed by SoftRes:import (after fixPlayerNames), converted into Boosted Roll points
-    self.PendingBonusRolls = data.bonusrolls;
-
-    local differentPlusOnes = false;
     local PlusOnes = {};
     local SoftReserveEntries = {};
     for _, Entry in pairs(data.softreserves) do
@@ -1315,18 +1315,6 @@ function SoftRes:importGargulData(data)
                 PlayerEntry.ItemNotes = ItemNotes;
             end
 
-            local currentPlusOneValue = GL.PlusOnes:getPlusOnes(name);
-
-            -- We don't simply overwrite the PlusOnes if plusone data is already present
-            -- If the player doesn't have any plusones yet then we set it to whatever is provided by softres
-            if (GL:higherThanZero(currentPlusOneValue)
-                and currentPlusOneValue ~= plusOnes
-            ) then
-                differentPlusOnes = true;
-            else
-                GL.PlusOnes:setPlusOnes(name, plusOnes);
-            end
-
             PlusOnes[name] = plusOnes;
 
             if (hasItems) then
@@ -1334,8 +1322,6 @@ function SoftRes:importGargulData(data)
             end
         end
     end
-
-    DB.SoftRes.SoftReserves = SoftReserveEntries;
 
     local HardReserveEntries = {};
     for _, Entry in pairs(data.hardreserves or {}) do
@@ -1350,7 +1336,55 @@ function SoftRes:importGargulData(data)
         end
     end
 
-    DB.SoftRes.HardReserves = HardReserveEntries;
+    return {
+        MetaData = MetaData,
+        SoftReserves = SoftReserveEntries,
+        HardReserves = HardReserveEntries,
+        PlusOnes = PlusOnes,
+    };
+end
+
+--- Import a Gargul data string
+---
+---@param data string
+---@return boolean
+function SoftRes:importGargulData(data)
+    local Data, errorMessage = self:decodeGargulData(data);
+
+    if (not Data) then
+        GL.Interface.SoftRes.Importer:setStatus(errorMessage);
+
+        return false;
+    end
+
+    local List = self:readGargulData(Data, data);
+    local PlusOnes = List.PlusOnes;
+
+    -- A session on the previous list ends here
+    GL.SoftResSession:close();
+    DB:set("SoftRes", {
+        MetaData = List.MetaData,
+        SoftReserves = List.SoftReserves,
+        HardReserves = List.HardReserves,
+    });
+
+    -- Consumed by SoftRes:import (after fixPlayerNames), converted into Boosted Roll points
+    self.PendingBonusRolls = Data.bonusrolls;
+
+    local differentPlusOnes = false;
+    for name, plusOnes in pairs(PlusOnes) do
+        local currentPlusOneValue = GL.PlusOnes:getPlusOnes(name);
+
+        -- We don't simply overwrite the PlusOnes if plusone data is already present
+        -- If the player doesn't have any plusones yet then we set it to whatever is provided by softres
+        if (GL:higherThanZero(currentPlusOneValue)
+            and currentPlusOneValue ~= plusOnes
+        ) then
+            differentPlusOnes = true;
+        else
+            GL.PlusOnes:setPlusOnes(name, plusOnes);
+        end
+    end
 
     -- At this point in Era we don't really know anyone's plus one because SoftRes doesn't support realm tags (yet)
     if (differentPlusOnes) then
@@ -1445,6 +1479,7 @@ function SoftRes:importCSVData(data, reportStatus)
         return false;
     end
 
+    GL.SoftResSession:close();
     DB:set("SoftRes", {
         SoftReserves = {},
         HardReserves = {}, -- The weakaura format (CSV) doesn't include hard-reserves
@@ -1731,8 +1766,11 @@ function SoftRes:broadcast()
     end
 
     -- Check if there's anything to share
+    local Session = GL.SoftResSession;
+    local isHiddenSession = Session:current() ~= nil and Session:isHidden();
+
     if (not self:available()
-        or GL:empty(DB:get("SoftRes.MetaData.importString"))
+        or (not isHiddenSession and GL:empty(Session:shareString()))
     ) then
         GL:warning(L["There is nothing to broadcast"]);
         return false;
@@ -1740,11 +1778,12 @@ function SoftRes:broadcast()
 
     self.broadcastInProgress = true;
 
-    GL.CommMessage.new({
-        action = CommActions.broadcastSoftRes,
-        content = DB:get("SoftRes.MetaData.importString"),
-        channel = "GROUP",
-    }):send();
+    if (isHiddenSession) then
+        Session:sendState();
+    else
+        DB.SoftRes.MetaData.sharedAt = GetServerTime();
+        Session:sendList();
+    end
 
     GL:after(10, nil, function ()
         GL:success(L["Broadcast finished!"]);
@@ -1765,7 +1804,11 @@ function SoftRes:receiveSoftRes(CommMessage)
     end
 
     local importString = CommMessage.content;
-    if (not GL:empty(importString)) then
+    if (type(importString) == "string" and importString ~= "") then
+        if (GL.SoftResSession:receiveList((self:decodeGargulData(importString)), importString, CommMessage.senderFqn)) then
+            return true;
+        end
+
         GL:warning((L["Attempting to process incoming Softres data from %s"]):format(CommMessage.Sender.name));
         return self:import(importString);
     end
@@ -1919,14 +1962,24 @@ function SoftRes:playerNames()
     return Names;
 end
 
---- How many reserves a player is allowed (softres.it's maxReserves), 0 when unknown
+--- How many reserves a player is allowed (softres.it's maxReserves or the session's limit), 0 when unknown
 ---
 ---@param playerName string
 ---@return number
 function SoftRes:reserveLimitFor(playerName)
-    local Details = self.MaterializedData.DetailsByPlayerName[GL:playerNameKey(playerName)];
+    local key = GL:playerNameKey(playerName);
+    local Details = self.MaterializedData.DetailsByPlayerName[key];
+    local limit = Details and tonumber(Details.reserveLimit);
 
-    return Details and tonumber(Details.reserveLimit) or 0;
+    -- Someone who dropped all of their reserves keeps their own limit
+    if (not limit) then
+        local Change = (DB:get("SoftRes.Changes") or {})[key];
+        limit = Change and Change.Original and tonumber(Change.Original.reserveLimit);
+    end
+
+    local State = GL.SoftResSession:current();
+
+    return limit or (State and State.maxReserves) or 0;
 end
 
 --- Players in our group that placed some, but not all of their reserves
@@ -1985,30 +2038,12 @@ end
 function SoftRes:playersWithoutSoftReserves()
     local PlayerNames = {};
 
-    -- Materialized data is available, use it!
-    if (not GL:empty(self.MaterializedData.DetailsByPlayerName)) then
-        for _, playerName in pairs(GL.User:groupMemberNames()) do
-            if (not self.MaterializedData.DetailsByPlayerName[GL:playerNameKey(playerName)]) then
-                tinsert(PlayerNames, GL:capitalize(playerName));
-            end
-        end
-
-        return PlayerNames;
-    end
-
-    -- No materialized data yet, use the raw softres data instead
-    local GroupMemberReserved = {};
     for _, playerName in pairs(GL.User:groupMemberNames()) do
-        GroupMemberReserved[GL:playerNameKey(playerName)] = false;
-    end
+        local Details = self.MaterializedData.DetailsByPlayerName[GL:playerNameKey(playerName)];
 
-    for _, Reservation in pairs(DB.SoftRes.SoftReserves or {}) do
-        GroupMemberReserved[GL:playerNameKey(Reservation.name)] = true;
-    end
-
-    for name, reserved in pairs(GroupMemberReserved) do
-        if (not reserved) then
-            tinsert(PlayerNames, name);
+        -- Players can be on the sheet without any items, for their plus ones for example
+        if (not Details or self:reserveCount(Details) == 0) then
+            tinsert(PlayerNames, GL:capitalize(playerName));
         end
     end
 
@@ -2054,8 +2089,20 @@ function SoftRes:exportSession()
         return;
     end
 
+    -- softres.it doesn't know lists that were made in-game
+    if (DB:get("SoftRes.MetaData.inGame")) then
+        GL.SoftResSession:exportCSV();
+        return;
+    end
+
     local softresID = DB:get("SoftRes.MetaData.id", "");
     local importedAt = DB:get("SoftRes.MetaData.importedAt", 0);
+
+    -- We made this ID up ourselves, these lists go by date like they always did
+    if (DB:get("SoftRes.MetaData.generatedID")) then
+        softresID = "";
+    end
+
     local hasSoftResID = not GL:empty(softresID);
 
     -- softres.it awards know their raid ID, anything imported elsewhere only has the import time to go by
@@ -2190,6 +2237,11 @@ end
 ---
 ---@return boolean
 function SoftRes:userIsAllowedToPostLink()
+    -- Made in-game, there's no softres.it page
+    if (DB:get("SoftRes.MetaData.inGame")) then
+        return false;
+    end
+
     if (GL:toboolean(DB:get("SoftRes.MetaData.importedBySelf"))) then
         return true;
     end
