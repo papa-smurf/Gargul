@@ -36,9 +36,20 @@ local function isConsumable(itemID)
     return classID ~= nil and classID == _G.Gargul.LE_ITEM_CLASS_CONSUMABLE;
 end
 
+---@param event string
+---@param loadedName? string
 ---@return nil
-local function onAddonLoaded(_, _, loadedName)
-    if (loadedName ~= addonName) then
+local function onEvent(_, event, loadedName)
+    -- Keep what a running scan found so far
+    if (event == "PLAYER_LOGOUT") then
+        if (ItemData._dirty) then
+            ItemData:_serialize();
+        end
+
+        return;
+    end
+
+    if (event ~= "ADDON_LOADED" or loadedName ~= addonName) then
         return;
     end
     ItemData.EventFrame:UnregisterEvent("ADDON_LOADED");
@@ -131,13 +142,32 @@ function ItemData:_serialize()
     self._dirty = false;
 end
 
+--- Plan a scan when the game was updated since the last one. A patch checks every item again, a new build only
+--- looks for new ones. Saved right away, so it still happens after logging out early
+---
+---@param DB table
+---@return nil
+function ItemData:checkForUpdate(DB)
+    local _, build, _, interfaceVersion = GetBuildInfo();
+
+    -- Players who never scanned are asked first
+    if (type(DB.ItemData) == "string" and DB.ItemData ~= "") then
+        if (DB.InterfaceVersion ~= interfaceVersion) then
+            DB.Populating = true;
+            DB.RecheckFrom = 1;
+        elseif (DB.Build ~= build) then
+            DB.Populating = true;
+        end
+    end
+
+    DB.InterfaceVersion = interfaceVersion;
+    DB.Build = build;
+end
+
 ---@return nil
 function ItemData:_init()
     if (not GargulItemDataDB or type(GargulItemDataDB) ~= "table") then
         GargulItemDataDB = {};
-    end
-    if (not GargulItemDataDB.InterfaceVersion) then
-        GargulItemDataDB.InterfaceVersion = select(4, GetBuildInfo());
     end
     if (not GargulSkippedItemDB or type(GargulSkippedItemDB) ~= "table") then
         GargulSkippedItemDB = {};
@@ -158,11 +188,7 @@ function ItemData:_init()
 
     -- Parse the serialized item data into memory
     self:_deserialize();
-
-    local currentVersion = select(4, GetBuildInfo());
-    if (self.DB.InterfaceVersion ~= currentVersion) then
-        self.DB.InterfaceVersion = currentVersion;
-    end
+    self:checkForUpdate(self.DB);
 end
 
 ---@return number
@@ -170,41 +196,60 @@ function ItemData:countItems()
     return self._itemCount or 0;
 end
 
+--- Set or remove (nil) the name of an item
+---
+---@param Names table _items or _consumables
+---@param itemID number
+---@param itemName? string
+---@return nil
+function ItemData:_setName(Names, itemID, itemName)
+    if (Names[itemID] == itemName) then
+        return;
+    end
+
+    if (Names == self._items) then
+        local change = (itemName and 1 or 0) - (Names[itemID] and 1 or 0);
+        self._itemCount = (self._itemCount or 0) + change;
+    end
+
+    Names[itemID] = itemName;
+    self._dirty = true;
+end
+
+--- Add an item, or update it when its name or quality changed
+---
 ---@param itemID number
 ---@param itemLink string
----@param quality number|nil
+---@param quality? number
 ---@return nil
 function ItemData:addItem(itemID, itemLink, quality)
-    if (not itemID or not itemLink) then
+    if (not itemID or not itemLink or not quality) then
         return;
     end
 
     local itemName = itemLink:match("%[(.-)%]");
+    if (itemName == "") then
+        itemName = nil;
+    end
 
     -- Below rare: mark as skipped so re-populate doesn't re-fetch this ID
-    if (not quality or quality < 3) then
-        if (GargulSkippedItemDB) then
-            GargulSkippedItemDB[tostring(itemID)] = true;
-        end
+    if (quality < 3) then
+        GargulSkippedItemDB[tostring(itemID)] = true;
+        self:_setName(self._items, itemID, nil);
 
         -- Consumables are rarely rare, keep them apart so they don't show up in every item search
-        if (quality and quality > 0 and itemName and itemName ~= "" and isConsumable(itemID)) then
-            self._consumables[itemID] = itemName;
-            self._dirty = true;
-        end
+        local keep = quality > 0 and isConsumable(itemID);
+        self:_setName(self._consumables, itemID, keep and itemName or nil);
         return;
     end
 
-    if (not itemName or itemName == "") then
+    if (not itemName) then
         return;
     end
 
-    if (not self._items[itemID]) then
-        self._itemCount = (self._itemCount or 0) + 1;
-    end
-
-    self._items[itemID] = itemName;
-    self._dirty = true;
+    GargulSkippedItemDB[tostring(itemID)] = nil;
+    self:_setName(self._consumables, itemID, nil);
+    self:_setName(self._items, itemID, itemName);
 end
 
 --- Get an item link by ID (reconstructs from WoW cache)
@@ -366,18 +411,25 @@ function ItemData:populate(minID, maxID)
     -- Build list of valid item IDs (skip items already fetched or known to be low quality)
     self._validItemIDs = {};
     local GL = _G.Gargul;
-    local skipped = GargulSkippedItemDB or {};
+    GargulSkippedItemDB = GargulSkippedItemDB or {};
+    local Skipped = GargulSkippedItemDB;
+
+    -- Known items from this ID up are checked again, their name or quality can change
+    local recheckFrom = self.DB.RecheckFrom;
 
     -- Earlier versions skipped every consumable below rare, go through those once more
     local rescanConsumables = not self.DB.ConsumablesScanned;
     self._isFullScan = minID == 1 and maxID == 400000;
 
     for id = minID, maxID do
-        if (GL.GetItemInfoInstant(id) and not self._items[id]) then
-            if (not skipped[tostring(id)]
-                or (rescanConsumables and not self._consumables[id] and isConsumable(id))
+        if (GL.GetItemInfoInstant(id)) then
+            local isStored = self._items[id] ~= nil;
+
+            if ((recheckFrom and id >= recheckFrom)
+                or (not isStored and not Skipped[tostring(id)])
+                or (not isStored and rescanConsumables and not self._consumables[id] and isConsumable(id))
             ) then
-                tinsert(self._validItemIDs, id);
+                table.insert(self._validItemIDs, id);
             end
         end
     end
@@ -385,6 +437,7 @@ function ItemData:populate(minID, maxID)
     self._totalItems = #self._validItemIDs;
     if (self._totalItems == 0) then
         self.DB.Populating = nil;
+        self.DB.RecheckFrom = nil;
         self.DB.ConsumablesScanned = self.DB.ConsumablesScanned or self._isFullScan or nil;
         GL.ItemDataManager:_fireProgress(100, true);
         return;
@@ -403,17 +456,52 @@ function ItemData:populate(minID, maxID)
     self:_fetchNextBatch();
 end
 
+--- Look for new items and check every known item again
+---
+---@return nil
+function ItemData:rescan()
+    if (self._populating) then
+        return;
+    end
+
+    self:_ensureDB();
+    self.DB.RecheckFrom = 1;
+    self:populate();
+end
+
+--- How far the current scan is
+---
+---@return number|nil progress 0-100, nil when there's no scan running
+function ItemData:progress()
+    if (not self._populating) then
+        return nil;
+    end
+
+    return math.floor(((self._currentIndex - 1) / self._totalItems) * 100);
+end
+
 ---@return nil
 function ItemData:stopPopulate()
     self:_ensureDB();
 
     self._populating = false;
     self.DB.Populating = nil;
+    self.DB.RecheckFrom = nil;
     if (self._dirty) then
         self:_serialize();
     end
 
     _G.Gargul.ItemDataManager:_fireProgress(100, true);
+end
+
+--- Remember how far we are with checking known items again, so a reload picks up from there
+---
+---@param lastID number Last item ID of the batch
+---@return nil
+function ItemData:_batchDone(lastID)
+    if (self.DB.RecheckFrom and not self._isRetryPass) then
+        self.DB.RecheckFrom = lastID + 1;
+    end
 end
 
 --- Fetch next batch: try GetItemInfo (sync) first, fall back to onItemLoadDo for uncached
@@ -452,6 +540,7 @@ function ItemData:_fetchNextBatch()
 
         self._populating = false;
         self.DB.Populating = nil;
+        self.DB.RecheckFrom = nil;
         self.DB.ConsumablesScanned = self.DB.ConsumablesScanned or self._isFullScan or nil;
         self:_serialize();
         GL.ItemDataManager:_fireProgress(100, true);
@@ -460,6 +549,7 @@ function ItemData:_fetchNextBatch()
 
     local scanSize = 500;
     local batchEnd = math.min(self._currentIndex + scanSize - 1, self._totalItems);
+    local lastID = self._validItemIDs[batchEnd];
     local uncached = {};
 
     -- First pass: grab everything already in WoW's item cache
@@ -484,10 +574,11 @@ function ItemData:_fetchNextBatch()
     end
 
     -- Report progress to any registered listeners via ItemDataManager
-    local progress = math.floor(((self._currentIndex - 1) / self._totalItems) * 100);
-    GL.ItemDataManager:_fireProgress(progress);
+    GL.ItemDataManager:_fireProgress(self:progress());
 
     if (#uncached == 0) then
+        self:_batchDone(lastID);
+
         -- Everything was cached, continue immediately on next frame
         local frame = CreateFrame("FRAME");
         frame:SetScript("OnUpdate", function (f)
@@ -516,17 +607,19 @@ function ItemData:_fetchNextBatch()
             end
         end
 
-        -- Items that failed to load are missing from Result. First failure: queue for one retry.
-        -- Second failure (retry pass): assume invalid and add to skip table so we don't retry again.
+        -- Items that failed to load are missing from Result, retry them once at the end of this scan.
+        -- Never skip them: the server may just be slow, the next scan tries again.
         for _, itemID in ipairs(uncached) do
             if (not seen[itemID]) then
-                if (ItemData._isRetryPass and GargulSkippedItemDB) then
-                    GargulSkippedItemDB[tostring(itemID)] = true;
-                else
+                GargulSkippedItemDB[tostring(itemID)] = nil;
+
+                if (not ItemData._isRetryPass) then
                     ItemData._retryItemIDs[itemID] = true;
                 end
             end
         end
+
+        ItemData:_batchDone(lastID);
 
         -- Schedule next batch on next frame
         local frame = CreateFrame("FRAME");
@@ -551,4 +644,5 @@ ItemData._batchesSinceSerialize = 0;
 
 ItemData.EventFrame = CreateFrame("FRAME", "Gargul_ItemDataEventFrame");
 ItemData.EventFrame:RegisterEvent("ADDON_LOADED");
-ItemData.EventFrame:SetScript("OnEvent", onAddonLoaded);
+ItemData.EventFrame:RegisterEvent("PLAYER_LOGOUT");
+ItemData.EventFrame:SetScript("OnEvent", onEvent);

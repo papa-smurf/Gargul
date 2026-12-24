@@ -1685,6 +1685,7 @@ L["SR [%sx]"] = "SR [%sx]";
 L["Save"] = "Speichern";
 L["Save as list"] = "Als Liste speichern";
 L["Saving reloads your UI to switch the chat language"] = "Speichern lädt dein UI neu, um die Chatsprache zu wechseln";
+L["Scan all items again so the item search finds new and changed items. This takes a few minutes, use the command again to see the progress"] = "Alle Gegenstände erneut scannen, damit die Suche neue und geänderte findet. Das dauert ein paar Minuten, nutze den Befehl nochmal, um den Fortschritt zu sehen";
 L["Search by item name or player name"] = "Nach Gegenstands- oder Spielername suchen";
 L["Search for items and assign need, greed or pass per item"] = "Gegenstände suchen und pro Gegenstand Need, Greed oder Pass festlegen";
 L["Search name or iLVL"] = "Name oder iLVL suchen";

@@ -4,7 +4,7 @@
 
     Loads the real Classes/BagInspector.lua, Classes/ItemDataManager.lua and Gargul_ItemData with a simulated raid and
     a fake clock. Covers asking, late and missing answers, older versions, items sharing a name, lists, the chat report
-    and the one-time scan for consumables. Not part of the TOC.
+    and item scans (consumables, game updates). Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -67,6 +67,8 @@ end
 
 local Members, Bags, Sent, Messages, Chat, Database;
 local rendered = 0;
+local Unavailable = {}; -- Items the server doesn't answer for
+local clientBuild, clientInterface = "1", 16001;
 
 local function itemLink(id)
     return ("|cffffffff|Hitem:%d::::::::60:::::|h[%s]|h|r"):format(id, ITEMS[id][1]);
@@ -78,11 +80,11 @@ _G.strlower, _G.strupper, _G.strfind, _G.strsub, _G.strlen, _G.strmatch = string
 _G.gsub, _G.strchar, _G.tinsert, _G.tremove = string.gsub, string.char, table.insert, table.remove;
 _G.strtrim = function (value) return (tostring(value):gsub("^%s+", ""):gsub("%s+$", "")); end;
 _G.GetRealmName = function () return "Realm"; end;
-_G.GetBuildInfo = function () return "1.16.1", "1", "", 16001; end;
+_G.GetBuildInfo = function () return "1.16.1", clientBuild, "", clientInterface; end;
 _G.UnitAffectingCombat = function () return false; end;
 _G.GetItemInfo = function (id)
     local Item = ITEMS[tonumber(id)];
-    if (Item) then
+    if (Item and not Unavailable[tonumber(id)]) then
         return Item[1], itemLink(tonumber(id)), Item[2];
     end
 end;
@@ -96,8 +98,9 @@ _G.CreateFrame = function ()
     return {
         RegisterEvent = function () end,
         UnregisterEvent = function () end,
-        SetScript = function (_, _, func)
-            if (func) then
+        SetScript = function (self, script, func)
+            self[script] = func;
+            if (func and script ~= "OnEvent") then
                 schedule(.01, function () func({ SetScript = function () end, }); end);
             end
         end,
@@ -135,7 +138,7 @@ local GL = {
         schedule(.1, function ()
             local Details = {};
             for _, id in pairs(IDs) do
-                if (ITEMS[id]) then
+                if (ITEMS[id] and not Unavailable[id]) then
                     table.insert(Details, { id = id, link = itemLink(id), quality = ITEMS[id][2], });
                 end
             end
@@ -517,6 +520,117 @@ do
     equals(_G.GargulItemDataDB.ConsumablesScanned, true, "a full scan covers consumables");
     equals(ItemData._consumables[100], "Flask of Testing", "consumable found");
     equals(ItemData._items[105], "Epic Flask Holder", "item found");
+
+    --[[ GAME UPDATES ]]
+
+    ItemData.populate = populate;
+
+    local function logout()
+        ItemData.EventFrame.OnEvent(ItemData.EventFrame, "PLAYER_LOGOUT");
+        Scheduled, GL.Timers = {}, {};
+        ItemData.DB, ItemData._items, ItemData._consumables = nil, {}, {};
+        ItemData._populating, ItemData._dirty, ItemData._itemCount = false, false, 0;
+    end
+
+    --- Everything but the scan itself, which starts after 10 seconds. ADDON_LOADED can come before or after our init
+    local function login(eventFirst)
+        GL.ItemDataManager._initialized = false;
+        if (eventFirst) then
+            ItemData.EventFrame.OnEvent(ItemData.EventFrame, "ADDON_LOADED", "Gargul_ItemData");
+        end
+        GL.ItemDataManager:_init();
+        if (not eventFirst) then
+            ItemData.EventFrame.OnEvent(ItemData.EventFrame, "ADDON_LOADED", "Gargul_ItemData");
+        end
+    end
+
+    -- A new build only looks for new items, slow ones are never written off
+    logout();
+    clientBuild = "2";
+    ITEMS[300], ITEMS[301] = { "New Sword", 4, 2, }, { "Slow Sword", 4, 2, };
+    ITEMS[102][1] = "Renamed Flask";
+    Unavailable[301] = true;
+    login(true);
+    advance(60);
+    equals(ItemData._items[300], "New Sword", "a new build finds new items");
+    equals(ItemData._items[102], "Rare Flask", "without checking known ones");
+    equals(ItemData._items[301], nil, "slow item isn't there yet");
+    equals(_G.GargulSkippedItemDB["301"], nil, "but isn't skipped either");
+    equals(_G.GargulItemDataDB.Populating, nil, "the scan still ends");
+
+    logout();
+    login();
+    advance(60);
+    equals(ItemData._items[301], nil, "nothing to scan without an update");
+
+    logout();
+    clientBuild = "3";
+    Unavailable = {};
+    login();
+    advance(60);
+    equals(ItemData._items[301], "Slow Sword", "the next scan finds the slow item");
+
+    -- A patch checks known items too, also when you log out before the scan starts
+    for _, eventFirst in ipairs({ true, false, }) do
+        logout();
+        clientInterface = clientInterface + 1;
+        ITEMS[102][1] = "Renamed Flask " .. clientInterface;
+        login(eventFirst);
+        advance(5);
+        logout();
+        login(eventFirst);
+        advance(60);
+        equals(ItemData._items[102], "Renamed Flask " .. clientInterface, "a patch picks up new names");
+        equals(_G.GargulItemDataDB.RecheckFrom, nil, "and finishes");
+    end
+
+    -- Quality changes, by hand this time
+    local count = ItemData:countItems();
+    ITEMS[104][2], ITEMS[105][2], ITEMS[100][2] = 3, 2, 3;
+    Unavailable[102] = true;
+    GL.ItemDataManager:rescan();
+    GL.ItemDataManager:rescan();
+    check(said("notice: Populating item database..."), "a second rescan shows the progress");
+    advance(60);
+    equals(ItemData._items[104], "Green Sword", "now rare");
+    equals(_G.GargulSkippedItemDB["104"], nil, "and no longer skipped");
+    equals(ItemData._items[105], nil, "no longer rare");
+    equals(ItemData._items[100], "Flask of Testing", "a rare consumable is a normal item");
+    equals(ItemData._consumables[100], nil, "and not kept twice");
+    check(ItemData._items[102] ~= nil, "a known item that doesn't load stays");
+    equals(ItemData:countItems(), count + 1, "the count follows");
+    Unavailable = {};
+
+    -- Logging out halfway: names are saved and the check continues where it was
+    for id = 1000, 2199 do
+        ITEMS[id] = { "Potion " .. id, 1, 0, };
+    end
+    logout();
+    clientInterface = clientInterface + 1;
+    login();
+    advance(10.015);
+    local reached = _G.GargulItemDataDB.RecheckFrom;
+    check(reached and reached > 1000 and reached < 2199, "logged out halfway: " .. tostring(reached));
+    logout();
+    login();
+    equals(ItemData._consumables[1000], "Potion 1000", "consumables found before logging out are saved");
+    local Checked = {};
+    GL.GetItemInfo = function (id)
+        Checked[tonumber(id)] = true;
+        return realGetItemInfo(id);
+    end;
+    advance(60);
+    GL.GetItemInfo = realGetItemInfo;
+    check(not Checked[1000] and Checked[2199], "only the rest is checked");
+    equals(ItemData._consumables[2199], "Potion 2199", "and found");
+    equals(_G.GargulItemDataDB.Populating, nil, "done");
+
+    -- Players who never scanned get asked first
+    logout();
+    _G.GargulItemDataDB, _G.GargulSkippedItemDB = { InterfaceVersion = 1, }, nil;
+    login();
+    advance(60);
+    equals(ItemData:countItems(), 0, "no scan without asking");
 end
 
 check(rendered > 0, "the window hears about changes");

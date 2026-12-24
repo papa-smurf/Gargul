@@ -1689,6 +1689,7 @@ L["SR [%sx]"] = "SR [%sx]";
 L["Save"] = "保存";
 L["Save as list"] = "保存为列表";
 L["Saving reloads your UI to switch the chat language"] = "保存后将重新加载界面以切换聊天语言";
+L["Scan all items again so the item search finds new and changed items. This takes a few minutes, use the command again to see the progress"] = "重新扫描所有物品，让物品搜索能找到新增和变更的物品。这需要几分钟，再次使用该命令可查看进度";
 L["Search by item name or player name"] = "按物品名称或玩家名称搜索";
 L["Search for items and assign need, greed or pass per item"] = "搜索物品并为每件物品设置需求、贪婪或放弃";
 L["Search name or iLVL"] = "搜索名称或物品等级";

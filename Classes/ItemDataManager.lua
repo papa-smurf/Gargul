@@ -161,6 +161,32 @@ function ItemDataManager:populate()
     _G.Gargul_ItemData:populate();
 end
 
+--- Scan every item again (/gl rescanitems), shows the progress when a scan is already running
+---
+---@return nil
+function ItemDataManager:rescan()
+    if (not self:isLoaded()) then
+        if (not self:isEnabled()) then
+            self:promptSetup();
+            return;
+        end
+
+        if (not self:load()) then
+            return;
+        end
+    end
+
+    local ItemData = _G.Gargul_ItemData;
+    local progress = ItemData:progress();
+    if (progress) then
+        GL:notice((L["Populating item database... %d%%"]):format(progress));
+        return;
+    end
+
+    GL:success(L["Starting item data population. This may take a while..."]);
+    ItemData:rescan();
+end
+
 --- Stop populating item data
 ---
 ---@return nil
@@ -335,14 +361,9 @@ function ItemDataManager:_init()
             return;
         end
 
+        -- Game updated: scan to pick up new items
+        _G.Gargul_ItemData:checkForUpdate(db);
         local shouldPopulate = db.Populating;
-
-        -- New interface version detected: auto-populate to pick up new items
-        local currentVersion = select(4, GetBuildInfo());
-        if (db.InterfaceVersion and db.InterfaceVersion ~= currentVersion) then
-            db.InterfaceVersion = currentVersion;
-            shouldPopulate = true;
-        end
 
         -- Scanned before consumables were kept: get those too, this happens once
         if (not db.ConsumablesScanned and type(db.ItemData) == "string" and db.ItemData ~= "") then

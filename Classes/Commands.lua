@@ -44,6 +44,7 @@ GL.Commands = GL.Commands or {
         perf = L["Start tracking how much CPU time Gargul's own code uses. Type /gl perf again to stop and see the slowest calls"],
         plusones = L["Open the PlusOnes window that allows you to check and manipulate all plus one values"],
         raidcsv = L["Output everyone currently in the group in a CSV format"],
+        rescanitems = L["Scan all items again so the item search finds new and changed items. This takes a few minutes, use the command again to see the progress"],
         resetui = L["Reset Gargul's UI sizes and positions. Useful in case something went out of bounds!"],
         resetsettings = L["Reset the settings of the profile you're using. This can't be undone!"],
         rolloff = L["Open the RollOff UI where you can announce an item for players to roll on: /gl award [itemLink?]"],
@@ -141,6 +142,9 @@ GL.Commands = GL.Commands or {
 
         -- raidcsv
         rcsv = "raidcsv",
+
+        -- rescanitems
+        rescan = "rescanitems",
 
         -- rolloff
         ro = "rolloff",
@@ -307,6 +311,9 @@ GL.Commands = GL.Commands or {
         raidcsv = function ()
             GL.RaidGroups:toCSV();
         end,
+
+        -- Scan every item again for the item search
+        rescanitems = function () GL.ItemDataManager:rescan(); end,
 
         resetui = function ()
             Settings:resetUI();
