@@ -479,7 +479,7 @@ function GL:bugReport()
         return oldest;
     end)();
 
-    local Settings = GL.Settings:all();
+    local Settings = GL:cloneTable(GL.Settings:all());
     Settings.UI = nil;
 
     local Payload = {
