@@ -398,36 +398,50 @@ function RaidGroups:toCSV()
     GL:frameMessage(strsub(csv, 1, -2));
 end
 
---- Forever names have a space in them, put the first and last names of a space separated line back together
+--- Forever names have a space in them, put the first and last names of a space separated line back together.
+--- Group members are matched first, the words in between are paired up.
 ---
 ---@param Words string[]
+---@param Members table<string, table> See RaidGroups:memberLookup
 ---@return string[]
-local function joinLastNames(Words)
-    local Names = {};
-    local firstName;
+local function joinLastNames(Words, Members)
+    local Names, Unmatched, Filled = {}, {}, {};
+
+    local function pairUnmatched()
+        for index = 1, #Unmatched, 2 do
+            table.insert(Names, table.concat(Unmatched, " ", index, math.min(index + 1, #Unmatched)));
+        end
+
+        Unmatched = {};
+    end
 
     for _, word in ipairs(Words) do
-        -- "-" is an empty spot, "Cline-Gloomhaunt" is already complete
-        if (strfind(word, "-", 1, true)) then
-            if (firstName) then
-                table.insert(Names, firstName);
-                firstName = nil;
-            end
-
-            table.insert(Names, word);
-        elseif (word ~= "") then
-            if (firstName) then
-                table.insert(Names, firstName .. " " .. word);
-                firstName = nil;
-            else
-                firstName = word;
-            end
+        if (word ~= "") then
+            table.insert(Filled, word);
         end
     end
 
-    if (firstName) then
-        table.insert(Names, firstName);
+    local index = 1;
+    while (Filled[index]) do
+        local word = Filled[index];
+        local fullName = Filled[index + 1] and (word .. " " .. Filled[index + 1]);
+
+        -- "-" is an empty spot, "Cline-Gloomhaunt" is already complete
+        if (strfind(word, "-", 1, true)) then
+            pairUnmatched();
+            table.insert(Names, word);
+        elseif (fullName and Members[RaidGroups:key(fullName)]) then
+            pairUnmatched();
+            table.insert(Names, fullName);
+            index = index + 1;
+        else
+            table.insert(Unmatched, word);
+        end
+
+        index = index + 1;
     end
+
+    pairUnmatched();
 
     return Names;
 end
@@ -462,7 +476,7 @@ function RaidGroups:normalizeRaidHelperInput(input)
         local Players = GL:explode(line, playerDelimiter);
 
         if (GL.isForever and playerDelimiter == " ") then
-            Players = joinLastNames(Players);
+            Players = joinLastNames(Players, self:memberLookup(self:members()));
         end
 
         local PlayerNames = {};

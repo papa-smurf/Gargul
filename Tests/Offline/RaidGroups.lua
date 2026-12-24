@@ -639,6 +639,10 @@ do
     equals(slots("Cline-Gloomhaunt Foo Bar"), "1=Cline Gloomhaunt,2=Foo Bar", "Forever: hyphenated names");
     equals(slots("Cline Gloomhaunt,Foo Bar"), "1=Cline Gloomhaunt,2=Foo Bar", "Forever: commas without a space");
     equals(slots("Cline Gloomhaunt, Foo Bar"), "1=Cline Gloomhaunt,2=Foo Bar", "Forever: commas with a space");
+
+    reset({ { name = "Foo Bar", subgroup = 1, }, });
+    GL.isForever = true;
+    equals(slots("Cline Foo Bar Ann Lee"), "1=Cline,2=Foo Bar,3=Ann Lee", "Forever: group members keep a first-name-only neighbour apart");
 end
 
 print(("%d passed, %d failed"):format(passes, failures));
