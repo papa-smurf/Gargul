@@ -449,6 +449,58 @@ local HIDDEN_COMMANDS = {
     test = true,
 };
 
+local commandFilter = "";
+
+--- Every word of the filter has to be in the command or its description
+---
+---@param text string
+---@return boolean
+local function matchesFilter(text)
+    local Search = GL.SettingsSearch;
+    text = Search:normalize(text);
+
+    for word in Search:normalize(commandFilter):gmatch("%S+") do
+        if (not text:find(word, 1, true)) then
+            return false;
+        end
+    end
+
+    return true;
+end
+
+--- Above the commands: filters them as you type
+---
+---@param Parent table
+---@param Row table
+---@return table
+local function buildCommandFilter(Parent, Row)
+    local UI = GL.UI;
+    local Box = UI.Stack(Parent):gap("xs");
+    local Input = UI.Input(Box):placeholder(L["Search by command or description"]):text(commandFilter);
+    local Empty = UI.Text(Box):size("sm"):color("muted"):text(L["No commands match your search"]):fitHeight();
+
+    Input:onChange(function (_, text)
+        commandFilter = text or "";
+        SettingsWindow:refreshView();
+    end);
+
+    SettingsWindow.OnClosed.slashCommands = function ()
+        commandFilter = "";
+    end;
+
+    Row.fill = function ()
+        local anyMatch = false;
+
+        for _, Setting in ipairs(Row.CommandRows or {}) do
+            anyMatch = anyMatch or Setting.showIf();
+        end
+
+        Empty:shown(not anyMatch);
+    end;
+
+    return Box;
+end
+
 --- Every command that has a description, alphabetical, with its shorthands
 ---
 ---@return table
@@ -483,12 +535,17 @@ local function commandRows()
             description = description .. "\n" .. L["Shorthands: %s"]:format(table.concat(Short, ", "));
         end
 
+        local label = "/gl " .. command;
+
         table.insert(Rows, {
             id = "slashCommands." .. command,
             type = "info",
-            label = "/gl " .. command,
+            label = label,
             description = description,
             keywords = Short and table.concat(Short, " ") or nil,
+            showIf = function ()
+                return matchesFilter(label .. " " .. description);
+            end,
         });
     end
 
@@ -515,7 +572,23 @@ Pages.slashCommands = {
         },
         {
             title = L["Commands"],
-            Settings = commandRows(),
+            Settings = (function ()
+                local CommandRows = commandRows();
+
+                table.insert(CommandRows, 1, {
+                    id = "slashCommands.search",
+                    type = "custom",
+                    label = L["Find a command"],
+                    keywords = L["search filter"],
+                    build = function (Parent, Row)
+                        Row.CommandRows = { unpack(CommandRows, 2), };
+
+                        return buildCommandFilter(Parent, Row);
+                    end,
+                });
+
+                return CommandRows;
+            end)(),
         },
     },
 };

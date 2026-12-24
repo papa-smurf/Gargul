@@ -25,6 +25,7 @@ SettingsWindow.SearchGroups = {};
 SettingsWindow.OnClosed = {};
 
 local LISTENER = "SettingsWindowSettingChangedListener";
+local MINIMUM_SEARCH_LENGTH = 3; -- Characters, fewer shows the page you were on
 
 --[[ SIDEBAR ITEMS ]]
 
@@ -132,10 +133,10 @@ function SettingsWindow:open(argument, onClose)
             self:showPage(Page.id, Setting and Setting.id);
         else
             self.Search:text(argument);
-            self:search(argument);
+            self:openSearch(argument);
         end
     elseif (not GL:empty(self.Search:getText())) then
-        self:search(self.Search:getText());
+        self:openSearch(self.Search:getText());
     else
         self:showPage(self.currentPageID or self.defaultPageID);
     end
@@ -500,6 +501,20 @@ function SettingsWindow:searchGroup(Result)
     return Group;
 end
 
+--- While opening the window: a search too short to run still needs a page to show
+---
+---@param query string
+---@return nil
+function SettingsWindow:openSearch(query)
+    if (strlenutf8(strtrim(query or "")) < MINIMUM_SEARCH_LENGTH) then
+        self:build();
+        self.ClearSearch:shown(true);
+        return self:showPage(self.currentPageID or self.defaultPageID);
+    end
+
+    self:search(query);
+end
+
 ---@param query string
 ---@return nil
 function SettingsWindow:search(query)
@@ -507,8 +522,13 @@ function SettingsWindow:search(query)
     query = strtrim(query or "");
     self.ClearSearch:shown(query ~= "");
 
-    if (query == "") then
-        return self:showPage(self.currentPageID or self.defaultPageID);
+    if (strlenutf8(query) < MINIMUM_SEARCH_LENGTH) then
+        -- Typing the first characters shouldn't rebuild the page you're on
+        if (query == "" or self.SearchView:IsShown()) then
+            self:showPage(self.currentPageID or self.defaultPageID);
+        end
+
+        return;
     end
 
     for _, View in pairs(self.Views) do
