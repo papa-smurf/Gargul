@@ -51,11 +51,11 @@ local CASES = {
         expect = { handouts = { [25] = ADA, [35] = ADA, [36] = ADA, }, },
     },
     {
-        title = "Placeholder-only rules still split on spaces",
+        title = "Comma-separated placeholders",
         arrange = function (E2E)
             GL.PackMule.disenchanter = E2E:playerFQN(ADA);
         end,
-        rules = itemRules(("%s %s"):format(L["SELF"], L["DE"]), 25, 35, 36),
+        rules = itemRules(("%s, %s"):format(L["SELF"], L["DE"]), 25, 35, 36),
         items = THREE_ITEMS,
         expect = { handouts = { [25] = { "SELF", ADA, }, [35] = { "SELF", ADA, }, [36] = { "SELF", ADA, }, }, },
     },

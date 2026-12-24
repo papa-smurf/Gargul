@@ -929,22 +929,8 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
         local ruleTarget = strtrim(RuleThatApplies.target);
         local Targets = {};
 
-        -- Commas separate entries so names can contain spaces, older rules use spaces
-        local separator = strfind(ruleTarget, ",", 1, true) and "," or " ";
-
-        -- Forever names contain a space ("Cline Gloomhaunt"), so a comma-less rule is one name unless it only holds placeholders
-        if (GL.isForever and separator == " ") then
-            local Placeholders = { L["SELF"], L["DE"], L["RR"], L["RANDOM"], L["PASS"], L["GREED"], L["NEED"], L["IGNORE"], };
-
-            for _, word in pairs(GL:explode(ruleTarget, " ")) do
-                if (word ~= "" and not GL:inTable(Placeholders, (word:gsub("!", "")))) then
-                    separator = ",";
-                    break;
-                end
-            end
-        end
-
-        local RuleTargets = GL:explode(ruleTarget, separator);
+        -- Only commas separate entries, Forever names contain spaces
+        local RuleTargets = GL:explode(ruleTarget, ",");
         local GroupMemberNames = GL.User:groupMemberNames(true);
 
         for _, ruleTarget in pairs(RuleTargets) do

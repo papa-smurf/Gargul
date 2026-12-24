@@ -105,6 +105,7 @@ function Settings:_init()
     -- Validate the settings and adjust discrepancies
     self:sanitizeSettings();
     self:prepareProfiles();
+    self:migratePackMuleTargets();
 
     -- Combine defaults and user settings
     self:overrideDefaultsWithUserSettings();
@@ -327,6 +328,46 @@ function Settings:prepareProfiles()
     end
 
     Shared = DB.Settings;
+end
+
+--- PackMule targets used to be space separated too, rewrite those rules once with commas
+---@return nil
+function Settings:migratePackMuleTargets()
+    if (Shared._PackMuleCommaTargets) then
+        return;
+    end
+
+    local Placeholders = {};
+    for _, placeholder in ipairs({ "SELF", "DE", "RR", "RANDOM", "PASS", "GREED", "NEED", "IGNORE", }) do
+        Placeholders[L[placeholder]] = true;
+    end
+
+    --- On Forever a space can be part of a name, only lists of placeholders were split there
+    local function isList(target)
+        if (not GL.isForever) then
+            return true;
+        end
+
+        for word in target:gmatch("%S+") do
+            if (not Placeholders[word:gsub("!", "")]) then
+                return false;
+            end
+        end
+
+        return true;
+    end
+
+    for _, Profile in pairs(DB.SettingsProfiles.Profiles) do
+        for _, Rule in pairs(GL:tableGet(Profile.data or {}, "PackMule.Rules") or {}) do
+            local target = strtrim(tostring(Rule.target or ""));
+
+            if (target ~= "" and not strfind(target, ",", 1, true) and isList(target)) then
+                Rule.target = target:gsub("%s+", ",");
+            end
+        end
+    end
+
+    Shared._PackMuleCommaTargets = true;
 end
 
 ---@return string

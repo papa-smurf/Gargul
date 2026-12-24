@@ -7,7 +7,7 @@ local Overview = GL.Interface.Settings.Overview; ---@type SettingsOverview
 ---@class PackMuleRulesSettings
 ---@field _linkTargetEditBox table|nil
 GL.Interface.Settings.PackMuleRules = {
-    description = L["For group loot use: |c00F7922EPASS|r, |c00F7922EGREED|r, |c00F7922ENEED|r, |c00F7922EIGNORE|r\nNote: group loot rules only work on items that are tradeable after picking them up. |c00F7922ENEED|r by default only works when you have lead/assist (see /gl pm settings)!\n\nFor Master Looting use player names and placeholders:\n|c00F7922ESELF|r - send to yourself\n|c00F7922ERANDOM|r - send to random player\n|c00F7922ERR|r - round robin\n|c00F7922EDE|r - send to disenchanter (/gl sd [mydisenchanter])\n|c00F7922EIGNORE|r - prevent from being auto-looted\nList of players are also supported:\n|c00F7922EPlayer1,Player2,SELF|r - Items will be sent to a random person in this list.\nExample to send an item to the first player who's available in the raid by adding an exclamation mark: |c00F7922E!Player1,!Player2,SELF|r\n"],
+    description = L["For group loot use: |c00F7922EPASS|r, |c00F7922EGREED|r, |c00F7922ENEED|r, |c00F7922EIGNORE|r\nNote: group loot rules only work on items that are tradeable after picking them up. |c00F7922ENEED|r by default only works when you have lead/assist (see /gl pm settings)!\n\nFor Master Looting use player names and placeholders:\n|c00F7922ESELF|r - send to yourself\n|c00F7922ERANDOM|r - send to random player\n|c00F7922ERR|r - round robin\n|c00F7922EDE|r - send to disenchanter (/gl sd [mydisenchanter])\n|c00F7922EIGNORE|r - prevent from being auto-looted\nSeparate multiple players with commas:\n|c00F7922EPlayer1,Player2,SELF|r - Items will be sent to a random person in this list.\nExample to send an item to the first player who's available in the raid by adding an exclamation mark: |c00F7922E!Player1,!Player2,SELF|r\n"],
 
     _linkTargetEditBox = nil,
 
@@ -181,7 +181,7 @@ function PackMuleRules:onClose()
         target = strtrim(target);
         target = target:gsub("%s*,%s*", ","); -- no padding around separators
         target = target:gsub(",+", ","); -- no empty entries
-        target = target:gsub("%s%s+", " "); -- no double spaces in space separated lists
+        target = target:gsub("%s%s+", " "); -- no double spaces in names
 
         return (target:gsub("^,", ""):gsub(",$", ""));
     end;

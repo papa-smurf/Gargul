@@ -151,12 +151,10 @@ for _, Case in ipairs({
         expect = { handouts = { [25] = BACKUP, [35] = BACKUP, [36] = BACKUP, }, },
     },
     {
-        title = "Space-separated targets (legacy rules) hand out to any of them",
-        requires = function () return not GL.isForever; end,
-        skipReason = "Forever treats a comma-less rule as one name (see PackMule Forever E2E)",
+        title = "Only commas separate targets",
         rules = itemRules(("%s %s"):format(TARGET, BACKUP), 25, 35),
         items = { { id = 25, }, { id = 35, }, },
-        expect = { handouts = { [25] = { TARGET, BACKUP, }, [35] = { TARGET, BACKUP, }, }, },
+        expect = { untouched = { 25, 35, }, },
     },
     {
         title = "SELF goes to the master looter",

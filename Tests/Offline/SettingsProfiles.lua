@@ -132,6 +132,31 @@ test("Old settings become the Default profile", function ()
     check(GL.DB.GDKP.Ledger ~= nil, "other GDKP data stays");
 end);
 
+test("Space separated PackMule targets get commas, once", function ()
+    local Data = Settings:activeProfile().data;
+    local Original = Data.PackMule.Rules;
+    local function migrate(target, isForever)
+        GL.isForever = isForever;
+        GL.DB.Settings._PackMuleCommaTargets = nil;
+        Data.PackMule.Rules = { { item = "Bolt", target = target, }, };
+        Settings:migratePackMuleTargets();
+
+        return Data.PackMule.Rules[1].target;
+    end
+
+    equals(migrate("Ann  Bob !SELF"), "Ann,Bob,!SELF", "a space separated list");
+    equals(migrate("Ann Lee,Bob"), "Ann Lee,Bob", "comma separated rules stay");
+    equals(migrate("Cline Gloomhaunt", true), "Cline Gloomhaunt", "Forever: a name stays whole");
+    equals(migrate("SELF !DE", true), "SELF,!DE", "Forever: placeholders");
+
+    Data.PackMule.Rules[1].target = "Ann Bob";
+    Settings:migratePackMuleTargets();
+    equals(Data.PackMule.Rules[1].target, "Ann Bob", "only once");
+
+    GL.isForever = nil;
+    Data.PackMule.Rules = Original;
+end);
+
 test("Layout, theme, module profiles and per-character settings are shared", function ()
     local SharedSettings, Data = GL.DB.Settings, GL.DB.SettingsProfiles.Profiles.default.data;
 
