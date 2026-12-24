@@ -341,7 +341,7 @@ function PlusOnes:parseImport(data)
         --- where the individual variables are comma, tab, or spaces separated:
         --- PlayerName,Points
         --- This facilitates imports from CSV, TSV files or pasting from Google Docs
-        local Segments = GL:separateValues(line);
+        local Segments = GL:separateImportValues(line);
 
         local playerName = Segments[1] and self:playerGUID(Segments[1]);
         local plusOne = self:toPlusOne(Segments[2]);

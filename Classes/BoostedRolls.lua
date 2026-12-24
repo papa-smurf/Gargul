@@ -1296,7 +1296,7 @@ function BoostedRolls:parseImport(data)
         --- PlayerName,Points,Alias1,Alias2...,ItemID+Bonus...
         --- e.g., "Foobar,240,Barfoo,19019+20"
         --- This facilitates imports from CSV, TSV files or pasting from Google Docs
-        local Segments = GL:separateValues(line);
+        local Segments = GL:separateImportValues(line);
 
         local playerName = Segments[1] and self:playerGUID(Segments[1]);
         local points = self:toPoints(Segments[2]);

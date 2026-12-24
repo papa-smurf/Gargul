@@ -444,6 +444,25 @@ function GL:separateValues(s)
     return Segments;
 end
 
+--- separateValues for "Name,Points,..." import lines, Forever also accepts "Cline Gloomhaunt 240"
+---
+---@param s string
+---@return table
+function GL:separateImportValues(s)
+    local Segments = self:separateValues(s);
+
+    if (GL.isForever and Segments[1]) then
+        local name, points = strmatch(Segments[1], "^(.-)%s+(%-?%d+%.?%d*)$");
+
+        if (name) then
+            Segments[1] = name;
+            tinsert(Segments, 2, points);
+        end
+    end
+
+    return Segments;
+end
+
 --- Everything after the first word, e.g. the player name in "!br Raenore Dawnsong"
 ---
 ---@param s string
