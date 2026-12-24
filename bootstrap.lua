@@ -20,7 +20,6 @@ local GetAddOnMetadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetad
 GL.name = appName;
 GL._initialized = false;
 GL._isCrossRealm = nil; -- Will be set during runtime
-GL.elvUILoaded = false;
 GL.firstBoot = false; -- Indicates whether the user is new to Gargul
 GL.tocVersion = select(4, GetBuildInfo());
 GL.isEra = GL.tocVersion < 20000;
@@ -41,8 +40,6 @@ GL.loadedOn = 32503680000; -- Year 3000
 
 -- Register our addon with the Ace framework
 GL.Ace = LibStub("AceAddon-3.0"):NewAddon(GL.name, "AceConsole-3.0", "AceComm-3.0");
--- Settings pages grab this while their file loads, so it has to exist before any of them
-GL.AceGUI = LibStub("AceGUI-3.0");
 
 -- Bootstrap the addon
 ---@return nil
@@ -77,9 +74,6 @@ function GL:bootstrap(_, _, addonName)
     GL.loadedOn = GetServerTime();
 
     GL:after(1, nil, function ()
-        -- Check if ElvUI is loaded (useful for making adhoc UI changes)
-        self.elvUILoaded = GL.GetAddOnEnableState(UnitName("player"), "ElvUI") == 2;
-
         -- Check if the user doesn't already have MuteNotInGroup loaded
         if (self.isClassic and GL.GetAddOnEnableState(UnitName("player"), "MuteNotInGroup") ~= 2) then
             -- Ignore "You aren't in a party" messages when you are in fact in a party (Blizzard LFD Bug)
@@ -114,7 +108,7 @@ function GL:initCore()
     self.Settings:_init();
 end
 
---- Register Gargul sounds and the default font. GL.FONT must exist before runInits.
+--- Register Gargul's sounds, and a font other addons can pick
 ---@return nil
 function GL:registerMedia()
     local media = LibStub("LibSharedMedia-3.0");
@@ -124,11 +118,8 @@ function GL:registerMedia()
     media:Register("sound", "Gargul: yay", "Interface/AddOns/Gargul/Assets/Sounds/yay.ogg");
 
     -- PTSansNarrow doesn't support al character sets
-    if (GL:inTable({ "koKR", "zhCN", "zhTW", }, GetLocale())) then
-        GL.FONT = STANDARD_TEXT_FONT;
-    else
+    if (not GL:inTable({ "koKR", "zhCN", "zhTW", }, GetLocale())) then
         media:Register("font", "PTSansNarrow", "Interface/AddOns/Gargul/Assets/Fonts/PTSansNarrow.ttf");
-        GL.FONT = media:Fetch("font", "PTSansNarrow");
     end
 end
 

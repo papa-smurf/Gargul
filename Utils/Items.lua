@@ -1,7 +1,6 @@
 ---@type GL
 local _, GL = ...;
 
-local L = Gargul_L;
 local LCG = LibStub("LibCustomGlowGargul-1.0");
 local Constants = GL.Data.Constants;
 
@@ -1253,91 +1252,6 @@ function GL:handleItemClick(itemLink, mouseButtonPressed, callback)
             lastClickTime = currentTime;
         end
     end
-end
-
---- Courtesy of Lantis and the team over at Classic Loot Manager: https://github.com/ClassicLootManager/ClassicLootManager
---- Value may be a numeric itemID (legacy) or a dehydrated item link string.
-function GL.LibStItemCellUpdate (rowFrame, frame, data, cols, row, realrow, column, fShow, table, ...)
-    local cellData = data[realrow] and data[realrow].cols[column];
-    local value = cellData and cellData.value;
-    local isLink = type(value) == "string";
-    local itemID = isLink and GL:itemIDFromDehydratedLink(value) or tonumber(value);
-    local alpha = (cellData and tonumber(cellData._alpha)) or 1;
-
-    frame._itemCellValue = value;
-
-    -- Nothing to compare against, but we do know this player's gear: show a placeholder
-    -- so the row doesn't read as "no data" (see RollOff:gearDisplayForRollEntry)
-    if (not itemID and cellData and cellData._placeholder) then
-        frame:SetNormalTexture(GL.Data.Constants.gearPlaceholderIcon);
-        frame:SetAlpha(alpha);
-        frame:Show();
-
-        frame:SetScript("OnEnter", function ()
-            GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT");
-            GameTooltip:AddLine(L["No worn gear to compare with this item"]);
-            GameTooltip:Show();
-        end);
-
-        frame:SetScript("OnLeave", function () GameTooltip:Hide(); end);
-        return;
-    end
-
-    if (not itemID or itemID == 0) then
-        frame:SetAlpha(1);
-        frame:SetScript("OnEnter", nil);
-        frame:SetScript("OnLeave", nil);
-        frame:Hide();
-        return;
-    end
-
-    GL:onItemLoadDo(itemID, function (Details)
-        if (not Details or not frame or frame._itemCellValue ~= value) then
-            frame:Hide();
-            return;
-        end
-
-        frame:SetNormalTexture(Details.icon);
-        frame:SetAlpha(alpha);
-        frame:Show();
-
-        frame:SetScript("OnEnter", function ()
-            GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT");
-            if (isLink) then
-                GL:hydrateItemLink(value, function (itemLink)
-                    if (itemLink) then
-                        GameTooltip:SetHyperlink(itemLink);
-                        GameTooltip:Show();
-                    end
-                end);
-            else
-                GameTooltip:SetHyperlink("item:" .. tostring(itemID));
-                GameTooltip:Show();
-            end
-        end);
-
-        frame:SetScript("OnLeave", function () GameTooltip:Hide(); end);
-    end);
-end
-
-function GL.LibStItemLinkCellUpdate (rowFrame, frame, data, cols, row, realrow, column, fShow, table, ...)
-    local value = data[realrow].cols[column].value;
-    frame.text:SetText(value);
-
-    if (value) then
-        frame:Show();
-        frame:SetScript("OnEnter", function ()
-            GameTooltip:SetOwner(rowFrame, "ANCHOR_RIGHT");
-            GameTooltip:SetHyperlink(data[realrow].cols[column].value);
-            GameTooltip:Show();
-        end)
-
-        frame:SetScript("OnLeave", function () GameTooltip:Hide() end);
-    else
-        frame:Hide();
-    end
-
-    return true;
 end
 
 hooksecurefunc("HandleModifiedItemClick", function (itemLink)

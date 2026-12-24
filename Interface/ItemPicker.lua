@@ -35,9 +35,7 @@ local PLACEHOLDER_NAME_PATTERNS = {
 --- Names are searched in Gargul_ItemData, which the player is asked to enable the first time.
 ---
 ---@class ItemPicker
----@field EditBox table AceGUI EditBox
----@field Anchor Frame The visible input box, suggestions open below it
----@field anchorOffset number Horizontal offset of the suggestions to Anchor
+---@field Input table The UI.Input, suggestions open below it
 ---@field Options table
 ---@field lastQuery string
 ---@field _itemDataPromptShown boolean Shared by every picker: we only ask once per play session
@@ -61,13 +59,13 @@ hooksecurefunc("HandleModifiedItemClick", function (link)
     end
 
     local Picker = ItemPicker._Active;
-    if (not Picker or not Picker.EditBox.editbox:IsVisible()) then
+    if (not Picker or not Picker.Input.EditBox:IsVisible()) then
         return;
     end
 
     -- Another editbox (e.g. chat) has focus, Blizzard already inserted the link there
     local focus = GetCurrentKeyBoardFocus();
-    if (focus and focus ~= Picker.EditBox.editbox) then
+    if (focus and focus ~= Picker.Input.EditBox) then
         return;
     end
 
@@ -96,8 +94,8 @@ function ItemPicker.itemIDFromInput(input)
     return itemID;
 end
 
---- Make a frame accept items dragged onto it. AceGUI frames are pooled, so call the returned function
---- when you're done with the frame: it stops accepting drops and gets its mouse setting back.
+--- Make a frame accept items dragged onto it. Call the returned function when you're done with the frame:
+--- it stops accepting drops and gets its mouse setting back.
 ---
 ---@param Frame table
 ---@param onItemID fun(itemID: number, itemLink: string|nil): nil
@@ -134,13 +132,11 @@ function ItemPicker.acceptDrops(Frame, onItemID)
     end;
 end
 
---- Create a picker and add it to Parent
+--- Use a UI.Input as the picker's input. Call release when its window closes, focusing the input picks it up again
 ---
 --- Suggestions show one item per name, so whatever a pick is used for must cover every item with that name:
 --- look picked items up with ItemDataManager:keysByName or valueByName
 --- Options:
----   label         Label above the input
----   width         Width of the input, defaults to 200
 ---   autoSelect    Picking an item (suggestion, Enter, shift-click, drop) calls onSelect and clears the input.
 ---                 Otherwise the item link is put in the input, like typing it.
 ---   onSelect      fun(itemID, itemLink)
@@ -148,58 +144,16 @@ end
 ---   includeConsumables Also suggest consumables below rare
 ---   requireFocus  Only take shift-clicks while the input has focus, for when picking an item changes data
 ---
----@param Parent table AceGUI container
----@param Options table
----@return ItemPicker
-function ItemPicker:create(Parent, Options)
-    local Picker = setmetatable({
-        Options = Options or {},
-        lastQuery = "",
-    }, ItemPicker);
-
-    local EditBox = GL.AceGUI:Create("EditBox");
-    EditBox:DisableButton(true);
-    EditBox:SetWidth(Picker.Options.width or 200);
-    EditBox:SetLabel(Picker.Options.label or L["Item link, ID, or type to search"]);
-    EditBox.label:SetTextColor(1, .95686, .40784);
-    Picker.EditBox = EditBox;
-    Picker.Anchor, Picker.anchorOffset = EditBox.editbox, -6; -- AceGUI draws its border left of the editbox
-
-    EditBox:SetCallback("OnTextChanged", function ()
-        Picker:onTextChanged();
-    end);
-
-    -- Enter, but also dropping an item on the input (AceGUI fills in the link and fires OnEnterPressed)
-    EditBox:SetCallback("OnEnterPressed", function (_, _, text)
-        Picker:onEnterPressed(text);
-    end);
-
-    Parent:AddChild(EditBox);
-    Picker:activate();
-
-    return Picker;
-end
-
---- Use a UI.Input as the picker's input. Call release when its window closes, focusing the input picks it up again
----
 ---@param Input table UI.Input
----@param Options table See create
+---@param Options table
 ---@return ItemPicker
 function ItemPicker:attach(Input, Options)
     local Picker = setmetatable({
+        Input = Input,
         Options = Options or {},
         lastQuery = "",
     }, ItemPicker);
-
-    -- Stands in for the AceGUI EditBox the rest of the picker talks to
     local editbox = Input.EditBox;
-    Picker.EditBox = {
-        editbox = editbox,
-        frame = Input,
-        GetText = function () return Input:getText(); end,
-        SetText = function (_, text) Input:text(text); end,
-    };
-    Picker.Anchor, Picker.anchorOffset = Input, 0;
 
     editbox:SetMaxLetters(0); -- Item links are long
     editbox:HookScript("OnTextChanged", function ()
@@ -222,8 +176,8 @@ end
 ---
 ---@return nil
 function ItemPicker:activate()
-    -- Pooled AceGUI widgets keep their scripts, so hook every editbox once and look up its current picker
-    local editbox = self.EditBox.editbox;
+    -- An input can get another picker, so hook its editbox once and look up the current one
+    local editbox = self.Input.EditBox;
     editbox.gargulItemPicker = self;
     if (not editbox.gargulItemPickerHooked) then
         editbox.gargulItemPickerHooked = true;
@@ -263,8 +217,8 @@ end
 ---
 ---@return nil
 function ItemPicker:release()
-    if (self.EditBox and self.EditBox.editbox.gargulItemPicker == self) then
-        self.EditBox.editbox.gargulItemPicker = nil;
+    if (self.Input.EditBox.gargulItemPicker == self) then
+        self.Input.EditBox.gargulItemPicker = nil;
     end
 
     if (ItemPicker._Active ~= self) then
@@ -284,14 +238,14 @@ end
 
 ---@return string
 function ItemPicker:getText()
-    return strtrim(self.EditBox:GetText() or "");
+    return strtrim(self.Input:getText() or "");
 end
 
 ---@param text? string
 ---@return nil
 function ItemPicker:setText(text)
     self.lastQuery = "";
-    self.EditBox:SetText(text or "");
+    self.Input:text(text or "");
 end
 
 --- An item link or ID came in through a shift-click or suggestion
@@ -653,7 +607,7 @@ function ItemPicker:showSuggestions(Results)
     end
 
     local Frame = ItemPicker:suggestionsFrame();
-    local Anchor = self.Anchor;
+    local Anchor = self.Input;
 
     Frame.picker = self;
     Frame.Results = Results;
@@ -666,7 +620,7 @@ function ItemPicker:showSuggestions(Results)
     Frame:SetScale(Anchor:GetEffectiveScale() / UIParent:GetEffectiveScale());
     Frame:SetWidth(math.max(UI:theme().ItemSearch.width, Anchor:GetWidth()));
     Frame:ClearAllPoints();
-    Frame:SetPoint("TOPLEFT", Anchor, "BOTTOMLEFT", self.anchorOffset, -UI:space("xs"));
+    Frame:SetPoint("TOPLEFT", Anchor, "BOTTOMLEFT", 0, -UI:space("xs"));
     Frame:Show();
 
     Frame.List:items(Results):reveal(1, true);
@@ -730,7 +684,7 @@ function ItemPicker:updateProgress(progress)
 
     -- Above the active picker's anchor, top-center of the screen when there's nothing to anchor to
     local Picker = ItemPicker._Active;
-    local Anchor = Picker and (Picker.Options.progressAnchor or Picker.EditBox.frame);
+    local Anchor = Picker and (Picker.Options.progressAnchor or Picker.Input);
     Anchor = Anchor and Anchor:IsVisible() and Anchor or nil;
 
     -- At the anchor's scale, so its coordinates can be used as they are

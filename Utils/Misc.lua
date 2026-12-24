@@ -2,7 +2,6 @@
 local _, GL = ...;
 
 local LCG = LibStub("LibCustomGlowGargul-1.0");
-local fontSize;
 
 --- LUA supports tostring, tonumber etc but no toboolean, let's fix that!
 ---@param var any
@@ -125,27 +124,6 @@ function GL:uuid()
         local v = (c == "x") and random(0, 0xf) or random(8, 0xb);
         return ("%x"):format(v);
     end)
-end
-
---- rem stands for "root em", a unit of measurement that represents the font size of the root element
---- In our case that equals GL.Settings:get("fontSize") which defaults to 11
----
---- This means that rem(1) returns the default font size, whereas rem(.75) returns 8
----
----@param scale number
----@return number
-function GL:rem(scale)
-    scale = scale or 1;
-    fontSize = fontSize or GL.Settings:get("fontSize");
-
-    return scale == 1 and fontSize or self:round(fontSize * scale);
-end
-
---- Check to see how much the font size changed based on the default of 11
----
----@return number
-function GL:remOffset()
-    return GL:rem() - 11;
 end
 
 --- Transform seconds to a human readable format e.g: 01:44:23
@@ -505,186 +483,6 @@ function GL:bugReport()
     self:frameMessage(data);
 end
 
---- Remove a lib-st table's scrollbar
----
----@param Table table
-function GL:LibStRemoveScrollBar(Table)
-    local tableName = Table.frame:GetName();
-
-    if (_G[tableName .. "ScrollFrameScrollBar"]) then
-        _G[tableName .. "ScrollFrameScrollBar"]:Hide();
-    end
-
-    if (_G[tableName .. "ScrollTrough"]) then
-        _G[tableName .. "ScrollTrough"]:Hide();
-    end
-end
-
-function GL.LibStImageButtonCellUpdate (rowFrame, frame, data, cols, row, realrow, column, fShow, table, ...)
-    local path = data[realrow].cols[column].value
-
-    if (path) then
-        local tooltip = data[realrow].cols[column]._tooltip;
-        frame:SetNormalTexture(path);
-        frame:SetHighlightTexture(path);
-        frame:Show();
-        frame:SetScript("OnEnter", function ()
-            GameTooltip:SetOwner(frame, "ANCHOR_TOP")
-            GameTooltip:AddDoubleLine(tooltip);
-            GameTooltip:Show();
-        end)
-
-        frame:SetScript("OnLeave", function () GameTooltip:Hide() end);
-    else
-        frame:Hide();
-    end
-
-    local callback = data[realrow].cols[column]._OnClick;
-    if (type(callback) == "function") then
-        frame:SetScript("OnClick", function (self, event, ...)
-            if (type(event) ~= "string"
-                or not GL:inTable({ "LeftButton", "RightButton", "MiddleButton", "Button4", "Button5", }, event)
-            ) then
-                return;
-            end
-
-            callback(self, event, ...);
-        end);
-    end
-end
-
-function GL.LibStButtonCellUpdate (rowFrame, frame, data, cols, row, realrow, column, fShow, table, ...)
-    local buttonText = data[realrow].cols[column].value
-
-    local buttonName = "GARGUL_" .. GL:uuid() .. GetTime();
-    local Button = CreateFrame("Button", buttonName, frame, "UIPanelButtonTemplate");
-    Button:SetText(buttonText);
-    Button:SetSize(frame:GetWidth() - 6, frame:GetHeight() - 2);
-    Button:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0);
-
-    local callback = data[realrow].cols[column]._OnClick;
-    if (type(callback) == "function") then
-        Button:SetScript("OnClick", function (self, event, ...)
-            if (type(event) ~= "string"
-                    or not GL:inTable({ "LeftButton", "RightButton", "MiddleButton", "Button4", "Button5", }, event)
-            ) then
-                return;
-            end
-
-            callback(self, event, ...);
-        end);
-    end
-
-    -- Properly clean up the button after hiding it
-    local originalOnHide = frame:GetScript("OnHide");
-    frame:SetScript("OnHide", function (...)
-        if (Button and Button.Hide) then
-            Button:Hide();
-        end
-
-        Button = nil;
-        _G[buttonName] = nil;
-
-        frame.children = nil;
-        if (type(originalOnHide) == "function") then
-            originalOnHide(...);
-        end
-    end);
-end
-
-function GL.LibStInputCellUpdate (rowFrame, frame, data, cols, row, realrow, column, fShow, table, ...)
-    local inputName = "GARGUL_" .. GL:uuid() .. GetTime();
-    local BidInput = CreateFrame("EditBox", inputName, frame, "InputBoxTemplate");
-    BidInput:SetSize(frame:GetWidth() - 6, frame:GetHeight() - 2);
-    BidInput:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0);
-    BidInput:SetAutoFocus(false);
-
-    local default = data[realrow].cols[column]._default;
-    if (default) then
-        BidInput:SetText(default);
-    end
-
-    local callback = data[realrow].cols[column]._OnTextChanged;
-    if (type(callback) == "function") then
-        BidInput:SetScript("OnTextChanged", function ()
-            callback(BidInput);
-        end);
-    end
-
-    -- Properly clean up the editbox after hiding it
-    local originalOnHide = frame:GetScript("OnHide");
-    frame:SetScript("OnHide", function (...)
-        if (BidInput and BidInput.Hide) then
-            BidInput:SetText("");
-            BidInput:Hide();
-            BidInput:SetParent(nil);
-            BidInput:ClearAllPoints()
-            BidInput.OnEvent = function () end;
-        end
-
-        _G[inputName] = nil;
-        BidInput = nil;
-
-        frame.children = nil;
-        if (type(originalOnHide) == "function") then
-            originalOnHide(...);
-        end
-    end);
-end
-
---- Clears the provided scrolling table (lib-ScrollingTable)
----
----@param ScrollingTable table
-function GL:clearScrollTable(ScrollingTable)
-    if (type(ScrollingTable) ~= "table") then
-        return;
-    end
-
-    ScrollingTable:SetData({}, true);
-    ScrollingTable.frame:Hide();
-    ScrollingTable:Hide();
-    ScrollingTable.frame = nil;
-    ScrollingTable = nil;
-end
-
---- In some very rare cases we need to manipulate the close button on AceGUI elements
----
----@param Widget table
----@return table?
-function GL:fetchCloseButtonFromAceGUIWidget(Widget)
-    GL:debug("GL:fetchCloseButtonFromAceGUIWidget");
-
-    if (not Widget or not Widget.frame) then
-        return;
-    end
-
-    -- Try to locate the Close button and hide it
-    for _, Child in pairs({ Widget.frame:GetChildren() }) do
-        if (Child.GetText and Child:GetText() == CLOSE) then
-            return Child;
-        end
-    end
-end
-
---- In some very rare cases we need to manipulate the border on AceGUI Inline Group elements
----
----@param Widget table
----@return table?
-function GL:fetchBorderFromAceGUIInlineGroup(Widget)
-    GL:debug("GL:fetchBorderFromAceGUIInlineGroup");
-
-    if (not Widget or not Widget.frame) then
-        return;
-    end
-
-    -- Try to locate the Close button and hide it
-    for _, Child in pairs({ Widget.frame:GetChildren() }) do
-        if (Child.SetBackdropColor) then
-            return Child;
-        end
-    end
-end
-
 ---@param callback function
 function GL:forEachGroupMember(callback)
     for _, Member in pairs(GL.User:groupMembers() or {}) do
@@ -780,8 +578,11 @@ function GL:onTooltipSetItem(Callback, includeItemRefTooltip)
         return Callback(Tooltip);
     end);
 
-    -- Support AceConfigDialog
-    LibStub("AceConfigDialog-3.0").tooltip:HookScript("OnTooltipSetItem", Callback);
+    -- Other addons can bring AceConfigDialog, Gargul doesn't
+    local AceConfigDialog = LibStub("AceConfigDialog-3.0", true);
+    if (AceConfigDialog and AceConfigDialog.tooltip) then
+        AceConfigDialog.tooltip:HookScript("OnTooltipSetItem", Callback);
+    end
 
     if (includeItemRefTooltip) then
         ItemRefTooltip:HookScript("OnTooltipSetItem", function (Tooltip)

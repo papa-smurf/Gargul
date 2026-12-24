@@ -4421,7 +4421,7 @@ do
         end);
         button("Incoming settings", function ()
             local Data = GL.SettingsShare:collect();
-            Data.fontSize = (tonumber(Data.fontSize) or 12) + 2;
+            Data.soundChannel = Data.soundChannel == "Master" and "SFX" or "Master";
             GL:tableSet(Data, "MasterLooting.doCountdown", not GL.Settings:get("MasterLooting.doCountdown"));
             GL:tableSet(Data, "GDKP.SettingsPerItem", { ["19019"] = { minimum = 1000, }, ["19364"] = { minimum = 2000, }, ["18814"] = { minimum = 500, }, });
             GL:tableSet(Data, "PackMule.lootGold", not GL.Settings:get("PackMule.lootGold"));

@@ -154,17 +154,6 @@ Pages.language = {
                         return Options;
                     end,
                 },
-                {
-                    id = "fontSize",
-                    type = "slider",
-                    label = L["Font size"],
-                    description = L["Text size in the windows that don't have the new look yet"],
-                    keywords = L["text scale"],
-                    min = 8,
-                    max = 16,
-                    step = 1,
-                    reload = true,
-                },
             },
         },
     },

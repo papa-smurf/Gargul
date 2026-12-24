@@ -411,17 +411,6 @@ function GL:strLimit(str, limit, append)
     return str:sub(1, limit - appendLength) .. append;
 end
 
---- Insert a string in another string at a given position
----
----@param str1 string
----@param str2 string
----@param pos number
----
----@return string
-function GL:strInsert(str1, str2, pos)
-    return str1:sub(1,pos) .. str2 .. str1:sub(pos+1);
-end
-
 --- Split a string by any space characters or commas
 --- This is useful for CSV, TSV files and pasted tables from Google Docs
 ---

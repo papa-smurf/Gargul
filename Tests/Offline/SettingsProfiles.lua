@@ -84,10 +84,12 @@ end
 
 load("Utils/Tables.lua");
 load("Data/DefaultSettings.lua");
+GL.Data.DefaultSettings.testNumber = 11;
 
 GL.DB = {
     Settings = {
         fontSize = 14,
+        testNumber = 14,
         UI = {
             theme = "Azeroth",
             RollOff = { timer = 20, },
@@ -127,11 +129,12 @@ test("Old settings become the Default profile", function ()
 
     equals(Settings:activeProfileID(), "default", "Default is active");
     equals(Store.Profiles.default.name, "Default", "named Default");
-    equals(Settings:get("fontSize"), 14, "a profile setting kept its value");
+    equals(Settings:get("testNumber"), 14, "a profile setting kept its value");
     equals(Store.Profiles.default.data.UI.RollOff.timer, 20, "UI settings that aren't layout live in the profile");
     equals(Settings:get("PackMule.Rules")[1].item, "Bolt", "PackMule rules live in the profile");
     equals(Store.Profiles.default.data.AutoRoll.enabled, true, "Auto roll on/off lives in the profile");
-    equals(GL.DB.Settings.fontSize, nil, "profile settings left the shared table");
+    equals(GL.DB.Settings.testNumber, nil, "profile settings left the shared table");
+    equals(Store.Profiles.default.data.fontSize, nil, "the font size of the old windows is gone");
     equals(Settings:get("GDKP.SettingsPerItem")["19019"].minimum, 100, "GDKP item prices moved into the profile");
     equals(GL.DB.GDKP.SettingsPerItem, nil, "and left the GDKP data");
     check(GL.DB.GDKP.Ledger ~= nil, "other GDKP data stays");
@@ -297,10 +300,10 @@ test("A new profile starts from the defaults and switches", function ()
 
     check(id ~= nil, "created");
     equals(Settings:activeProfileID(), id, "switched to it");
-    equals(Settings:get("fontSize"), GL.Data.DefaultSettings.fontSize, "defaults");
+    equals(Settings:get("testNumber"), GL.Data.DefaultSettings.testNumber, "defaults");
     equals(Settings:get("UI.theme"), "Azeroth", "the theme stays");
     equals(Settings:get("Rolling.scale"), 1.2, "scales stay");
-    check((Fired["GL.SETTING_CHANGED.fontSize"] or 0) > 0, "changed settings fire their event");
+    check((Fired["GL.SETTING_CHANGED.testNumber"] or 0) > 0, "changed settings fire their event");
     check((Fired["GL.SETTING_CHANGED.PackMule.Rules"] or 0) > 0, "tables around a changed value fire too");
     check(Fired["GL.SETTING_CHANGED.Rolling.scale"] == nil, "shared settings don't fire");
     check((Fired["GL.SETTINGS_PROFILES_CHANGED"] or 0) > 0, "the profile list changed");
@@ -312,14 +315,14 @@ end);
 test("Switching keeps every profile's own values", function ()
     local raidID = Settings:activeProfileID();
 
-    Settings:set("fontSize", 16);
+    Settings:set("testNumber", 16);
     Settings:set("Rolling.scale", 2);
     Settings:switchProfile("default");
-    equals(Settings:get("fontSize"), 14, "Default kept its value");
+    equals(Settings:get("testNumber"), 14, "Default kept its value");
     equals(Settings:get("Rolling.scale"), 2, "shared changes show in every profile");
 
     Settings:switchProfile(raidID);
-    equals(Settings:get("fontSize"), 16, "the other profile kept its value");
+    equals(Settings:get("testNumber"), 16, "the other profile kept its value");
     equals(GL.DB.SettingsProfiles.ActiveByCharacter["Me-Realm"], raidID, "the character remembers it");
 end);
 
@@ -327,10 +330,10 @@ test("Copy, rename and delete", function ()
     local raidID = Settings:activeProfileID();
     local copyID = Settings:createProfile("Raid copy", raidID);
 
-    equals(Settings:get("fontSize"), 16, "a copy starts with the same values");
-    Settings:set("fontSize", 12);
+    equals(Settings:get("testNumber"), 16, "a copy starts with the same values");
+    Settings:set("testNumber", 12);
     Settings:switchProfile(raidID);
-    equals(Settings:get("fontSize"), 16, "changing the copy leaves the original alone");
+    equals(Settings:get("testNumber"), 16, "changing the copy leaves the original alone");
 
     check(not Settings:renameProfile(copyID, "Raid night"), "renaming to a taken name fails");
     check(Settings:renameProfile(copyID, "Alt raid"), "renaming works");
@@ -339,7 +342,7 @@ test("Copy, rename and delete", function ()
     check(not Settings:deleteProfile("default"), "Default can't be deleted");
     check(Settings:deleteProfile(raidID), "deleting the active profile works");
     equals(Settings:activeProfileID(), "default", "and goes back to Default");
-    equals(Settings:get("fontSize"), 14, "with Default's values");
+    equals(Settings:get("testNumber"), 14, "with Default's values");
 
     local names = {};
     for _, Profile in ipairs(Settings:profiles()) do
@@ -350,12 +353,12 @@ end);
 
 test("Replacing a profile's data, e.g. with shared settings", function ()
     Fired = {};
-    Settings:replaceProfileData("default", { fontSize = 18, UI = { theme = "Obsidian", }, });
+    Settings:replaceProfileData("default", { testNumber = 18, UI = { theme = "Obsidian", }, });
 
-    equals(Settings:get("fontSize"), 18, "the new data is used right away");
+    equals(Settings:get("testNumber"), 18, "the new data is used right away");
     equals(Settings:get("MasterLooting.doCountdown"), GL.Data.DefaultSettings.MasterLooting.doCountdown, "missing settings are defaults");
     equals(Settings:get("UI.theme"), "Azeroth", "shared settings in the data are ignored");
-    check((Fired["GL.SETTING_CHANGED.fontSize"] or 0) > 0, "changed settings fire their event");
+    check((Fired["GL.SETTING_CHANGED.testNumber"] or 0) > 0, "changed settings fire their event");
 
     local altID;
     for id, Profile in pairs(GL.DB.SettingsProfiles.Profiles) do
@@ -364,9 +367,9 @@ test("Replacing a profile's data, e.g. with shared settings", function ()
         end
     end
 
-    Settings:replaceProfileData(altID, { fontSize = 12, Rolling = { scale = 3, }, });
-    equals(Settings:get("fontSize"), 18, "another profile's data doesn't change the active settings");
-    equals(GL.DB.SettingsProfiles.Profiles[altID].data.fontSize, 12, "it's stored in that profile");
+    Settings:replaceProfileData(altID, { testNumber = 12, Rolling = { scale = 3, }, });
+    equals(Settings:get("testNumber"), 18, "another profile's data doesn't change the active settings");
+    equals(GL.DB.SettingsProfiles.Profiles[altID].data.testNumber, 12, "it's stored in that profile");
     equals(GL.DB.SettingsProfiles.Profiles[altID].data.Rolling.scale, nil, "without shared settings");
 
     local Brackets = Settings:withDefaults({ RollTracking = { Brackets = { { "MS", 1, 100, }, }, }, }).RollTracking.Brackets;
@@ -382,8 +385,8 @@ test("Resets only touch what they should", function ()
     end
 
     Settings:resetToDefault();
-    equals(Settings:get("fontSize"), GL.Data.DefaultSettings.fontSize, "the active profile is reset");
-    equals(GL.DB.SettingsProfiles.Profiles[altID].data.fontSize, 12, "other profiles stay");
+    equals(Settings:get("testNumber"), GL.Data.DefaultSettings.testNumber, "the active profile is reset");
+    equals(GL.DB.SettingsProfiles.Profiles[altID].data.testNumber, 12, "other profiles stay");
     equals(Settings:get("UI.theme"), "Azeroth", "shared settings stay");
     check(GL.DB.Settings.AutoRoll.Profiles.a ~= nil, "Auto roll profiles stay");
 

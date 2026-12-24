@@ -128,7 +128,6 @@ UI/Widgets/SidePanel.lua
 Classes/Events.lua
 Classes/JSON.lua
 Classes/Base64.lua
-Classes/LegacyUI.lua
 Classes/DB.lua
 Classes/Settings.lua
 Classes/SettingsSearch.lua
@@ -179,7 +178,6 @@ Classes/GargulMasterLoot/Monitor.lua
 Classes/GargulMasterLoot/Client.lua
 
 # UI objects
-Interface/AceGUIWidget-LibScrollingTable.lua
 Interface/Interface.lua
 Interface/ItemPicker.lua
 Interface/GearOverview.lua

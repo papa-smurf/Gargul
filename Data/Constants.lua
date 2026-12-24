@@ -23,9 +23,6 @@ GL.Data.Constants = {
         PRIOLIST = 3,
     },
 
-    defaultFrameTitle = ("Gargul |c00967FD2v%s|r"):format(GL.version),
-    discordURL = "https://discord.gg/D3mDhYPVzf",
-
     AccentedCharacterCaseMap = {
         ["á"] = "Á",
         ["à"] = "À",
@@ -735,13 +732,5 @@ GL.Data.Constants = {
             { prefix = "ElvUI_LootRollFrame", count = 10, },
             { prefix = "pfLootRollFrame", count = 4, },
         },
-    },
-
-    --[[
-        LIBRARIES
-    ]]
-    ScrollingTable = {
-        ascending = 1,
-        descending = 2,
     },
 };

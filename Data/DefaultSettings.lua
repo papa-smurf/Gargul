@@ -10,7 +10,6 @@ GL.Data.DefaultSettings = {
     commTraceEnabled = false,
     commTraceEnabledAt = 0,
     debugModeEnabled = false,
-    fontSize = 11,
     highlightsEnabled = true,
     highlightMyItemsOnly = false,
     highlightHardReservedItems = true,

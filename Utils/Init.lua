@@ -4,7 +4,7 @@ local _, GL = ...;
 GL._initRegistry = {};
 
 --- Queue a class for GL:runInits. Call at file scope, after _init is defined.
---- Events, DB, Version, Settings, the chat locale, and GL.FONT are already initialized.
+--- Events, DB, Version, Settings and the chat locale are already initialized.
 --- dependsOn holds dotted paths on GL ("User", "GDKP.Session") whose _init must finish first.
 ---@param class table
 ---@param dependsOn? string[]

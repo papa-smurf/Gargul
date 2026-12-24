@@ -319,6 +319,13 @@ function Settings:prepareProfiles()
         DB.GDKP.SettingsPerItem = nil;
     end
 
+    -- Only the old windows used it, left behind it shows up when sharing settings
+    for _, Profile in pairs(Store.Profiles) do
+        if (Profile.data) then
+            Profile.data.fontSize = nil;
+        end
+    end
+
     Shared = DB.Settings;
 end
 
@@ -841,12 +848,8 @@ function Settings:showSettingsMenu(Frame)
     Title:SetPoint("TOPLEFT", 16, -16);
     Title:SetText(("%s |c00967FD2(%s%s)|r"):format(L["Gargul"], L["v"], GL.version));
 
-    local SettingsButton = CreateFrame("Button", nil, Frame, "UIPanelButtonTemplate");
-    SettingsButton:SetText(L["Settings"]);
-    SettingsButton:SetWidth(177);
-    SettingsButton:SetHeight(24);
-    SettingsButton:SetPoint("TOPLEFT", Title, "BOTTOMLEFT", 0, -16);
-    SettingsButton:SetScript("OnClick", function ()
+    ---@param section? string
+    local function openSettings(section)
         -- Close the game's options without going back to the game menu
         if (SettingsPanel and SettingsPanel:IsShown()) then
             SettingsPanel:Close(true);
@@ -856,16 +859,25 @@ function Settings:showSettingsMenu(Frame)
 
         HideUIPanel(GameMenuFrame);
 
-        self:draw();
+        self:draw(section);
+    end
+
+    local SettingsButton = CreateFrame("Button", nil, Frame, "UIPanelButtonTemplate");
+    SettingsButton:SetText(L["Settings"]);
+    SettingsButton:SetWidth(177);
+    SettingsButton:SetHeight(24);
+    SettingsButton:SetPoint("TOPLEFT", Title, "BOTTOMLEFT", 0, -16);
+    SettingsButton:SetScript("OnClick", function ()
+        openSettings();
     end);
 
-    local ResetUIButton = CreateFrame("Button", nil, Frame, "UIPanelButtonTemplate");
-    ResetUIButton:SetText(L["Reset Gargul UI"]);
-    ResetUIButton:SetWidth(177);
-    ResetUIButton:SetHeight(24);
-    ResetUIButton:SetPoint("TOPLEFT", Title, "BOTTOMLEFT", 200, -16);
-    ResetUIButton:SetScript("OnClick", function ()
-        GL.Commands:call("resetui");
+    local TroubleshootingButton = CreateFrame("Button", nil, Frame, "UIPanelButtonTemplate");
+    TroubleshootingButton:SetText(L["Troubleshooting"]);
+    TroubleshootingButton:SetWidth(177);
+    TroubleshootingButton:SetHeight(24);
+    TroubleshootingButton:SetPoint("TOPLEFT", Title, "BOTTOMLEFT", 200, -16);
+    TroubleshootingButton:SetScript("OnClick", function ()
+        openSettings("Advanced");
     end);
 end
 

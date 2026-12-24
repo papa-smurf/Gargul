@@ -37,11 +37,6 @@
     <Include file="Libs\AceConsole-3.0\AceConsole-3.0.xml" />
 
     <!--
-    AceGUI-3.0 provides access to numerous widgets which can be used to create GUIs.
-    -->
-    <Include file="Libs\AceGUI-3.0\AceGUI-3.0.xml" />
-
-    <!--
     AceComm-3.0 allows you to send messages of unlimited length over the addon comm channels.
     It'll automatically split the messages into multiple parts and rebuild them on the receiving end.
     -->
@@ -54,27 +49,6 @@
     even from within a running timer, without conflict or large overhead.
     -->
     <Include file="Libs\AceTimer-3.0\AceTimer-3.0.xml" />
-
-    <!--
-    Provides an API to register an options table with the config registry,
-    as well as associate it with a slash command.
-    -->
-    <Include file="Libs\AceConfig-3.0\AceConfig-3.0.xml" />
-
-    <!--
-    lib-st provides a convenient way to create and display a scrolling table of data.
-    Supply column info and your table data, and you're off!
-
-    https://www.wowace.com/projects/lib-st
-    -->
-    <Include file="Libs\lib-st\lib-st.xml" />
-
-    <!--
-    Timer bars with that extra sweetness
-
-    https://www.wowace.com/projects/libcandybar-3-0
-    -->
-    <Include file="Libs\LibCandyBar-3.0\lib.xml" />
 
     <!--
     Pure Lua compressor and decompressor with high compression ratio using DEFLATE/zlib format.
@@ -111,9 +85,4 @@
     This library will convert a fully-formatted text string to its original arguments given a format string
     -->
     <Include file="Libs\LibDeformat-3.0\lib.xml"/>
-
-    <!--
-    Taint-preventing dropdown alternative
-    -->
-    <Include file="Libs\LibUIDropDownMenu\LibUIDropDownMenu.xml"/>
 </Ui>
