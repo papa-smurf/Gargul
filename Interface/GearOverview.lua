@@ -264,7 +264,7 @@ function GearOverview:csv()
     local Header = { L["Player"], L["Seen"], L["Inspected"], };
     for _, Slot in ipairs(Slots) do
         table.insert(Header, slotLabel(Slot));
-        table.insert(Header, ("%s ID"):format(slotLabel(Slot)));
+        table.insert(Header, (L["%s ID"]):format(slotLabel(Slot)));
     end
     addLine(Header);
 

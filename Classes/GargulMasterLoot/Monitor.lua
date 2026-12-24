@@ -1323,7 +1323,7 @@ function Monitor:onChatLoot(message)
             return;
         end
 
-        local reason = (L["rolled %s instead of passing"]):format(Parsed.rollType or L["something"]);
+        local reason = (L["rolled %s instead of passing"]):format(L[Parsed.rollType or "something"]);
         if (Roll.Skipped[id]) then
             reason = ("%s (%s)"):format(reason, (L["their Gargul skipped the pass: %s"]):format(Roll.Skipped[id]));
         end

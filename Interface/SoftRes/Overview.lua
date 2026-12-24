@@ -511,7 +511,6 @@ end
 function Overview:buildMenu(Window)
     local Menu = UI.Menu();
 
-    local rogueColor = GL:classHexColor("rogue");
 
     -- Every soft-reserve setting lives here, there's no need to go through /gl
     for _, Definition in ipairs({
@@ -522,7 +521,7 @@ function Overview:buildMenu(Window)
         {
             L["Whisper command"],
             "SoftRes.enableWhisperCommand",
-            ("Players can whisper '|cff%s!sr|r' or '|cff%s!softres|r' to you to double-check their soft-reserves"):format(rogueColor, rogueColor),
+            L["Players can whisper !sr or !softres to you to check their soft reserves"],
         },
         { L["Fix character names"], "SoftRes.fixPlayerNames", L["Players tend to misspell their character names on soft-res. Gargul will attempt to fix those when importing soft-reserves"], },
     }) do

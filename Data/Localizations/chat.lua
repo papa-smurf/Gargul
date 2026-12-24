@@ -7,6 +7,11 @@ L.CHAT = {
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Plündermeister: %s geht an %s, zufällig aus %d Spielern gewählt",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Plündermeister: %s wurde nicht rechtzeitig zugewiesen, %s behält ihn",
         ["Pass"] = "Passt",
+        ["Need"] = "Need",
+        ["Greed"] = "Greed",
+        ["Disenchant"] = "Entzaubern",
+        ["Transmog"] = "Transmog",
+        ["something"] = "etwas",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Ich verteile die Beute mit Gargul. Das macht das Würfeln einfacher, probier es unbedingt aus!",
 
         --[[ BAG CHECK ]]
@@ -42,7 +47,6 @@ L.CHAT = {
         ["(default)"] = "(Standard)",
 
         --[[ PLUS ONES ]]
-        ["+"] = "+",
         ["Your +1 total is %d"] = "Deine +1-Summe ist %d",
         ["Player %s's +1 total is %d"] = "Die +1-Summe von %s ist %d",
 
@@ -103,23 +107,16 @@ L.CHAT = {
         ["to %s"] = "an %s",
         ["I gave %s"] = "Ich habe %s gegeben",
         ["I gave %s to %s"] = "Ich habe %s an %s gegeben",
-        ["I gave %sx%s"] = "Ich habe %sx%s gegeben", -- I gave [item]x3
         ["I enchanted %s with %s for %s"] = "Ich habe %s mit %s für %s verzaubert",
-        ["I enchanted %s with %s for %s and gave %s"] = "Ich habe %s mit %s für %s verzaubert und %s gegeben",
         ["I enchanted %s with %s for %s and received %s"] = "Ich habe %s mit %s für %s verzaubert und %s erhalten",
         ["to %s and enchanted their %s with %s"] = "an %s und dessen %s mit %s verzaubert",
         ["%s to %s and enchanted their %s with %s"] = "%s an %s und dessen %s mit %s verzaubert",
         ["%s enchanted my %s with %s"] = "%s hat mein %s mit %s verzaubert",
-        ["%s enchanted my %s with %s and gave me %s"] = "%s hat mein %s mit %s verzaubert und mir %s gegeben",
         ["%s enchanted my %s with %s for %s"] = "%s hat mein %s mit %s für %s verzaubert",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s"] = "%s hat mein %s mit %s verzaubert und ich habe sein %s mit %s verzaubert",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s. I also gave him %s"] = "%s hat mein %s mit %s verzaubert und ich habe sein %s mit %s verzaubert. Ich habe außerdem %s gegeben",
-        ["%s enchanted my %s with %s and gave me %s. I enchanted their %s with %s"] = "%s hat mein %s mit %s verzaubert und mir %s gegeben. Ich habe sein %s mit %s verzaubert",
         ["%s from %s"] = "%s von %s",
         ["from %s"] = "von %s",
         ["I received %s"] = "Ich habe %s erhalten",
         ["I received %s from %s"] = "Ich habe %s von %s erhalten",
-        ["I received %sx%s"] = "Ich habe %sx%s erhalten", -- I gave [item]x3
         ["from %s and got my %s enchanted with %s"] = "von %s und mein %s wurde mit %s verzaubert",
         ["%s from %s and got my %s enchanted with %s"] = "%s von %s und mein %s wurde mit %s verzaubert",
 
@@ -139,6 +136,11 @@ L.CHAT = {
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul 拾取分配：%s 分给 %s，从 %d 名玩家中随机选出",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul 拾取分配：%s 未及时分配，由 %s 获得",
         ["Pass"] = "放弃",
+        ["Need"] = "需求",
+        ["Greed"] = "贪婪",
+        ["Disenchant"] = "分解",
+        ["Transmog"] = "幻化",
+        ["something"] = "某物",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "我正在使用 Gargul 分发战利品。它让Roll点更轻松，快来试试吧！",
 
         --[[ BAG CHECK ]]
@@ -174,7 +176,6 @@ L.CHAT = {
         ["(default)"] = "（默认）",
 
         --[[ PLUS ONES ]]
-        ["+"] = "+",
         ["Your +1 total is %d"] = "你的 +1 总数为 %d",
         ["Player %s's +1 total is %d"] = "玩家 %s 的 +1 总数为 %d",
 
@@ -235,23 +236,16 @@ L.CHAT = {
         ["to %s"] = "给 %s",
         ["I gave %s"] = "我给了 %s",
         ["I gave %s to %s"] = "我把 %s 给了 %s",
-        ["I gave %sx%s"] = "我给了 %sx%s", -- I gave [item]x3
         ["I enchanted %s with %s for %s"] = "我为 %s 附魔：%s（给 %s）",
-        ["I enchanted %s with %s for %s and gave %s"] = "我为 %s 附魔：%s（给 %s），并给了 %s",
         ["I enchanted %s with %s for %s and received %s"] = "我为 %s 附魔：%s（给 %s），并收到了 %s",
         ["to %s and enchanted their %s with %s"] = "给 %s，并为其 %s 附魔了 %s",
         ["%s to %s and enchanted their %s with %s"] = "%s 给 %s，并为其 %s 附魔了 %s",
         ["%s enchanted my %s with %s"] = "%s 为我的 %s 附魔了 %s",
-        ["%s enchanted my %s with %s and gave me %s"] = "%s 为我的 %s 附魔了 %s，并给了我 %s",
         ["%s enchanted my %s with %s for %s"] = "%s 为我的 %s 附魔了 %s，收费 %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s"] = "%s 为我的 %s 附魔了 %s，我也为其 %s 附魔了 %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s. I also gave him %s"] = "%s 为我的 %s 附魔了 %s，我也为其 %s 附魔了 %s。我还给了对方 %s",
-        ["%s enchanted my %s with %s and gave me %s. I enchanted their %s with %s"] = "%s 为我的 %s 附魔了 %s，并给了我 %s。我为其 %s 附魔了 %s",
         ["%s from %s"] = "%s，来自 %s",
         ["from %s"] = "来自 %s",
         ["I received %s"] = "我收到了 %s",
         ["I received %s from %s"] = "我收到了 %s，来自 %s",
-        ["I received %sx%s"] = "我收到了 %sx%s", -- I gave [item]x3
         ["from %s and got my %s enchanted with %s"] = "来自 %s，并让我的 %s 附魔了 %s",
         ["%s from %s and got my %s enchanted with %s"] = "%s，来自 %s，并让我的 %s 附魔了 %s",
 
@@ -267,6 +261,11 @@ L.CHAT = {
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Maestro despojador: %s es para %s, elegido al azar entre %d jugadores",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Maestro despojador: %s no se asignó a tiempo, %s se lo queda",
         ["Pass"] = "Pasar",
+        ["Need"] = "Necesidad",
+        ["Greed"] = "Codicia",
+        ["Disenchant"] = "Desencantar",
+        ["Transmog"] = "Transfiguración",
+        ["something"] = "algo",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Uso Gargul para repartir el botín. Facilita las tiradas, ¡pruébalo!",
 
         --[[ BAG CHECK ]]
@@ -302,7 +301,6 @@ L.CHAT = {
         ["(default)"] = "(por defecto)",
 
         --[[ PLUS ONES ]]
-        ["+"] = "+",
         ["Your +1 total is %d"] = "Tu total de +1 es %d",
         ["Player %s's +1 total is %d"] = "El total de +1 de %s es %d",
 
@@ -363,23 +361,16 @@ L.CHAT = {
         ["to %s"] = "a %s",
         ["I gave %s"] = "Di %s",
         ["I gave %s to %s"] = "Di %s a %s",
-        ["I gave %sx%s"] = "Di %sx%s", -- I gave [item]x3
         ["I enchanted %s with %s for %s"] = "Encanté %s con %s por %s",
-        ["I enchanted %s with %s for %s and gave %s"] = "Encanté %s con %s por %s y di %s",
         ["I enchanted %s with %s for %s and received %s"] = "Encanté %s con %s por %s y recibí %s",
         ["to %s and enchanted their %s with %s"] = "a %s y encanté su %s con %s",
         ["%s to %s and enchanted their %s with %s"] = "%s a %s y encanté su %s con %s",
         ["%s enchanted my %s with %s"] = "%s encantó mi %s con %s",
-        ["%s enchanted my %s with %s and gave me %s"] = "%s encantó mi %s con %s y me dio %s",
         ["%s enchanted my %s with %s for %s"] = "%s encantó mi %s con %s por %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s"] = "%s encantó mi %s con %s y yo encanté su %s con %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s. I also gave him %s"] = "%s encantó mi %s con %s y yo encanté su %s con %s. También le di %s",
-        ["%s enchanted my %s with %s and gave me %s. I enchanted their %s with %s"] = "%s encantó mi %s con %s y me dio %s. Yo encanté su %s con %s",
         ["%s from %s"] = "%s de %s",
         ["from %s"] = "de %s",
         ["I received %s"] = "Recibí %s",
         ["I received %s from %s"] = "Recibí %s de %s",
-        ["I received %sx%s"] = "Recibí %sx%s", -- I gave [item]x3
         ["from %s and got my %s enchanted with %s"] = "de %s y me encantó mi %s con %s",
         ["%s from %s and got my %s enchanted with %s"] = "%s de %s y me encantó mi %s con %s",
 
@@ -398,6 +389,11 @@ L.CHAT = {
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot : %s va à %s, tiré au hasard parmi %d joueurs",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot : %s n'a pas été attribué à temps, %s le garde",
         ["Pass"] = "Passer",
+        ["Need"] = "Besoin",
+        ["Greed"] = "Cupidité",
+        ["Disenchant"] = "Désenchanter",
+        ["Transmog"] = "Transmo",
+        ["something"] = "quelque chose",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "J'utilise Gargul pour distribuer le butin. Ça facilite les rolls, essayez-le !",
 
         --[[ BAG CHECK ]]
@@ -433,7 +429,6 @@ L.CHAT = {
         ["(default)"] = "(par défaut)",
 
         --[[ PLUS ONES ]]
-        ["+"] = "+",
         ["Your +1 total is %d"] = "Ton total de +1 est %d",
         ["Player %s's +1 total is %d"] = "Le total de +1 de %s est %d",
 
@@ -494,23 +489,16 @@ L.CHAT = {
         ["to %s"] = "à %s",
         ["I gave %s"] = "J'ai donné %s",
         ["I gave %s to %s"] = "J'ai donné %s à %s",
-        ["I gave %sx%s"] = "J'ai donné %sx%s", -- I gave [item]x3
         ["I enchanted %s with %s for %s"] = "J'ai enchanté %s avec %s pour %s",
-        ["I enchanted %s with %s for %s and gave %s"] = "J'ai enchanté %s avec %s pour %s et j'ai donné %s",
         ["I enchanted %s with %s for %s and received %s"] = "J'ai enchanté %s avec %s pour %s et j'ai reçu %s",
         ["to %s and enchanted their %s with %s"] = "à %s et j'ai enchanté son %s avec %s",
         ["%s to %s and enchanted their %s with %s"] = "%s à %s et j'ai enchanté son %s avec %s",
         ["%s enchanted my %s with %s"] = "%s a enchanté mon %s avec %s",
-        ["%s enchanted my %s with %s and gave me %s"] = "%s a enchanté mon %s avec %s et m'a donné %s",
         ["%s enchanted my %s with %s for %s"] = "%s a enchanté mon %s avec %s pour %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s"] = "%s a enchanté mon %s avec %s et j'ai enchanté son %s avec %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s. I also gave him %s"] = "%s a enchanté mon %s avec %s et j'ai enchanté son %s avec %s. Je lui ai aussi donné %s",
-        ["%s enchanted my %s with %s and gave me %s. I enchanted their %s with %s"] = "%s a enchanté mon %s avec %s et m'a donné %s. J'ai enchanté son %s avec %s",
         ["%s from %s"] = "%s de %s",
         ["from %s"] = "de %s",
         ["I received %s"] = "J'ai reçu %s",
         ["I received %s from %s"] = "J'ai reçu %s de %s",
-        ["I received %sx%s"] = "J'ai reçu %sx%s", -- I gave [item]x3
         ["from %s and got my %s enchanted with %s"] = "de %s et mon %s a été enchanté avec %s",
         ["%s from %s and got my %s enchanted with %s"] = "%s de %s et mon %s a été enchanté avec %s",
 
@@ -526,6 +514,11 @@ L.CHAT = {
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot: %s va a %s, scelto a caso tra %d giocatori",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s non è stato assegnato in tempo, lo tiene %s",
         ["Pass"] = "Passo",
+        ["Need"] = "Necessità",
+        ["Greed"] = "Avidità",
+        ["Disenchant"] = "Disincanta",
+        ["Transmog"] = "Trasmog",
+        ["something"] = "qualcosa",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Uso Gargul per distribuire il bottino. Rende i tiri più semplici, provalo!",
 
         --[[ BAG CHECK ]]
@@ -561,7 +554,6 @@ L.CHAT = {
         ["(default)"] = "(predefinito)",
 
         --[[ PLUS ONES ]]
-        ["+"] = "+",
         ["Your +1 total is %d"] = "Il tuo totale +1 è %d",
         ["Player %s's +1 total is %d"] = "Il totale +1 di %s è %d",
 
@@ -622,23 +614,16 @@ L.CHAT = {
         ["to %s"] = "a %s",
         ["I gave %s"] = "Ho dato %s",
         ["I gave %s to %s"] = "Ho dato %s a %s",
-        ["I gave %sx%s"] = "Ho dato %sx%s", -- I gave [item]x3
         ["I enchanted %s with %s for %s"] = "Ho incantato %s con %s per %s",
-        ["I enchanted %s with %s for %s and gave %s"] = "Ho incantato %s con %s per %s e ho dato %s",
         ["I enchanted %s with %s for %s and received %s"] = "Ho incantato %s con %s per %s e ho ricevuto %s",
         ["to %s and enchanted their %s with %s"] = "a %s e ho incantato il suo %s con %s",
         ["%s to %s and enchanted their %s with %s"] = "%s a %s e ho incantato il suo %s con %s",
         ["%s enchanted my %s with %s"] = "%s ha incantato il mio %s con %s",
-        ["%s enchanted my %s with %s and gave me %s"] = "%s ha incantato il mio %s con %s e mi ha dato %s",
         ["%s enchanted my %s with %s for %s"] = "%s ha incantato il mio %s con %s per %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s"] = "%s ha incantato il mio %s con %s e io ho incantato il suo %s con %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s. I also gave him %s"] = "%s ha incantato il mio %s con %s e io ho incantato il suo %s con %s. Gli ho dato anche %s",
-        ["%s enchanted my %s with %s and gave me %s. I enchanted their %s with %s"] = "%s ha incantato il mio %s con %s e mi ha dato %s. Io ho incantato il suo %s con %s",
         ["%s from %s"] = "%s da %s",
         ["from %s"] = "da %s",
         ["I received %s"] = "Ho ricevuto %s",
         ["I received %s from %s"] = "Ho ricevuto %s da %s",
-        ["I received %sx%s"] = "Ho ricevuto %sx%s", -- I gave [item]x3
         ["from %s and got my %s enchanted with %s"] = "da %s e ho fatto incantare il mio %s con %s",
         ["%s from %s and got my %s enchanted with %s"] = "%s da %s e ho fatto incantare il mio %s con %s",
 
@@ -654,6 +639,11 @@ L.CHAT = {
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul 전리품 담당자: %s → %s님 (%d명 중 무작위 선택)",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul 전리품 담당자: %s 아이템이 시간 안에 배정되지 않아 %s님이 갖습니다",
         ["Pass"] = "포기",
+        ["Need"] = "입찰",
+        ["Greed"] = "차후 선택",
+        ["Disenchant"] = "마력 추출",
+        ["Transmog"] = "형상변환",
+        ["something"] = "무언가",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Gargul로 전리품을 분배하고 있습니다. 주사위 진행이 쉬워지니 꼭 써 보세요!",
 
         --[[ BAG CHECK ]]
@@ -689,7 +679,6 @@ L.CHAT = {
         ["(default)"] = "(기본)",
 
         --[[ PLUS ONES ]]
-        ["+"] = "+",
         ["Your +1 total is %d"] = "내 +1 합계는 %d입니다",
         ["Player %s's +1 total is %d"] = "%s님의 +1 합계는 %d입니다",
 
@@ -750,23 +739,16 @@ L.CHAT = {
         ["to %s"] = "%s님에게",
         ["I gave %s"] = "%s을(를) 줬습니다",
         ["I gave %s to %s"] = "%s을(를) %s님에게 줬습니다",
-        ["I gave %sx%s"] = "%sx%s을(를) 줬습니다", -- I gave [item]x3
         ["I enchanted %s with %s for %s"] = "%s에 %s 마법부여를 해줬습니다 (%s)",
-        ["I enchanted %s with %s for %s and gave %s"] = "%s에 %s 마법부여를 해주고 %s도 줬습니다 (%s)",
         ["I enchanted %s with %s for %s and received %s"] = "%s에 %s 마법부여를 해주고 %s도 받았습니다 (%s)",
         ["to %s and enchanted their %s with %s"] = "%s님에게 줬고 상대의 %s에 %s 마법부여를 해줬습니다",
         ["%s to %s and enchanted their %s with %s"] = "%s → %s, 그리고 상대의 %s에 %s 마법부여를 해줬습니다",
         ["%s enchanted my %s with %s"] = "%s님이 내 %s에 %s 마법부여를 해줬습니다",
-        ["%s enchanted my %s with %s and gave me %s"] = "%s님이 내 %s에 %s 마법부여를 해주고 %s도 줬습니다",
         ["%s enchanted my %s with %s for %s"] = "%s님이 내 %s에 %s 마법부여를 해줬습니다 (%s)",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s"] = "%s님이 내 %s에 %s 마법부여를 해줬고, 나도 상대의 %s에 %s 마법부여를 해줬습니다",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s. I also gave him %s"] = "%s님이 내 %s에 %s 마법부여를 해줬고, 나도 상대의 %s에 %s 마법부여를 해줬습니다. 그리고 %s도 줬습니다",
-        ["%s enchanted my %s with %s and gave me %s. I enchanted their %s with %s"] = "%s님이 내 %s에 %s 마법부여를 해주고 %s도 줬습니다. 나도 상대의 %s에 %s 마법부여를 해줬습니다",
         ["%s from %s"] = "%s (%s님에게서)",
         ["from %s"] = "%s님에게서",
         ["I received %s"] = "%s을(를) 받았습니다",
         ["I received %s from %s"] = "%s님에게서 %s을(를) 받았습니다",
-        ["I received %sx%s"] = "%sx%s을(를) 받았습니다", -- I gave [item]x3
         ["from %s and got my %s enchanted with %s"] = "%s님에게서 받고 내 %s에 %s 마법부여를 받았습니다",
         ["%s from %s and got my %s enchanted with %s"] = "%s님에게서 %s을(를) 받고 내 %s에 %s 마법부여를 받았습니다",
 
@@ -782,6 +764,11 @@ L.CHAT = {
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot: %s vai para %s, sorteado entre %d jogadores",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s não foi atribuído a tempo, %s fica com ele",
         ["Pass"] = "Passar",
+        ["Need"] = "Necessidade",
+        ["Greed"] = "Ganância",
+        ["Disenchant"] = "Desencantar",
+        ["Transmog"] = "Transmog",
+        ["something"] = "algo",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Estou usando o Gargul para distribuir o saque. Ele facilita as rolagens, vale experimentar!",
 
         --[[ BAG CHECK ]]
@@ -817,7 +804,6 @@ L.CHAT = {
         ["(default)"] = "(padrão)",
 
         --[[ PLUS ONES ]]
-        ["+"] = "+",
         ["Your +1 total is %d"] = "Seu total de +1 é %d",
         ["Player %s's +1 total is %d"] = "O total de +1 de %s é %d",
 
@@ -878,23 +864,16 @@ L.CHAT = {
         ["to %s"] = "para %s",
         ["I gave %s"] = "Dei %s",
         ["I gave %s to %s"] = "Dei %s para %s",
-        ["I gave %sx%s"] = "Dei %sx%s", -- I gave [item]x3
         ["I enchanted %s with %s for %s"] = "Encantei %s com %s por %s",
-        ["I enchanted %s with %s for %s and gave %s"] = "Encantei %s com %s por %s e dei %s",
         ["I enchanted %s with %s for %s and received %s"] = "Encantei %s com %s por %s e recebi %s",
         ["to %s and enchanted their %s with %s"] = "para %s e encantou o(a) %s dele(a) com %s",
         ["%s to %s and enchanted their %s with %s"] = "%s para %s e encantou o(a) %s dele(a) com %s",
         ["%s enchanted my %s with %s"] = "%s encantou meu(minha) %s com %s",
-        ["%s enchanted my %s with %s and gave me %s"] = "%s encantou meu(minha) %s com %s e me deu %s",
         ["%s enchanted my %s with %s for %s"] = "%s encantou meu(minha) %s com %s por %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s"] = "%s encantou meu(minha) %s com %s e eu encantei o(a) %s dele(a) com %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s. I also gave him %s"] = "%s encantou meu(minha) %s com %s e eu encantei o(a) %s dele(a) com %s. Também dei a ele(a) %s",
-        ["%s enchanted my %s with %s and gave me %s. I enchanted their %s with %s"] = "%s encantou meu(minha) %s com %s e me deu %s. Eu encantei o(a) %s dele(a) com %s",
         ["%s from %s"] = "%s de %s",
         ["from %s"] = "de %s",
         ["I received %s"] = "Recebi %s",
         ["I received %s from %s"] = "Recebi %s de %s",
-        ["I received %sx%s"] = "Recebi %sx%s", -- I gave [item]x3
         ["from %s and got my %s enchanted with %s"] = "de %s e meu(minha) %s foi encantado(a) com %s",
         ["%s from %s and got my %s enchanted with %s"] = "%s de %s e meu(minha) %s foi encantado(a) com %s",
 
@@ -913,6 +892,11 @@ L.CHAT = {
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul Master Loot: %s достаётся игроку %s, случайный выбор из %d игроков",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul Master Loot: %s не назначен вовремя, его забирает %s",
         ["Pass"] = "Пас",
+        ["Need"] = "Нужно",
+        ["Greed"] = "Не откажусь",
+        ["Disenchant"] = "Распылить",
+        ["Transmog"] = "Трансмогрификация",
+        ["something"] = "что-то",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "Я использую Gargul для раздачи добычи. С ним роллы проще, советую попробовать!",
 
         --[[ BAG CHECK ]]
@@ -948,7 +932,6 @@ L.CHAT = {
         ["(default)"] = "(по умолчанию)",
 
         --[[ PLUS ONES ]]
-        ["+"] = "+",
         ["Your +1 total is %d"] = "Твоя сумма +1: %d",
         ["Player %s's +1 total is %d"] = "Сумма +1 игрока %s: %d",
 
@@ -1009,23 +992,16 @@ L.CHAT = {
         ["to %s"] = "кому: %s",
         ["I gave %s"] = "Я отдал %s",
         ["I gave %s to %s"] = "Я отдал %s игроку %s",
-        ["I gave %sx%s"] = "Я отдал %sx%s", -- I gave [item]x3
         ["I enchanted %s with %s for %s"] = "Я зачаровал %s чарой %s за %s",
-        ["I enchanted %s with %s for %s and gave %s"] = "Я зачаровал %s чарой %s за %s и отдал %s",
         ["I enchanted %s with %s for %s and received %s"] = "Я зачаровал %s чарой %s за %s и получил %s",
         ["to %s and enchanted their %s with %s"] = "%s, и зачаровал его %s чарой %s",
         ["%s to %s and enchanted their %s with %s"] = "%s кому: %s, и зачаровал его %s чарой %s",
         ["%s enchanted my %s with %s"] = "%s зачаровал мой %s чарой %s",
-        ["%s enchanted my %s with %s and gave me %s"] = "%s зачаровал мой %s чарой %s и дал мне %s",
         ["%s enchanted my %s with %s for %s"] = "%s зачаровал мой %s чарой %s за %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s"] = "%s зачаровал мой %s чарой %s, а я зачаровал его %s чарой %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s. I also gave him %s"] = "%s зачаровал мой %s чарой %s, а я зачаровал его %s чарой %s. Ещё я дал ему %s",
-        ["%s enchanted my %s with %s and gave me %s. I enchanted their %s with %s"] = "%s зачаровал мой %s чарой %s и дал мне %s. Я зачаровал его %s чарой %s",
         ["%s from %s"] = "%s от %s",
         ["from %s"] = "от %s",
         ["I received %s"] = "Я получил %s",
         ["I received %s from %s"] = "Я получил %s от %s",
-        ["I received %sx%s"] = "Я получил %sx%s", -- I gave [item]x3
         ["from %s and got my %s enchanted with %s"] = "от %s, и мой %s зачарован чарой %s",
         ["%s from %s and got my %s enchanted with %s"] = "%s от %s, и мой %s зачарован чарой %s",
 
@@ -1041,6 +1017,11 @@ L.CHAT = {
         ["Gargul Master Loot: %s goes to %s, picked at random out of %d players"] = "Gargul 主拾取：%s 分給 %s，從 %d 名玩家中隨機選出",
         ["Gargul Master Loot: %s wasn't assigned in time, %s keeps it"] = "Gargul 主拾取：%s 未及時分配，由 %s 取得",
         ["Pass"] = "放棄",
+        ["Need"] = "需求",
+        ["Greed"] = "貪婪",
+        ["Disenchant"] = "分解",
+        ["Transmog"] = "塑形",
+        ["something"] = "某物",
         ["I'm using Gargul to distribute loot. It makes rolling easier so be sure to try it out!"] = "我用 Gargul 分配戰利品，擲骰更輕鬆，推薦你試試！",
 
         --[[ BAG CHECK ]]
@@ -1076,7 +1057,6 @@ L.CHAT = {
         ["(default)"] = "（預設）",
 
         --[[ PLUS ONES ]]
-        ["+"] = "+",
         ["Your +1 total is %d"] = "你的 +1 總數為 %d",
         ["Player %s's +1 total is %d"] = "玩家 %s 的 +1 總數為 %d",
 
@@ -1137,23 +1117,16 @@ L.CHAT = {
         ["to %s"] = "給 %s",
         ["I gave %s"] = "我給了 %s",
         ["I gave %s to %s"] = "我把 %s 給了 %s",
-        ["I gave %sx%s"] = "我給了 %sx%s", -- I gave [item]x3
         ["I enchanted %s with %s for %s"] = "我將 %s 附魔為 %s，對象：%s",
-        ["I enchanted %s with %s for %s and gave %s"] = "我將 %s 附魔為 %s，對象：%s，並給了 %s",
         ["I enchanted %s with %s for %s and received %s"] = "我將 %s 附魔為 %s，對象：%s，並收到 %s",
         ["to %s and enchanted their %s with %s"] = "給 %s，並將他的 %s 附魔為 %s",
         ["%s to %s and enchanted their %s with %s"] = "%s 給 %s，並將他的 %s 附魔為 %s",
         ["%s enchanted my %s with %s"] = "%s 將我的 %s 附魔為 %s",
-        ["%s enchanted my %s with %s and gave me %s"] = "%s 將我的 %s 附魔為 %s，並給了我 %s",
         ["%s enchanted my %s with %s for %s"] = "%s 將我的 %s 附魔為 %s，對價 %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s"] = "%s 將我的 %s 附魔為 %s，我將他的 %s 附魔為 %s",
-        ["%s enchanted my %s with %s and I enchanted their %s with %s. I also gave him %s"] = "%s 將我的 %s 附魔為 %s，我將他的 %s 附魔為 %s。我另外給了他 %s",
-        ["%s enchanted my %s with %s and gave me %s. I enchanted their %s with %s"] = "%s 將我的 %s 附魔為 %s，並給了我 %s。我將他的 %s 附魔為 %s",
         ["%s from %s"] = "%s 來自 %s",
         ["from %s"] = "來自 %s",
         ["I received %s"] = "我收到了 %s",
         ["I received %s from %s"] = "我收到了 %s，來自 %s",
-        ["I received %sx%s"] = "我收到了 %sx%s", -- I gave [item]x3
         ["from %s and got my %s enchanted with %s"] = "來自 %s，我的 %s 被附魔為 %s",
         ["%s from %s and got my %s enchanted with %s"] = "%s 來自 %s，我的 %s 被附魔為 %s",
 
