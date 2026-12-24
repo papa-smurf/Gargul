@@ -24,9 +24,6 @@ local MailCuts = {
     Current = nil,
     MailAll = nil,
     Window = nil,
-
-    cutMailSubject = nil,
-    cutMailBody = nil,
 };
 
 GL.Interface.GDKP.Distribute.MailCuts = MailCuts; ---@type MailCuts
@@ -49,10 +46,6 @@ function MailCuts:_init()
     end
 
     self._initialized = true;
-
-    local Identity = GL.Interface.Identity:build(GL.User:bth());
-    self.cutMailSubject = Identity.cutMailSubject or L["Gargul GDKP: %sg"];
-    self.cutMailBody = Identity.cutMailBody or L.CHAT["Hi ${player}, your ${cut} cut has arrived! - Gargul"];
 
     -- Era uses MAIL_SHOW/CLOSED; other clients use PLAYER_INTERACTION_MANAGER_FRAME_* (type 17).
     -- Don't register both or the mailer opens twice.
@@ -612,8 +605,8 @@ function MailCuts:mailPlayerCut(player, callback)
     local dispatched, err = self:dispatch(
         GL:unitPlayerName(name),
         copper,
-        (self.cutMailSubject):format(gold),
-        GL:printfn(self.cutMailBody, {
+        (L["Gargul GDKP: %sg"]):format(gold),
+        GL:printfn(L.CHAT["Hi ${player}, your ${cut} cut has arrived! - Gargul"], {
             cut = strtrim(GL:copperToMoney(copper)),
             player = name,
         })

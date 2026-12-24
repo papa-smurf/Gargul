@@ -23,7 +23,6 @@ local GLOBAL_NAME = "GargulUI_MultiAuction_Window";
 local IDENTIFIER = "Gargul.Interface.GDKP.MultiAuction.Client.Window";
 
 local HEART = "Interface/common/friendship-heart";
-local IDENTITY_ASSETS = "Interface/AddOns/Gargul/Assets/Identities/";
 local OUTBID_SOUND = "Gargul: uh-oh";
 local NO_SOUND = "None";
 local BID_COOLDOWN = 2;
@@ -160,27 +159,6 @@ local function formatTime(seconds)
     end
 
     return ("%d%s"):format(seconds, L["s"]);
-end
-
---- The organizer's logo docked to the left of the window
----
----@class GDKPMultiAuctionIdentityTile
-local IdentityTile = {};
-
----@param Theme table
----@return nil
-function IdentityTile:applyStyle(Theme)
-    local Style, WindowStyle = Theme.GDKP, Theme.Window;
-    local hasCaption = not GL:empty(self.Caption:getText());
-
-    self:SetSize(Style.identitySize, Style.identitySize);
-    self.Surface:shape(WindowStyle.radius, WindowStyle.texture);
-    self.Surface:colors(WindowStyle.fill, WindowStyle.ring);
-    self.Logo:SetSize(Style.identityLogoSize, Style.identityLogoSize);
-    self.Logo:ClearAllPoints();
-    self.Logo:SetPoint("CENTER", self, "CENTER", 0, hasCaption and UI:space("sm") or 0);
-    self.Caption:ClearAllPoints();
-    self.Caption:SetPoint("BOTTOM", self, "BOTTOM", 0, UI:space("md"));
 end
 
 --- The favorite toggle in front of every row
@@ -339,7 +317,6 @@ function ClientInterface:refresh(forceFilterAndSort)
 
     self:updateBidDetails();
     self:refreshAdmin();
-    self:refreshIdentity();
 
     if (self.ManageMenu and self.ManageMenu:IsShown()) then
         self:refreshManageMenu();
@@ -529,27 +506,6 @@ function ClientInterface:updateBidDetails()
         GL:goldToMoneyTexture(totalBid),
         GL:goldToMoneyTexture(bidByMe)
     );
-end
-
---- Show the organizer's logo, it comes with the session
----
----@return nil
-function ClientInterface:refreshIdentity()
-    if (not self.IdentityTile) then
-        return;
-    end
-
-    local Identity = GL.Interface.Identity:build((Client.AuctionDetails or {}).bth);
-    self.IdentityTile:SetShown(not self.Window.isCompact);
-
-    if (self.CurrentIdentity == Identity) then
-        return;
-    end
-
-    self.CurrentIdentity = Identity;
-    self.IdentityTile.Logo:SetTexture(IDENTITY_ASSETS .. Identity.id);
-    self.IdentityTile.Caption:text(Identity.caption or "");
-    self.IdentityTile:restyle();
 end
 
 --[[ FAVORITES AND BIDDING ]]
@@ -1453,7 +1409,6 @@ function ClientInterface:applyCompact(compact)
 
     self.Window:resizable(not compact);
     self:refreshAdmin();
-    self:refreshIdentity();
 end
 
 --- Always the same height, so the window doesn't jump while filtering or when auctions finish
@@ -1477,32 +1432,6 @@ function ClientInterface:handleHide()
     if (not self.isOpeningSettings and GL.User.isInGroup and hasRunningAuctions()) then
         GL:notice(L["Bidding window closed, use |c00A79EFF/gl bid to reopen it!"]);
     end
-end
-
----@return table
-function ClientInterface:buildIdentityTile()
-    local Tile = CreateFrame("Button", nil, self.Window);
-
-    Tile.Surface = UI:surface(Tile, "window");
-    Tile.Logo = Tile:CreateTexture(nil, "ARTWORK");
-    Tile.Caption = UI.Text(Tile):font("bold"):justify("CENTER");
-    Tile:SetPoint("TOPRIGHT", self.Window, "TOPLEFT", -UI:space("xs"), 0);
-
-    UI:adopt(Tile, nil, IdentityTile);
-    Tile:tooltip(function (Owner)
-        if (self.CurrentIdentity and self.CurrentIdentity.tooltip) then
-            UI:showTooltip(Owner, self.CurrentIdentity.tooltip);
-        end
-    end);
-    Tile:onClick(function ()
-        if (self.CurrentIdentity) then
-            GL.Interface.Identity:openLink(self.CurrentIdentity);
-        end
-    end);
-    self.Window:dragHandle(Tile);
-    Tile:restyle();
-
-    return Tile;
 end
 
 --- Build the window once, it's hidden and shown from then on
@@ -1657,7 +1586,6 @@ function ClientInterface:build()
     self.AdminHint:text((L["With this window open, %s items to add them to the list"]):format(Settings:get("ShortcutKeys.rollOffOrAuction")));
 
     self.FullSections = { Toolbar, self.List, Summary, };
-    self.IdentityTile = self:buildIdentityTile();
 
     self:refreshToolbar();
     self:applyCompact(false);

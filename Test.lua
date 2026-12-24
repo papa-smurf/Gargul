@@ -1090,100 +1090,6 @@ function Test:itemGlow()
     end);
 end
 
---[[ Show all identity elements at once for easy screenshotting
-/script _G.Gargul.Test:identity()
-]]
-function Test:identity(itemLinkOrID)
-    itemLinkOrID = itemLinkOrID or self:realItemIDs(1, { 1433, })[1];
-
-    GL:onItemLoadDo(itemLinkOrID, function (Item)
-        if (not Item or not Item.link) then
-            GL:warning(("Item %s couldn't be loaded"):format(tostring(itemLinkOrID)));
-            return;
-        end
-
-        --[[ ROLLOFF ]]
-        GL.RollOff:announceStart(Item.link, 300);
-
-        --[[ AUCTION ]]
-        GL.GDKP.Auction:announceStart(
-            Item.link,
-            1000,
-            500,
-            300,
-            60
-        );
-
-        --[[ MULTI-AUCTION ]]
-        GL.GDKP.MultiAuction.Auctioneer:start({
-            {
-                link = Item.link,
-                minimum = 1000,
-                increment = 500,
-            },
-            {
-                link = Item.link,
-                minimum = 1000,
-                increment = 500,
-            },
-            {
-                link = Item.link,
-                minimum = 1000,
-                increment = 500,
-            },
-        }, 300, 60);
-
-        -- Clean admin elements
-        GL:after(4,nil, function ()
-            local Identity = GL.Interface.Identity:build(GL.User:bth());
-
-            ---@type Frame
-            local HyperlinkDialog = Identity.url and GL.Interface.Dialogs.HyperlinkDialog:open{
-                description = Identity.urlInfo,
-                hyperlink = Identity.url,
-            }.frame;
-            GL.AceGUI:ClearFocus();
-
-            -- Position elements for easy screenshotting
-            ---@type Frame
-            local MultiAuctionClient = GL.Interface.GDKP.MultiAuction.Client:getWindow();
-            MultiAuctionClient:ClearAllPoints();
-            MultiAuctionClient:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 580, -180);
-
-            local IdentityTile = GL.Interface.GDKP.MultiAuction.Client.IdentityTile;
-            if (IdentityTile and Identity.tooltip) then
-                GL.UI:showTooltip(IdentityTile, Identity.tooltip);
-            end
-
-            ---@type Frame
-            local Bidder = _G["GargulUI_Bidder_Window"];
-            Bidder:ClearAllPoints();
-            Bidder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 200, 150);
-
-            ---@type Frame
-            local Roller = _G["GargulUI_RollerUI_Window"];
-            Roller:ClearAllPoints();
-            Roller:SetPoint("BOTTOMLEFT", Bidder, "TOPLEFT", -48, 50);
-
-            if (HyperlinkDialog) then
-                HyperlinkDialog:ClearAllPoints();
-                HyperlinkDialog:SetPoint("CENTER", Roller, "CENTER");
-                HyperlinkDialog:SetPoint("BOTTOM", Roller, "TOP", 0, 30);
-            end
-
-            -- Remove admin elements
-            local AdminSection = GL.Interface.GDKP.MultiAuction.Client.AdminSection;
-            if (AdminSection) then
-                AdminSection:shown(false);
-            end
-            GL.MasterLooterUI:closeReopenMasterLooterUIButton();
-            GL.Interface.GDKP.Auctioneer:closeAuctioneerShortcut();
-        end);
-        --Ledger:SetWidth(floor(UIParent:GetWidth() / 2));
-        --Ledger:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT");
-    end);
-end
-
 --[[
 Sort and output all labels, useful for checking if all labels are present in a file
 /script _G.Gargul.Test.Locale:labels()
@@ -3314,7 +3220,7 @@ do
                 Harness = Harness or buildHarness();
                 Harness:refreshLabels();
                 Harness:Show();
-                Test:linkHarness(Harness, Interface.IdentityTile or Interface.Window);
+                Test:linkHarness(Harness, Interface.Window);
                 UI:flush();
             end);
         end
@@ -9206,7 +9112,6 @@ Test.Tools = {
     { label = "Simulate a group", description = "Pretend to be in a group of 25, simulated players accept Gargul Master Loot", open = function () Test:simulateGroup(); end, close = function () Test:stopGroupSimulation(); end, },
     { label = "Duplicate winner", description = "Award an item to you while others share your name, opens the player selector. Records a real award", open = function () Test.RollOff:duplicateWinner(); end, },
     { label = "GDKP ledger fixture", description = "Fill the active GDKP session with 45 players and 90 sales. Changes that session for real", open = function () Test:gdkpTestFixture(); end, },
-    { label = "Identity", description = "Show every identity element at once for screenshots", open = function () Test:identity(); end, },
     { label = "Item glow", description = "A test button that glows when clicked", open = function () Test:itemGlow(); end, },
     { label = "All trade states", description = "Announce every trade scenario, a few seconds apart. Spams your chat", open = function () Test.TradeState:all(); end, },
     { label = "Bonus loot", description = "Feed two bonus loot messages to the dropped loot ledger", open = function () Test.DroppedLoot:bonusLoot(); end, },

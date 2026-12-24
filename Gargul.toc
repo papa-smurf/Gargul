@@ -254,7 +254,6 @@ Interface/TradeTime/Broadcast.lua
 Interface/PlayerSelector.lua
 Interface/BoostedRolls/Importer.lua
 Interface/BoostedRolls/Overview.lua
-Interface/Identity.lua
 Interface/MinimapButton.lua
 
 # Popup dialogs

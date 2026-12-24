@@ -24,7 +24,7 @@ GL.RollOff = GL.RollOff or {
         itemLink = nil, -- The item link of the item we're rolling for
         itemIcon = nil, -- The icon of the item we're rolling for
         note = nil, -- The note displayed on the progress bar
-        bth = nil, -- The identity (branding) of the player who started the roll off
+        bth = nil, -- Battle tag hash of the player who started the roll off
         boostedRollIdentifier = nil, -- The identifier of the boosted roll button (e.g. "BR")
         Rolls = {}, -- Player rolls
     },

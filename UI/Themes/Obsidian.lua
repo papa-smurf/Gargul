@@ -871,10 +871,6 @@ UI:registerTheme("Obsidian", {
                 outbidTint = UI:fade(C.danger, .18),
                 standingStripeWidth = 3,
 
-                -- The organizer's logo docked to the left of the bid window
-                identitySize = 110,
-                identityLogoSize = 74,
-
                 -- The multi-auction setup (/gl ma) and the progress of broadcasting it
                 multiAuctionSetupWidth = 470,
                 multiAuctionSetupRows = 10,
