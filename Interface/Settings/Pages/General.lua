@@ -630,9 +630,53 @@ Pages.troubleshooting = {
     keywords = L["debug reset problem bug"],
     Groups = {
         {
+            title = L["Reset"],
+            Settings = {
+                {
+                    id = "troubleshooting.resetUI",
+                    type = "button",
+                    label = L["Reset Gargul UI"],
+                    description = L["Puts every window back in its default size, position and scale. Reloads your UI"],
+                    keywords = L["window position size scale offscreen"],
+                    buttonText = L["Reset"],
+                    confirm = L["Are you sure you want to reset all of Gargul's window sizes, positions and scale? This can't be undone!"],
+                    action = function ()
+                        GL.Commands:call("resetui");
+                    end,
+                },
+                {
+                    id = "troubleshooting.resetSettings",
+                    type = "button",
+                    label = L["Reset all settings"],
+                    description = L["Every setting in the profile you're using goes back to its default, item prices and item rules included. Other profiles, Auto roll profiles and window positions stay. Reloads your UI"],
+                    keywords = L["default profile"],
+                    buttonText = L["Reset"],
+                    confirm = L["Are you sure you want to reset every setting in the profile you're using? This can't be undone!"],
+                    action = function ()
+                        GL.Commands:call("resetsettings");
+                    end,
+                },
+            },
+        },
+        {
             title = L["Reporting a problem"],
             help = L["Only turn these on when you're looking into a problem, or when we ask you to on Discord"],
             Settings = {
+                {
+                    id = "troubleshooting.bugReport",
+                    type = "button",
+                    label = L["Bug report"],
+                    description = L["Creates a report you can share on Discord. You can also type /gl bug"],
+                    keywords = L["community help bug support"],
+                    buttonText = L["Create"],
+                    action = function ()
+                        SettingsWindow:handOff(function ()
+                            GL.Commands:call("bugreport");
+
+                            return GL.Interface.TextExport.Window;
+                        end);
+                    end,
+                },
                 {
                     id = "commTraceEnabled",
                     type = "checkbox",
@@ -682,35 +726,6 @@ Pages.troubleshooting = {
                     label = L["Block all incoming settings"],
                     description = L["Settings that other players share with you are ignored, you won't be asked whether you want them"],
                     keywords = L["share profile block"],
-                },
-            },
-        },
-        {
-            title = L["Reset"],
-            Settings = {
-                {
-                    id = "troubleshooting.resetUI",
-                    type = "button",
-                    label = L["Reset Gargul UI"],
-                    description = L["Puts every window back in its default size, position and scale. Reloads your UI"],
-                    keywords = L["window position size scale offscreen"],
-                    buttonText = L["Reset"],
-                    confirm = L["Are you sure you want to reset all of Gargul's window sizes, positions and scale? This can't be undone!"],
-                    action = function ()
-                        GL.Commands:call("resetui");
-                    end,
-                },
-                {
-                    id = "troubleshooting.resetSettings",
-                    type = "button",
-                    label = L["Reset all settings"],
-                    description = L["Every setting in the profile you're using goes back to its default, item prices and item rules included. Other profiles, Auto roll profiles and window positions stay. Reloads your UI"],
-                    keywords = L["default profile"],
-                    buttonText = L["Reset"],
-                    confirm = L["Are you sure you want to reset every setting in the profile you're using? This can't be undone!"],
-                    action = function ()
-                        GL.Commands:call("resetsettings");
-                    end,
                 },
             },
         },
