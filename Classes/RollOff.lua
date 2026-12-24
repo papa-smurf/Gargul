@@ -145,6 +145,13 @@ function RollOff:announceStart(itemLink, time, note)
         return false;
     end
 
+    -- Hard reserves are handed out, not rolled off
+    if (GL.SRPlus:available()
+        and GL.SRPlus:linkIsHardReserved(itemLink)
+    ) then
+        GL:warning((L["%s is hard-reserved: %s"]):format(itemLink, GL.SRPlus:getHardReserveNoteByItemLink(itemLink) or ""));
+    end
+
     -- Clear the rolls table whenever a new item is rolled off
     if (not GL:empty(self.CurrentRollOff.itemLink)
         and self.CurrentRollOff.itemLink ~= itemLink
@@ -217,6 +224,7 @@ function RollOff:announceStart(itemLink, time, note)
             g = self.gearSessionID,
             SupportedRolls = GL.Settings:get("RollTracking.Brackets", {}) or {},
             b = b,
+            sp = GL.SRPlus:payloadForStart(),
             lc = GL.LootCouncil:payloadForStart(itemLink),
         },
         channel = "GROUP",
@@ -267,7 +275,14 @@ function RollOff:postStartMessage(itemLink, time, note)
         itemLink
     );
     local eligiblePlayersMessage = false;
-    local Reserves = GL.SoftRes:playerReserveAmountsByItemLink(itemLink);
+
+    -- SR+ reads like soft reserves, an SR+ night takes precedence
+    local ReserveSource, reserveSettings = GL.SoftRes, "SoftRes";
+    if (GL.SRPlus:available()) then
+        ReserveSource, reserveSettings = GL.SRPlus, "SRPlus";
+    end
+
+    local Reserves = ReserveSource:playerReserveAmountsByItemLink(itemLink);
     local TMBDetails = TMB:byItemLink(itemLink);
 
     if (type(note) == "string"
@@ -280,7 +295,7 @@ function RollOff:postStartMessage(itemLink, time, note)
     end
 
     -- Check if this item was reserved, if so: mentioned the players who reserved it!
-    if (GL.Settings:get("SoftRes.announceInfoWhenRolling")
+    if (GL.Settings:get(reserveSettings .. ".announceInfoWhenRolling")
         and not GL:empty(Reserves)
     ) then
         Reserves = table.concat(Reserves, ", ");
@@ -473,6 +488,10 @@ function RollOff:start(CommMessage)
 
             appendBoostedRollBracket(SupportedRolls, boostedRollIdentifier, boostedRollRangePerPlayer);
 
+            -- A plus on this item turns the MS button into an SR+ button with a lifted range
+            GL.SRPlus:syncFromStart(content.sp);
+            local srplusShift = GL.SRPlus:applyToSupportedRolls(SupportedRolls, Details.id);
+
             -- This is a new roll off so clean everything
             if (Details.link ~= self.CurrentRollOff.itemLink
                 or CommMessage.Sender.id ~= self.CurrentRollOff.initiator
@@ -509,6 +528,7 @@ function RollOff:start(CommMessage)
             -- Stored so that the roller UI can be redrawn later on (see /gl rolls)
             self.CurrentRollOff.bth = content.bth;
             self.CurrentRollOff.boostedRollIdentifier = boostedRollIdentifier;
+            self.CurrentRollOff.srplusShift = srplusShift;
 
             GL.LootCouncil:beginSession(content.lc, CommMessage.Sender, Details.link);
 
@@ -1183,6 +1203,11 @@ function RollOff:processRoll(message)
                     [4] = GL.Settings:get("BoostedRolls.priority", 1),
                 };
             end
+        end
+
+        --- Check for SR+ rolls, the range depends on the player's plus on this item
+        if (not RollType) then
+            RollType = GL.SRPlus:classifyRoll(rollerName, self.CurrentRollOff.itemID, low, high) or false;
         end
 
         --- Invalid roll range provided
@@ -1961,6 +1986,15 @@ function RollOff:buildSortedRollData()
             if (not GL:empty(softResNote)) then
                 tinsert(rollNotes, ("|cFFDDDDDD%s|r"):format(strsub(softResNote, 1, 20)));
             end
+        end
+
+        local srplusNote = GL.SRPlus:rollNoteFor(normalizedPlayerName, self.CurrentRollOff.itemID);
+        if (srplusNote) then
+            if (GL.Settings:get("RollTracking.sortBySoftRes")) then
+                rollPriority = 1;
+            end
+
+            tinsert(rollNotes, srplusNote);
         end
 
         local TMBData = TMB:byItemIDAndPlayer(self.CurrentRollOff.itemID, GL:formatPlayerName(playerName, { includeRealm = "always", decorator = strlower, }));

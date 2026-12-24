@@ -693,6 +693,8 @@ GL.Data.Constants = {
             gmlAssign = 45,
             gmlRollReceived = 46,
             gmlActions = 47,
+            broadcastSRPlus = 48,
+            requestSRPlusData = 49,
         },
     },
 

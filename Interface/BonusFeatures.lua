@@ -50,11 +50,11 @@ function BonusFeatures:build()
     local Window = Interface:createWindow({
         name = self.windowName,
         width = 220,
-        height = 420,
+        height = 500,
         minWidth = 220,
-        minHeight = 420,
+        minHeight = 500,
         maxWidth = 475,
-        maxHeight = 500,
+        maxHeight = 580,
         hideMinimizeButton = true,
     });
 
@@ -127,6 +127,20 @@ function BonusFeatures:build()
     AutoRoll:SetPoint("TOPRIGHT", AutoRollLabel, "BOTTOMRIGHT", 0, 0);
     AutoRoll:SetScript("OnClick", function ()
         GL.Settings:draw("AutoRollRules");
+    end);
+
+    --[[ SR+ ]]
+    ---@type FontString
+    local SRPlusLabel = Interface:createFontString(Window, L["5. Soft reserves that grow each week a raider misses out, from sr.plus! Click below or use |c00A79EFF/gl sr+"]);
+    SRPlusLabel:SetPoint("TOPLEFT", AutoRoll, "BOTTOMLEFT", 0, -18);
+    SRPlusLabel:SetPoint("TOPRIGHT", AutoRoll, "BOTTOMRIGHT");
+
+    ---@type Button
+    local SRPlus = Interface:dynamicPanelButton(Window, L["SR+"]);
+    SRPlus:SetPoint("TOPLEFT", SRPlusLabel, "BOTTOMLEFT", 0, -10);
+    SRPlus:SetPoint("TOPRIGHT", SRPlusLabel, "BOTTOMRIGHT", 0, 0);
+    SRPlus:SetScript("OnClick", function ()
+        GL.Commands:call("srplus");
     end);
 
     _G[self.windowName] = Window;

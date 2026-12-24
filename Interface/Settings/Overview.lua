@@ -21,6 +21,7 @@ GL.Interface.Settings.Overview = {
         { L["General"], "General", },
         { L["Minimap Icon"], "MinimapButton", },
         { L["Softres"], "SoftRes", },
+        { L["SR+"], "SRPlus", },
         { L["TMB and DFT"], "TMB", },
         { L["GDKP"], "GDKP", },
         { "    " .. L["Communication"], "GDKPCommunication", },

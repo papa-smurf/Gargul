@@ -972,7 +972,9 @@ function GL:isItemOfInterest(itemIdentifier)
     local ItemOfInterestReasons = GL.Data.Constants.ItemOfInterestReasons;
 
     -- We reserved the item
-    if (GL.SoftRes:itemIsReservedByMe(itemIdentifier)) then
+    if (GL.SoftRes:itemIsReservedByMe(itemIdentifier)
+        or GL.SRPlus:itemIsReservedByMe(itemIdentifier)
+    ) then
         return true, ItemOfInterestReasons.RESERVE;
     end
 
@@ -1026,17 +1028,17 @@ function GL:highlightItem(ItemFrame, itemLink, Details)
 
     -- The item is hard-reserved
     if (GL.Settings:get("highlightHardReservedItems")
-        and GL.SoftRes:linkIsHardReserved(itemLink)
+        and (GL.SoftRes:linkIsHardReserved(itemLink) or GL.SRPlus:linkIsHardReserved(itemLink))
     ) then
         enableHighlight = true;
         BorderColor = { .77, .12, .23, 1, };  -- Make the border red for hard-reserved items
 
     -- The item is soft-reserved
     elseif (GL.Settings:get("highlightSoftReservedItems")
-        and GL.SoftRes:linkIsReserved(itemLink)
+        and (GL.SoftRes:linkIsReserved(itemLink) or GL.SRPlus:linkIsReserved(itemLink))
         and not (not GL.User.isMasterLooter
             and GL.Settings:get("highlightMyItemsOnly")
-            and not GL.SoftRes:itemLinkIsReservedByMe(itemLink)
+            and not (GL.SoftRes:itemLinkIsReservedByMe(itemLink) or GL.SRPlus:itemLinkIsReservedByMe(itemLink))
         )
     ) then
         enableHighlight = true;

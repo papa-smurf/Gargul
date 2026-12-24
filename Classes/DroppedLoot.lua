@@ -325,7 +325,14 @@ function DroppedLoot:announce(Modifiers)
             end
 
             local TMBInfo;
-            local IDIsReserved = SoftRes:idIsReserved(itemID);
+
+            -- SR+ reads like soft reserves, an SR+ night takes precedence
+            local Reserves, reserveSettings = SoftRes, "SoftRes";
+            if (GL.SRPlus:available()) then
+                Reserves, reserveSettings = GL.SRPlus, "SRPlus";
+            end
+
+            local IDIsReserved = Reserves:idIsReserved(itemID);
             local quality = select(5, Functions.GetLootSlotInfo(lootIndex)) or 0;
             if (quality < GL.Settings:get("DroppedLoot.minimumQualityOfAnnouncedLoot", 4) -- Quality is lower than our set minimum
                 or GL:inTable(Constants.ItemsThatShouldntBeAnnounced, itemID) -- We don't want to announce this item
@@ -354,9 +361,9 @@ function DroppedLoot:announce(Modifiers)
                 Announce the dropped item in chat
                 * Either by itself or state that it's hard-reserved!
             ]]
-            local itemIsHardReserved = SoftRes:IDIsHardReserved(itemID);
+            local itemIsHardReserved = Reserves:IDIsHardReserved(itemID);
             if (itemIsHardReserved
-                and GL.Settings:get("SoftRes.announceInfoInChat")
+                and GL.Settings:get(reserveSettings .. ".announceInfoInChat")
             ) then
                 GL:sendChatMessage(
                     (L.CHAT["%s (This item is hard-reserved!)"]):format(itemLink),
@@ -376,9 +383,9 @@ function DroppedLoot:announce(Modifiers)
             ]]
             if (not itemIsHardReserved -- Only fetch the SoftRes data if the item isn't hard-reserved
                 and IDIsReserved -- And there are any reserves
-                and GL.Settings:get("SoftRes.announceInfoInChat") -- And the player wants to announce softres data in chat
+                and GL.Settings:get(reserveSettings .. ".announceInfoInChat") -- And the player wants to announce softres data in chat
             ) then
-                local ActiveSoftResDetails = SoftRes:playerReserveAmountsByItemID(itemID);
+                local ActiveSoftResDetails = Reserves:playerReserveAmountsByItemID(itemID);
 
                 -- * This data is only available if the user has the announce SoftRes setting enabled
                 if (not GL:empty(ActiveSoftResDetails)) then

@@ -48,6 +48,7 @@ GL.Commands = GL.Commands or {
         settings = "Open the settings menu",
         start = "Open the quick start guide for GDKP, Softres, loot council, auto looting and auto roll",
         softreserves = "Open either the Softres import window if there's no data available or open the Softres overview",
+        srplus = "Open either the SR+ import window if there's no data available or open the SR+ overview",
         thatsmybis = "Open the TMB importer. Data exported from tmb.com can be imported here",
         tests = "Open the E2E test launcher to run or stop scenario tests (e.g. GDKP Multi-Auction E2E)",
         version = "Compare your Gargul version with everyone in your group and shows you exactly who needs to upgrade or who doesn't have the addon installed",
@@ -151,6 +152,10 @@ GL.Commands = GL.Commands or {
         so = "softreserves",
         softres = "softreserves",
         sr = "softreserves",
+
+        -- srplus
+        ["sr+"] = "srplus",
+        srp = "srplus",
 
         -- thatsmybis
         tmb = "thatsmybis",
@@ -268,6 +273,9 @@ GL.Commands = GL.Commands or {
 
         -- Open the soft reserves window
         softreserves = function () GL.SoftRes:draw(); end,
+
+        -- Open the SR+ window
+        srplus = function () GL.SRPlus:draw(); end,
 
         -- Open the plus ones window
         plusones = function () GL.Interface.PlusOnes.Overview:draw(); end,
