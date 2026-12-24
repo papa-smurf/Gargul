@@ -266,8 +266,13 @@ end
 --- We use this method to make sure that the interface is only built
 --- when the user has actually accessed the settings menu, which doesn't happen every session
 function Settings:showSettingsMenu(Frame)
+    if (Frame.Title) then
+        return;
+    end
+
     -- Add the addon title to the top of the settings frame
     local Title = Frame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge");
+    Frame.Title = Title;
     Title:SetPoint("TOPLEFT", 16, -16);
     Title:SetText(("%s |c00967FD2(%s%s)|r"):format(L["Gargul"], L["v"], GL.version));
 
@@ -277,8 +282,13 @@ function Settings:showSettingsMenu(Frame)
     SettingsButton:SetHeight(24);
     SettingsButton:SetPoint("TOPLEFT", Title, "BOTTOMLEFT", 0, -16);
     SettingsButton:SetScript("OnClick", function ()
-        -- Make sure the vanilla interface options are closed and don't reopen automatically
-        HideUIPanel(InterfaceOptionsFrame);
+        -- Close the game's options without going back to the game menu
+        if (SettingsPanel and SettingsPanel:IsShown()) then
+            SettingsPanel:Close(true);
+        elseif (InterfaceOptionsFrame) then
+            HideUIPanel(InterfaceOptionsFrame);
+        end
+
         HideUIPanel(GameMenuFrame);
 
         self:draw();

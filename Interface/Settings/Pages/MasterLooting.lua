@@ -669,17 +669,17 @@ Pages.lootCouncil = {
                     buttonText = L["Check"],
                     parent = "LootCouncil.enabled",
                     action = function ()
-                        SettingsWindow:close();
-                        GL.Interface.GroupVersionCheck:open({
-                            {
-                                text = L["Back"],
-                                onClick = function ()
-                                    GL.Interface.GroupVersionCheck:close();
-                                    GL.Settings:draw("LootCouncil");
-                                end,
-                                tooltip = L["Go back to the loot council settings"],
-                            },
-                        });
+                        SettingsWindow:handOff(function ()
+                            return GL.Interface.GroupVersionCheck:open({
+                                {
+                                    text = L["Back"],
+                                    onClick = function ()
+                                        GL.Interface.GroupVersionCheck:close();
+                                    end,
+                                    tooltip = L["Go back to the loot council settings"],
+                                },
+                            });
+                        end);
                     end,
                 },
             },

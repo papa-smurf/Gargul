@@ -117,6 +117,8 @@ function SettingsWindow:open(argument, onClose)
         self.onClose = onClose;
     end
 
+    self.ReturnWindow = nil;
+
     local Window = self:build();
     Window:Show();
     Window:Raise();
@@ -149,6 +151,34 @@ function SettingsWindow:close()
     if (self.Window) then
         self.Window:Hide();
     end
+end
+
+--- Close the settings for another window, they come back on the same page once that window hides
+---
+---@param open function Opens the other window and returns it
+---@return nil
+function SettingsWindow:handOff(open)
+    self:close();
+
+    local Window = open();
+
+    if (not Window or not Window:IsShown()) then
+        return;
+    end
+
+    self.ReturnWindow = Window;
+
+    if (Window.returnsToSettings) then
+        return;
+    end
+
+    -- Hooks can't be removed, the hook stays and only acts while this window is the one to return from
+    Window.returnsToSettings = true;
+    Window:HookScript("OnHide", function (Hidden)
+        if (self.ReturnWindow == Hidden) then
+            self:open();
+        end
+    end);
 end
 
 --- Runs however the window got hidden (close button, escape, the old settings opening)

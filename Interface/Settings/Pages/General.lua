@@ -40,8 +40,9 @@ Pages.gettingStarted = {
                     keywords = L["start here onboarding"],
                     buttonText = L["Start"],
                     action = function ()
-                        SettingsWindow:close();
-                        GL.Commands:call("start");
+                        SettingsWindow:handOff(function ()
+                            return GL.Interface.Onboarding:open();
+                        end);
                     end,
                 },
                 {
@@ -51,8 +52,9 @@ Pages.gettingStarted = {
                     description = L["Handy extras like the bag inspector, gear overview and raid groups"],
                     buttonText = L["Open"],
                     action = function ()
-                        SettingsWindow:close();
-                        GL.Interface.BonusFeatures:open();
+                        SettingsWindow:handOff(function ()
+                            return GL.Interface.BonusFeatures:open();
+                        end);
                     end,
                 },
             },
@@ -119,8 +121,9 @@ Pages.language = {
                     keywords = L["locale translation"],
                     buttonText = L["Change"],
                     action = function ()
-                        SettingsWindow:close();
-                        GL.Interface.Locale:open();
+                        SettingsWindow:handOff(function ()
+                            return GL.Interface.Locale:open();
+                        end);
                     end,
                 },
             },
