@@ -26,6 +26,10 @@ local Settings = {
 };
 GL.Settings = Settings;
 
+--- What every profile shares (DB.Settings), nil until the profiles are ready
+---@type table|nil
+local Shared;
+
 --- This character's PerCharacter subtree, nil until it has at least one override
 ---@type table|nil
 local Overrides;
