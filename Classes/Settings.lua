@@ -106,6 +106,8 @@ function Settings:_init()
     self:sanitizeSettings();
     self:prepareProfiles();
     self:migratePackMuleTargets();
+    self:splitPackMuleRules();
+    self:movePackMuleRulesToProfiles();
 
     -- Combine defaults and user settings
     self:overrideDefaultsWithUserSettings();
@@ -246,22 +248,12 @@ end
 ---@param onCloseCallback function|nil What to do after closing the settings again
 function Settings:draw(section, onCloseCallback)
     local SettingsWindow = GL.Interface.SettingsWindow;
-    local pageID = SettingsWindow:routeSection(section);
 
-    if (pageID) then
-        SettingsWindow:open(pageID, onCloseCallback);
-        return;
-    end
-
-    GL.Interface.Settings.Overview:draw(section, onCloseCallback);
+    SettingsWindow:open(SettingsWindow:routeSection(section), onCloseCallback);
 end
 
 function Settings:close()
     GL.Interface.SettingsWindow:close();
-
-    if (GL.Interface.Settings.Overview.isVisible) then
-        GL.Interface.Settings.Overview:close();
-    end
 end
 
 --- Reset the settings of the active profile, other profiles and what they share stay
@@ -368,6 +360,225 @@ function Settings:migratePackMuleTargets()
     end
 
     Shared._PackMuleCommaTargets = true;
+end
+
+---@return string[]
+local function profileIDsDefaultFirst()
+    local profileIDs = {};
+    for id in pairs(DB.SettingsProfiles.Profiles) do
+        table.insert(profileIDs, id);
+    end
+
+    table.sort(profileIDs, function (a, b)
+        if ((a == DEFAULT_PROFILE) ~= (b == DEFAULT_PROFILE)) then
+            return a == DEFAULT_PROFILE;
+        end
+
+        return tostring(a) < tostring(b);
+    end);
+
+    return profileIDs;
+end
+
+--- Group loot moved from PackMule to Auto roll. Once per settings profile: PackMule keeps the master loot part of
+--- its rules (the originals stay in PackMule.RulesBackup), the group loot part goes to the Auto roll profile that
+--- settings profile uses. Profiles sharing an Auto roll profile but with other group loot rules get their own copy
+---@return nil
+function Settings:splitPackMuleRules()
+    if (Shared._PackMuleSplit) then
+        return;
+    end
+
+    Shared.AutoRoll = Shared.AutoRoll or {};
+    Shared.AutoRoll.Profiles = Shared.AutoRoll.Profiles or {};
+
+    local AutoRollProfiles = Shared.AutoRoll.Profiles;
+    local ByCharacter = Shared.AutoRoll.ActiveProfileByChar or {};
+    local Merged, Originals, Copies = {}, {}, {};
+    local MovedSettings = {
+        enabledForGroupLoot = "groupLoot",
+        needWithoutAssist = "needWithoutAssist",
+        autoDisableForGroupLoot = "autoDisableGroupLoot",
+    };
+
+    --- The Auto roll profile a settings profile uses, like Profiles:getActiveProfileID
+    local function autoRollProfileID(Data)
+        local id = GL:tableGet(Data, "AutoRoll.activeProfile");
+        id = AutoRollProfiles[id] and id or ByCharacter[GL.User and GL.User.fqn or ""] or ByCharacter[characterKey()];
+
+        if (id and AutoRollProfiles[id]) then
+            return id;
+        end
+
+        for profileID, Profile in pairs(AutoRollProfiles) do
+            if (GL:iEquals(Profile.name, L["Default"])) then
+                return profileID;
+            end
+        end
+
+        id = next(AutoRollProfiles);
+        if (not id) then
+            id = GL:uuid();
+            AutoRollProfiles[id] = { name = L["Default"], data = {}, };
+        end
+
+        return id;
+    end
+
+    --- The same group loot rules always give the same text
+    local function fingerprint(Group)
+        local Lines = {};
+
+        for itemID, action in pairs(Group.Items) do
+            table.insert(Lines, ("i%s=%s"):format(itemID, action));
+        end
+        for _, Rule in ipairs(Group.Names) do
+            table.insert(Lines, ("n%s=%s"):format(strlower(Rule.name), Rule.action));
+        end
+        for quality, action in pairs(Group.Qualities) do
+            table.insert(Lines, ("q%s=%s"):format(quality, action));
+        end
+
+        table.sort(Lines);
+        return table.concat(Lines, ";");
+    end
+
+    --- Rules that are already there win
+    local function merge(RollData, Group)
+        RollData.GroupLoot = RollData.GroupLoot or {};
+        RollData.Names = RollData.Names or {};
+        RollData.Qualities = RollData.Qualities or {};
+        RollData.Qualities.group = RollData.Qualities.group or {};
+
+        for itemID, action in pairs(Group.Items) do
+            if (RollData.GroupLoot[itemID] == nil and RollData.GroupLoot[tostring(itemID)] == nil) then
+                RollData.GroupLoot[itemID] = action;
+            end
+        end
+
+        for _, Rule in ipairs(Group.Names) do
+            local exists = false;
+            for _, Existing in ipairs(RollData.Names) do
+                exists = exists or GL:iEquals(Existing.name, Rule.name);
+            end
+
+            if (not exists) then
+                table.insert(RollData.Names, { name = Rule.name, action = Rule.action, appliesTo = "group", });
+            end
+        end
+
+        for quality, action in pairs(Group.Qualities) do
+            RollData.Qualities.group[quality] = RollData.Qualities.group[quality] or action;
+        end
+    end
+
+    -- Default first, so it keeps the Auto roll profile it shares with others
+    for _, settingsProfileID in ipairs(profileIDsDefaultFirst()) do
+        local Profile = DB.SettingsProfiles.Profiles[settingsProfileID];
+        local Data = Profile.data or {};
+        local PackMule = type(Data.PackMule) == "table" and Data.PackMule or nil;
+
+        if (PackMule) then
+            for old, new in pairs(MovedSettings) do
+                if (PackMule[old] ~= nil) then
+                    GL:tableSet(Data, "AutoRoll." .. new, PackMule[old]);
+                    PackMule[old] = nil;
+                end
+            end
+
+            if (type(PackMule.Rules) == "table" and next(PackMule.Rules)) then
+                local MasterRules, Group = GL.PackMule:splitRules(PackMule.Rules);
+                PackMule.RulesBackup = GL:cloneTable(PackMule.Rules);
+                PackMule.Rules = MasterRules;
+
+                local fingerprinted = fingerprint(Group);
+                if (fingerprinted ~= "") then
+                    local id = autoRollProfileID(Data);
+
+                    if (Merged[id] and Merged[id] ~= fingerprinted) then
+                        local key = id .. "|" .. fingerprinted;
+
+                        if (not Copies[key]) then
+                            Copies[key] = GL:uuid();
+                            AutoRollProfiles[Copies[key]] = {
+                                name = ("%s (%s)"):format(AutoRollProfiles[id].name or L["Default"], Profile.name or settingsProfileID),
+                                data = GL:cloneTable(Originals[id]),
+                            };
+                        end
+
+                        id = Copies[key];
+                    end
+
+                    if (not Merged[id]) then
+                        AutoRollProfiles[id].data = AutoRollProfiles[id].data or {};
+                        Originals[id] = GL:cloneTable(AutoRollProfiles[id].data);
+                        merge(AutoRollProfiles[id].data, Group);
+                        Merged[id] = fingerprinted;
+                    end
+
+                    GL:tableSet(Data, "AutoRoll.activeProfile", id);
+                end
+            end
+        end
+    end
+
+    Shared._PackMuleSplit = true;
+end
+
+--- PackMule rules moved from every settings profile to Automatic loot profiles that they all share. Once: every
+--- settings profile gets one with its rules, settings profiles with the same rules share one
+---@return nil
+function Settings:movePackMuleRulesToProfiles()
+    if (Shared._PackMuleProfiles) then
+        return;
+    end
+
+    Shared.PackMule = Shared.PackMule or {};
+    Shared.PackMule.Profiles = Shared.PackMule.Profiles or {};
+
+    local MuleProfiles = Shared.PackMule.Profiles;
+    local ByFingerprint = {};
+
+    --- The same rules in the same order always give the same text
+    local function fingerprint(Rules)
+        local Lines = {};
+
+        for _, Rule in ipairs(Rules) do
+            local Parts = {};
+
+            for key, value in pairs(type(Rule) == "table" and Rule or {}) do
+                table.insert(Parts, ("%s=%s"):format(tostring(key), tostring(value)));
+            end
+
+            table.sort(Parts);
+            table.insert(Lines, table.concat(Parts, ","));
+        end
+
+        return table.concat(Lines, ";");
+    end
+
+    -- Default first, so its rules get the Default profile
+    for _, settingsProfileID in ipairs(profileIDsDefaultFirst()) do
+        local Profile = DB.SettingsProfiles.Profiles[settingsProfileID];
+        Profile.data = type(Profile.data) == "table" and Profile.data or {};
+
+        local Rules = GL:tableGet(Profile.data, "PackMule.Rules");
+        Rules = type(Rules) == "table" and Rules or {};
+
+        local key = fingerprint(Rules);
+        if (not ByFingerprint[key]) then
+            ByFingerprint[key] = GL:uuid();
+            MuleProfiles[ByFingerprint[key]] = {
+                name = settingsProfileID == DEFAULT_PROFILE and L["Default"] or Profile.name or settingsProfileID,
+                data = { Rules = Rules, },
+            };
+        end
+
+        GL:tableSet(Profile.data, "PackMule.activeProfile", ByFingerprint[key]);
+        Profile.data.PackMule.Rules = nil;
+    end
+
+    Shared._PackMuleProfiles = true;
 end
 
 ---@return string

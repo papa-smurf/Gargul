@@ -3,9 +3,6 @@ local _, GL = ...;
 
 local deformat = LibStub("LibDeformat-3.0");
 
----@type Settings
-local Settings = GL.Settings;
-
 ---@type DB
 local DB = GL.DB;
 
@@ -19,22 +16,16 @@ local GDKPSession = GL.GDKP.Session;
 local Events = GL.Events;
 
 ---@type Data
-local Constants = GL.Data.Constants;
 local Bosses = GL.Data.Bosses;
 --local Instances = GL.Data.Instances;
 --local ItemSources = GL.Data.ItemSources;
-local CommActions = Constants.Comm.Actions;
 
 ---@class DroppedLootLedger
 GL.DroppedLootLedger = {
     _initialized = false,
     tracking = false,
-    minimumQuality = nil,
     trackItems = false,
-    ProcessedNPCIDs = {},
-    BroadcastedNPCIDs = {},
     KilledBosses = {},
-    Dropped = {},
     Received = {},
 };
 
@@ -56,14 +47,12 @@ function DroppedLootLedger:_init()
     end
 
     self._initialized = true;
-    self.minimumQuality = Settings:get("DroppedLoot.minimumQualityOfLoggedLoot", 4);
 
     Events:register({
             { "DroppedLootGroupRosterUpdateThrottled", "GL.GROUP_ROSTER_UPDATE_THROTTLED", },
             { "DroppedLootSettingChanged", "GL.SETTING_CHANGED", },
         },
         function ()
-            self.minimumQuality = Settings:get("DroppedLoot.minimumQualityOfLoggedLoot", 4);
             self:startOrStopTracking();
         end
     );
@@ -149,11 +138,6 @@ function DroppedLootLedger:startTracking()
         self:processReceivedItem(message);
     end);
 
-    -- Loot window opened
-    --Events:register("DroppedLootLedgerLootReadyListener", "LOOT_OPENED", function ()
-    --    self:lootOpened();
-    --end);
-
     -- Check if a unit was killed
     --Events:register("DroppedLootLedgerCombatLogEventUnfilteredListener", "COMBAT_LOG_EVENT_UNFILTERED", function ()
     --    self:processCombatLog(CombatLogGetCurrentEventInfo());
@@ -169,134 +153,6 @@ function DroppedLootLedger:stopTracking()
     });
 
     self.tracking = false;
-end
-
----@param quality number
----@return nil
-function DroppedLootLedger:setMinimumQuality(quality)
-    self.minimumQuality = quality;
-end
-
----@return nil
-function DroppedLootLedger:lootOpened()
-    local unitName = UnitName("target");
-
-    -- Get the total number of items that dropped
-    local itemCount = GetNumLootItems();
-    if (itemCount < 1) then
-        return;
-    end
-
-    -- Loop through every item in the loot window
-    local sourceGUID;
-    local Drops = {};
-    for lootIndex = 1, GetNumLootItems() do
-        local result = (function ()
-            -- Make sure we don't override sourceGUID with false/nil if it was already set!
-            sourceGUID = sourceGUID or GetLootSourceInfo(lootIndex);
-
-            -- We've already fully processed this mop
-            if (not sourceGUID or self.ProcessedNPCIDs[sourceGUID]) then
-                return false;
-            end
-
-            local itemLink = GetLootSlotLink(lootIndex);
-            if (not itemLink) then
-                return;
-            end
-
-            local itemID = GL.GetItemInfoInstant(itemLink);
-            if (not itemID) then
-                return;
-            end
-
-            self.Dropped[itemID] = self.Dropped[itemID] or {};
-
-            -- Store for future use
-            local quality = GL:getItemQualityFromLink(itemLink);
-            if (quality and quality >= self.minimumQuality) then
-                tinsert(self.Dropped[itemID], {
-                    at = GetServerTime(),
-                    source = sourceGUID,
-                    unitName = unitName,
-                });
-            end
-
-            tinsert(Drops, {
-                at = GetServerTime(),
-                source = sourceGUID,
-                itemLink = itemLink,
-            });
-        end)();
-
-        if (result == false) then
-            return;
-        end
-    end
-
-    self.ProcessedNPCIDs[sourceGUID] = true;
-    --self:broadcastDrops(sourceGUID, Drops);
-end
-
----@param Drops table
----@return nil
-function DroppedLootLedger:broadcastDrops(sourceGUID, Drops)
-    -- No need to broadcast twice for the same unit
-    if (self.BroadcastedNPCIDs[sourceGUID]) then
-        return;
-    end
-
-    GL.CommMessage.new({
-        action = CommActions.broadcastDrops,
-        content = Drops,
-        channel = "GROUP",
-    }):send();
-end
-
----@param CommMessage table
----@return nil
-function DroppedLootLedger:receiveDrops(CommMessage)
-    -- No need to process our own findings
-    if (CommMessage.Sender.isSelf) then
-        return;
-    end
-
-    if (type(CommMessage.content) ~= "table") then
-        return;
-    end
-
-    for _, Drop in pairs(CommMessage.content or {}) do
-        (function ()
-            if (type(Drop) ~= "table"
-                or not tonumber(Drop.at)
-                or not Drop.source
-                or not Drop.itemLink
-            ) then
-                return;
-            end
-
-            local itemID = GL:getItemIDFromLink(Drop.itemLink);
-            if (not itemID) then
-                return;
-            end
-
-            local quality = GL:getItemQualityFromLink(Drop.itemLink);
-            if (not quality or quality < self.minimumQuality) then
-                return;
-            end
-
-            -- We already know about this itme
-            if (self.Dropped[itemID][Drop.source]) then
-                return;
-            end
-
-            tinsert(self.Dropped[itemID], {
-                at = tonumber(Drop.at),
-                source = Drop.source,
-                --unitName = GL:unitNameByID(), ---@todo fix
-            });
-        end)();
-    end
 end
 
 ---@param GUID string
@@ -355,28 +211,9 @@ function DroppedLootLedger:processReceivedItem(message)
         isBonusLoot = isBonusLoot,
     };
 
-    -- Store the item in our dropped loot ledger
-    --self:storeReceivedItem(Details);
-
     Events:fire("GL.ITEM_RECEIVED", Details);
 
     return Details;
-end
-
----@return nil
-function DroppedLootLedger:storeReceivedItem(Details)
-    -- We don't want to keep track of this quality
-    if (not Details.itemQuality
-        or Details.itemQuality < self.minimumQuality
-    ) then
-        return;
-    end
-
-    DB:add("DroppedLoot", {
-        i = Details.itemID,
-        t = Details.droppedOn,
-        p = Details.playerName,
-    });
 end
 
 ---@return any

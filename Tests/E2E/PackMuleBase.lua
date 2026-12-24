@@ -11,6 +11,7 @@ assert(GL.Tests.E2E and GL.Tests.E2E.Base and type(GL.Tests.E2E.Base.startWith) 
 ---   title, requires(): boolean, skipReason
 ---   players: { "Name", { name, online, candidateName, }, } (the master looter is always added as player 1)
 ---   user: GL.User flag overrides, settings: { ["Setting.key"] = value, }, rules: PackMule rules
+---   autoRoll: data for the active Auto roll profile (see Classes/AutoRoll.lua)
 ---   items: Loot:open items, cacheItems: extra item IDs to warm
 ---   arrange(E2E, Loot, State) before opening, start(E2E, Loot, State) replaces Loot:open
 ---   afterOpen(E2E, Loot, State), poll(E2E, Loot, elapsed, State), ready(E2E, Loot, State), check(E2E, Loot, State)
@@ -35,13 +36,13 @@ local DEFAULT_PLAYER_SPECS = { "PackMuleTarget", "PackMuleBackup", };
 
 local BASE_SETTINGS = {
     ["PackMule.enabledForMasterLoot"] = true,
-    ["PackMule.enabledForGroupLoot"] = false,
     ["PackMule.lootGold"] = false,
     ["PackMule.autoConfirmGroup"] = false,
     ["PackMule.autoConfirmSolo"] = false,
-    ["PackMule.autoDisableForGroupLoot"] = false,
-    ["PackMule.needWithoutAssist"] = false,
     ["PackMule.announceDisenchantedItems"] = false,
+    ["AutoRoll.groupLoot"] = false,
+    ["AutoRoll.autoDisableGroupLoot"] = false,
+    ["AutoRoll.needWithoutAssist"] = false,
     ["DroppedLoot.announceLootToChat"] = false,
     ["ShortcutKeys.showLegend"] = false,
     ["ExportingLoot.showLootAssignmentReminder"] = false,
@@ -276,7 +277,14 @@ function Base:saveState()
         local value = GL.Settings:get(key);
         SavedSettings[key] = type(value) == "table" and GL:cloneTable(value) or value;
     end
-    self.SavedRules = GL:cloneTable(GL.Settings:get("PackMule.Rules", {}));
+    self.SavedRules = {
+        profileID = GL.Profiles:getActiveProfileID(GL.Profiles.NAMESPACE_PACKMULE),
+        Rules = GL:cloneTable(GL.PackMule:activeRules()),
+    };
+    self.SavedAutoRoll = {
+        profileID = GL.Profiles:getActiveProfileID(GL.Profiles.NAMESPACE_AUTOROLL),
+        Data = GL:cloneTable(GL.Profiles:getProfileData(GL.Profiles.NAMESPACE_AUTOROLL)),
+    };
     self.SavedSettings = SavedSettings;
 
     self.SavedPackMuleState = {
@@ -297,7 +305,16 @@ function Base:restoreState()
         for key, value in pairs(self.SavedSettings) do
             GL.Settings:set(key, value, true);
         end
-        GL.Settings:set("PackMule.Rules", self.SavedRules or {}, true);
+    end
+
+    local Rules = self.SavedRules;
+    if (Rules and Rules.profileID) then
+        GL.Settings:set(("PackMule.Profiles.%s.data.Rules"):format(Rules.profileID), Rules.Rules, true);
+    end
+
+    local AutoRoll = self.SavedAutoRoll;
+    if (AutoRoll and AutoRoll.profileID) then
+        GL.Settings:set(("AutoRoll.Profiles.%s.data"):format(AutoRoll.profileID), AutoRoll.Data, true);
     end
 
     local Saved = self.SavedPackMuleState;
@@ -313,9 +330,10 @@ function Base:restoreState()
         GL.DroppedLoot.lootWindowIsOpened = Saved.lootWindowIsOpened;
     end
 
-    GL.PackMule.Rules = GL.Settings:get("PackMule.Rules", {});
+    GL.PackMule.Rules = GL.PackMule:activeRules();
     self.SavedSettings = nil;
     self.SavedRules = nil;
+    self.SavedAutoRoll = nil;
     self.SavedPackMuleState = nil;
 end
 
@@ -413,8 +431,15 @@ end
 ---@param Rules table
 ---@return nil
 function Base:setRules(Rules)
-    GL.PackMule.Rules = GL:cloneTable(Rules or {});
-    GL.Settings:set("PackMule.Rules", GL.PackMule.Rules, true);
+    GL.PackMule:saveRules(GL:cloneTable(Rules or {}));
+end
+
+--- Replace the rules of the active Auto roll profile, restored on cleanup
+---
+---@param Data table
+---@return nil
+function Base:setAutoRollRules(Data)
+    GL.Profiles:setProfileData(GL.Profiles.NAMESPACE_AUTOROLL, GL:cloneTable(Data or {}));
 end
 
 ---@return nil
@@ -477,6 +502,7 @@ function Base:stepSetup()
         self:resetPackMuleState();
         self:applySettings();
         self:setRules({});
+        self:setAutoRollRules({});
         Loot:setGroup(self:buildPlayers(), self.USER);
 
         if (type(self.onSetup) == "function") then
@@ -589,6 +615,7 @@ function Base:prepareCase(Case, State)
     Loot:setGroup(self:buildPlayers(Case.players), UserFlags);
     self:applySettings(Case.settings);
     self:setRules(Case.rules or {});
+    self:setAutoRollRules(Case.autoRoll);
 
     if (type(self.onCaseReset) == "function") then
         self:onCaseReset(Case, State);

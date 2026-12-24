@@ -576,7 +576,7 @@ function Test.TradeState:all(secondsBetweenScenarios)
 end
 
 --[[ Show who's eligible to get an item by it's ID (if any)
-/script _G.Gargul.Test.PackMule:whoReceivesItem(18608, "group")
+/script _G.Gargul.Test.PackMule:whoReceivesItem(18608, "master")
 ]]
 function Test.PackMule:whoReceivesItem(itemID, lootMethod)
     GL:success("Running Test.PackMule:whoReceivesItem() ...");
@@ -4507,7 +4507,7 @@ do
             Data.fontSize = (tonumber(Data.fontSize) or 12) + 2;
             GL:tableSet(Data, "MasterLooting.doCountdown", not GL.Settings:get("MasterLooting.doCountdown"));
             GL:tableSet(Data, "GDKP.SettingsPerItem", { ["19019"] = { minimum = 1000, }, ["19364"] = { minimum = 2000, }, ["18814"] = { minimum = 500, }, });
-            GL:tableSet(Data, "PackMule.Rules", { { item = "Dialog test", target = "SELF", }, });
+            GL:tableSet(Data, "PackMule.lootGold", not GL.Settings:get("PackMule.lootGold"));
 
             local Changes, count = GL.SettingsShare:changes(Data, "all");
             local answer = function (name)
@@ -8731,17 +8731,18 @@ end
 /run Gargul.Test:themeSettingsClose()
 
 The /gl settings window with fake item prices (your own, for all versions and remembered) and buttons that
-jump to pages and searches. Every change saves for real while testing, your GDKP settings and item prices
-come back on close and on logout.
+jump to pages and searches. Every change saves for real while testing, your GDKP settings, item prices,
+Automatic loot rules and Auto roll profiles come back on close and on logout.
 ]]
 do
     local UI = GL.UI; ---@type UI
 
     local LOGOUT_LISTENER = "SettingsTestHarnessLogoutListener";
     local ITEM_IDS = { 19019, 19364, 18832, 17182, 19137, 18803, 17076, 18814, 19347, 19348, 18816, 17063, };
+    local RULE_KEYS = { "PackMule.Profiles", "PackMule.activeProfile", "AutoRoll.Profiles", "AutoRoll.activeProfile", };
 
     local Harness;
-    local OriginalSettings, OriginalPrices;
+    local OriginalSettings, OriginalPrices, OriginalRules;
 
     ---@param count number Extra remembered prices
     ---@return table
@@ -8774,6 +8775,11 @@ do
         GL.Settings.Active.GDKP = OriginalSettings;
         GL.Settings:set("GDKP.SettingsPerItem", OriginalPrices, true);
         GL.Events:fire("GL.GDKP_ITEM_PRICES_CHANGED");
+
+        for _, key in ipairs(RULE_KEYS) do
+            local value = OriginalRules[key];
+            GL.Settings:set(key, type(value) == "table" and GL:cloneTable(value) or value);
+        end
     end
 
     ---@return table
@@ -8799,7 +8805,11 @@ do
         button("Jump to outbid sound", function () SettingsWindow:open("GDKP.outbidSound"); end);
         button("Search: outbid", function () SettingsWindow:open("outbid"); end);
         button("Search: BOE (hidden option)", function () SettingsWindow:open("boe"); end);
-        button("Search: hotkeys (old page)", function () SettingsWindow:open("hotkeys"); end);
+        button("Search: hotkeys", function () SettingsWindow:open("hotkeys"); end);
+        button("Search: packmule", function () SettingsWindow:open("packmule"); end);
+        button("Automatic loot page", function () SettingsWindow:open("autoLoot"); end);
+        button("Auto roll rules page", function () SettingsWindow:open("autoRoll"); end);
+        button("Looting page", function () SettingsWindow:open("looting"); end);
         button("Search: nothing found", function () SettingsWindow:open("qwertyuiop"); end);
         button("300 remembered prices", function ()
             GL.Settings:set("GDKP.SettingsPerItem", fakePrices(300), true);
@@ -8823,6 +8833,11 @@ do
 
         OriginalSettings = GL:cloneTable(GL.Settings.Active.GDKP or {});
         OriginalPrices = GL.GDKP:itemPrices();
+        OriginalRules = {};
+        for _, key in ipairs(RULE_KEYS) do
+            local value = GL.Settings:get(key);
+            OriginalRules[key] = type(value) == "table" and GL:cloneTable(value) or value;
+        end
         GL.Settings.Active.GDKP = GL:cloneTable(OriginalSettings);
         GL.Settings:set("GDKP.SettingsPerItem", fakePrices(0), true);
         GL.Events:register(LOGOUT_LISTENER, "PLAYER_LOGOUT", restore);
@@ -8843,7 +8858,7 @@ do
 
         GL.Interface.SettingsWindow:close();
         restore();
-        OriginalSettings, OriginalPrices = nil, nil;
+        OriginalSettings, OriginalPrices, OriginalRules = nil, nil, nil;
         GL.Events:unregister(LOGOUT_LISTENER);
 
         if (Harness) then

@@ -51,16 +51,14 @@ function NavItem:applyStyle(Theme)
     UI:applyFont(self.Label, "regular", Style.navSize);
     local color = Style.navText;
 
-    if (self.isLegacy and not self.isHovered) then
-        color = Style.legacy;
-    elseif (self.isSelected) then
+    if (self.isSelected) then
         color = Style.navSelectedText;
     end
 
     self.Label:SetTextColor(unpack(color));
     self.Label:ClearAllPoints();
     self.Label:SetPoint("LEFT", self, "LEFT", UI:space(Style.navPaddingX), 0);
-    self.Label:SetPoint("RIGHT", self.Chip or self, self.Chip and "LEFT" or "RIGHT", -UI:space("xs"), 0);
+    self.Label:SetPoint("RIGHT", self, "RIGHT", -UI:space("xs"), 0);
 end
 
 ---@return number, number
@@ -75,7 +73,6 @@ local function createNavItem(Parent, Page)
     local Frame = CreateFrame("Button", nil, Parent);
 
     Frame.hoverStyle = true;
-    Frame.isLegacy = Page.legacy ~= nil;
     UI:rowBackground(Frame, 2);
     Frame.Label = Frame:CreateFontString(nil, "OVERLAY");
     Frame.Label:SetJustifyH("LEFT");
@@ -83,12 +80,6 @@ local function createNavItem(Parent, Page)
 
     UI:adopt(Frame, Parent, NavItem);
     UI:enableWidgetScripts(Frame);
-
-    if (Frame.isLegacy) then
-        Frame.Chip = UI.Chip(Frame):text(L["Old"]);
-        Frame.Chip:point("RIGHT", Frame, "RIGHT", "-sm", 0);
-        Frame:tooltip({ Page.title, L["Opens the old settings window"], });
-    end
 
     Frame:restyle();
     Frame.Label:SetText(Page.title);
@@ -109,11 +100,6 @@ end
 ---@param onClose? function Runs once after the window closes, e.g. to reopen the window it was opened from
 ---@return nil
 function SettingsWindow:open(argument, onClose)
-    -- Only one settings window at a time
-    if (GL.Interface.Settings.Overview.isVisible) then
-        GL.Interface.Settings.Overview:close();
-    end
-
     if (onClose) then
         self.onClose = onClose;
     end
@@ -302,6 +288,7 @@ end
 function SettingsWindow:buildProfiles(Parent)
     local Settings = GL.Settings;
 
+    UI.Text(Parent):text(("%s:"):format(L["Profile"])):color("muted");
     self.ProfileSelect = UI.Select(Parent):width(UI:theme().Settings.profileWidth):onChange(function (_, id)
         if (id ~= Settings:activeProfileID()) then
             self:changeProfiles(function ()
@@ -450,10 +437,24 @@ function SettingsWindow:view(Page)
     View.Rows = {};
 
     local Header = UI.Row(View):gap("sm");
-    UI.Text(Header):text(Page.title):font("bold"):size(Style.pageTitleSize):themeColor("Settings", "pageTitleColor"):grow();
+    UI.Text(Header):text(Page.headerTitle or Page.title):font("bold"):size(Style.pageTitleSize):themeColor("Settings", "pageTitleColor"):grow();
 
     if (Page.description) then
         UI.Text(View):text(Page.description):themeColor("Settings", "descriptionColor"):fitHeight();
+    end
+
+    local Related = Page.seeAlso and self:findPage(Page.seeAlso.page);
+    if (Related) then
+        local SeeAlso = UI.Card(View):padding("sm", "md"):gap("sm");
+        SeeAlso.applyStyle = function (Card, Theme)
+            Card.Surface:shape(Theme.Card.radius, Theme.Card.texture);
+            Card.Surface:colors(Theme.Settings.notice, Theme.Settings.noticeRing);
+        end;
+        SeeAlso:restyle();
+        UI.Text(SeeAlso):text(Page.seeAlso.text):font("bold"):wrap(true):fitHeight():grow();
+        UI.Button(SeeAlso):text(("%s  >"):format(Related.title)):variant("primary"):onClick(function ()
+            self:showPage(Related.id);
+        end);
     end
 
     for _, Action in ipairs(Page.Actions or {}) do
@@ -526,10 +527,6 @@ end
 ---@return nil
 function SettingsWindow:showPage(pageID, settingID)
     local Page = self:findPage(pageID) or self:findPage(self.defaultPageID);
-
-    if (Page.legacy) then
-        return self:openLegacy(Page);
-    end
 
     self:build();
     self.currentPageID = Page.id;
@@ -604,24 +601,6 @@ function SettingsWindow:isInNavView(Item)
     return top ~= nil and viewTop ~= nil and top <= viewTop and bottom >= viewBottom;
 end
 
---- Open the old settings window on this page, closing it comes back here
----
----@param Page table
----@return nil
-function SettingsWindow:openLegacy(Page)
-    -- Whatever opened this window gets its callback once the player is done with both
-    local onClose = self.onClose;
-    self.onClose = nil;
-    self:close();
-
-    GL.Interface.Settings.Overview:draw(Page.legacy, function ()
-        -- The old window is still busy closing
-        C_Timer.After(0, function ()
-            self:open(nil, onClose);
-        end);
-    end);
-end
-
 --- Read every shown row again, custom rows only when their own setting changed
 ---
 ---@param key? string The setting that changed
@@ -632,10 +611,25 @@ function SettingsWindow:refreshView(key)
     end
 
     for _, Row in ipairs(self.CurrentRows) do
-        if (Row.Setting.type ~= "custom" or not key or Row.Setting.id == key) then
+        if (Row.Setting.type ~= "custom" or not key or Row.Setting.id == key or self:watches(Row.Setting, key)) then
             Row:refresh();
         end
     end
+end
+
+--- Whether a custom row shows the setting key (or something inside it), see watch in Rows.lua
+---
+---@param Setting table
+---@param key string
+---@return boolean
+function SettingsWindow:watches(Setting, key)
+    for _, watched in ipairs(Setting.watch or {}) do
+        if (key == watched or strsub(key, 1, #watched + 1) == watched .. ".") then
+            return true;
+        end
+    end
+
+    return false;
 end
 
 --- Called after a row saved, settings with their own setter don't fire GL.SETTING_CHANGED
@@ -676,11 +670,6 @@ function SettingsWindow:searchGroup(Result)
         self.ClearSearch:shown(false);
         self:showPage(Page.id, Group.firstSettingID);
     end);
-
-    if (Page.legacy) then
-        UI.Chip(Header):text(L["Old"]);
-        Group.Link:tooltip(L["Opens the old settings window"]);
-    end
 
     Group.Card = UI.Card(Group, "vertical"):padding(Style.cardPadding):gap(Style.rowGap);
     self.SearchGroups[Page.id] = Group;

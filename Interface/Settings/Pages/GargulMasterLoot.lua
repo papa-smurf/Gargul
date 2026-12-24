@@ -230,227 +230,37 @@ Pages.gmlSettings = {
 
 --[[ ITEM RULES ]]
 
----@class SettingsWindowItemRules
-local ItemRules = {
-    filter = "",
-    action = nil,
-    RequestedNames = {},
-};
-SettingsWindow.ItemRules = ItemRules;
-
---- One entry per item name: a rule covers every item with that name
----
----@return table[], number Entries matching the filter, total number of rules
-function ItemRules:entries()
-    local Rules = Mode():ownItemRules();
-    local Entries, ByName, Missing = {}, {}, {};
-    local filter = GL.SettingsSearch:normalize(strtrim(self.filter or ""));
-
-    local itemIDs = {};
-    for itemID in pairs(Rules) do
-        table.insert(itemIDs, itemID);
-    end
-    table.sort(itemIDs);
-
-    for _, itemID in ipairs(itemIDs) do
-        local name, link, quality = GL.GetItemInfo(itemID);
-
-        if (not name and not self.RequestedNames[itemID]) then
-            self.RequestedNames[itemID] = true;
-            table.insert(Missing, itemID);
-        end
-
-        local key = name or ("#" .. itemID);
-        local Entry = ByName[key];
-
-        if (not Entry) then
-            Entry = { itemID = itemID, itemIDs = {}, name = name, link = link, quality = quality, action = Rules[itemID], };
-            ByName[key] = Entry;
-            table.insert(Entries, Entry);
-        end
-
-        table.insert(Entry.itemIDs, itemID);
-    end
-
-    local total = #Entries;
-    local Matching = {};
-
-    for _, Entry in ipairs(Entries) do
-        local matches = filter == "" or (Entry.name and GL.SettingsSearch:normalize(Entry.name):find(filter, 1, true));
-
-        for _, itemID in ipairs(Entry.itemIDs) do
-            matches = matches or tostring(itemID):find(filter, 1, true);
-        end
-
-        if (matches) then
-            table.insert(Matching, Entry);
-        end
-    end
-
-    table.sort(Matching, function (a, b)
-        if (a.name and b.name and a.name ~= b.name) then
-            return a.name < b.name;
-        end
-
-        if ((a.name ~= nil) ~= (b.name ~= nil)) then
-            return a.name ~= nil;
-        end
-
-        return a.itemID < b.itemID;
-    end);
-
-    if (#Missing > 0) then
-        GL:onItemLoadDo(Missing, function ()
-            if (self.Widget and self.Widget:IsVisible()) then
-                self.Widget.refresh();
-            end
-        end);
-    end
-
-    return Matching, total;
-end
-
---- Rules go by name: every item in the item database with the same name gets the action too
----
----@param itemID number
----@return nil
-function ItemRules:add(itemID)
-    local action = self.action;
-
-    GL:onItemLoadDo({ itemID, }, function (Details)
-        local Item = Details and Details[1];
-        local itemIDs = GL.ItemDataManager:itemIDsNamed(Item and Item.name);
-        table.insert(itemIDs, itemID);
-
-        if (Mode():setItemRules(itemIDs, action)) then
-            self.filter = "";
-
-            if (self.Filter) then
-                self.Filter:text("");
-            end
-        end
-    end);
-end
-
----@param Row table
----@return nil
-function ItemRules:buildRow(Row)
-    local Style = UI:theme().Settings;
-    local inputHeight = UI:theme().Input.height;
-
-    Row.Icon = UI.ItemIcon(Row):size(inputHeight - 4, inputHeight - 4):interactive();
-    Row.Icon:point("LEFT", Row, "LEFT", "md", 0);
-
-    Row.Remove = UI.Button(Row):glyph("close"):variant("ghost"):tooltip(L["Remove"]):onClick(function ()
-        Mode():removeItemRules(Row.Item.itemIDs);
-    end);
-    Row.Remove:point("RIGHT", Row, "RIGHT", "-sm", 0);
-
-    Row.Action = UI.Select(Row):width(Style.numberWidth * 1.5):options(actionOptions()):onChange(function (_, action)
-        Mode():setItemRules(Row.Item.itemIDs, action);
-    end);
-    Row.Action:point("RIGHT", Row.Remove, "LEFT", "-sm", 0);
-
-    Row.Count = UI.Text(Row):size("sm"):color("muted");
-    Row.Count:point("RIGHT", Row.Action, "LEFT", "-md", 0);
-
-    Row.Name = UI.Text(Row);
-    Row.Name:point("LEFT", Row.Icon, "RIGHT", "sm", 0);
-    Row.Name:SetPoint("RIGHT", Row.Count, "LEFT", -UI:space("sm"), 0);
-end
-
----@param Row table
----@param Entry table
----@return nil
-function ItemRules:fillRow(Row, Entry)
-    Row.Icon:item(Entry.link or Entry.itemID);
-    Row.Name:text(Entry.name or ("#" .. Entry.itemID));
-    Row.Name:color(UI:qualityColor(Entry.quality) or "text");
-    Row.Count:text(#Entry.itemIDs > 1 and L["%d items"]:format(#Entry.itemIDs) or "");
-    Row.Action:value(Entry.action);
-end
-
----@param Parent table
----@param SettingRow table
----@return table
-function ItemRules:build(Parent, SettingRow)
-    local Style = UI:theme().Settings;
-    local Box = UI.Stack(Parent):gap("sm");
-    self.Widget = Box;
-    self.action = self.action or GL.Data.Constants.GargulMasterLoot.ItemActions.ASSIGN;
-
-    local AddRow = UI.Row(Box):gap("sm");
-    local Action = UI.Select(AddRow):width(Style.numberWidth * 1.5):options(actionOptions()):value(self.action):onChange(function (_, action)
-        self.action = action;
-    end);
-    Action:tooltip(L["The action new rules get"]);
-
-    local AddInput = UI.Input(AddRow):placeholder(L["Add an item: type its name, paste a link or shift-click it"]):grow();
-    self.Picker = GL.Interface.ItemPicker:attach(AddInput, {
-        autoSelect = true,
-        onSelect = function (itemID)
-            self:add(itemID);
-        end,
-    });
-
-    local Top = UI.Row(Box):gap("sm");
-    local Count = UI.Text(Top):font("bold"):grow();
-    self.Filter = UI.Input(Top):width(Style.controlWidth):placeholder(L["Filter by name or ID"]):onChange(function (_, text)
-        self.filter = text;
-        Box.refresh();
-    end);
-    local ClearAll = UI.Button(Top):text(L["Clear all"]):onClick(function ()
-        GL.Interface.Dialogs.PopupDialog:open({
-            question = L["Remove all item rules?"],
-            OnYes = function ()
-                Mode():clearItemRules();
+local ItemRules = SettingsWindow.RuleList.new({
+    id = "gmlItemRules",
+    Selects = {
+        {
+            key = "action",
+            options = actionOptions,
+            tooltip = L["The action new rules get"],
+            default = function ()
+                return GL.Data.Constants.GargulMasterLoot.ItemActions.ASSIGN;
             end,
-        });
-    end);
-
-    local List = UI.List(Box)
-        :rowHeight(UI:theme().Input.height + UI:space("xs"))
-        :maxRows(10)
-        :rowBuilder(function (Row)
-            self:buildRow(Row);
-        end)
-        :rowFiller(function (Row, Entry)
-            self:fillRow(Row, Entry);
+        },
+    },
+    entries = function (List)
+        return List:itemEntries(Mode():ownItemRules(), function (action)
+            return { { action = action, }, };
         end);
-
-    local Empty = UI.Text(Box):size("sm"):color("muted"):fitHeight();
-
-    local releaseDrops = GL.Interface.ItemPicker.acceptDrops(Box, function (itemID)
-        self:add(itemID);
-    end);
-
-    SettingsWindow.OnClosed.gmlItemRules = function ()
-        self.Picker:release();
-        GL.Interface.ItemPicker:hideSuggestions();
-        releaseDrops();
-    end;
-
-    function Box.refresh()
-        local Entries, total = self:entries();
-
-        Count:text(L["Your rules (%d)"]:format(total));
-        ClearAll:enabled(total > 0);
-        List:items(Entries);
-        List:shown(#Entries > 0);
-
-        if (#Entries > 0) then
-            Empty:shown(false);
-        elseif (total > 0) then
-            Empty:text(L["No item rules match your filter"]):shown(true);
-        else
-            Empty:text(L["No item rules yet. Drop an item here or add one above."]):shown(true);
-        end
-    end
-
-    SettingRow.fill = Box.refresh;
-
-    return Box;
-end
+    end,
+    add = function (itemIDs, Values)
+        Mode():setItemRules(itemIDs, Values.action);
+    end,
+    change = function (Entry, _, action)
+        Mode():setItemRules(Entry.itemIDs, action);
+    end,
+    remove = function (Entry)
+        Mode():removeItemRules(Entry.itemIDs);
+    end,
+    clear = function ()
+        Mode():clearItemRules();
+    end,
+    clearQuestion = L["Remove all item rules?"],
+});
 
 Pages.gmlItemRules = {
     id = "gmlItemRules",

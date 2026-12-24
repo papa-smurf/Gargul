@@ -521,7 +521,7 @@ function RollOff:start(CommMessage)
             GL.RollerUI:closeIfRollOffEnded();
 
             -- Auto Roll: if we have a rule, perform the roll (or pass) and optionally skip the UI
-            local autoRollHandled, autoRollAction = GL.AutoRoll:onRollStart(Details.link, Details.id, SupportedRolls);
+            local autoRollHandled, autoRollAction = GL.AutoRoll:onRollStart(Details.link, Details.id, SupportedRolls, Details);
 
             -- Don't show the roll UI if the user disabled it, or if Auto Roll handled it (pass always hides; roll hides when closeAfterRoll)
             if (GL.LootCouncil:userIsMember()

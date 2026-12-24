@@ -40,6 +40,7 @@ end
 
 _G.strtrim = function (value) return (value:gsub("^%s+", ""):gsub("%s+$", "")); end;
 _G.strmatch, _G.strsub, _G.strfind, _G.strlower, _G.strlen = string.match, string.sub, string.find, string.lower, string.len;
+_G.strupper = string.upper;
 _G.strjoin = function (delimiter, ...) return table.concat({ ... }, delimiter); end;
 _G.tinsert, _G.tremove = table.insert, table.remove;
 _G.UnitName = function () return "Me"; end;
@@ -62,6 +63,9 @@ end
 function GL:toboolean(value) return not GL:empty(value); end
 function GL:iEquals(a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower(); end
 function GL:warning() end
+function GL:registerForInit() end
+function GL:higherThanZero(value) return (tonumber(value) or 0) > 0; end
+function GL:getItemIDFromLink(link) return tonumber(tostring(link or ""):match("item:(%d+)")); end
 
 local uuid = 0;
 function GL:uuid()
@@ -108,6 +112,7 @@ function GL.DB:get(key, default) return GL:tableGet(self, key, default); end
 
 load("Classes/Settings.lua");
 load("Classes/Profiles.lua");
+load("Classes/PackMule.lua");
 
 local Settings = GL.Settings;
 local Profiles = GL.Profiles;
@@ -155,6 +160,109 @@ test("Space separated PackMule targets get commas, once", function ()
 
     GL.isForever = nil;
     Data.PackMule.Rules = Original;
+end);
+
+test("PackMule rules split into master loot and Auto roll, once", function ()
+    local Store = GL.DB.SettingsProfiles.Profiles;
+    local AutoRollProfiles = GL.DB.Settings.AutoRoll.Profiles;
+    local Data = Store.default.data;
+    local Original = Data.PackMule.Rules;
+
+    GL.DB.Settings._PackMuleSplit = nil;
+    Data.AutoRoll.activeProfile = "a";
+    Data.PackMule.enabledForGroupLoot = true;
+    Data.PackMule.needWithoutAssist = false;
+    Data.PackMule.Rules = {
+        { item = "25", target = "SELF,GREED", },
+        { item = "26", target = "NEED", },
+        { item = "27", target = "Ann, !Bob", },
+        { item = "*ushroom", target = "忽略", },
+        { quality = 2, operator = "<=", target = "分解,PASSER", },
+        { quality = 3, operator = ">=", target = "CUPIDITÉ", },
+        { quality = 4, operator = "=", target = "Bob", },
+    };
+    Store.raid = { name = "Raid", data = {
+        AutoRoll = { activeProfile = "a", },
+        PackMule = { Rules = { { item = "25", target = "PASS", }, }, },
+    }, };
+    Store.alt = { name = "Alt", data = {
+        AutoRoll = { activeProfile = "a", },
+        PackMule = { Rules = { { item = "25", target = "PASS", }, }, },
+    }, };
+
+    Settings:splitPackMuleRules();
+
+    local Rules = Data.PackMule.Rules;
+    equals(Rules[1].target, "SELF", "players stay with master loot");
+    equals(Rules[2].target, "IGNORE", "a roll-only item rule leaves the item alone when master looting");
+    equals(Rules[3].target, "Ann,!Bob", "player lists stay");
+    equals(Rules[4].target, "IGNORE", "translated placeholders become fixed words");
+    equals(#Rules, 5, "one quality rule left, the others only rolled");
+    equals(Rules[5].quality .. Rules[5].operator .. Rules[5].target, "2<=DE", "the lowest row covers what's below it");
+    equals(Data.PackMule.RulesBackup[1].target, "SELF,GREED", "the original rules are kept");
+
+    local Roll = AutoRollProfiles.a.data;
+    equals(Roll.GroupLoot[25], "greed", "the roll part of a mixed rule goes to group loot");
+    equals(Roll.GroupLoot[26], "need", "roll-only item rules");
+    equals(Roll.GroupLoot[27], "none", "player-only rules do nothing on group loot");
+    equals(Roll.Names[1].name .. Roll.Names[1].action .. Roll.Names[1].appliesTo, "*ushroomnonegroup", "IGNORE on both sides");
+    equals(Roll.Qualities.group.uncommon, "pass", "translated roll words");
+    equals(Roll.Qualities.group.rare, "greed", "and higher");
+    equals(Roll.Qualities.group.epic, "greed", "and higher beats an overlapping rule");
+    equals(Data.AutoRoll.groupLoot, true, "the group loot switch moved to Auto roll");
+    equals(Data.PackMule.enabledForGroupLoot, nil, "and left PackMule");
+
+    local raidProfile, altProfile = Store.raid.data.AutoRoll.activeProfile, Store.alt.data.AutoRoll.activeProfile;
+    check(raidProfile ~= "a", "another settings profile with other rules gets its own Auto roll profile");
+    equals(altProfile, raidProfile, "profiles with the same rules share that copy");
+    equals(AutoRollProfiles[raidProfile].data.GroupLoot[25], "pass", "with its own rules");
+    equals(AutoRollProfiles[raidProfile].data.GroupLoot[26], nil, "and not those of the first");
+
+    Data.PackMule.Rules = { { item = "25", target = "NEED", }, };
+    Settings:splitPackMuleRules();
+    equals(Data.PackMule.Rules[1].target, "NEED", "only once");
+
+    AutoRollProfiles[raidProfile] = nil;
+    Store.raid, Store.alt = nil, nil;
+    AutoRollProfiles.a.data = {};
+    Data.AutoRoll.activeProfile, Data.AutoRoll.groupLoot = nil, nil;
+    Data.PackMule.Rules, Data.PackMule.RulesBackup = Original, nil;
+end);
+
+test("PackMule rules move to Automatic loot profiles, once", function ()
+    local Store = GL.DB.SettingsProfiles.Profiles;
+    local Data = Store.default.data;
+    local Original = Data.PackMule.Rules;
+
+    GL.DB.Settings._PackMuleProfiles = nil;
+    Data.PackMule.Rules = { { item = "Bolt", target = "SELF", }, };
+    Store.raid = { name = "Raid", data = { PackMule = { Rules = { { item = "Cloth", target = "DE", }, }, }, }, };
+    Store.alt = { name = "Alt", data = { PackMule = { Rules = { { target = "DE", item = "Cloth", }, }, }, }, };
+    Store.empty = { name = "Empty", };
+
+    Settings:movePackMuleRulesToProfiles();
+
+    local MuleProfiles = GL.DB.Settings.PackMule.Profiles;
+    local defaultID, raidID = Data.PackMule.activeProfile, Store.raid.data.PackMule.activeProfile;
+    local emptyID = Store.empty.data.PackMule.activeProfile;
+
+    equals(MuleProfiles[defaultID].name, "Default", "the Default settings profile gets the Default profile");
+    equals(MuleProfiles[defaultID].data.Rules[1].item, "Bolt", "with its rules");
+    equals(MuleProfiles[raidID].name, "Alt", "others are named after the first settings profile with those rules");
+    equals(MuleProfiles[raidID].data.Rules[1].item, "Cloth", "with their own rules");
+    equals(Store.alt.data.PackMule.activeProfile, raidID, "the same rules share a profile");
+    equals(#MuleProfiles[emptyID].data.Rules, 0, "no rules is a profile without rules");
+    check(emptyID ~= defaultID, "and doesn't pick up the rules of another");
+    equals(Data.PackMule.Rules, nil, "the rules left the settings profile");
+    equals(Store.raid.data.PackMule.Rules, nil, "in every settings profile");
+
+    Data.PackMule.Rules = { { item = "Bolt", target = "DE", }, };
+    Settings:movePackMuleRulesToProfiles();
+    equals(Data.PackMule.activeProfile, defaultID, "only once");
+
+    Store.raid, Store.alt, Store.empty = nil, nil, nil;
+    GL.DB.Settings.PackMule, GL.DB.Settings._PackMuleProfiles = nil, nil;
+    Data.PackMule.Rules, Data.PackMule.activeProfile = Original, nil;
 end);
 
 test("Layout, theme, module profiles and per-character settings are shared", function ()

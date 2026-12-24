@@ -18,7 +18,7 @@ GL.Commands = GL.Commands or {
         awardondate = L["In case you need to award something retroactively you can use this command: /gl awardOnDate [winnerName] [yy-mm-dd] [itemLink]"],
         award = L["Open the award window. Optionally accepts an ItemLink as an argument: /gl award [itemLink?]"],
         awardhistory = L["Open the award history window which shows recently awarded items and their rolls"],
-        autoroll = L["Open the Auto Roll rules window. Add item rules to automatically roll need, greed or pass when a Gargul roll is announced (does not work with group loot rolls)."],
+        autoroll = L["Open the Auto roll rules. Automatically roll need, greed or pass on Gargul rolls and group loot, by quality, item or name"],
         boostedrolls = L["Open the Boosted Rolls UI that allows you to easily manage roll boosts."],
         bugreport = L["Include the output of this command when filing a bug report on the Gargul discord server"],
         commtrace = L["Export Gargul's recorded comm traffic for support/debugging (enable the recorder in Settings > Advanced first). Use /gl commtrace, /gl commtrace prev, or /gl commtrace clear"],
@@ -38,7 +38,9 @@ GL.Commands = GL.Commands or {
         locale = L["Open the (chat) language selection window"],
         lootpriority = L["Open the loot priority editor where you can edit / clear loot priorities. These are the same priorities as imported by the TMB importer, clearing them here clears them for TMB as well"],
         minimap = L["Open the minimap icon settings"],
-        packmule = L["Open PackMule which allows you to automatically funnel dropped gear to specific players, very helpful with green items for example"],
+        packmule = GL.isRetail
+            and L["Open the Auto roll rules. Automatically roll need, greed or pass on Gargul rolls and group loot, by quality, item or name"]
+            or L["Open Automatic loot (PackMule), which gives dropped items to specific players while you master loot, very helpful with green items for example"],
         perf = L["Start tracking how much CPU time Gargul's own code uses. Type /gl perf again to stop and see the slowest calls"],
         plusones = L["Open the PlusOnes window that allows you to check and manipulate all plus one values"],
         raidcsv = L["Output everyone currently in the group in a CSV format"],

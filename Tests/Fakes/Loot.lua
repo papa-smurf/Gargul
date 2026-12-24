@@ -763,8 +763,7 @@ function Loot:openPackMuleManual(mode)
     end
 
     GL.Settings:set("PackMule.enabledForMasterLoot", mode == "auto", true);
-    GL.PackMule.Rules = mode == "auto" and rules or {};
-    GL.Settings:set("PackMule.Rules", GL.PackMule.Rules, true);
+    GL.PackMule:saveRules(mode == "auto" and rules or {});
     GL.PackMule.LootErrors = {};
     GL.PackMule.PendingHandouts = {};
     GL.PackMule.processing = false;

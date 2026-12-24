@@ -36,7 +36,7 @@ local E2E_SCENARIOS = {
         return GL.isForever;
     end, },
     { key = "PackMuleAward", label = "PackMule Award E2E", },
-    { key = "PackMuleGroupLoot", label = "PackMule Group Loot E2E", },
+    { key = "AutoRollGroupLoot", label = "Auto Roll Group Loot E2E", },
     { key = "GargulMasterLoot", label = "Gargul Master Loot E2E", },
     { key = "RollOffAward", label = "RollOff Stop & Award E2E", },
     { key = "RollOffLootCouncil", label = "RollOff Loot Council E2E", },

@@ -826,23 +826,5 @@ Pages.droppedLoot = {
                 },
             },
         },
-        {
-            title = L["Received loot"],
-            Settings = {
-                {
-                    id = "DroppedLoot.minimumQualityOfLoggedLoot",
-                    type = "select",
-                    label = L["Minimum quality"],
-                    description = L["Loot players receive of this quality or better is picked up, for logging loot handed out without Gargul, the GDKP queue and bonus loot"],
-                    keywords = L["ledger log received"],
-                    options = function ()
-                        return Options.quality(0, 5);
-                    end,
-                    onChange = function (quality)
-                        GL.DroppedLootLedger:setMinimumQuality(quality);
-                    end,
-                },
-            },
-        },
     },
 };

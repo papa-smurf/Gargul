@@ -178,7 +178,7 @@ local function sections()
                     description = L["Need, greed or pass without lifting a finger"],
                     command = "ar",
                     status = function ()
-                        return onOrOff(GL.AutoRoll:enabled());
+                        return onOrOff(GL.AutoRoll:enabled() or GL.AutoRoll:enabledForGroupLoot());
                     end,
                 },
                 {
@@ -186,8 +186,10 @@ local function sections()
                     name = L["Autolooting"],
                     description = L["Funnel loot to the right player without clicking"],
                     command = "pm",
+                    -- Retail has no master loot
+                    hidden = GL.isRetail,
                     status = function ()
-                        return onOrOff(Settings:get("PackMule.enabledForMasterLoot") or Settings:get("PackMule.enabledForGroupLoot"));
+                        return onOrOff(Settings:get("PackMule.enabledForMasterLoot"));
                     end,
                 },
             },
@@ -338,12 +340,16 @@ function BonusFeatures:buildTiles(Parent, Options)
 
         UI.Text(Group):text(Section.title):size("sm"):color("muted");
 
-        for index, Feature in ipairs(Section.Features) do
-            if ((index - 1) % COLUMNS == 0) then
-                Row = UI.Row(Group):gap("sm"):align("stretch");
-            end
+        local index = 0;
+        for _, Feature in ipairs(Section.Features) do
+            if (not Feature.hidden) then
+                if (index % COLUMNS == 0) then
+                    Row = UI.Row(Group):gap("sm"):align("stretch");
+                end
 
-            table.insert(Grid.Tiles, buildTile(Row, Feature, Options));
+                index = index + 1;
+                table.insert(Grid.Tiles, buildTile(Row, Feature, Options));
+            end
         end
     end
 

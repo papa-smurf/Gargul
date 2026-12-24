@@ -194,12 +194,8 @@ Interface/GargulMasterLoot/ViolationPopup.lua
 Interface/GargulMasterLoot/RosterCheck.lua
 Interface/GargulMasterLoot/AssignWindow.lua
 Interface/GargulMasterLoot/UnitMenu.lua
-Interface/Settings/Overview.lua
-Interface/Settings/PackMule.lua
-Interface/Settings/PackMuleRules.lua
-Interface/Settings/PackMuleIgnores.lua
-Interface/Settings/AutoRollRules.lua
 Interface/Settings/Rows.lua
+Interface/Settings/RuleList.lua
 Interface/Settings/Pages/General.lua
 Interface/Settings/Pages/GDKP.lua
 Interface/Settings/Pages/GDKPPrices.lua
@@ -207,6 +203,8 @@ Interface/Settings/Pages/GDKPMutators.lua
 Interface/Settings/Pages/Rolling.lua
 Interface/Settings/Pages/MasterLooting.lua
 Interface/Settings/Pages/GargulMasterLoot.lua
+Interface/Settings/Pages/AutomaticLoot.lua
+Interface/Settings/Pages/AutoRoll.lua
 Interface/Settings/Pages/Reserves.lua
 Interface/Settings/Pages/Trading.lua
 Interface/Settings/Sections.lua
@@ -297,7 +295,7 @@ Tests/E2E/PackMule.lua
 Tests/E2E/PackMuleRules.lua
 Tests/E2E/PackMuleForever.lua
 Tests/E2E/PackMuleAward.lua
-Tests/E2E/PackMuleGroupLoot.lua
+Tests/E2E/AutoRollGroupLoot.lua
 Tests/E2E/GargulMasterLoot.lua
 Tests/E2E/RollOffBase.lua
 Tests/E2E/RollOffAward.lua

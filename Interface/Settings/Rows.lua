@@ -44,6 +44,8 @@ local SettingsWindow = GL.Interface.SettingsWindow;
         buttonText, action = function () end, confirm = L["..."],            -- button
                                                                              -- info: only label and description
         build = function (Parent, Row) return Widget; end,                   -- custom, full width below the label
+        watch = { "PackMule.Profiles", },                                    -- custom: also refresh when these keys (or keys in them) change
+        stores = "GDKP.SettingsPerItem",                                     -- custom: the setting it saves to, for sharing a page
     }
 ]]
 

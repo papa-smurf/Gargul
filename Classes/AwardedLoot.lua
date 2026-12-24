@@ -642,6 +642,7 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
         timestamp = timestamp,
         softresID = GL.DB:get("SoftRes.MetaData.id"),
         received = automaticallyAwarded or GL:playerNamesMatch(winner, GL.User.name) or GL:playerNamesMatch(winner, GL.User.fqn),
+        automaticallyAwarded = automaticallyAwarded or nil,
         winnerClass = Constants.UnitClasses[class],
         BRCost = tonumber(BRCost),
         BRBonus = BRBonus,
@@ -1224,6 +1225,7 @@ function AwardedLoot:awardEntryForComm(AwardEntry)
         PL = AwardEntry.PL,
         LC = AwardEntry.LC and 1 or nil,
         LCVotes = AwardEntry.LCVotes,
+        auto = AwardEntry.automaticallyAwarded and 1 or nil,
         Rolls = Rolls,
     };
 end
@@ -1279,6 +1281,7 @@ function AwardedLoot:awardEntryFromComm(Award, Sender)
         TMB = GL:toboolean(Award.WL) or GL:toboolean(Award.PL),
         LC = GL:toboolean(Award.LC),
         LCVotes = Award.LCVotes,
+        automaticallyAwarded = Award.auto == 1 or nil,
         Rolls = self:rollsFromComm(Award.Rolls, Award.timestamp),
     };
 end

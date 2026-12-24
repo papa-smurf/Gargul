@@ -235,6 +235,43 @@ Pages.alerts = {
     },
 };
 
+--[[ LOOTING ]]
+
+Pages.looting = {
+    id = "looting",
+    title = L["Looting"],
+    description = L["Small helpers for your own looting. Hold Shift while looting to skip them."],
+    keywords = L["packmule autoloot gold money bind confirm"],
+    Groups = {
+        {
+            title = L["Looting"],
+            Settings = {
+                {
+                    id = "PackMule.lootGold",
+                    type = "checkbox",
+                    label = L["Loot gold automatically"],
+                    description = L["Take the gold from corpses as soon as you open them. Gold in lockboxes and other containers stays"],
+                    keywords = L["money coins"],
+                },
+                {
+                    id = "PackMule.autoConfirmSolo",
+                    type = "checkbox",
+                    label = L["Skip bind confirmations when solo"],
+                    description = L["Loot Bind on Pickup items without the \"Looting this item will bind it to you\" question while you're not in a group"],
+                    keywords = L["bop confirm"],
+                },
+                {
+                    id = "PackMule.autoConfirmGroup",
+                    type = "checkbox",
+                    label = L["Skip bind confirmations in a group"],
+                    description = L["Loot Bind on Pickup items below the loot threshold and confirm Bind on Pickup group loot rolls without asking while you're in a group"],
+                    keywords = L["bop confirm roll"],
+                },
+            },
+        },
+    },
+};
+
 --[[ MINIMAP ICON ]]
 
 local MINIMAP_ACTIONS = {

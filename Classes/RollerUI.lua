@@ -84,7 +84,7 @@ function RollerUI:draw(time, itemLink, itemIcon, note, SupportedRolls, userCanUs
         self.rollTrackerExpanded = true;
     end
 
-    Window:SetScale(GL.Settings:get("Rolling.scale", 1));
+    Window:SetScale(Window:savedScale());
 
     self:drawItem(itemLink);
     self:drawButtons(SupportedRolls or {}, userCanUseItem, boostedRollIdentifier);
@@ -765,6 +765,46 @@ function RollerUI:createRollButton(index)
     return Button;
 end
 
+---@return table
+function RollerUI:menu()
+    if (self.Menu) then
+        return self.Menu;
+    end
+
+    local Settings = GL.Settings;
+    local Menu = UI.Menu();
+    self.Menu = Menu;
+
+    local function setting(text, key, onChange)
+        Menu:check(text, function ()
+            return Settings:get(key) and true or false;
+        end, function (checked)
+            Settings:set(key, checked);
+
+            if (onChange) then
+                onChange(checked);
+            end
+        end);
+    end
+
+    setting(L["Show the roll window"], "Rolling.showRollOffWindow");
+    setting(L["Close after roll"], "Rolling.closeAfterRoll");
+    setting(L["Don't show on unusable items"], "Rolling.dontShowOnUnusableItems");
+    setting(L["Show roll tracker"], "Rolling.showRollTracker", function (checked)
+        if (not self.Window) then
+            return;
+        end
+
+        self.showTracker = checked or GL.LootCouncil:userIsMember();
+        self:drawRollTracker();
+        self:refreshRollTracker();
+    end);
+    Menu:divider();
+    Menu:windowScale(self.Frame);
+
+    return Menu;
+end
+
 --- The window is built once and reused for every roll off
 ---
 ---@return table
@@ -784,7 +824,11 @@ function RollerUI:build()
         end)
         :onCompact(function (_, compact)
             self:applyCompact(compact);
-        end);
+        end)
+        :scaleSetting("Rolling.scale")
+        :menu(function ()
+            return self:menu();
+        end, true);
     self.Frame = Window;
     self.ButtonPool = {};
 

@@ -314,12 +314,14 @@ local function slideConfigs()
             subtitle = L["Funnel loot to the right player without clicking"],
             icon = "Interface/Icons/INV_Misc_Bag_10",
             preview = packMulePreview,
+            -- Retail has no master loot
+            hidden = GL.isRetail,
             steps = {
-                L["Set rules by quality, name or type (e.g. greens to disenchanter)"],
+                L["Set rules by quality, item or name (e.g. greens to disenchanter)"],
                 L["Hold |c00FFF569Shift|r while looting to temporarily skip rules"],
-                L["Works with master loot and group loot"],
+                L["Works while you master loot, group loot rolls are set up in Auto Roll"],
             },
-            buttonText = L["Set up PackMule"],
+            buttonText = L["Set up Automatic loot"],
             action = function ()
                 GL.Settings:draw("PackMule");
             end,
@@ -330,9 +332,8 @@ local function slideConfigs()
             icon = "Interface/Icons/INV_Misc_Dice_02",
             preview = autoRollPreview,
             steps = {
-                L["Search for items and assign need, greed or pass per item"],
-                L["When a Gargul roll is announced, your roll happens automatically"],
-                L["Only works with Gargul rolls, not group loot"],
+                L["Pick need, greed or pass by quality, item or name"],
+                L["Works on Gargul rolls and group loot, each can be turned on separately"],
             },
             buttonText = L["Set up Auto Roll"],
             action = function ()
@@ -413,7 +414,9 @@ function Onboarding:build()
     end);
 
     for _, Config in ipairs(slideConfigs()) do
-        table.insert(self.Slides, buildSlide(Window.Body, Config));
+        if (not Config.hidden) then
+            table.insert(self.Slides, buildSlide(Window.Body, Config));
+        end
     end
 
     local Navigation = UI.Row(Window.Body):gap("sm");

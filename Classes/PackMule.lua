@@ -4,6 +4,10 @@ local L = Gargul_L;
     This class lets the master looter appoint "pack mules"
     The pack mules (player) will automatically receive all items
     that they're eligible for according to the rules as set up by the ML
+
+    Rules: { item = "itemID, link or name pattern", target = "...", } or { quality, operator, target, }.
+    Targets are comma separated player names and the fixed words below, a leading ! means "first one available".
+    Group loot rolls are Auto roll's job (see AutoRoll.lua)
 ]]
 ---@type GL
 local _, GL = ...;
@@ -45,12 +49,31 @@ local PackMule = {
     PendingHandouts = {},
     Rules = {},
     RoundRobinItems = {},
+
+    SELF = "SELF",
+    DE = "DE",
+    RR = "RR",
+    RANDOM = "RANDOM",
+    IGNORE = "IGNORE",
+    NAME_MATCHES = { "exact", "contains", "starts", "ends", },
 };
 
 GL.PackMule = PackMule; ---@type PackMule
 local Settings = GL.Settings; ---@type Settings
 
 --[[ CONSTANTS ]]
+
+--- Placeholders used to be translated, these are every translation they ever had
+local PLACEHOLDER_WORDS = {
+    SELF = { "SELF", },
+    DE = { "DE", "分解", },
+    RR = { "RR", },
+    RANDOM = { "RANDOM", },
+    IGNORE = { "IGNORE", "忽略", },
+    PASS = { "PASS", "PASSER", "放棄", },
+    GREED = { "GREED", "CUPIDITÉ", "CODICIA", "贪婪", "貪婪", },
+    NEED = { "NEED", "BESOIN", "需求", },
+};
 
 ---@return nil
 function PackMule:_init()
@@ -66,12 +89,22 @@ function PackMule:_init()
     local _, _, difficultyID = GetInstanceInfo();
     self.playerIsInHeroicInstance = GL:inTable({ 2, 174, }, difficultyID);
 
-    self.Rules = Settings:get("PackMule.Rules");
+    local Profiles = GL.Profiles;
+    local namespace = Profiles.NAMESPACE_PACKMULE;
+    if (not next(Profiles:getProfiles(namespace))) then
+        Profiles:createProfile(namespace, L["Default"], { Rules = {}, });
+    elseif (not Profiles:getActiveProfileID(namespace)) then
+        Profiles:setActiveProfile(namespace, next(Profiles:getProfiles(namespace)));
+    end
 
-    -- Another settings profile has its own rules
-    Settings:onChange("PackMule.Rules", function ()
-        self.Rules = Settings:get("PackMule.Rules");
-    end);
+    self.Rules = self:activeRules();
+
+    -- Another rules profile, or another settings profile that uses one
+    for _, key in ipairs({ "PackMule.Profiles", "PackMule.activeProfile", }) do
+        Settings:onChange(key, function ()
+            self.Rules = self:activeRules();
+        end);
+    end
 
     GL.Events:register("PackMuleZoneChangeListener", "ZONE_CHANGED_NEW_AREA", function ()
         self:zoneChanged();
@@ -80,15 +113,6 @@ function PackMule:_init()
         GL:after(2, "PackMuleZoneChanged", function ()
             self:zoneChanged();
         end);
-    end);
-
-    GL.Events:register("PackMuleUserLeftGroupListener", "GL.USER_LEFT_GROUP", function ()
-        self:leftGroup();
-    end);
-
-    -- Whenever an item drops that is eligible for rolling trigger the highlighter and packmule rules
-    GL.Events:register("PackMuleStartLootRollListener", "START_LOOT_ROLL", function (_, rollID)
-        self:processGroupLootItems(rollID);
     end);
 
     GL.Events:register("PackMuleLootLootAnnouncedListener", "GL.LOOT_ANNOUNCED", function ()
@@ -234,59 +258,25 @@ function PackMule:_init()
     end);
 end
 
---- PASS/NEED/GREED on group loot items based on PackMule rules
----
----@param rollID number
----@return nil
-function PackMule:processGroupLootItems(rollID)
-    if (not rollID) then
-        return;
-    end
-
-    -- This should not be possible, just double checking!
-    if (GL.GetLootMethod() == "master") then
-        return;
-    end
-
-    -- Gargul Master Loot owns every roll while it's active
-    if (GL.GargulMasterLoot and GL.GargulMasterLoot.Mode:isActive()) then
-        return;
-    end
-
-    -- Check if the user has PackMule enabled for group loot
-    if (not GL.Settings:get("PackMule.enabledForGroupLoot")) then
-        return;
-    end
-
-    -- Shouldn't be possible, but you never know
-    local itemLink = GetLootRollItemLink(rollID);
-    if (not itemLink) then
-        return;
-    end
-
-    -- See if there's a PackMule target, if so hand it out
-    self:getTargetForItem(itemLink, function (target)
-        if (not target) then
-            return;
-        end
-
-        -- PackMule treats everything as a player name and returns a strlower
-        target = strupper(target);
-        if (GL.Data.Constants.GroupLootActions[target]) then
-            RollOnLoot(rollID, GL.Data.Constants.GroupLootActions[target]);
-        end
-    end);
-end
-
---- Whether an item may be automatically handled (PackMule quality rules, Gargul Master Loot)
+--- Whether an item may be automatically handled (PackMule and Auto roll quality rules, Gargul Master Loot)
 ---
 ---@param Details table Item details as returned by GL:onItemLoadDo
 ---@param itemID number
 ---@param context string "master", "group" or "gml" (Gargul Master Loot)
 ---@return boolean
 function PackMule:isItemPassable(Details, itemID, context)
+    return self:unpassableReason(Details, itemID, context) == nil;
+end
+
+--- Why quality rules leave an item alone, nil when they don't
+---
+---@param Details table Item details as returned by GL:onItemLoadDo
+---@param itemID number
+---@param context string "master", "group" or "gml" (Gargul Master Loot)
+---@return string|nil
+function PackMule:unpassableReason(Details, itemID, context)
     if (type(Details) ~= "table" or not Details.quality) then
-        return false;
+        return L["The item isn't loaded"];
     end
 
     local bindType = Details.bindType or GL.LE_ITEM_BIND_NONE;
@@ -294,12 +284,12 @@ function PackMule:isItemPassable(Details, itemID, context)
 
     -- Check whether the item is whitelisted
     if (GL:inTable(GL.Data.Constants.TradableItems, itemID)) then
-        return true;
+        return nil;
     end
 
     -- We ignore legendary+ loot for obvious reasons
     if (Details.quality >= 5) then
-        return false;
+        return L["Legendary items are never handled by quality"];
     end
 
     -- When group looting we have some additional rules
@@ -308,192 +298,44 @@ function PackMule:isItemPassable(Details, itemID, context)
         if (Details.classID == GL.LE_ITEM_CLASS_MISCELLANEOUS
             and Details.subclassID == GL.LE_ITEM_MISCELLANEOUS_SUBCLASS_COMPANION_PET
         ) then
-            return false;
+            return L["Companion pets are skipped"];
         end
 
         -- Always skip recipes and quest items
         if (GL:inTable(self.itemClassIDsToIgnore, Details.classID)) then
-            return false;
+            return L["Recipes and quest items are skipped"];
         end
     end
 
     -- Untradable items are skipped in quality rules whether they're BoP or not!
     if (GL:inTable(GL.Data.Constants.UntradableItems, itemID)) then
-        return false;
+        return L["Items that can't be traded are skipped"];
     end
 
     -- The item is not BoP so we can safely PackMule it
     if (not bindOnPickup) then
-        return true;
+        return nil;
     end
 
     -- Recipes and Quest Items are skipped in quality rules
     if (GL:inTable(self.itemClassIDsToIgnore, Details.classID)) then
-        return false;
+        return L["Recipes and quest items are skipped"];
     end
 
     -- Retail BoP items can't be traded when they're an upgrade for whoever looted them,
     -- so Gargul Master Loot can't promise the master looter is able to hand them out
     if (context == "gml" and GL.isRetail) then
-        return false;
+        return L["Bind on Pickup items are skipped"];
     end
 
     -- PackMule doesn't pack BoP items unless in a raid or heroic instance
     if (not GL.User.isInRaid
         and not self.playerIsInHeroicInstance ---@todo: ADD ALL RAID FORMS TO THIS TO REPLACE isInRaid
     ) then
-        return false;
+        return L["Bind on Pickup items are only handled in raids and heroic dungeons"];
     end
 
-    return true;
-end
-
---- Check if an item ID is ignored by default by PackMule (displayed in chat)
----
----@param itemID number
----@param callback function
----@return nil
-function PackMule:isItemIDIgnored(itemID, callback)
-    itemID = math.floor(tonumber(itemID));
-    if (not GL:higherThanZero(itemID)) then
-        return;
-    end
-
-    if (type(callback) ~= "function") then
-        return;
-    end
-
-    --- Down below we override the getValidRules and GL.GetLootMethod function and some
-    --- user profile properties. This looks extremely nasty, but is the only surefire
-    --- way of replicating in-raid/group PackMule behavior and test it properly!
-
-    local OriginalGetValidRulesFunction = self.getValidRules;
-
-    -- Make sure items of every quality have one valid rule
-    self.getValidRules = function ()
-        return {
-            {
-                target = L["SELF"] .. " " .. L["NEED"],
-                quality = 1,
-                operator = ">=",
-            },
-        };
-    end;
-
-    local oldGetLootMethod = GL.GetLootMethod;
-    local oldIsMasterLooter = GL:toboolean(GL.User.isMasterLooter);
-    local oldIsInGroup = GL:toboolean(GL.User.isInGroup);
-    local oldIsInParty = GL:toboolean(GL.User.isInParty);
-    local oldIsInRaid = GL:toboolean(GL.User.isInRaid);
-
-    -- We test the item against PackMule in a loot master setting first
-    GL.GetLootMethod = function () return "master"; end;
-    GL.User.isMasterLooter = true;
-    GL.User.isInGroup = true;
-    GL.User.isInRaid = true;
-    GL.User.isInParty = false;
-
-    self:getTargetForItem(itemID, function (masterTarget)
-        local itemIDisIgnoredForMaster = GL:empty(masterTarget);
-        local Loot = GL:getCachedItem(itemID) or {}; -- This should be 100% set at this point
-
-        -- We now test the item against PackMule in a group loot setting
-        GL.GetLootMethod = function () return "group"; end;
-        GL.User.isMasterLooter = false;
-        GL.User.isInGroup = true;
-        GL.User.isInRaid = false;
-        GL.User.isInParty = true;
-
-        self:getTargetForItem(itemID, function (groupTarget)
-            local itemIDisIgnoredForGroup = GL:empty(groupTarget);
-
-            -- Reset everything
-            self.getValidRules = OriginalGetValidRulesFunction;
-            GL.GetLootMethod = oldGetLootMethod;
-            GL.User.isMasterLooter = oldIsMasterLooter;
-            GL.User.isInGroup = oldIsInGroup;
-            GL.User.isInRaid = oldIsInRaid;
-            GL.User.isInParty = oldIsInParty;
-
-            callback(Loot, itemIDisIgnoredForMaster, itemIDisIgnoredForGroup);
-        end);
-    end);
-
-    -- Just in case the callback fails
-    GL:after(2, nil, function ()
-        self.getValidRules = OriginalGetValidRulesFunction;
-        GL.GetLootMethod = oldGetLootMethod;
-        GL.User.isMasterLooter = oldIsMasterLooter;
-        GL.User.isInGroup = oldIsInGroup;
-        GL.User.isInRaid = oldIsInRaid;
-        GL.User.isInParty = oldIsInParty;
-    end);
-end
-
----@param itemID number
----@param callback function
----@return nil
-function PackMule:currentTargetForItemForGroupOrMaster(itemID, callback)
-    itemID = math.floor(tonumber(itemID));
-    if (not GL:higherThanZero(itemID)) then
-        return;
-    end
-
-    if (type(callback) ~= "function") then
-        return;
-    end
-
-    local oldGetLootMethod = GL.GetLootMethod;
-    local oldIsMasterLooter = GL:toboolean(GL.User.isMasterLooter);
-    local oldIsInGroup = GL:toboolean(GL.User.isInGroup);
-    local oldIsInParty = GL:toboolean(GL.User.isInParty);
-    local oldIsInRaid = GL:toboolean(GL.User.isInRaid);
-
-    -- We test the item against PackMule in a loot master setting first
-    GL.GetLootMethod = function () return "master"; end;
-    GL.User.isMasterLooter = true;
-    GL.User.isInGroup = true;
-    GL.User.isInRaid = true;
-    GL.User.isInParty = false;
-
-    self:getTargetForItem(itemID, function (masterTarget)
-        local Loot = GL:getCachedItem(itemID) or {}; -- This should be 100% set at this point
-
-        -- We now test the item against PackMule in a group loot setting
-        GL.GetLootMethod = function () return "group"; end;
-        GL.User.isMasterLooter = false;
-        GL.User.isInGroup = true;
-        GL.User.isInRaid = false;
-        GL.User.isInParty = true;
-
-        self:getTargetForItem(itemID, function (groupTarget)
-            -- Reset everything
-            GL.GetLootMethod = oldGetLootMethod;
-            GL.User.isMasterLooter = oldIsMasterLooter;
-            GL.User.isInGroup = oldIsInGroup;
-            GL.User.isInRaid = oldIsInRaid;
-            GL.User.isInParty = oldIsInParty;
-
-            callback(Loot, masterTarget, groupTarget);
-        end);
-    end);
-
-    -- Just in case the callback fails
-    GL:after(2, nil, function ()
-        GL.GetLootMethod = oldGetLootMethod;
-        GL.User.isMasterLooter = oldIsMasterLooter;
-        GL.User.isInGroup = oldIsInGroup;
-        GL.User.isInRaid = oldIsInRaid;
-        GL.User.isInParty = oldIsInParty;
-    end);
-end
-
---- Disable PackMule after leaving a group
----@return nil
-function PackMule:leftGroup()
-    if (Settings:get("PackMule.autoDisableForGroupLoot")) then
-        Settings:set("PackMule.enabledForGroupLoot", false);
-    end
+    return nil;
 end
 
 --- Check whether the user is in a heroic instance
@@ -752,11 +594,6 @@ function PackMule:lootReady()
                     return;
                 end
 
-                -- These are group loot targets that don't apply when master looting
-                if (GL:inTable({ L["PASS"], L["GREED"], L["NEED"], }, target)) then
-                    return;
-                end
-
                 target = GL:formatPlayerName(target);
                 for playerIndex = 1, GetNumGroupMembers() do
                     if (GL:playerNamesMatch(GL:groupMemberIdentity(GetMasterLootCandidate(itemIndex, playerIndex)) or "", target)) then
@@ -838,99 +675,22 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
     end
 
     -- Load the item details first and then call the callback with the player target (only if any)
-    local ValidRules = self:getValidRules();
     GL:onItemLoadDo(itemLinkOrId, function (Details)
         if (not Details) then
             return;
         end
 
-        local RuleThatApplies = false;
-
-        for _, Entry in pairs(ValidRules) do
-            -- This is useful to see in which order rules are being handled
-            GL:debug(("Item: %s\nOperator: %s\nQuality: %s\nTarget: %s"):format(
-                Entry.item or "",
-                Entry.quality or "",
-                Entry.operator or "",
-                Entry.target or ""
-            ));
-
-            local item = Entry.item or "";
-            local target = strtrim(tostring(Entry.target or ""));
-            local quality = tonumber(Entry.quality or "");
-            local operator = tostring(Entry.operator or "");
-
-            -- The potential target replacement above requires us
-            -- To make a local copy of the current Rule entry
-            local Rule = {
-                item = item,
-                target = target,
-                quality = quality,
-                operator = operator,
-            };
-
-            -- This is to make sure we support item names, IDs and links
-            local ruleConcernsItemID = false;
-            local ruleItemID = tonumber(item) or GL:getItemIDFromLink(item);
-            if (ruleItemID) then
-                ruleItemID = math.floor(ruleItemID);
-                ruleConcernsItemID = GL:higherThanZero(ruleItemID);
-            end
-
-            -- Check if this is a non item-specific rule (aka quality based rule)
-            if (Details.quality and quality and operator and target and (
-                (operator == "=" and Details.quality == quality)
-                or (operator == ">" and Details.quality > quality)
-                or (operator == ">=" and Details.quality >= quality)
-                or (operator == "<" and Details.quality < quality)
-                or (operator == "<=" and Details.quality <= quality)
-            )) then
-                local bindType = Details.bindType or GL.LE_ITEM_BIND_NONE;
-                local bindOnPickup = GL:inTable({ GL.LE_ITEM_BIND_ON_ACQUIRE, GL.LE_ITEM_BIND_QUEST, }, bindType);
-
-                local ruleApplies = (function ()
-                    if (not self:isItemPassable(Details, itemID, GL.User.isMasterLooter and "master" or "group")) then
-                        return false;
-                    end
-
-                    -- When in group loot never auto need anything that's BoP unless you have lead or assist!
-                    if (bindOnPickup
-                        and not GL.User.isMasterLooter
-                        and not GL.User.hasAssist
-                        and not GL.Settings:get("PackMule.needWithoutAssist")
-                        and strfind(target, L["NEED"])
-                    ) then
-                        return false;
-                    end
-
-                    return true;
-                end)();
-
-                if (ruleApplies) then
-                    RuleThatApplies = Rule;
-                end
-            elseif (item and (
-                (ruleConcernsItemID and ruleItemID == itemID) -- Item is an ID and the IDs match
-                or (self:lootMatchesSpecificRule(Details.name, item)) -- The rule's item name matches the loot name
-            )) then
-                -- We found an item-specific rule, we can stop checking now
-                RuleThatApplies = Rule;
-                break;
-            end
-        end
+        local RuleThatApplies, reason = self:ruleForItem(Details, itemID);
 
         -- There is no rule or we specifically want to ignore it
-        if (not RuleThatApplies
-            or RuleThatApplies.target == L["IGNORE"]
-        ) then
-            return callback(false);
+        if (not RuleThatApplies or self:placeholder(RuleThatApplies.target) == self.IGNORE) then
+            return callback(false, reason);
         end
 
-        local ruleTarget = strtrim(RuleThatApplies.target);
         local Targets = {};
 
         -- Only commas separate entries, Forever names contain spaces
-        local RuleTargets = GL:explode(ruleTarget, ",");
+        local RuleTargets = GL:explode(strtrim(RuleThatApplies.target), ",");
         local GroupMemberNames = GL.User:groupMemberNames(true);
 
         for _, ruleTarget in pairs(RuleTargets) do
@@ -938,60 +698,56 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
             ruleTarget = strtrim(ruleTarget);
             ruleTarget = ruleTarget:gsub("!", "");
 
-            if (not GL.User.isMasterLooter) then
-                if (GL:inTable({ L["PASS"], L["GREED"], L["NEED"], }, ruleTarget)) then
-                    Targets = { ruleTarget, };
-                    break;
-                end
-            else
-                -- SELF serves as a placeholder for the current player name
-                if (ruleTarget == L["SELF"]) then
-                    ruleTarget = GL.User.fqn;
+            local placeholder = self:placeholder(ruleTarget);
 
-                -- DE serves as a placeholder for the registered disenchanter
-                elseif (ruleTarget == L["DE"]) then
-                    ruleTarget = self.disenchanter;
+            -- SELF serves as a placeholder for the current player name
+            if (placeholder == self.SELF) then
+                ruleTarget = GL.User.fqn;
 
-                    if (GL:empty(self.disenchanter)) then
-                        if (not self.noDisenchanterSetWarningGiving) then
-                            GL:warning(L["No disenchanter set, use /gl sd [mydisenchanter] to set one"]);
-                            self.noDisenchanterSetWarningGiving = true;
-                        end
+            -- DE serves as a placeholder for the registered disenchanter
+            elseif (placeholder == self.DE) then
+                ruleTarget = self.disenchanter;
 
-                        return callback(false); -- No point continuing, don't want the item to end up in the wrong hands!
+                if (GL:empty(self.disenchanter)) then
+                    if (not self.noDisenchanterSetWarningGiving) then
+                        GL:warning(L["No disenchanter set, use /gl sd [mydisenchanter] to set one"]);
+                        self.noDisenchanterSetWarningGiving = true;
                     end
 
-                -- RR placeholder represents the next player in a round robin scheme for this rule
-                elseif (ruleTarget == L["RR"]) then
-                    ruleTarget = self:roundRobinTargetForRule(RuleThatApplies);
-
-                -- Check whether we need to give the item to a random player
-                elseif (ruleTarget == L["RANDOM"]) then
-                    for _, Player in pairs(GL.User:groupMembers()) do
-                        -- No need giving items to a random who's offline
-                        if (Player.online) then
-                            tinsert(Targets, GL:formatPlayerName(Player.fqn));
-                        end
-                    end
-
-                    -- No need to continue, if a ML sets up RANDOM and something else
-                    -- at the same time then he can expect some weird behavior.
-                    break;
+                    return callback(false, reason); -- No point continuing, don't want the item to end up in the wrong hands!
                 end
 
-                if (not GL:inTable({ L["PASS"], L["GREED"], L["NEED"], }, ruleTarget)) then
-                    ruleTarget = GL:addRealm(ruleTarget);
+            -- RR placeholder represents the next player in a round robin scheme for this rule
+            elseif (placeholder == self.RR) then
+                ruleTarget = self:roundRobinTargetForRule(RuleThatApplies);
 
-                    -- GroupMemberNames are always in lowercase
-                    if (GL:inTable(GroupMemberNames, ruleTarget)) then
-                        -- This is a high prio target, return it and stop checking
-                        if (targetContainsExclamationMark) then
-                            Targets = { ruleTarget, };
-                            break;
-                        end
-
-                        tinsert(Targets, ruleTarget);
+            -- Check whether we need to give the item to a random player
+            elseif (placeholder == self.RANDOM) then
+                for _, Player in pairs(GL.User:groupMembers()) do
+                    -- No need giving items to a random who's offline
+                    if (Player.online) then
+                        tinsert(Targets, GL:formatPlayerName(Player.fqn));
                     end
+                end
+
+                -- No need to continue, if a ML sets up RANDOM and something else
+                -- at the same time then he can expect some weird behavior.
+                break;
+            end
+
+            -- Group loot actions (from before Auto roll took over group loot) aren't players
+            if (ruleTarget and not GL:inTable({ "PASS", "GREED", "NEED", }, placeholder)) then
+                ruleTarget = GL:addRealm(ruleTarget);
+
+                -- GroupMemberNames are always in lowercase
+                if (GL:inTable(GroupMemberNames, ruleTarget)) then
+                    -- This is a high prio target, return it and stop checking
+                    if (targetContainsExclamationMark) then
+                        Targets = { ruleTarget, };
+                        break;
+                    end
+
+                    tinsert(Targets, ruleTarget);
                 end
             end
         end
@@ -1001,7 +757,7 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
 
         -- There is no potential target for this item!
         if (numberOfTargets < 1) then
-            return callback(false);
+            return callback(false, reason);
         end
 
         -- Fetch a (random) target from the eligible target pool
@@ -1009,11 +765,344 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
 
         -- This should technically be impossible, but you never know!
         if (GL:empty(target)) then
-            return callback(false);
+            return callback(false, reason);
         end
 
-        return callback(target);
+        return callback(target, reason);
     end);
+end
+
+--- The rule that decides what happens to an item when master looting, and why.
+--- An item or name rule always beats a quality rule, quality rules skip what isItemPassable rejects
+---
+---@param Details table Item details as returned by GL:onItemLoadDo
+---@param itemID number
+---@return table|nil Rule
+---@return string|nil reason
+function PackMule:ruleForItem(Details, itemID)
+    local QualityRule, qualityReason, skipped;
+
+    for _, Rule in ipairs(self:getValidRules()) do
+        local quality = tonumber(Rule.quality or "");
+        local operator = tostring(Rule.operator or "");
+        local ruleItemID = self:ruleItemID(Rule);
+
+        -- Check if this is a non item-specific rule (aka quality based rule)
+        if (Rule.operator and Details.quality and quality and (
+            (operator == "=" and Details.quality == quality)
+            or (operator == ">" and Details.quality > quality)
+            or (operator == ">=" and Details.quality >= quality)
+            or (operator == "<" and Details.quality < quality)
+            or (operator == "<=" and Details.quality <= quality)
+        )) then
+            local label = L["%s quality rule"]:format(_G["ITEM_QUALITY" .. Details.quality .. "_DESC"] or tostring(Details.quality));
+            local unpassable = self:unpassableReason(Details, itemID, "master");
+
+            if (unpassable) then
+                skipped = ("%s: %s"):format(label, unpassable);
+            else
+                QualityRule, qualityReason = Rule, label;
+            end
+        elseif (not Rule.operator and Rule.item) then
+            if (ruleItemID and ruleItemID == itemID) then
+                return Rule, L["Item rule"];
+            elseif (not ruleItemID and self:lootMatchesSpecificRule(Details.name, Rule.item)) then
+                return Rule, L["Name rule: %s"]:format(self:describeNamePattern(Rule.item));
+            end
+        end
+    end
+
+    if (QualityRule) then
+        return QualityRule, qualityReason;
+    end
+
+    return nil, skipped;
+end
+
+--[[ RULE HELPERS ]]
+
+--- The fixed word for a placeholder in any language it was ever translated to, nil for player names
+---
+---@param word string|nil
+---@return string|nil SELF, DE, RR, RANDOM, IGNORE, PASS, GREED or NEED
+function PackMule:placeholder(word)
+    word = strupper(strtrim(tostring(word or "")));
+
+    for placeholder, Words in pairs(PLACEHOLDER_WORDS) do
+        for _, translation in ipairs(Words) do
+            if (word == translation) then
+                return placeholder;
+            end
+        end
+    end
+end
+
+--- Split an old target into its master loot part and its group loot roll
+---
+---@param target string
+---@return string|nil masterTarget Players and placeholders, the fixed words for placeholders
+---@return string|nil roll need, greed or pass (the first one, like group loot used to pick)
+---@return boolean ignore
+function PackMule:splitTarget(target)
+    target = strtrim(tostring(target or ""));
+
+    if (self:placeholder(target) == self.IGNORE) then
+        return nil, nil, true;
+    end
+
+    local Master, roll = {}, nil;
+
+    for _, part in ipairs(GL:explode(target, ",")) do
+        part = strtrim(part);
+
+        local marked = strsub(part, 1, 1) == "!";
+        local word = strtrim((part:gsub("!", "")));
+        local placeholder = self:placeholder(word);
+
+        if (GL:inTable({ "PASS", "GREED", "NEED", }, placeholder)) then
+            roll = roll or strlower(placeholder);
+        elseif (word ~= "" and placeholder ~= self.IGNORE) then
+            table.insert(Master, (marked and "!" or "") .. (placeholder or word));
+        end
+    end
+
+    return #Master > 0 and table.concat(Master, ",") or nil, roll, false;
+end
+
+--- Split rules from when PackMule also handled group loot: master loot keeps its targets (one quality rule
+--- per row), group loot rolls become Auto roll rules. "And higher" quality rules beat other overlapping ones
+---
+---@param Rules table
+---@return table MasterRules
+---@return table Group { Items = { [itemID] = action, }, Names = { { name, action, }, }, Qualities = { [key] = action, }, }
+function PackMule:splitRules(Rules)
+    local MasterRules, MasterTargets = {}, {};
+    local Group = { Items = {}, Names = {}, Qualities = {}, };
+    local QualityKeys = { [0] = "poor", "common", "uncommon", "rare", "epic", };
+
+    for _, Rule in ipairs(Rules or {}) do
+        if (not Rule.operator and not GL:empty(Rule.item)) then
+            local masterTarget, roll, ignore = self:splitTarget(Rule.target);
+            local action = roll or "none";
+
+            if (masterTarget or roll or ignore) then
+                table.insert(MasterRules, { item = Rule.item, target = masterTarget or self.IGNORE, });
+
+                local itemID = self:ruleItemID(Rule);
+                if (itemID) then
+                    Group.Items[itemID] = action;
+                else
+                    table.insert(Group.Names, { name = Rule.item, action = action, });
+                end
+            end
+        end
+    end
+
+    for quality = self:lowestQuality(), 4 do
+        local Best, BestHigher;
+
+        for _, Rule in ipairs(Rules or {}) do
+            local ruleQuality, operator = tonumber(Rule.quality), Rule.operator;
+
+            if (operator and ruleQuality and (
+                (operator == "=" and quality == ruleQuality)
+                or (operator == ">" and quality > ruleQuality)
+                or (operator == ">=" and quality >= ruleQuality)
+                or (operator == "<" and quality < ruleQuality)
+                or (operator == "<=" and quality <= ruleQuality)
+            )) then
+                Best = Rule;
+
+                if (operator == ">" or operator == ">=") then
+                    BestHigher = Rule;
+                end
+            end
+        end
+
+        local Rule = BestHigher or Best;
+        if (Rule) then
+            local masterTarget, roll = self:splitTarget(Rule.target);
+
+            MasterTargets[quality] = masterTarget;
+            Group.Qualities[QualityKeys[quality]] = roll;
+        end
+    end
+
+    return self:withQualityTargets(MasterTargets, MasterRules), Group;
+end
+
+--- The item ID of an item rule (IDs and links), nil for name rules and quality rules
+---
+---@param Rule table
+---@return number|nil
+function PackMule:ruleItemID(Rule)
+    if (Rule.operator or type(Rule.item) ~= "string" and type(Rule.item) ~= "number") then
+        return nil;
+    end
+
+    local itemID = tonumber(Rule.item) or GL:getItemIDFromLink(tostring(Rule.item));
+    itemID = itemID and math.floor(itemID);
+
+    return GL:higherThanZero(itemID) and itemID or nil;
+end
+
+--- A target split into what the settings window shows: a single placeholder, a list of players or custom text
+---
+---@param target string|nil
+---@return string kind SELF, DE, RR, RANDOM, IGNORE, players or custom (empty is IGNORE)
+---@return table Names Players (SELF and DE included), for players
+---@return string|nil mode first or random, for players
+function PackMule:parseTarget(target)
+    target = strtrim(tostring(target or ""));
+
+    if (target == "") then
+        return self.IGNORE, {};
+    end
+
+    local Parts = {};
+    for _, part in ipairs(GL:explode(target, ",")) do
+        part = strtrim(part);
+
+        if (part ~= "") then
+            table.insert(Parts, part);
+        end
+    end
+
+    if (#Parts == 1 and strsub(Parts[1], 1, 1) ~= "!") then
+        local placeholder = self:placeholder(Parts[1]);
+
+        if (placeholder and not GL:inTable({ "PASS", "GREED", "NEED", }, placeholder)) then
+            return placeholder, {};
+        end
+    end
+
+    local Names, marked = {}, 0;
+    for _, part in ipairs(Parts) do
+        local isMarked = strsub(part, 1, 1) == "!";
+        local name = strtrim((part:gsub("^!", "")));
+        local placeholder = self:placeholder(name);
+
+        if (name == "" or (placeholder and placeholder ~= self.SELF and placeholder ~= self.DE)) then
+            return "custom", {};
+        end
+
+        marked = marked + (isMarked and 1 or 0);
+        table.insert(Names, placeholder or name);
+    end
+
+    if (#Names == 0 or (marked > 0 and marked < #Names)) then
+        return "custom", {};
+    end
+
+    return "players", Names, marked > 0 and "first" or "random";
+end
+
+--- The target for a list of players: everyone marked with ! takes the first one available
+---
+---@param Names table
+---@param mode string first or random
+---@return string|nil
+function PackMule:playersTarget(Names, mode)
+    local Parts = {};
+
+    for _, name in ipairs(Names or {}) do
+        name = strtrim(tostring(name or ""));
+
+        if (name ~= "") then
+            table.insert(Parts, (mode == "first" and "!" or "") .. name);
+        end
+    end
+
+    return #Parts > 0 and table.concat(Parts, ",") or nil;
+end
+
+--- What a target means, for people
+---
+---@param target string|nil
+---@return string
+function PackMule:describeTarget(target)
+    local kind, Names, mode = self:parseTarget(target);
+    local Labels = {
+        [self.SELF] = L["Me"],
+        [self.DE] = L["Disenchanter"],
+        [self.RR] = L["Round robin"],
+        [self.RANDOM] = L["Random player"],
+        [self.IGNORE] = L["Leave it"],
+    };
+
+    if (Labels[kind]) then
+        return Labels[kind];
+    end
+
+    if (kind == "players") then
+        local Shown = {};
+        for _, name in ipairs(Names) do
+            table.insert(Shown, Labels[name] or name);
+        end
+
+        return (mode == "first" and L["First one available: %s"] or L["Random one: %s"]):format(table.concat(Shown, ", "));
+    end
+
+    return strtrim(tostring(target or ""));
+end
+
+--- Name rules are stored with asterisks: *text* contains, text* starts with, *text ends with
+---
+---@param match string exact, contains, starts or ends
+---@param text string
+---@return string|nil
+function PackMule:namePattern(match, text)
+    text = strtrim((tostring(text or ""):gsub("%*", "")));
+
+    if (text == "") then
+        return nil;
+    end
+
+    if (match == "contains") then
+        return "*" .. text .. "*";
+    elseif (match == "starts") then
+        return text .. "*";
+    elseif (match == "ends") then
+        return "*" .. text;
+    end
+
+    return text;
+end
+
+--- The opposite of namePattern, following how lootMatchesSpecificRule reads asterisks
+---
+---@param pattern string
+---@return string match exact, contains, starts or ends
+---@return string text
+function PackMule:parseNamePattern(pattern)
+    pattern = tostring(pattern or "");
+
+    local first = strfind(pattern, "*", 1, true);
+    local text = pattern:gsub("%*", "");
+
+    if (not first) then
+        return "exact", text;
+    end
+
+    if (strfind(pattern, "*", first + 1, true)) then
+        return "contains", text;
+    end
+
+    return first == 1 and "ends" or "starts", text;
+end
+
+---@param pattern string
+---@return string
+function PackMule:describeNamePattern(pattern)
+    local match, text = self:parseNamePattern(pattern);
+    local Formats = {
+        exact = L["is \"%s\""],
+        contains = L["contains \"%s\""],
+        starts = L["starts with \"%s\""],
+        ends = L["ends with \"%s\""],
+    };
+
+    return Formats[match]:format(text);
 end
 
 --- Check whether the dropped item's name matches the rule's item name
@@ -1070,11 +1159,19 @@ function PackMule:lootMatchesSpecificRule(lootName, ruleItemName)
     return GL:strContains(lootName, ruleItemName);
 end
 
+--- The rules of the active Automatic loot profile
+---
+---@return table
+function PackMule:activeRules()
+    local Data = GL.Profiles:getProfileData(GL.Profiles.NAMESPACE_PACKMULE);
+
+    return type(Data.Rules) == "table" and Data.Rules or {};
+end
+
 --- Empty the ruleset
 ---@return nil
 function PackMule:resetRules()
-    self.Rules = {};
-    Settings:set("PackMule.Rules", self.Rules);
+    self:saveRules({});
 end
 
 --- Add a rule to the ruleset
@@ -1084,8 +1181,222 @@ end
 function PackMule:addRule(Rule)
     if (self:ruleIsValid(Rule)) then
         tinsert(self.Rules, Rule);
-        Settings:set("PackMule.Rules", self.Rules);
+        self:saveRules(self.Rules);
     end
+end
+
+---@param Rules table
+---@return nil
+function PackMule:saveRules(Rules)
+    self.Rules = Rules;
+
+    local profileID = GL.Profiles:getActiveProfileID(GL.Profiles.NAMESPACE_PACKMULE);
+    if (profileID) then
+        Settings:set(("PackMule.Profiles.%s.data.Rules"):format(profileID), Rules);
+    end
+end
+
+--- The lowest quality with its own row in the settings window, the loot threshold can't go lower outside Era
+---@return number
+function PackMule:lowestQuality()
+    return GL.isEra and 0 or 2;
+end
+
+--- The target quality rules give an item of this quality, the last matching rule wins
+---
+---@param quality number
+---@param Rules? table
+---@return string|nil
+function PackMule:qualityTarget(quality, Rules)
+    local target;
+
+    for _, Rule in ipairs(Rules or self.Rules or {}) do
+        local ruleQuality, operator = tonumber(Rule.quality), Rule.operator;
+
+        if (operator and ruleQuality and self:ruleIsValid(Rule) and (
+            (operator == "=" and quality == ruleQuality)
+            or (operator == ">" and quality > ruleQuality)
+            or (operator == ">=" and quality >= ruleQuality)
+            or (operator == "<" and quality < ruleQuality)
+            or (operator == "<=" and quality <= ruleQuality)
+        )) then
+            target = Rule.target;
+        end
+    end
+
+    return target;
+end
+
+--- Quality rules as the settings window shows them: one per quality, the lowest row also covers the qualities
+--- below it and epic covers (whitelisted) legendaries
+---
+---@param Targets table [quality] = target
+---@param Rules table The other rules stay as they are
+---@return table
+function PackMule:withQualityTargets(Targets, Rules)
+    local Result = {};
+
+    for _, Rule in ipairs(Rules) do
+        if (not Rule.operator) then
+            table.insert(Result, Rule);
+        end
+    end
+
+    local lowest = self:lowestQuality();
+    for quality = lowest, 4 do
+        local target = Targets[quality];
+
+        if (not GL:empty(target)) then
+            table.insert(Result, {
+                quality = quality,
+                operator = (quality == lowest and "<=") or (quality == 4 and ">=") or "=",
+                target = target,
+            });
+        end
+    end
+
+    return Result;
+end
+
+---@param quality number
+---@param target? string Nothing to leave items of this quality alone
+---@return nil
+function PackMule:setQualityTarget(quality, target)
+    local Targets = {};
+
+    for row = self:lowestQuality(), 4 do
+        Targets[row] = self:qualityTarget(row);
+    end
+
+    Targets[quality] = target;
+    self:saveRules(self:withQualityTargets(Targets, self.Rules or {}));
+end
+
+--- Item rules (IDs and links) and name rules, the order they're stored in
+---
+---@return table[] { Rule, itemID, }
+---@return table[] Name rules
+function PackMule:itemAndNameRules()
+    local ItemRules, NameRules = {}, {};
+
+    for _, Rule in ipairs(self.Rules or {}) do
+        if (not Rule.operator and not GL:empty(Rule.item)) then
+            local itemID = self:ruleItemID(Rule);
+
+            if (itemID) then
+                table.insert(ItemRules, { Rule = Rule, itemID = itemID, });
+            else
+                table.insert(NameRules, Rule);
+            end
+        end
+    end
+
+    return ItemRules, NameRules;
+end
+
+--- Give every given item (usually all items sharing a name) the same target
+---
+---@param itemIDs table
+---@param target string
+---@return boolean
+function PackMule:setItemTarget(itemIDs, target)
+    if (GL:empty(target)) then
+        return false;
+    end
+
+    local Rules = self:withoutItemRules(itemIDs);
+
+    for _, itemID in ipairs(itemIDs) do
+        table.insert(Rules, { item = tostring(itemID), target = target, });
+    end
+
+    self:saveRules(Rules);
+    return true;
+end
+
+---@param itemIDs table
+---@return table The rules without those of the given items
+function PackMule:withoutItemRules(itemIDs)
+    local Remove, Rules = {}, {};
+
+    for _, itemID in ipairs(itemIDs or {}) do
+        Remove[tonumber(itemID) or 0] = true;
+    end
+
+    for _, Rule in ipairs(self.Rules or {}) do
+        local itemID = self:ruleItemID(Rule);
+
+        if (not itemID or not Remove[itemID]) then
+            table.insert(Rules, Rule);
+        end
+    end
+
+    return Rules;
+end
+
+---@param itemIDs table
+---@return nil
+function PackMule:removeItemRules(itemIDs)
+    self:saveRules(self:withoutItemRules(itemIDs));
+end
+
+--- Remove every item rule (isName = false) or every name rule (isName = true)
+---
+---@param isName boolean
+---@return nil
+function PackMule:clearRules(isName)
+    local Rules = {};
+
+    for _, Rule in ipairs(self.Rules or {}) do
+        local isItemRule = not Rule.operator and not GL:empty(Rule.item);
+        local isNameRule = isItemRule and not self:ruleItemID(Rule);
+
+        if (not isItemRule or (isName and not isNameRule) or (not isName and isNameRule)) then
+            table.insert(Rules, Rule);
+        end
+    end
+
+    self:saveRules(Rules);
+end
+
+--- Add a name rule or change the target of the one with the same pattern
+---
+---@param pattern string
+---@param target string
+---@return boolean
+function PackMule:setNameTarget(pattern, target)
+    if (GL:empty(pattern) or GL:empty(target) or pattern:gsub("%*", "") == "") then
+        return false;
+    end
+
+    for _, Rule in ipairs(self.Rules or {}) do
+        if (not Rule.operator and not self:ruleItemID(Rule) and GL:iEquals(Rule.item, pattern)) then
+            Rule.target = target;
+            self:saveRules(self.Rules);
+
+            return true;
+        end
+    end
+
+    local Rules = self.Rules or {};
+    table.insert(Rules, { item = pattern, target = target, });
+    self:saveRules(Rules);
+
+    return true;
+end
+
+---@param pattern string
+---@return nil
+function PackMule:removeNameRule(pattern)
+    local Rules = {};
+
+    for _, Rule in ipairs(self.Rules or {}) do
+        if (Rule.operator or self:ruleItemID(Rule) or not GL:iEquals(Rule.item, pattern)) then
+            table.insert(Rules, Rule);
+        end
+    end
+
+    self:saveRules(Rules);
 end
 
 --- Check if a given rule is valid

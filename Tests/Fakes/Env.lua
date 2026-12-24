@@ -20,7 +20,7 @@ GL.Tests.Fakes.Env = Env; ---@type TestsEnvFake
 
 --- Shallow namespaces (functions only) whose code reads the faked APIs.
 --- Embedded libraries (GL.Ace etc.) are shared with other addons and must never be swapped.
-local NAMESPACES = { "PackMule", "DroppedLoot", "AwardedLoot", "User", "Events", };
+local NAMESPACES = { "PackMule", "AutoRoll", "DroppedLoot", "AwardedLoot", "User", "Events", };
 
 local realGetglobal = getglobal;
 

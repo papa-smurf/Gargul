@@ -422,9 +422,9 @@ local CASES = {
     clientCase("Nothing happens without a session", item(25, 2), false, {
         arrange = function () end,
     }),
-    clientCase("PackMule yields while a session is active", item(25, 2), true, {
-        settings = { ["PackMule.enabledForGroupLoot"] = true, },
-        rules = { { operator = ">=", quality = 0, target = L["NEED"], }, },
+    clientCase("Auto roll yields while a session is active", item(25, 2), true, {
+        settings = { ["AutoRoll.groupLoot"] = true, },
+        autoRoll = { Qualities = { group = { poor = "need", common = "need", uncommon = "need", rare = "need", epic = "need", }, }, },
     }),
     clientCase("Doesn't pass when the master looter is out of range", item(25, 2), false, {
         arrange = function (E2E)
@@ -1391,7 +1391,7 @@ local E2E = PackMuleBase:extend({
     PLAYERS = { MASTER_LOOTER, MEMBER, OTHER_MEMBER, },
     SETTINGS = {
         ["PackMule.enabledForMasterLoot"] = false,
-        ["PackMule.enabledForGroupLoot"] = false,
+        ["AutoRoll.groupLoot"] = false,
         ["GargulMasterLoot.autoRoll"] = false,
         ["GargulMasterLoot.autoAcceptFromGuild"] = false,
         ["GargulMasterLoot.QualityActions.poor"] = "self",

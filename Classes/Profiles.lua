@@ -8,8 +8,10 @@ local _, GL = ...;
 ---
 ---@class Profiles
 ---@field NAMESPACE_AUTOROLL string
+---@field NAMESPACE_PACKMULE string
 local Profiles = {
     NAMESPACE_AUTOROLL = "AutoRoll",
+    NAMESPACE_PACKMULE = "PackMule",
 };
 GL.Profiles = Profiles;
 
@@ -130,12 +132,8 @@ function Profiles:copyProfile(namespace, sourceProfileID, newName)
         return;
     end
 
-    local dataCopy = {};
-    for k, v in pairs(source.data or {}) do
-        dataCopy[k] = v;
-    end
-
-    return self:createProfile(namespace, newName or (source.name .. " " .. L["(copy)"]), dataCopy);
+    -- Rules are nested tables (name and quality rules), a shallow copy would share them
+    return self:createProfile(namespace, newName or (source.name .. " " .. L["(copy)"]), GL:cloneTable(source.data or {}));
 end
 
 ---@param namespace string

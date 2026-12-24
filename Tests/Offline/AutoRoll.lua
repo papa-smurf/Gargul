@@ -1,0 +1,270 @@
+--[[
+    Offline tests for Auto roll rules, run outside the game with the bundled Lua 5.1:
+        Scripts/bin/lua5.1 Tests/Offline/AutoRoll.lua
+
+    Loads the real Utils/Tables.lua, Classes/ItemDataManager.lua, Classes/PackMule.lua and Classes/AutoRoll.lua.
+    Covers which rule decides (item, name, quality), Do nothing, where a rule applies (Gargul rolls, group loot
+    or both), rules shared by items with the same name, the group loot safety checks and rolling on group loot.
+    Not part of the TOC.
+]]
+
+local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
+
+local failures = 0;
+local function check(condition, message)
+    if (not condition) then
+        failures = failures + 1;
+        print("FAIL: " .. message);
+    end
+end
+
+local function equals(actual, expected, message)
+    check(actual == expected, ("%s (expected %s, got %s)"):format(message, tostring(expected), tostring(actual)));
+end
+
+local function readFile(path)
+    local File = assert(io.open(ROOT .. "/" .. path, "rb"));
+    local source = File:read("*a"):gsub("^\239\187\191", ""):gsub("\r\n", "\n");
+    File:close();
+
+    return source;
+end
+
+--[[ WORLD ]]
+
+local Items = {
+    [1001] = { name = "Bolt of Linen", quality = 1, },
+    [1002] = { name = "Bolt of Linen", quality = 1, },
+    [2001] = { name = "Formula: Enchant Boots", quality = 2, },
+    [3001] = { name = "Helm of Valor", quality = 3, bindType = 1, },
+    [4001] = { name = "Cloak of Ages", quality = 4, },
+    [5001] = { name = "Thunderfury", quality = 5, },
+};
+
+local Stored = {};
+local Rolled = {};
+local lootMethod = "group";
+
+_G.strtrim = function (value) return (value:gsub("^%s+", ""):gsub("%s+$", "")); end;
+_G.strmatch, _G.strsub, _G.strfind, _G.strlower, _G.strupper = string.match, string.sub, string.find, string.lower, string.upper;
+_G.tinsert, _G.tremove = table.insert, table.remove;
+_G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, });
+_G.ITEM_QUALITY1_DESC, _G.ITEM_QUALITY3_DESC = "Common", "Rare";
+_G.GetLootRollItemLink = function (rollID) return "item:" .. rollID; end;
+_G.RollOnLoot = function (rollID, roll) table.insert(Rolled, { rollID, roll, }); end;
+
+local GL = {
+    Data = { Constants = {
+        GroupLootActions = { PASS = 0, NEED = 1, GREED = 2, TRANSMOG = 4, },
+        TradableItems = {},
+        UntradableItems = {},
+    }, },
+    Interface = {},
+    User = { fqn = "Me-Realm", isInRaid = false, hasAssist = false, },
+    LE_ITEM_BIND_NONE = 0,
+    LE_ITEM_BIND_ON_ACQUIRE = 1,
+    LE_ITEM_BIND_QUEST = 4,
+    LE_ITEM_CLASS_MISCELLANEOUS = 15,
+    LE_ITEM_MISCELLANEOUS_SUBCLASS_COMPANION_PET = 2,
+};
+function GL:iEquals(a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower(); end
+function GL:registerForInit() end
+function GL:strStartsWith(value, part) return value:sub(1, #part) == part; end
+function GL:strEndsWith(value, part) return part == "" or value:sub(-#part) == part; end
+function GL:strContains(value, part) return value:find(part, 1, true) ~= nil; end
+function GL:getItemIDFromLink(link) return tonumber(tostring(link or ""):match("item:(%d+)")); end
+function GL.GetItemInfo(itemID)
+    local Item = Items[tonumber(itemID)];
+    if (Item) then
+        return Item.name, nil, Item.quality;
+    end
+end
+function GL.GetLootMethod() return lootMethod; end
+function GL:onItemLoadDo(link, callback)
+    local itemID = self:getItemIDFromLink(link);
+    local Item = Items[itemID];
+    callback({ id = itemID, name = Item.name, quality = Item.quality, bindType = Item.bindType, });
+end
+
+GL.Settings = {
+    get = function (_, key, default)
+        if (Stored[key] ~= nil) then return Stored[key]; end
+        return default;
+    end,
+    set = function (_, key, value) Stored[key] = value; end,
+};
+
+local ProfileData = {};
+GL.Profiles = {
+    NAMESPACE_AUTOROLL = "AutoRoll",
+    getProfileData = function () return ProfileData; end,
+    setProfileData = function (_, _, Data) ProfileData = Data; end,
+};
+
+local function load(path)
+    assert(loadstring(readFile(path), "@" .. path))("Gargul", GL);
+end
+
+load("Utils/Tables.lua");
+load("Classes/ItemDataManager.lua");
+load("Classes/PackMule.lua");
+load("Classes/AutoRoll.lua");
+
+local AutoRoll = GL.AutoRoll;
+local GARGUL, GROUP, BOTH = AutoRoll.GARGUL, AutoRoll.GROUP, AutoRoll.BOTH;
+
+local function details(itemID)
+    local Item = Items[itemID];
+    return { id = itemID, name = Item.name, quality = Item.quality, bindType = Item.bindType, };
+end
+
+local function reset()
+    ProfileData = {};
+    Stored = {};
+    Rolled = {};
+    lootMethod = "group";
+    GL.User.isInRaid, GL.User.hasAssist = false, false;
+end
+
+local function test(name, fn)
+    reset();
+    local ok, message = pcall(fn);
+    check(ok, name .. ": " .. tostring(message));
+end
+
+--[[ TESTS ]]
+
+test("An item rule beats a name rule, which beats a quality rule", function ()
+    AutoRoll:setQualityRule(1, GARGUL, "greed");
+    equals(AutoRoll:decide(details(1001), GARGUL), "greed", "quality rule");
+
+    AutoRoll:setNameRule("*Linen", "pass", BOTH);
+    local action, reason = AutoRoll:decide(details(1001), GARGUL);
+    equals(action, "pass", "name rule");
+    equals(reason, "Name rule: ends with \"Linen\"", "name rule reason");
+
+    AutoRoll:setRule(1001, "need", GARGUL);
+    action, reason = AutoRoll:decide(details(1001), GARGUL);
+    equals(action, "need", "item rule");
+    equals(reason, "Item rule", "item rule reason");
+end);
+
+test("Do nothing keeps lower rules from rolling", function ()
+    AutoRoll:setQualityRule(1, GARGUL, "greed");
+    AutoRoll:setRule(1001, "none", GARGUL);
+
+    local action, reason = AutoRoll:decide(details(1001), GARGUL);
+    equals(action, nil, "no roll");
+    equals(reason, "Item rule", "because of the item rule");
+
+    AutoRoll:setQualityRule(1, GARGUL, "none");
+    equals(AutoRoll:qualityRule(1, GARGUL), nil, "Do nothing removes a quality rule");
+end);
+
+test("Rules only apply where they're meant to", function ()
+    AutoRoll:setRule(4001, "need", GROUP);
+    equals(AutoRoll:decide(details(4001), GARGUL), nil, "a group loot item rule skips Gargul rolls");
+    equals(AutoRoll:decide(details(4001), GROUP), "need", "and works on group loot");
+
+    AutoRoll:setNameRule("Formula*", "greed", GARGUL);
+    equals(AutoRoll:decide(details(2001), GARGUL), "greed", "a Gargul name rule");
+    equals(AutoRoll:decide(details(2001), GROUP), nil, "skips group loot");
+
+    AutoRoll:setRule(3001, "pass", BOTH);
+    equals(AutoRoll:getRule(3001, GARGUL), "pass", "both sets the Gargul rule");
+    equals(AutoRoll:getRule(3001, GROUP), "pass", "and the group loot rule");
+
+    AutoRoll:removeRule(3001);
+    equals(AutoRoll:getRule(3001, GARGUL), nil, "removing defaults to Gargul rolls");
+    equals(AutoRoll:getRule(3001, GROUP), "pass", "the group loot rule stays");
+end);
+
+test("Items with the same name share a rule", function ()
+    AutoRoll:setRule(1001, "greed", GARGUL);
+    equals(AutoRoll:getRule(1002, GARGUL), "greed", "found through the name");
+
+    AutoRoll:setRule(1002, "pass", GARGUL);
+    equals(ProfileData[1001], nil, "the old key is replaced");
+    equals(AutoRoll:getRule(1001, GARGUL), "pass", "one rule per name");
+end);
+
+test("A name rule with the same name replaces the old one", function ()
+    AutoRoll:setNameRule("*Bolt*", "greed", BOTH);
+    AutoRoll:setNameRule("*bolt*", "pass", GROUP);
+
+    equals(#AutoRoll:nameRules(), 1, "one rule");
+    equals(AutoRoll:nameRules()[1].action, "pass", "with the new action");
+    check(not AutoRoll:setNameRule("**", "need", BOTH), "a pattern without text is refused");
+end);
+
+test("Group loot quality rules keep the safety checks", function ()
+    AutoRoll:setQualityRule(3, GROUP, "need");
+    AutoRoll:setQualityRule(5, GROUP, "need");
+    AutoRoll:setQualityRule(3, GARGUL, "need");
+
+    local action, reason = AutoRoll:decide(details(3001), GROUP);
+    equals(action, nil, "no BoP outside raids");
+    check(reason and reason:find("raids and heroic dungeons", 1, true), "says why: " .. tostring(reason));
+    equals(AutoRoll:decide(details(3001), GARGUL), "need", "Gargul rolls don't have those checks");
+
+    GL.User.isInRaid = true;
+    action, reason = AutoRoll:decide(details(3001), GROUP);
+    equals(action, nil, "no need on BoP without assist");
+    check(reason and reason:find("lead or assist", 1, true), "says why: " .. tostring(reason));
+
+    Stored["AutoRoll.needWithoutAssist"] = true;
+    equals(AutoRoll:decide(details(3001), GROUP), "need", "unless allowed");
+
+    Stored["AutoRoll.needWithoutAssist"] = nil;
+    GL.User.hasAssist = true;
+    equals(AutoRoll:decide(details(3001), GROUP), "need", "or you have assist");
+
+    equals(AutoRoll:decide({ id = 5001, name = "Thunderfury", quality = 5, }, GROUP), nil, "never legendaries");
+end);
+
+test("Group loot rolls use the game's roll values", function ()
+    AutoRoll:setQualityRule(1, GROUP, "greed");
+    AutoRoll:setRule(4001, "pass", GROUP);
+
+    AutoRoll:onLootRoll(1001);
+    equals(#Rolled, 0, "nothing while group loot is off");
+
+    Stored["AutoRoll.groupLoot"] = true;
+    AutoRoll:onLootRoll(1001);
+    AutoRoll:onLootRoll(4001);
+    AutoRoll:onLootRoll(2001);
+    equals(#Rolled, 2, "rolled twice, no rule for the third item");
+    equals(Rolled[1] and Rolled[1][2], 2, "greed");
+    equals(Rolled[2] and Rolled[2][2], 0, "pass");
+
+    Rolled = {};
+    lootMethod = "master";
+    AutoRoll:onLootRoll(1001);
+    equals(#Rolled, 0, "never while master looting");
+end);
+
+test("Leaving the group turns group loot off when asked to", function ()
+    Stored["AutoRoll.groupLoot"] = true;
+    AutoRoll:leftGroup();
+    equals(Stored["AutoRoll.groupLoot"], true, "stays on by default");
+
+    Stored["AutoRoll.autoDisableGroupLoot"] = true;
+    AutoRoll:leftGroup();
+    equals(Stored["AutoRoll.groupLoot"], false, "turned off");
+end);
+
+test("Any rule counts as having rules", function ()
+    check(not AutoRoll:hasRules({}), "empty");
+    check(AutoRoll:hasRules({ [1001] = "need", }), "an item rule");
+    check(AutoRoll:hasRules({ GroupLoot = { [1001] = "need", }, }), "a group loot item rule");
+    check(AutoRoll:hasRules({ Names = { { name = "x", action = "pass", }, }, }), "a name rule");
+    check(AutoRoll:hasRules({ Qualities = { group = { rare = "need", }, }, }), "a quality rule");
+    check(not AutoRoll:hasRules({ Qualities = { group = {}, }, }), "an empty quality table");
+end);
+
+if (failures > 0) then
+    print(("%d check(s) failed"):format(failures));
+    os.exit(1);
+end
+
+print("AutoRoll: all tests passed");

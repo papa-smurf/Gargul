@@ -4,7 +4,7 @@
 
     Loads the real Classes/SettingsSearch.lua, Interface/Settings/Rows.lua, the page definitions and
     Interface/Settings/Sections.lua (no frames are made while loading). Covers case folding, matching and
-    ordering, dependent settings, old pages, resolving /gl settings arguments and the definitions themselves.
+    ordering, dependent settings, old section names, resolving /gl settings arguments and the definitions themselves.
     Not part of the TOC.
 ]]
 
@@ -67,6 +67,7 @@ GL.Settings = {
 
 load("Classes/SettingsSearch.lua");
 load("Interface/Settings/Rows.lua");
+load("Interface/Settings/RuleList.lua");
 load("Interface/Settings/Pages/General.lua");
 load("Interface/Settings/Pages/GDKP.lua");
 load("Interface/Settings/Pages/GDKPPrices.lua");
@@ -74,6 +75,8 @@ load("Interface/Settings/Pages/GDKPMutators.lua");
 load("Interface/Settings/Pages/Rolling.lua");
 load("Interface/Settings/Pages/MasterLooting.lua");
 load("Interface/Settings/Pages/GargulMasterLoot.lua");
+load("Interface/Settings/Pages/AutomaticLoot.lua");
+load("Interface/Settings/Pages/AutoRoll.lua");
 load("Interface/Settings/Pages/Reserves.lua");
 load("Interface/Settings/Pages/Trading.lua");
 load("Interface/Settings/Sections.lua");
@@ -160,12 +163,15 @@ test("A dependent setting says what turns it on", function ()
     equals(Match and Match.HiddenBy and Match.HiddenBy.id, "GDKP.addDropsToQueue", "parent given");
 end);
 
-test("Old pages are only found by their name", function ()
-    local Result = resultFor(search("autoloot"), "autoLoot");
-    check(Result and Result.pageMatched, "autoloot page found");
-    equals(Result and #Result.Matches, 0, "no settings listed for an old page");
+test("PackMule finds Automatic loot, Auto roll rules and Looting", function ()
+    local Results = search("packmule");
 
-    check(resultFor(search("greed"), "autoRoll") ~= nil, "found by its keywords");
+    check(resultFor(Results, "autoLoot") ~= nil, "Automatic loot found");
+    check(resultFor(Results, "autoRoll") ~= nil, "Auto roll rules found");
+    check(resultFor(Results, "looting") ~= nil, "Looting found");
+
+    local Result = resultFor(search("greed"), "autoRoll");
+    check(Result and #Result.Matches > 0, "Auto roll settings found by their keywords");
 end);
 
 test("Results with label matches come before page name matches", function ()
@@ -226,13 +232,14 @@ end);
 test("Old section names open their new page", function ()
     equals(Window:routeSection("GDKPPrices"), "gdkpPrices", "an old GDKP section");
     equals(Window:routeSection("Rolling"), "rollWindow", "the old roll section");
-    equals(Window:routeSection("PackMule"), nil, "PackMule stays in the old window");
-    equals(Window:routeSection("AutoRollRules"), nil, "Auto roll stays in the old window");
-    equals(Window:routeSection(nil), "", "no section opens the new window where you left it");
+    equals(Window:routeSection("PackMule"), "autoLoot", "PackMule opens Automatic loot");
+    equals(Window:routeSection("PackMuleRules"), "autoLoot", "and so do its rules");
+    equals(Window:routeSection("AutoRollRules"), "autoRoll", "Auto roll rules");
+    equals(Window:routeSection(nil), "", "no section opens the window where you left it");
+    equals(Window:routeSection("SomethingElse"), "", "an unknown section too");
 
     for section, pageID in pairs(Window.SectionRoutes) do
-        local Page = Window:findPage(pageID);
-        check(Page and not Page.legacy, section .. " routes to a rebuilt page");
+        check(Window:findPage(pageID) ~= nil, section .. " routes to a page");
     end
 end);
 
@@ -246,7 +253,7 @@ test("Definitions are complete", function ()
             check(Page.id and Page.title, "page has an id and title in " .. tostring(Section.id));
             check(not PageIDs[Page.id], "unique page id " .. tostring(Page.id));
             PageIDs[Page.id] = true;
-            check(Page.legacy or Page.Groups, "page is rebuilt or old: " .. tostring(Page.id));
+            check(Page.Groups, "page has groups: " .. tostring(Page.id));
 
             for _, Group in ipairs(Page.Groups or {}) do
                 for _, Setting in ipairs(Group.Settings or {}) do

@@ -425,7 +425,6 @@ UI:registerTheme("Obsidian", {
                 numberWidth = 90,
                 sliderWidth = 150,
 
-                legacy = C.dim,
                 notice = UI:fade(C.accent, .12),
                 noticeRing = UI:fade(C.accent, .45),
                 highlight = UI:fade(C.accent, .22),

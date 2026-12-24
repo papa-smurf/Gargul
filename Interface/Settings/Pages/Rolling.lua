@@ -9,7 +9,6 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 SettingsWindow.Pages = SettingsWindow.Pages or {};
 
 local Pages = SettingsWindow.Pages;
-local Format = SettingsWindow.Rows.Format;
 
 --[[ ROLL WINDOW ]]
 
@@ -48,24 +47,6 @@ Pages.rollWindow = {
                     description = L["Show incoming rolls on the roll window so you can see who rolled what"],
                     parent = "Rolling.showRollOffWindow",
                 },
-                {
-                    id = "Rolling.scale",
-                    type = "slider",
-                    label = L["Roll window scale"],
-                    keywords = L["size magnification"],
-                    min = .8,
-                    max = 1.8,
-                    step = .1,
-                    format = Format.percentage,
-                    parent = "Rolling.showRollOffWindow",
-                    onChange = function (value)
-                        local Window = GL.RollerUI.Window;
-
-                        if (Window and Window.rescale) then
-                            Window:rescale(value);
-                        end
-                    end,
-                },
             },
         },
         {
@@ -91,16 +72,10 @@ Pages.rollWindow = {
             title = L["Auto roll"],
             Settings = {
                 {
-                    id = "AutoRoll.enabled",
-                    type = "checkbox",
-                    label = L["Enable Auto Roll"],
-                    description = L["Automatically roll need, greed or pass based on your saved rules when a Gargul roll is announced. Does not work with group loot rolls. Manage rules via the Auto Roll Rules section or |c00A79EFF/gl autoroll|r"],
-                },
-                {
                     id = "rolling.autoRollRules",
                     type = "button",
                     label = L["Auto roll rules"],
-                    description = L["Pick per item whether to roll need, greed or pass"],
+                    description = L["Need, Greed or Pass automatically on Gargul rolls and group loot, by quality, item or name. Also with |c00A79EFF/gl autoroll|r"],
                     buttonText = L["Open"],
                     action = function ()
                         SettingsWindow:showPage("autoRoll");

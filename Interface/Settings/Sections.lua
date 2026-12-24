@@ -9,20 +9,9 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 
 local Pages = SettingsWindow.Pages or {};
 
---- A page that isn't rebuilt yet: it opens the old settings window on that section
----
----@param id string
----@param title string
----@param legacy string Section name in Interface/Settings/Overview.lua
----@param keywords? string
----@return table
-local function legacy(id, title, legacy, keywords)
-    return { id = id, title = title, legacy = legacy, keywords = keywords, };
-end
-
 --[[ SECTIONS
 
-    The sidebar, in order. Rebuilt pages come from Interface/Settings/Pages/*.lua
+    The sidebar, in order. Pages come from Interface/Settings/Pages/*.lua
 ]]
 SettingsWindow.Sections = {
     {
@@ -32,6 +21,7 @@ SettingsWindow.Sections = {
             Pages.gettingStarted,
             Pages.language,
             Pages.alerts,
+            Pages.looting,
             Pages.minimap,
             Pages.hotkeys,
             Pages.slashCommands,
@@ -43,7 +33,7 @@ SettingsWindow.Sections = {
         title = L["Rolling"],
         Pages = {
             Pages.rollWindow,
-            legacy("autoRoll", L["Auto roll rules"], "AutoRollRules", L["pass need greed"]),
+            Pages.autoRoll,
             Pages.highlighting,
         },
     },
@@ -56,6 +46,7 @@ SettingsWindow.Sections = {
             Pages.awarding,
             Pages.lootCouncil,
             Pages.droppedLoot,
+            not GL.isRetail and Pages.autoLoot or nil, -- Retail has no master loot
         },
     },
     {
@@ -90,15 +81,6 @@ SettingsWindow.Sections = {
         },
     },
     {
-        id = "packMule",
-        title = L["PackMule"],
-        Pages = {
-            legacy("autoLoot", L["Autoloot"], "PackMule"),
-            legacy("packMuleRules", L["Item rules"], "PackMuleRules"),
-            legacy("packMuleIgnores", L["Ignored items"], "PackMuleIgnores"),
-        },
-    },
-    {
         id = "trading",
         title = L["Trading and export"],
         Pages = {
@@ -111,10 +93,11 @@ SettingsWindow.Sections = {
 
 --[[ OLD SECTION NAMES
 
-    Settings:draw("<old section>") opens these pages. Sections that aren't listed open the old window
+    Settings:draw("<old section>") opens these pages. Sections that aren't listed open the page you had open last
 ]]
 SettingsWindow.SectionRoutes = {
     Advanced = "troubleshooting",
+    AutoRollRules = "autoRoll",
     AwardingLoot = "awarding",
     BoostedRolls = "boostedRolls",
     DroppedLoot = "droppedLoot",
@@ -132,6 +115,9 @@ SettingsWindow.SectionRoutes = {
     LootTradeTimers = "tradeTimers",
     MasterLooting = "rollingOut",
     MinimapButton = "minimap",
+    PackMule = GL.isRetail and "autoRoll" or "autoLoot",
+    PackMuleIgnores = GL.isRetail and "autoRoll" or "autoLoot",
+    PackMuleRules = GL.isRetail and "autoRoll" or "autoLoot",
     PlusOnes = "plusOnes",
     RollTracking = "rollTracking",
     Rolling = "rollWindow",
@@ -143,18 +129,12 @@ SettingsWindow.SectionRoutes = {
     Welcome = "gettingStarted",
 };
 
---- The page that replaces an old settings section, nil when the old window still shows it
+--- The page that replaces an old settings section
 ---
 ---@param section? string
----@return string|nil Empty when no section was given: the new window opens on the page you had open last
+---@return string Empty when no (known) section was given: the window opens on the page you had open last
 function SettingsWindow:routeSection(section)
-    section = strtrim(section or "");
-
-    if (section == "") then
-        return "";
-    end
-
-    return self.SectionRoutes[section];
+    return self.SectionRoutes[strtrim(section or "")] or "";
 end
 
 --[[ LOOKUPS ]]

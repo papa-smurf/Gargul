@@ -28,8 +28,8 @@ Run this in-game and Gargul walks you through everything: hotkeys, GDKP, Softres
 |---|---|---|
 | **GDKP** | Auction loot and split the gold. Multi-auction lets you sell many items at once. | `/gdkp` or `/gl ma` |
 | **Softres** | Import soft reserves from softres.it. Reserves show on tooltips and when rolling. | `/gl sr` |
-| **Auto Looting** | Automatically send loot to the right player. Greens to DE, epics to ML, you name it. | `/gl pm` |
-| **Auto Rolling** | Search for items and assign need, greed, or pass. Gargul rolls for you automatically. | `/gl autoroll` |
+| **Auto Looting** | Automatically send master loot to the right player. Greens to DE, epics to ML, you name it. | `/gl pm` |
+| **Auto Rolling** | Need, greed, or pass by quality, item, or name. Works on Gargul rolls and group loot. | `/gl autoroll` |
 | **TMB / DFT** | Import wishlists and prio lists. Tooltip and roll integration. | `/gl tmb` or `/gl dft` |
 | **Boosted Rolls** | Reward regulars with roll bonuses. | `/gl br` |
 | **Plus Ones** | Track MS > OS +1 across raids. | `/gl po` |
@@ -58,7 +58,7 @@ Change hotkeys in `/gl` -> Shortcut Keys.
 | `/gdkp` | GDKP session manager |
 | `/gl ma` | Multi-auction (batch auction) |
 | `/gl sr` | Softres import |
-| `/gl pm` | Auto loot rules (PackMule) |
+| `/gl pm` | Automatic loot rules for master looting (PackMule), Auto roll rules on Retail |
 | `/gl autoroll` | Auto roll rules |
 
 ## Support Gargul

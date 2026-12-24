@@ -2,8 +2,6 @@
 local _, GL = ...;
 ---@diagnostic disable: undefined-field, need-check-nil
 
-local L = Gargul_L;
-
 assert(GL.Tests.E2E and GL.Tests.E2E.PackMuleBase, "GL.Tests.E2E.PackMuleBase missing (TOC: Tests/E2E/PackMuleBase.lua before this file)");
 assert(GL.Tests.Fakes and GL.Tests.Fakes.GroupLoot, "GL.Tests.Fakes.GroupLoot missing (TOC: Tests/Fakes/GroupLoot.lua before this file)");
 
@@ -28,22 +26,24 @@ local function item(itemID, quality, Extra)
     return Item;
 end
 
----@param target string
+--- Auto roll rules with the same group loot action for every quality
+---
+---@param action string need, greed or pass
 ---@return table
-local function anyQuality(target)
-    return { { operator = ">=", quality = 0, target = target, }, };
+local function anyQuality(action)
+    return { Qualities = { group = { poor = action, common = action, uncommon = action, rare = action, epic = action, }, }, };
 end
 
 ---@param title string
 ---@param Item table
----@param Rules table
----@param roll? number Expected RollOnLoot value, nil when PackMule shouldn't roll
+---@param Rules table Auto roll profile data
+---@param roll? number Expected RollOnLoot value, nil when Auto roll shouldn't roll
 ---@param Extra? table
 ---@return table
 local function rollCase(title, Item, Rules, roll, Extra)
     local Case = {
         title = title,
-        rules = Rules,
+        autoRoll = Rules,
         cacheItems = { Item.id, },
         settle = .6,
         start = function (_, _, State)
@@ -63,49 +63,67 @@ end
 ---@return function
 local function leaveGroup(autoDisable)
     return function ()
-        local Listener = (GL.Events.Registry.EventListeners["GL.USER_LEFT_GROUP"] or {}).PackMuleUserLeftGroupListener;
+        local Listener = (GL.Events.Registry.EventListeners["GL.USER_LEFT_GROUP"] or {}).AutoRollUserLeftGroupListener;
         if (type(Listener) ~= "function") then
-            return "PackMuleUserLeftGroupListener isn't registered";
+            return "AutoRollUserLeftGroupListener isn't registered";
         end
 
-        -- Only PackMule's listener: the GDKP listeners would act on a real auction
+        -- Only Auto roll's listener: the GDKP listeners would act on a real auction
         Listener("GL.USER_LEFT_GROUP");
 
-        local enabled = GL.Settings:get("PackMule.enabledForGroupLoot");
+        local enabled = GL.Settings:get("AutoRoll.groupLoot");
         if (autoDisable and enabled) then
-            return "group-loot PackMule is still enabled after leaving the group";
+            return "Auto roll on group loot is still on after leaving the group";
         elseif (not autoDisable and not enabled) then
-            return "group-loot PackMule was disabled even though auto-disable is off";
+            return "Auto roll on group loot was turned off even though Turn off when leaving the group is off";
         end
     end;
 end
 
 local CASES = {
     --[[ ROLLS ]]
-    rollCase("NEED rule rolls need", item(25, 2), anyQuality(L["NEED"]), Actions.NEED),
-    rollCase("GREED rule rolls greed", item(25, 2), anyQuality(L["GREED"]), Actions.GREED),
-    rollCase("PASS rule passes", item(25, 2), anyQuality(L["PASS"]), Actions.PASS),
+    rollCase("Need quality rule rolls need", item(25, 2), anyQuality("need"), Actions.NEED),
+    rollCase("Greed quality rule rolls greed", item(25, 2), anyQuality("greed"), Actions.GREED),
+    rollCase("Pass quality rule passes", item(25, 2), anyQuality("pass"), Actions.PASS),
+    rollCase("Item rule beats the quality rule", item(25, 2), {
+        GroupLoot = { [25] = "greed", },
+        Qualities = anyQuality("need").Qualities,
+    }, Actions.GREED),
+    rollCase("Name rule beats the quality rule", item(25, 2), anyQuality("need"), Actions.PASS, {
+        -- Item names depend on the client's language
+        arrange = function ()
+            GL.AutoRoll:setNameRule(("*%s*"):format(GL.GetItemInfo(25)), "pass", "both");
+        end,
+    }),
+    rollCase("Do nothing on an item rule keeps the quality rule from rolling", item(25, 2), {
+        GroupLoot = { [25] = "none", },
+        Qualities = anyQuality("need").Qualities,
+    }, nil),
+    rollCase("Rules for Gargul rolls don't roll on group loot", item(25, 2), {
+        [25] = "need",
+        Qualities = { gargul = anyQuality("need").Qualities.group, },
+    }, nil),
 
     --[[ GUARDS ]]
-    rollCase("Nothing happens when group-loot PackMule is disabled", item(25, 2), anyQuality(L["NEED"]), nil, {
-        settings = { ["PackMule.enabledForGroupLoot"] = false, },
+    rollCase("Nothing happens when Auto roll on group loot is off", item(25, 2), anyQuality("need"), nil, {
+        settings = { ["AutoRoll.groupLoot"] = false, },
     }),
-    rollCase("Nothing happens when the loot method is master loot", item(25, 2), anyQuality(L["NEED"]), nil, {
+    rollCase("Nothing happens when the loot method is master loot", item(25, 2), anyQuality("need"), nil, {
         arrange = function ()
             GroupLoot:setLootMethod("master");
         end,
     }),
 
     --[[ BIND ON PICKUP ]]
-    rollCase("BoP NEED is skipped without assist", item(25, 2, { bindType = BIND_PICKUP, }), anyQuality(L["NEED"]), nil),
-    rollCase("BoP NEED rolls with assist", item(25, 2, { bindType = BIND_PICKUP, }), anyQuality(L["NEED"]), Actions.NEED, {
+    rollCase("BoP need is skipped without assist", item(25, 2, { bindType = BIND_PICKUP, }), anyQuality("need"), nil),
+    rollCase("BoP need rolls with assist", item(25, 2, { bindType = BIND_PICKUP, }), anyQuality("need"), Actions.NEED, {
         user = { hasAssist = true, },
     }),
-    rollCase("BoP NEED rolls with needWithoutAssist", item(25, 2, { bindType = BIND_PICKUP, }), anyQuality(L["NEED"]), Actions.NEED, {
-        settings = { ["PackMule.needWithoutAssist"] = true, },
+    rollCase("BoP need rolls with Need without lead or assist", item(25, 2, { bindType = BIND_PICKUP, }), anyQuality("need"), Actions.NEED, {
+        settings = { ["AutoRoll.needWithoutAssist"] = true, },
     }),
-    rollCase("BoP GREED doesn't need assist", item(25, 2, { bindType = BIND_PICKUP, }), anyQuality(L["GREED"]), Actions.GREED),
-    rollCase("BoP is skipped outside a raid", item(25, 2, { bindType = BIND_PICKUP, }), anyQuality(L["NEED"]), nil, {
+    rollCase("BoP greed doesn't need assist", item(25, 2, { bindType = BIND_PICKUP, }), anyQuality("greed"), Actions.GREED),
+    rollCase("BoP is skipped outside a raid", item(25, 2, { bindType = BIND_PICKUP, }), anyQuality("need"), nil, {
         user = { isInRaid = false, isInParty = true, hasAssist = true, },
     }),
 
@@ -113,11 +131,11 @@ local CASES = {
     rollCase("Companion pets are skipped", item(25, 2, {
         classID = GL.LE_ITEM_CLASS_MISCELLANEOUS,
         subclassID = GL.LE_ITEM_MISCELLANEOUS_SUBCLASS_COMPANION_PET,
-    }), anyQuality(L["NEED"]), nil),
-    rollCase("Recipes are skipped", item(25, 2, { classID = GL.LE_ITEM_CLASS_RECIPE, }), anyQuality(L["NEED"]), nil),
-    rollCase("Quest items are skipped", item(25, 2, { classID = GL.LE_ITEM_CLASS_QUESTITEM, }), anyQuality(L["NEED"]), nil),
-    rollCase("Item-ID rule bypasses group-loot filters", item(25, 2, { classID = GL.LE_ITEM_CLASS_RECIPE, }), {
-        { item = "25", target = L["NEED"], },
+    }), anyQuality("need"), nil),
+    rollCase("Recipes are skipped", item(25, 2, { classID = GL.LE_ITEM_CLASS_RECIPE, }), anyQuality("need"), nil),
+    rollCase("Quest items are skipped", item(25, 2, { classID = GL.LE_ITEM_CLASS_QUESTITEM, }), anyQuality("need"), nil),
+    rollCase("Item rule bypasses the group loot filters", item(25, 2, { classID = GL.LE_ITEM_CLASS_RECIPE, }), {
+        GroupLoot = { [25] = "need", },
     }, Actions.NEED),
 
     --[[ CONFIRM LOOT ROLL ]]
@@ -194,25 +212,25 @@ local CASES = {
 
     --[[ LEAVING THE GROUP ]]
     {
-        title = "Leaving the group disables group-loot PackMule",
-        settings = { ["PackMule.autoDisableForGroupLoot"] = true, },
+        title = "Leaving the group turns Auto roll on group loot off",
+        settings = { ["AutoRoll.autoDisableGroupLoot"] = true, },
         settle = .2,
         start = leaveGroup(true),
     },
     {
-        title = "Leaving the group keeps group-loot PackMule when auto-disable is off",
+        title = "Leaving the group keeps Auto roll on group loot when asked to",
         settle = .2,
         start = leaveGroup(false),
     },
 };
 
----@class PackMuleGroupLootE2E : PackMuleE2EBase
+---@class AutoRollGroupLootE2E : PackMuleE2EBase
 local E2E = PackMuleBase:extend({
-    scenarioName = "PackMuleGroupLoot",
-    label = "PackMule Group Loot E2E",
+    scenarioName = "AutoRollGroupLoot",
+    label = "Auto Roll Group Loot E2E",
     SETTINGS = {
         ["PackMule.enabledForMasterLoot"] = false,
-        ["PackMule.enabledForGroupLoot"] = true,
+        ["AutoRoll.groupLoot"] = true,
     },
     USER = {
         isMasterLooter = false,
@@ -224,7 +242,7 @@ local E2E = PackMuleBase:extend({
     },
     CASES = CASES,
 });
-GL.Tests.E2E.PackMuleGroupLoot = E2E; ---@type PackMuleGroupLootE2E
+GL.Tests.E2E.AutoRollGroupLoot = E2E; ---@type AutoRollGroupLootE2E
 
 ---@return nil
 function E2E:onSetup()

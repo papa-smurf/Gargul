@@ -30,7 +30,6 @@ GL.Data.DefaultSettings = {
         announceLootToChat = true,
         announceDroppedLootInRW = false,
         minimumQualityOfAnnouncedLoot = 4,
-        minimumQualityOfLoggedLoot = 4,
     },
     MinimapButton = {
         enabled = true,
@@ -147,12 +146,8 @@ GL.Data.DefaultSettings = {
         announceDisenchantedItems = true,
         autoConfirmSolo = false,
         autoConfirmGroup = false,
-        autoDisableForGroupLoot = true,
-        enabledForGroupLoot = false,
         enabledForMasterLoot = false,
-        needWithoutAssist = false,
         lootGold = true,
-        Rules = {},
     },
     GargulMasterLoot = {
         announceViolations = true,
@@ -180,7 +175,10 @@ GL.Data.DefaultSettings = {
         trackerRows = 3,
     },
     AutoRoll = {
+        autoDisableGroupLoot = true,
         enabled = false,
+        groupLoot = false,
+        needWithoutAssist = false,
     },
     RollTracking = {
         rollOffEndLeeway = 1,

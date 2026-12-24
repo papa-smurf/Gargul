@@ -24,7 +24,7 @@ Tests/
     PackMuleRules.lua   -- PackMule rule matching, targets and guards (GL.Tests.E2E.PackMuleRules)
     PackMuleForever.lua -- PackMule Forever name handling (GL.Tests.E2E.PackMuleForever)
     PackMuleAward.lua   -- Award-driven assignLootToPlayer and disenchant (GL.Tests.E2E.PackMuleAward)
-    PackMuleGroupLoot.lua -- Group-loot auto rolls and auto confirm (GL.Tests.E2E.PackMuleGroupLoot)
+    AutoRollGroupLoot.lua -- Auto roll on group loot and PackMule's auto confirm (GL.Tests.E2E.AutoRollGroupLoot)
     RollOffBase.lua     -- Shared steps for the RollOff scenarios (real Master Looter UI, RollerUI and dialog clicks)
     RollOffAward.lua    -- Roll, stop, award via the award dialog (GL.Tests.E2E.RollOffAward)
     RollOffLootCouncil.lua -- Vote after the timer, retract, award with votes (GL.Tests.E2E.RollOffLootCouncil)
@@ -44,15 +44,17 @@ Tests/
     ItemTooltip.lua -- Item tooltip sections and every provider, outside the game (not in the TOC)
     GDKPPrices.lua -- GDKP item prices: the price order, all versions, split/merge and remembering, outside the game (not in the TOC)
     SettingsSearch.lua -- /gl settings definitions, search and case folding, outside the game (not in the TOC)
+    AutoRoll.lua -- Auto roll rules: which rule decides, where it applies and group loot, outside the game (not in the TOC)
 ```
 
 - **Tests/Base.lua** – Loaded first (TOC). Provides `GL.Tests.Assert` (assert, assertEquals, isNil) and `GL.Tests.log(message)` for any test type.
-- **Tests/Fakes/Env.lua** – While a fake is installed, Gargul's functions (root, PackMule, DroppedLoot, AwardedLoot, User, Events and all event listeners) run with a proxy environment via `setfenv`. Fakes register API overrides there with `Env:set(name, value)`. Never assign fakes to `_G`: an addon write to a Blizzard global taints it for the whole session, even after restoring it, and tainted Blizzard UI errors on secret values on Forever.
+- **Tests/Fakes/Env.lua** – While a fake is installed, Gargul's functions (root, PackMule, AutoRoll, DroppedLoot, AwardedLoot, User, Events and all event listeners) run with a proxy environment via `setfenv`. Fakes register API overrides there with `Env:set(name, value)`. Never assign fakes to `_G`: an addon write to a Blizzard global taints it for the whole session, even after restoring it, and tainted Blizzard UI errors on secret values on Forever.
 - **Tests/Fakes/Loot.lua** – Scoped loot harness that fakes master-loot server responses, group membership, error/warning output and (opt-in) `UnitName` for E2E tests. It shows its own `GargulTestsLootFrame` instead of Blizzard's loot frame. Fires `LOOT_READY`/`LOOT_OPENED` so PackMule runs through its real `GL.LOOT_ANNOUNCED` timer. Set `Loot.verbose = true` to dump every harness call.
 - **Tests/Fakes/GroupLoot.lua** – Requires the Loot fake. Starts fake group-loot rolls and records `RollOnLoot`, `ConfirmLootRoll` and the confirm popup hide.
 - **Tests/E2E/Base.lua** – Base for E2E scenarios: step runner, Runner UI integration, `startWith`, `next`, `retry`, `success`, `error`. Scenarios set metatable to `GL.Tests.E2E.Base`.
-- **Tests/E2E/PackMuleBase.lua** – Builds Setup, one Runner step per case, and Cleanup from a `CASES` table. Saves and restores every touched setting, resets PackMule and harness state between cases, and asserts both what should happen and what shouldn't (no extra handouts, errors, messages or rolls).
-- **Tests/E2E/PackMule*.lua** – The PackMule scenarios, see [PackMule scenarios](#packmule-scenarios).
+- **Tests/E2E/PackMuleBase.lua** – Builds Setup, one Runner step per case, and Cleanup from a `CASES` table. Saves and restores every touched setting, the PackMule rules and the active Auto roll profile's rules, resets PackMule and harness state between cases, and asserts both what should happen and what shouldn't (no extra handouts, errors, messages or rolls).
+- **Tests/E2E/PackMule*.lua** and **Tests/E2E/AutoRollGroupLoot.lua** – The PackMule scenarios, see [PackMule scenarios](#packmule-scenarios).
+- **Tests/Offline/AutoRoll.lua** – Loads the real Auto roll, PackMule and ItemDataManager code. Covers which rule decides (item, name, quality), Do nothing, Gargul rolls versus group loot, items sharing a name, the group loot safety checks and the roll values sent to the game.
 - **Tests/E2E/GDKPAuction.lua** – GDKP single-item auction E2E (create session, open Auctioneer via item, start auction, bid minimum, assert award, cleanup).
 - **Tests/E2E/GDKPMultiAuction.lua** – GDKP MultiAuction E2E (create session, open MultiAuction, fill items, version check, expired countdown bar, terminate, cleanup).
 - **Tests/Offline/GargulMasterLoot.lua** – Loads the real Gargul Master Loot, GroupLoot, Shims, Timers and version comparison code with stubbed WoW APIs and a fake clock. Covers what the E2E suite stubs out: hiding roll frames, the loot method switch and its timeouts, guild checks, the opt-in dialog's guild checkbox and `GL.SetLootMethod` in combat. Also covers one session per group, coverage fingerprints, cross-realm names, missing pass grouping, auto roll reminders, bag space, cleaned up text, removing players, status lines, the violation popup and item rules (precedence, the cap and how they reach everyone in the session).
@@ -75,6 +77,7 @@ Scripts\bin\lua5.1.exe Tests\Offline\WhisperTransport.lua  # Windows, whisper tr
 Scripts\bin\lua5.1.exe Tests\Offline\ItemTooltip.lua       # Windows, item tooltips
 Scripts\bin\lua5.1.exe Tests\Offline\GDKPPrices.lua        # Windows, GDKP item prices
 Scripts\bin\lua5.1.exe Tests\Offline\SettingsSearch.lua    # Windows, settings window search
+Scripts\bin\lua5.1.exe Tests\Offline\AutoRoll.lua          # Windows, Auto roll rules
 ```
 
 ### E2E tests (Launcher)
@@ -104,7 +107,7 @@ Test code isn't packaged: the TOC test block sits between `#@do-not-package@` ma
 /run Gargul.Tests.E2E.GDKPMultiAuction:start()
 /run Gargul.Tests.E2E.GDKPMultiAuction:stop()
 
--- PackMule E2Es (swap PackMule for PackMuleRules, PackMuleForever, PackMuleAward or PackMuleGroupLoot)
+-- PackMule E2Es (swap PackMule for PackMuleRules, PackMuleForever, PackMuleAward or AutoRollGroupLoot)
 /run Gargul.Tests.E2E.PackMule:start()
 /run Gargul.Tests.E2E.PackMule:stop()
 
@@ -161,7 +164,7 @@ Every PackMule scenario runs Setup (install harness, save settings, warm item ca
 - **PackMule Rules** – item ID, name and wildcard rules, every quality operator, priorities, `IGNORE`, any-of and `!` targets, `SELF`/`DE`/`RR`/`RANDOM`, ineligible and absent players, BoP, legendary, (un)tradable lists, recipes, disabled/Shift/not master looter, locked slots, gold, timer lifecycle and window changes.
 - **PackMule Forever Names** (Forever only) – multi-word names, comma separation, placeholders, hyphenated and first-name-only candidates, ambiguous first names.
 - **PackMule Award** – `addWinner` auto-assign (and marking the award received), auto-assign off, items outside the window, non-candidate winners, disenchant, failed handouts.
-- **PackMule Group Loot** – NEED/GREED/PASS, disabled and master-loot guards, BoP assist rules, pet/recipe/quest filters, item-ID bypass, roll confirmation, solo and group container auto loot, auto-disable after leaving the group.
+- **Auto Roll Group Loot** – Need/Greed/Pass quality rules, item and name rules beating them, Do nothing, Gargul-only rules, off and master-loot guards, BoP assist rules, pet/recipe/quest filters, item rule bypass, PackMule's roll confirmation, solo and group container auto loot, turning off after leaving the group. Cases set Auto roll rules with `autoRoll` (the active profile's data).
 
 ### Adding a PackMule case
 
