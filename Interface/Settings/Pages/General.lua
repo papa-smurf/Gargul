@@ -184,7 +184,7 @@ Pages.alerts = {
                     id = "welcomeMessage",
                     type = "checkbox",
                     label = L["Welcome message"],
-                    description = L["Show a message when logging in"],
+                    description = L["Show a tip about Gargul when logging in"],
                 },
                 {
                     id = "showUpdateAlert",

@@ -220,11 +220,18 @@ end
 
 --[[ SLIDES ]]
 
---- The /gl locale content: chat language and a preview tile per theme
+--- How to open the settings, then the /gl locale content: chat language and a preview tile per theme
 ---
 ---@param Slide table
 ---@return nil
 local function themeSlide(Slide)
+    local command = ("|c00%s%s|r"):format(GL.Data.Constants.commandHexColor, "/gl");
+
+    UI.Text(UI.Card(Slide, "vertical"):padding("md"))
+        :text((L["Type %s at any time to open Gargul's settings"]):format(command))
+        :font("bold")
+        :fitHeight();
+
     Onboarding.Picker = Locale:buildPicker(Slide, {
         notice = L["Clicking Next reloads your UI to switch the chat language"],
         onLocale = function (locale)

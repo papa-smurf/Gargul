@@ -73,11 +73,6 @@ function AutoRoll:_init()
     end);
 
     GL:after(2, nil, function ()
-        if (GL.Settings:get("welcomeMessage")) then
-            local cc = GL.Data.Constants.commandHexColor;
-            GL:message("|c00" .. GL.Data.Constants.addonHexColor .. (L["Use |c00%s/gl|r to open Gargul. New to Gargul? Try |c00%s/gl start|r!"]):format(cc, cc));
-        end
-
         if (self:enabled() or self:enabledForGroupLoot()) then
             local profile = Profiles:getActiveProfile(NAMESPACE);
             if (profile and profile.name and self:hasRules(profile.data)) then

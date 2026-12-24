@@ -1091,6 +1091,17 @@ function Test:itemGlow()
 end
 
 --[[
+Print every login tip, the next one to show stays the same
+/run Gargul.Test:welcomeTips()
+]]
+---@return nil
+function Test:welcomeTips()
+    for index, tip in ipairs(GL.WelcomeMessage:tips()) do
+        GL:message(("|c00%s%d. %s|r"):format(GL.Data.Constants.addonHexColor, index, tip));
+    end
+end
+
+--[[
 Sort and output all labels, useful for checking if all labels are present in a file
 /script _G.Gargul.Test.Locale:labels()
 ]]
@@ -9226,6 +9237,7 @@ Test.Tools = {
     { label = "Comm loopback", description = "Hand addon messages to yourself straight to Gargul instead of the wire, like trial accounts always do", open = function () GL.Tests.Fakes.CommTransport:toggle(); end, },
     { label = "Virtual group", description = "Group up without a real group: invite, accept, kick, assist and leave. Comm messages go over whispers", open = function () GL.Interface.Tests.VirtualGroup:open(); end, close = function () GL.Interface.Tests.VirtualGroup:close(); end, },
     { label = "Whisper rate calibration", description = "Whispers your target, or whoever whispered you last. Sends 80 hidden whispers at rising rates, both sides print what arrived to /gl xda", open = function () GL.Tests.Tools.WhisperCalibration:start(); end, close = function () GL.Tests.Tools.WhisperCalibration:stop(); end, },
+    { label = "Login tips", description = "Print every tip from the login message, nothing is saved", open = function () Test:welcomeTips(); end, },
     { label = "Locale labels", description = "List every locale label", open = function () Test.Locale:labels(); end, },
     { label = "Sort translations", description = "Output every translation sorted by label", open = function () Test.Locale:sortTranslations(); end, },
 };

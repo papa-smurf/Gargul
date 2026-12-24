@@ -164,6 +164,7 @@ Classes/DroppedLoot.lua
 Classes/TradeWindow.lua
 Classes/TradeTime.lua
 Classes/Version.lua
+Classes/WelcomeMessage.lua
 Classes/BagInspector.lua
 Classes/User.lua
 Classes/Player.lua

@@ -121,7 +121,7 @@ UI:registerTheme("Obsidian", {
                 importWidth = 380,
                 localeWidth = 580,
                 onboardingWidth = 580,
-                onboardingSlideHeight = 420,
+                onboardingSlideHeight = 450,
                 playerSelectorWidth = 480,
                 progressWidth = 300, -- UI.ProgressWindow, e.g. broadcasting a multi-auction or shared settings
                 profilerWidth = 360,
