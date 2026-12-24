@@ -535,12 +535,7 @@ function Controls.button(Row, Setting)
     end
 
     local Button = UI.Button(Row.Line):text(Setting.buttonText or Setting.label);
-
-    if (Row.inSearch) then
-        Row:clickable(Button, run);
-    else
-        Button:onClick(run);
-    end
+    Row:clickable(Button, run);
 
     return Button;
 end
@@ -600,7 +595,7 @@ function Row:highlight()
     end);
 end
 
---- Search results with a button: clicking anywhere on the row does what the button does
+--- Rows that only hold a call to action: clicking anywhere on the row does what the button does
 ---
 ---@param Button table
 ---@param onClick function

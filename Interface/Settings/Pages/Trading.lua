@@ -124,7 +124,7 @@ Pages.tradeTimers = {
                     build = function (_, Row)
                         local Button = UI.Button(Row.Line);
 
-                        Button:onClick(function ()
+                        Row:clickable(Button, function ()
                             GL.TradeTime.testEnabled = not GL.TradeTime.testEnabled;
                             refreshBars();
 
