@@ -438,49 +438,20 @@ end
 
 --[[ BROADCAST PROGRESS ]]
 
----@return table
-function AuctioneerUI:buildBroadcast()
-    if (self.BroadcastWindow) then
-        return self.BroadcastWindow;
-    end
-
-    local Window = UI.Window(BROADCAST_IDENTIFIER, BROADCAST_GLOBAL_NAME)
-        :title(L["Broadcasting..."])
-        :width(UI:theme().GDKP.broadcastWidth);
-    self.BroadcastWindow = Window;
-
-    local Progress = UI.Row(Window.Body):gap("sm");
-    self.BroadcastBar = UI.ProgressBar(Progress):tone("success"):grow();
-    self.BroadcastText = UI.Text(Progress):size("sm"):color("muted");
-
-    return Window;
-end
-
 --- Starting a multi-auction sends every item to the group, which takes a while for big sessions
 ---
 ---@param percentage number
 ---@return nil
 function AuctioneerUI:broadcastProgress(percentage)
-    local Window = self:buildBroadcast();
-
-    GL:cancelTimer("GDKP.MultiAuctionSetup.HideBroadcast");
-    self.BroadcastBar:value((tonumber(percentage) or 0) / 100);
-    self.BroadcastText:text(GL:printfn(L["Broadcast ${percentage}%"], { percentage = percentage, }));
-    Window:Show();
+    self.BroadcastWindow = self.BroadcastWindow or UI.ProgressWindow(BROADCAST_IDENTIFIER, BROADCAST_GLOBAL_NAME, L["Broadcasting..."]);
+    self.BroadcastWindow:progress(percentage);
 end
 
 ---@return nil
 function AuctioneerUI:broadcastFinished()
-    if (not self.BroadcastWindow) then
-        return;
+    if (self.BroadcastWindow) then
+        self.BroadcastWindow:finished();
     end
-
-    self.BroadcastBar:value(1);
-    self.BroadcastText:text(L["Broadcast finished!"]);
-
-    GL:after(2, "GDKP.MultiAuctionSetup.HideBroadcast", function ()
-        self.BroadcastWindow:Hide();
-    end);
 end
 
 --[[ ROWS ]]

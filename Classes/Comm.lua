@@ -79,6 +79,9 @@ Comm.Actions = {
     [Actions.shareSoftResURL] = function (Message)
         GL.SoftRes:receiveURL(Message);
     end,
+    [Actions.shareSettings] = function (Message)
+        GL.SettingsShare:receive(Message);
+    end,
     [Actions.requestTMBData] = function (Message)
         GL.TMB:replyToDataRequest(Message);
     end,

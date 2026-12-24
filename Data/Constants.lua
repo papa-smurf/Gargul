@@ -694,6 +694,7 @@ GL.Data.Constants = {
             gmlRollReceived = 46,
             gmlActions = 47,
             shareSoftResURL = 48,
+            shareSettings = 49,
         },
     },
 

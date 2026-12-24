@@ -119,6 +119,7 @@ UI/Widgets/Alert.lua
 UI/Widgets/Menu.lua
 UI/Widgets/Window.lua
 UI/Widgets/Dialog.lua
+UI/Widgets/ProgressWindow.lua
 UI/Widgets/GearPanel.lua
 UI/Widgets/PlayerGrid.lua
 UI/Widgets/SidePanel.lua
@@ -131,6 +132,7 @@ Classes/LegacyUI.lua
 Classes/DB.lua
 Classes/Settings.lua
 Classes/SettingsSearch.lua
+Classes/SettingsShare.lua
 Classes/Profiles.lua
 Classes/Profiler.lua
 Classes/ItemTooltip.lua
@@ -209,6 +211,7 @@ Interface/Settings/Pages/Reserves.lua
 Interface/Settings/Pages/Trading.lua
 Interface/Settings/Sections.lua
 Interface/Settings/Window.lua
+Interface/Settings/Share.lua
 Interface/SoftRes/Importer.lua
 Interface/SoftRes/LinkAlert.lua
 Interface/SoftRes/NameFix.lua

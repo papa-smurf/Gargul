@@ -448,6 +448,7 @@ SettingsWindow.Pages.gdkpPrices = {
                 {
                     id = "gdkp.itemPrices",
                     type = "custom",
+                    stores = "GDKP.SettingsPerItem",
                     label = L["Prices per item"],
                     description = L["Your prices are always used for that item. Items with several versions share one price unless you split it"],
                     keywords = L["remembered import split versions"],

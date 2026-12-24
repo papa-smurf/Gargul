@@ -341,6 +341,10 @@ function SettingsWindow:buildProfiles(Parent)
         end);
     end);
 
+    Menu:item(L["Share profile"], function ()
+        GL.SettingsShare:share();
+    end):tooltip(L["Send the settings of this profile to another player. Hotkeys, minimap button clicks, the chat language and troubleshooting options stay out"]);
+
     local Delete = Menu:item(L["Delete profile"], function ()
         local id, Profile = Settings:activeProfileID(), Settings:activeProfile();
 
@@ -462,6 +466,12 @@ function SettingsWindow:view(Page)
         for _, Setting in ipairs(Group.Settings or {}) do
             hasValues = hasValues or (SettingsWindow.Rows:hasValue(Setting) and not Setting.noReset);
         end
+    end
+
+    if (GL.SettingsShare:pageKeys(Page)[1]) then
+        UI.Button(Header):text(L["Share this page"]):tooltip(L["Send the settings on this page to another player"]):onClick(function ()
+            GL.SettingsShare:share(Page.id);
+        end);
     end
 
     if (hasValues) then

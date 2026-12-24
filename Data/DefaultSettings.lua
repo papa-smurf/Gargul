@@ -206,6 +206,9 @@ GL.Data.DefaultSettings = {
         showVotesToMembers = true,
         showVotesOnAward = true,
     },
+    SettingsShare = {
+        blockIncoming = false,
+    },
     SoftRes = {
         BadLuckProtection = {
             allowCombined = true,

@@ -648,6 +648,18 @@ Pages.troubleshooting = {
             },
         },
         {
+            title = L["Shared settings"],
+            Settings = {
+                {
+                    id = "SettingsShare.blockIncoming",
+                    type = "checkbox",
+                    label = L["Block all incoming settings"],
+                    description = L["Settings that other players share with you are ignored, you won't be asked whether you want them"],
+                    keywords = L["share profile block"],
+                },
+            },
+        },
+        {
             title = L["Reset"],
             Settings = {
                 {

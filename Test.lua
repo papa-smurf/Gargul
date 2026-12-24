@@ -4426,8 +4426,8 @@ end
 
 Opens the real popup dialogs (Interface/Dialogs/) next to a panel with one button per kind: a plain
 question, a question with Cancel, a question with an item link (hover it), a question with an input,
-a link to copy, the player selector, and the incoming +1 and boosted roll data confirmations.
-Nothing is applied when you answer.
+a link to copy, the player selector, the incoming +1 and boosted roll data confirmations, incoming shared
+settings (your profile with a few fake changes) and the settings share progress. Nothing is applied when you answer.
 
 /run Gargul.Test:themeDialogs()
 /run Gargul.Test:themeDialogsClose()
@@ -4502,6 +4502,42 @@ do
                 sender = UnitName("player"),
             });
         end);
+        button("Incoming settings", function ()
+            local Data = GL.SettingsShare:collect();
+            Data.fontSize = (tonumber(Data.fontSize) or 12) + 2;
+            GL:tableSet(Data, "MasterLooting.doCountdown", not GL.Settings:get("MasterLooting.doCountdown"));
+            GL:tableSet(Data, "GDKP.SettingsPerItem", { ["19019"] = { minimum = 1000, }, ["19364"] = { minimum = 2000, }, ["18814"] = { minimum = 500, }, });
+            GL:tableSet(Data, "PackMule.Rules", { { item = "Dialog test", target = "SELF", }, });
+
+            local Changes, count = GL.SettingsShare:changes(Data, "all");
+            local answer = function (name)
+                return function ()
+                    GL:success("Dialog test: " .. name .. ", nothing was applied");
+                end;
+            end;
+
+            GL.Interface.SettingsShare:ask({
+                sender = GL.User.fqn,
+                Changes = Changes,
+                count = count,
+                apply = answer("apply"),
+                saveAsProfile = answer("save as new profile"),
+                decline = answer("decline"),
+            });
+        end);
+        button("Settings share progress", function ()
+            local Progress = GL.Interface.SettingsShare;
+
+            for step = 0, 10 do
+                GL:after(step * .3, "DialogsTest.ShareProgress" .. step, function ()
+                    if (step == 10) then
+                        Progress:finished();
+                    else
+                        Progress:progress(step * 10);
+                    end
+                end);
+            end
+        end);
         button("Master looter window", function ()
             GL.Interface.MasterLooterDialog:close();
             GL.Interface.MasterLooterDialog:draw();
@@ -4525,6 +4561,15 @@ do
             for _, Window in ipairs(Kind.Windows or {}) do
                 Window:Hide();
             end
+        end
+
+        local SettingsShare = GL.Interface.SettingsShare;
+        for _, Window in ipairs(SettingsShare.Dialogs) do
+            Window:Hide();
+        end
+
+        if (SettingsShare.ProgressWindow) then
+            SettingsShare.ProgressWindow:Hide();
         end
 
         GL.Interface.MasterLooterDialog:close();

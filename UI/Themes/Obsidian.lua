@@ -123,6 +123,7 @@ UI:registerTheme("Obsidian", {
                 onboardingWidth = 580,
                 onboardingSlideHeight = 420,
                 playerSelectorWidth = 480,
+                progressWidth = 300, -- UI.ProgressWindow, e.g. broadcasting a multi-auction or shared settings
                 profilerWidth = 360,
                 rollOffWidth = 520,
                 rollerWidth = 380,
@@ -389,6 +390,8 @@ UI:registerTheme("Obsidian", {
                 height = 540,
                 searchWidth = 320,
                 profileWidth = 170,
+                shareDialogWidth = 540,
+                shareChangesHeight = 220,
 
                 navWidth = 210,
                 navItemHeight = 26,
@@ -878,7 +881,6 @@ UI:registerTheme("Obsidian", {
                 multiAuctionSetupRows = 10,
                 multiAuctionSetupRowHeight = 28,
                 multiAuctionSetupIconSize = 20,
-                broadcastWidth = 300,
             },
 
             -- The group version check (/gl version), also step two of starting a multi-auction

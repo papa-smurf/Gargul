@@ -13,6 +13,7 @@ local GLOBAL_NAME = "GargulUI_PlayerSelector_Window";
 ---@field Players UIPlayerGridPlayer[]
 ---@field onPick fun(Player: UIPlayerGridPlayer)
 ---@field onOther? fun(name: string) Allows typing the name of someone who isn't listed
+---@field otherText? string Format of the button that picks the typed name, "Add %s" by default
 
 --- Pick a player, e.g. who gets an item, who disenchants or who goes in a raid group
 ---@class PlayerSelectorInterface
@@ -139,7 +140,7 @@ end
 function PlayerSelector:refreshOtherButton()
     local name = self:otherName();
 
-    self.OtherButton:text(name and (L["Add %s"]):format(name) or ""):shown(name ~= nil);
+    self.OtherButton:text(name and (self.Details.otherText or L["Add %s"]):format(name) or ""):shown(name ~= nil);
 end
 
 ---@return nil
