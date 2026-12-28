@@ -115,7 +115,16 @@ end
 function E2E:stepConfirmDisenchanter()
     self:poll(10, .3, function ()
         local Dialog = GL.Interface.Dialogs.PopupDialog.Current;
-        return Dialog and Dialog.Yes and Dialog:IsShown();
+        if (not Dialog or not Dialog.Yes or not Dialog:IsShown()) then
+            return false;
+        end
+
+        local itemID = GL:getItemIDFromLink(self.itemLinks[1]);
+        if (not strfind(Dialog.Question:getText(), ("item:%s:"):format(itemID), 1, true)) then
+            error("The popup doesn't mention the item that will be disenchanted");
+        end
+
+        return true;
     end, "Disenchanter confirmed", "Disenchanter popup did not appear", function ()
         GL.Interface.Dialogs.PopupDialog.Current.Yes:Click();
     end);

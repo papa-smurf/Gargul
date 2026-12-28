@@ -141,7 +141,7 @@ function Text:tooltipWhenCut()
     return self;
 end
 
---- Hovering an item link in the text shows its tooltip, clicking it works like a chat link (shift-click to link it)
+--- Hovering an item link in the text shows its tooltip (without comparison), clicking it works like a chat link (shift-click to link it)
 ---
 ---@return table
 function Text:linkTooltips()
@@ -152,11 +152,13 @@ function Text:linkTooltips()
             return;
         end
 
-        GameTooltip:SetOwner(Host, "ANCHOR_TOP");
-        GameTooltip:SetHyperlink(link);
-        GameTooltip:Show();
+        UI:plainItemTooltip(Host, link);
     end);
     Host:SetScript("OnHyperlinkLeave", function ()
+        UI:hideTooltip(Host);
+    end);
+    -- Escape can close a dialog while the mouse is still on the link
+    Host:HookScript("OnHide", function ()
         UI:hideTooltip(Host);
     end);
     Host:SetScript("OnHyperlinkClick", function (_, link, text, button)

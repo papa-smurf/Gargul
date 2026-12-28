@@ -395,6 +395,23 @@ test("Text that's cut off shows in full on hover", function ()
     UI.showTooltip = original;
 end);
 
+test("Item links in dialogs show a tooltip without comparison", function ()
+    local Host = UI.Dialog("PopupDialog"):question("Send |Hitem:19019|h[Thunderfury]|h to Bob?").Question:GetParent();
+    local plain, hide, shown, hidden = UI.plainItemTooltip, UI.hideTooltip, nil, nil;
+    UI.plainItemTooltip = function (_, Owner, link) shown = Owner == Host and link; end;
+    UI.hideTooltip = function (_, Owner) hidden = Owner; end;
+
+    run(Host, "OnHyperlinkEnter", "player:Bob");
+    equals(shown, nil, "only for items");
+    run(Host, "OnHyperlinkEnter", "item:19019");
+    equals(shown, "item:19019", "the plain tooltip");
+
+    run(Host, "OnHide");
+    equals(hidden, Host, "gone along with the dialog");
+
+    UI.plainItemTooltip, UI.hideTooltip = plain, hide;
+end);
+
 --[[ INPUT ]]
 
 test("Text set before the box has a size is scrolled into view", function ()

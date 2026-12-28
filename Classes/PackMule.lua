@@ -1466,8 +1466,9 @@ end
 ---@param itemLink string
 ---@param byPassConfirmationDialog boolean
 ---@param callback function
+---@param moreItems? number How many other items the callback disenchants after this one
 ---@return nil
-function PackMule:disenchant(itemLink, byPassConfirmationDialog, callback)
+function PackMule:disenchant(itemLink, byPassConfirmationDialog, callback, moreItems)
     if (GL.User.isInGroup
         and not GL.User.isMasterLooter
         and not GL.User.hasAssist
@@ -1501,8 +1502,12 @@ function PackMule:disenchant(itemLink, byPassConfirmationDialog, callback)
 
         -- Show the player selector
         GL.Interface.PlayerSelector:draw(L["Who is your disenchanter?"], PlayerNames, function (playerName)
+            local question = GL:higherThanZero(moreItems)
+                and L["Set %s as your disenchanter?\n\n%s and %d more will immediately be marked as disenchanted"]
+                or L["Set %s as your disenchanter?\n\n%s will immediately be marked as disenchanted"];
+
             GL.Interface.Dialogs.PopupDialog:open({
-                question = (L["Set %s as your disenchanter?"]):format(GL:formatPlayerName(playerName, { colorize = true, })),
+                question = question:format(GL:formatPlayerName(playerName, { colorize = true, }), itemLink, moreItems),
                 OnYes = function ()
                     self:setDisenchanter(playerName);
                     self:disenchant(itemLink, true, callback);

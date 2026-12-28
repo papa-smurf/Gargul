@@ -1205,7 +1205,7 @@ function Auctioneer:disenchant()
             end
 
             disenchantNextItem();
-        end);
+        end, #AuctionsToDisenchant);
     end;
 
     -- Make sure to not flood chat with all these items being disenchanted
