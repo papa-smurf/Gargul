@@ -717,6 +717,12 @@ GL.Data.Constants = {
         assignMarginSeconds = 10,
         holdMarginSeconds = 4,
 
+        -- How long we wait for specific players' Gargul to report a roll before someone else gets the item
+        playersWaitSeconds = 8,
+
+        -- How long everyone's Gargul gets to report a roll before we assign it by ourselves, less when they all did
+        playersSettleSeconds = 3,
+
         -- Item rules the master looter can have, they're all sent along with every session message that carries actions
         maximumItemRules = 500,
 

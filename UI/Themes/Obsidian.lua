@@ -149,7 +149,7 @@ UI:registerTheme("Obsidian", {
                 size = "md",
                 restoreInset = 5,
 
-                -- Drawn plus/minus/minimize/menu glyphs, even sizes keep them on whole pixels
+                -- Drawn plus/minus/minimize/menu glyphs, rounded to whole screen pixels
                 glyphLength = 8,
                 glyphThickness = 1,
                 glyphGap = 2,
@@ -205,6 +205,21 @@ UI:registerTheme("Obsidian", {
                     pressed = { fill = C.clear, text = C.accentPressed, sheen = C.clear, },
                     disabled = { fill = C.clear, text = C.disabled, sheen = C.clear, },
                 },
+
+                -- Three lines to drag something by, never looks like a button
+                handle = {
+                    font = "regular",
+                    glyphLength = 12,
+                    normal = { fill = C.clear, text = C.muted, sheen = C.clear, },
+                    hover = { fill = C.clear, text = C.accent, sheen = C.clear, },
+                    pressed = { fill = C.clear, text = C.accentPressed, sheen = C.clear, },
+                    disabled = { fill = C.clear, text = C.disabled, sheen = C.clear, },
+                },
+            },
+
+            EditTable = {
+                handleWidth = 16,
+                draggedAlpha = .6,
             },
 
             Checkbox = {

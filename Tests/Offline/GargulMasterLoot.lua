@@ -187,6 +187,8 @@ local GL = {
                 missingPassGraceSeconds = 5,
                 assignMarginSeconds = 10,
                 holdMarginSeconds = 4,
+                playersWaitSeconds = 8,
+                playersSettleSeconds = 3,
                 maximumItemRules = 500,
                 ItemActions = { RANDOM = "random", SELF = "self", ASSIGN = "assign", },
                 RollFrames = { { prefix = "ElvUI_LootRollFrame", count = 10, }, },
@@ -288,6 +290,7 @@ local GL = {
     storedPlayerName = function (_, name) return name; end,
     formatPlayerName = function (_, name) return name; end,
     disambiguateName = function (_, name) return (name:gsub("%-.*$", "")); end,
+    addRealm = function (_, name) return name:find("-", 1, true) and name or (name .. "-Realm"); end,
     getItemIDFromLink = function (_, link) return tonumber(tostring(link):match("item:(%d+)")); end,
     onItemLoadDo = function (_, _, callback) callback({ quality = 2, bindType = 0, }); end,
     sendChatMessage = function (_, message, chatType) record("ChatMessage", message, chatType); end,
@@ -299,7 +302,7 @@ GL.GargulMasterLoot = {
         integrity = function () return true; end,
     },
 };
-GL.PackMule = { isItemPassable = function (_, Details) return Details.untradable ~= true; end, };
+
 GL.AwardedLoot = { addWinner = function (_, Award) record("Award", Award); end, };
 GL.Data.Constants.addonHexColor = "FFF569";
 
@@ -386,7 +389,10 @@ loadFunction("Classes/Version.lua", "function Version:leftIsOlderThanRight", "lo
 loadFunction("Classes/Version.lua", "function Version:leftIsNewerThanOrEqualToRight", "local Version = GL.Version; ");
 loadFunction("Classes/User.lua", "function User:guildMembers", "local User = GL.User; ");
 loadFunction("Classes/User.lua", "function User:playerIsGuildMember", "local User = GL.User; ");
+loadFunction("Utils/Tables.lua", "function GL:inTable");
 load("Utils/Shims.lua");
+load("Classes/PackMule.lua");
+GL.PackMule.isItemPassable = function (_, Details) return Details.untradable ~= true; end;
 GL.GetLootMethod = function () return lootMethod; end;
 GL.PackMule.itemClassIDsToIgnore = { GL.LE_ITEM_CLASS_RECIPE, GL.LE_ITEM_CLASS_QUESTITEM, };
 load("Classes/GroupLoot.lua");
@@ -458,6 +464,7 @@ local function reset()
     GL.GroupLoot.Held, GL.GroupLoot.Found, GL.GroupLoot.Hooked = {}, {}, {};
     Client.armed, Client.Held, Client.AutoRolled = false, {}, {};
     Monitor.RecentAwards = {};
+    GL.PackMule.disenchanter = nil;
 end
 
 local function test(title, func)
@@ -2187,6 +2194,205 @@ test("The assign window is redrawn when our bags change, so random becomes possi
     Monitor:stop();
 end);
 
+--[[ MASTER LOOTER: SPECIFIC PLAYERS ]]
+
+local function reportRoll(name, rollID, bagSpace)
+    Monitor:onRollReceived(response(name .. "-Realm", { sessionID = "s1", rollID = rollID, itemLink = ITEM_LINK, bagSpace = bagSpace ~= false, }));
+end
+
+--- Who the items were assigned to so far, in order
+local function winners()
+    local Names = {};
+    for _, Message in ipairs(sentOf("gmlAssign")) do
+        table.insert(Names, (Message.content.winner:gsub("%-.*$", "")));
+    end
+
+    return table.concat(Names, ",");
+end
+
+local function setPlayers(quality, target)
+    setAction(quality, Mode.playersAction(target));
+end
+
+test("Specific players are assign for everyone else, the names stay with the master looter", function ()
+    setAction("uncommon", "assign");
+    local fingerprint = Mode:actionsFingerprint();
+
+    setPlayers("uncommon", "!Bob,!Alice");
+    equals(Mode:qualityActions().uncommon, "assign", "action we send");
+    equals(Mode:actionsFingerprint(), fingerprint, "fingerprint");
+
+    activeMasterLooterSession({ "A", });
+    Mode:broadcastActions();
+    equals(sentOf("gmlActions")[1].content.actions.uncommon, "assign", "action in the message");
+
+    local action, players = Mode:itemAction({ quality = 2, }, 25);
+    equals(action, "assign", "our action");
+    equals(players, "!Bob,!Alice", "our players");
+    Monitor:stop();
+
+    GL.User.name = "Member";
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", Actions = { uncommon = "assign", }, };
+    equals(select(2, Mode:itemAction({ quality = 2, }, 25)), nil, "players for someone else");
+end);
+
+test("Item rules, legendary and untradable items don't go to a quality's players, recipes have their own", function ()
+    setPlayers("uncommon", "!Bob");
+    setPlayers("recipe", "!Alice");
+    setItemRules({ [25] = "assign", });
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", };
+
+    equals(select(2, Mode:itemAction({ quality = 2, }, 25)), nil, "item rule");
+    equals(select(2, Mode:itemAction({ quality = 5, }, 26)), nil, "legendary");
+    equals(select(2, Mode:itemAction({ quality = 2, untradable = true, }, 26)), nil, "untradable");
+    equals(select(2, Mode:itemAction({ quality = 2, }, 26)), "!Bob", "uncommon");
+    equals(select(2, Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 26)), "!Alice", "recipe");
+end);
+
+test("First available: the highest player on the list with the roll gets it, without the assign window", function ()
+    setPlayers("uncommon", "!Away,!B,!A");
+    activeMasterLooterSession({ "A", "B", "C", "Away", });
+    Invisible = { Away = true, };
+    startRoll(201, { need = true, greed = true, });
+    equals(#Monitor:pendingAssignments(), 0, "waiting for the master looter");
+
+    reportRoll("A", 201);
+    reportRoll("C", 201);
+    equals(winners(), "", "assigned while B can still report");
+    reportRoll("B", 201);
+    equals(winners(), "B", "winner");
+    equals(last("RollOnLoot")[2], 0, "our roll");
+    equals(count("AssignOpen"), 0, "assign window");
+    equals(last("Award")[1].announce, true, "announced");
+    advance(10);
+    equals(winners(), "B", "assigned once");
+    Monitor:stop();
+end);
+
+test("Nothing is assigned before the others had a moment to report the roll", function ()
+    setPlayers("uncommon", "SELF");
+    activeMasterLooterSession({ "A", });
+    startRoll(202, { need = true, greed = true, });
+    advance(2.9);
+    equals(winners(), "", "assigned right away");
+    advance(.2);
+    equals(winners(), "Leader", "winner without a report");
+    equals(last("RollOnLoot")[2], 1, "our roll");
+
+    startRoll(203, { need = true, greed = true, });
+    reportRoll("A", 203);
+    equals(winners(), "Leader,Leader", "winner once everyone reported");
+    Monitor:stop();
+end);
+
+test("A listed player who never reports the roll is skipped after a while", function ()
+    setPlayers("uncommon", "!A,!B");
+    activeMasterLooterSession({ "A", "B", });
+    startRoll(204, { need = true, greed = true, });
+    reportRoll("B", 204);
+    advance(7.9);
+    equals(winners(), "", "gave up on A too early");
+    advance(.2);
+    equals(winners(), "B", "winner");
+    Monitor:stop();
+end);
+
+test("Listed players with full bags are skipped", function ()
+    setPlayers("uncommon", "!SELF,!A,!B");
+    activeMasterLooterSession({ "A", "B", });
+    freeBagSlots = 0;
+    startRoll(205, { need = true, greed = true, });
+    reportRoll("A", 205, false);
+    reportRoll("B", 205);
+    equals(winners(), "B", "winner");
+    equals(countMessages("warning", "your bags are full"), 0, "warnings about our own bags");
+    Monitor:stop();
+end);
+
+test("Random one: picks among the listed players once all of them reported", function ()
+    setPlayers("uncommon", "A,B");
+    activeMasterLooterSession({ "A", "B", "C", });
+    local random = math.random;
+    math.random = function (total) return total; end;
+
+    startRoll(206, { need = true, greed = true, });
+    reportRoll("C", 206);
+    reportRoll("A", 206);
+    advance(4);
+    local before = winners();
+    reportRoll("B", 206);
+    math.random = random;
+
+    equals(before, "", "assigned before B reported");
+    equals(winners(), "B", "winner");
+    Monitor:stop();
+end);
+
+test("The disenchanter gets it when there is one, otherwise the next on the list", function ()
+    setPlayers("uncommon", "!DE,!A");
+    activeMasterLooterSession({ "A", "B", });
+    startRoll(207, { need = true, greed = true, });
+    reportRoll("A", 207);
+    reportRoll("B", 207);
+    equals(winners(), "A", "without a disenchanter");
+
+    GL.PackMule.disenchanter = "B";
+    startRoll(208, { need = true, greed = true, });
+    reportRoll("A", 208);
+    reportRoll("B", 208);
+    equals(winners(), "A,B", "with a disenchanter");
+    Monitor:stop();
+end);
+
+test("Players on another realm need their realm in the list", function ()
+    setPlayers("uncommon", "!A-Other");
+    activeMasterLooterSession({ "A", });
+    startRoll(209, { need = true, greed = true, });
+    reportRoll("A", 209);
+    equals(winners(), "", "same name on our realm");
+    equals(count("AssignOpen"), 1, "assign window");
+    Monitor:stop();
+end);
+
+test("Nobody on the list can have it: a warning and the assign window, then it works like any assigned item", function ()
+    setPlayers("uncommon", "!Gone");
+    activeMasterLooterSession({ "A", });
+    startRoll(210, { need = true, greed = true, });
+    assert(hasMessage("warning", "nobody you picked for"), "missing warning");
+    equals(count("AssignOpen"), 1, "assign window");
+    equals(#Monitor:pendingAssignments(), 1, "waiting for the master looter");
+
+    advance(51);
+    equals(winners(), "Leader", "winner after the deadline");
+    assert(hasMessage("warning", "didn't assign"), "missing timeout warning");
+    Monitor:stop();
+end);
+
+test("An empty list lets the master looter assign, without a warning", function ()
+    setPlayers("uncommon", nil);
+    activeMasterLooterSession({ "A", });
+    startRoll(211, { need = true, greed = true, });
+    equals(count("AssignOpen"), 1, "assign window");
+    equals(countMessages("warning", "nobody you picked for"), 0, "warnings");
+    Monitor:stop();
+end);
+
+test("A cancelled roll or a stopped session doesn't assign anything later", function ()
+    setPlayers("uncommon", "!A");
+    activeMasterLooterSession({ "A", });
+    startRoll(212, { need = true, greed = true, });
+    GL.Events:fire("CANCEL_LOOT_ROLL", 212);
+    reportRoll("A", 212);
+    advance(10);
+    equals(winners(), "", "after cancelling");
+
+    startRoll(213, { need = true, greed = true, });
+    Monitor:stop();
+    advance(10);
+    equals(winners(), "", "after stopping");
+    equals(count("AssignOpen"), 0, "assign window");
+end);
+
 --[[ MASTER LOOTER: RELOADING ]]
 
 --- What a reload does to the master looter: timers, listeners and rolls are gone, the saved session is left.
@@ -2234,6 +2440,36 @@ test("After a reload the assign window is back for an open roll, with the player
     advance(20);
     equals(count("Violation"), 0, "violations for passes we couldn't see");
     equals(next(Mode.Session.Rolls), nil, "rolls kept after they ended");
+    Monitor:stop();
+end);
+
+test("After a reload an open roll still goes to its specific players", function ()
+    setPlayers("uncommon", "!A,!B");
+    activeMasterLooterSession({ "A", "B", });
+    startRoll(214, { need = true, greed = true, });
+    reportRoll("B", 214);
+
+    reloadMasterLooter({ [214] = 40, });
+    advance(8.1);
+    equals(winners(), "B", "winner");
+    equals(count("AssignOpen"), 0, "assign window");
+    Monitor:stop();
+end);
+
+test("After a reload we don't skip ourselves while our bags aren't known yet", function ()
+    setPlayers("uncommon", "!SELF,!B");
+    activeMasterLooterSession({ "A", "B", });
+    startRoll(215, { need = true, greed = true, });
+    reportRoll("B", 215);
+    equals(winners(), "", "assigned before the reload");
+
+    freeBagSlots = 0;
+    reloadMasterLooter({ [215] = 40, });
+    equals(winners(), "", "assigned without knowing our bags");
+
+    freeBagSlots = 20;
+    advance(3.1);
+    equals(winners(), "Leader", "winner");
     Monitor:stop();
 end);
 

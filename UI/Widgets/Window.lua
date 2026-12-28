@@ -239,6 +239,13 @@ function Window:rescale(scale)
         end
     end
 
+    -- Drawn glyphs are sized in screen pixels, hidden ones follow when they're shown
+    for Widget in pairs(UI.Widgets) do
+        if (Widget.GlyphBars and Widget:IsVisible()) then
+            Widget:restyle();
+        end
+    end
+
     return self;
 end
 

@@ -51,43 +51,6 @@ local function giveToOptions(withPlayers, withCustom)
     return Result;
 end
 
---- Names as players type them, "Me" and "Disenchanter" stand for SELF and DE
----
----@param Names table
----@return string
-local function namesText(Names)
-    local Shown = {};
-
-    for _, name in ipairs(Names) do
-        table.insert(Shown, (name == PackMule().SELF and L["Me"]) or (name == PackMule().DE and L["Disenchanter"]) or name);
-    end
-
-    return table.concat(Shown, ", ");
-end
-
----@param text string
----@return table
-local function parseNames(text)
-    local Names = {};
-
-    for _, part in ipairs(GL:explode(text or "", ",")) do
-        local name = strtrim((part:gsub("!", "")));
-        local placeholder = PackMule():placeholder(name);
-
-        if (GL:iEquals(name, L["Me"]) or placeholder == PackMule().SELF) then
-            name = PackMule().SELF;
-        elseif (GL:iEquals(name, L["Disenchanter"]) or placeholder == PackMule().DE) then
-            name = PackMule().DE;
-        end
-
-        if (name ~= "") then
-            table.insert(Names, name);
-        end
-    end
-
-    return Names;
-end
-
 --- A "Give to" dropdown (on Line) and, for specific players, their names and how one is picked (below it in Parent)
 ---
 ---@param Parent table
@@ -97,12 +60,12 @@ end
 local function targetEditor(Parent, Line, Binding)
     local Style = UI:theme().Settings;
     local Editor = {};
-    local Players, NamesInput, Mode, CustomInput;
+    local Players, PlayersInput, CustomInput;
 
     local Select = UI.Select(Line):width(Style.controlWidth):options(giveToOptions(true)):onChange(function (_, value)
         if (value == PLAYERS or value == CUSTOM) then
             Editor.force(value);
-            NamesInput:focus();
+            PlayersInput.focus();
             return;
         end
 
@@ -112,27 +75,14 @@ local function targetEditor(Parent, Line, Binding)
 
     Players = UI.Stack(Parent):gap("xs");
 
-    local PlayersRow = UI.Row(Players):gap("sm");
-    NamesInput = UI.Input(PlayersRow):placeholder(L["Player names, separated by commas. Me and Disenchanter work too"]):grow();
-    Mode = UI.Select(PlayersRow):width(Style.controlWidth):options({
-        { value = "first", text = L["First one available"], },
-        { value = "random", text = L["Random one"], },
-    }):value("first"):tooltip(L["First one available: the first player in the list who's in the group gets it. Random one: a random player from the list who's in the group gets it"]);
-
-    CustomInput = UI.Input(Players):placeholder(L["Player names and placeholders, separated by commas"]);
-
-    local function savePlayers()
-        if (Editor.shown ~= PLAYERS) then
-            return;
-        end
-
-        local target = PackMule():playersTarget(parseNames(NamesInput:getText()), Mode:getValue());
-
-        if (target) then
+    PlayersInput = RuleList.players(Players, function (target)
+        if (Editor.shown == PLAYERS and target) then
             Editor.forced = nil;
             Binding.set(target);
         end
-    end
+    end);
+
+    CustomInput = UI.Input(Players):placeholder(L["Player names and placeholders, separated by commas"]);
 
     local function saveCustom()
         local target = strtrim(CustomInput:getText());
@@ -142,8 +92,6 @@ local function targetEditor(Parent, Line, Binding)
         end
     end
 
-    NamesInput:onSubmit(savePlayers):onBlur(savePlayers);
-    Mode:onChange(savePlayers);
     CustomInput:onSubmit(saveCustom):onBlur(saveCustom);
 
     ---@param kind string players or custom
@@ -154,7 +102,7 @@ local function targetEditor(Parent, Line, Binding)
 
     function Editor.refresh()
         local target = Binding.get();
-        local kind, Names, mode = PackMule():parseTarget(target);
+        local kind = PackMule():parseTarget(target);
 
         if (Editor.forced == kind) then
             Editor.forced = nil;
@@ -163,14 +111,11 @@ local function targetEditor(Parent, Line, Binding)
         Editor.shown = Editor.forced or kind;
         Select:options(giveToOptions(true, kind == CUSTOM)):value(Editor.shown);
         Players:shown(Editor.shown == PLAYERS or Editor.shown == CUSTOM);
-        PlayersRow:shown(Editor.shown == PLAYERS);
+        PlayersInput.Row:shown(Editor.shown == PLAYERS);
         CustomInput:shown(Editor.shown == CUSTOM);
 
-        if (kind == PLAYERS) then
-            NamesInput:text(namesText(Names));
-            Mode:value(mode);
-        elseif (Editor.shown == PLAYERS) then
-            NamesInput:text("");
+        if (Editor.shown == PLAYERS) then
+            PlayersInput.setTarget(kind == PLAYERS and target or nil);
         end
 
         if (kind == CUSTOM) then

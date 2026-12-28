@@ -150,7 +150,7 @@ function Monitor:start(resumed)
         local Roll = self.OpenRolls[tostring(rollID)];
         if (Roll and Roll.action == ItemActions.ASSIGN and not Roll.assignee) then
             Roll.cancelled = true;
-            GL:cancelTimer(Roll.assignTimerID);
+            GL:cancelTimer({ Roll.assignTimerID, Roll.playersTimerID, });
             GL.GroupLoot:releaseRollFrame(Roll.rollID);
             self:assignmentsChanged();
         end
@@ -196,7 +196,7 @@ function Monitor:stop()
     GL:cancelTimer(TICK_TIMER_ID);
 
     for _, Roll in pairs(self.OpenRolls) do
-        GL:cancelTimer({ Roll.timerID, Roll.reminderTimerID, Roll.assignTimerID, });
+        GL:cancelTimer({ Roll.timerID, Roll.reminderTimerID, Roll.assignTimerID, Roll.playersTimerID, });
 
         -- Unassigned items go back to the master looter's own roll frame
         if (Roll.action == ItemActions.ASSIGN and not Roll.assignee and not Roll.cancelled) then
@@ -599,6 +599,17 @@ function Monitor:persistedRoll(key, fresh)
     return Persisted;
 end
 
+--- Did this player's Gargul get the roll too? Only opted in players near us do
+---
+---@param Entry table|nil
+---@return boolean
+local function getsRoll(Entry)
+    return Entry ~= nil
+        and Entry.status == "accepted"
+        and Entry.online ~= false
+        and UnitIsVisible(Entry.unit or Entry.name) and true or false;
+end
+
 --- Watch a roll and do what Gargul Master Loot does with its item
 ---
 ---@param rollID number
@@ -618,10 +629,7 @@ function Monitor:track(rollID, seconds, timeLeft, restored)
     local Eligible = {};
     if (not restored) then
         for id, Entry in pairs(Mode.Members) do
-            if (Entry.status == "accepted"
-                and Entry.online ~= false
-                and UnitIsVisible(Entry.unit or Entry.name)
-            ) then
+            if (getsRoll(Entry)) then
                 Eligible[id] = true;
             end
         end
@@ -635,13 +643,18 @@ function Monitor:track(rollID, seconds, timeLeft, restored)
         timerID = "GML.Monitor.Roll." .. key,
         reminderTimerID = "GML.Monitor.Reminder." .. key,
         assignTimerID = "GML.Monitor.Assign." .. key,
+        playersTimerID = "GML.Monitor.Players." .. key,
         itemID = itemID,
         itemLink = itemLink,
         startedAt = GetTime() - (seconds - timeLeft),
         seconds = seconds,
+        restored = restored,
         resolved = false,
         action = nil, -- What Gargul Master Loot does with the item, known once it loaded
         actionKnown = false,
+        players = nil, -- The PackMule target the item goes to by itself, known once it loaded
+        choosing = false, -- True while we wait for those players' Gargul, the master looter doesn't have to assign yet
+        settled = false, -- True once everyone had a moment to report the roll
         assignee = nil, -- Identity of whoever the item was assigned to
         selfRoll = nil, -- What we picked ourselves, if the client tells us
         Eligible = Eligible,
@@ -670,8 +683,9 @@ function Monitor:track(rollID, seconds, timeLeft, restored)
             return;
         end
 
-        -- Right after a reload our bags may not be known yet, Mode:resume checks them a little later
-        if (not restored) then
+        -- Right after a reload our bags may not be known yet, Mode:resume checks them a little later.
+        -- Items for specific players usually don't end up in our bags.
+        if (not restored and GL:empty(Roll.players)) then
             self:checkBagSpace();
         end
 
@@ -700,7 +714,7 @@ function Monitor:withAction(Roll, func)
 
     GL:onItemLoadDo(Roll.itemLink, function (Details)
         if (not Roll.actionKnown) then
-            Roll.action = Mode:itemAction(Details, Roll.itemID);
+            Roll.action, Roll.players = Mode:itemAction(Details, Roll.itemID);
             Roll.actionKnown = true;
         end
 
@@ -749,7 +763,7 @@ local function ownIdentity()
     return identity(GL.User.name);
 end
 
---- Everyone waits for us to pick who gets this item
+--- Everyone waits for us to pick who gets this item, or for Gargul when it goes to specific players
 ---
 ---@param Roll table
 ---@return nil
@@ -761,6 +775,131 @@ function Monitor:startAssignment(Roll)
         self:assignmentTimedOut(Roll);
     end);
 
+    if (#GL.PackMule:targetPlayers(Roll.players) == 0) then
+        GL.Interface.GargulMasterLoot.Assign:open();
+        return;
+    end
+
+    Roll.choosing = true;
+    GL:after(Config.playersSettleSeconds, Roll.playersTimerID, function ()
+        Roll.settled = true;
+        self:assignToPlayers(Roll, false);
+
+        if (Roll.choosing) then
+            GL:after(Config.playersWaitSeconds - Config.playersSettleSeconds, Roll.playersTimerID, function ()
+                self:assignToPlayers(Roll, true);
+            end);
+        end
+    end);
+    self:assignToPlayers(Roll, false);
+end
+
+--- Players ignore an assignment that arrives before their Gargul holds the roll, and only pass once time runs out.
+--- That's why everyone gets a moment to report the roll before we assign it by ourselves.
+---
+---@param Roll table
+---@return boolean
+function Monitor:canAssignYet(Roll)
+    if (Roll.settled) then
+        return true;
+    end
+
+    for id in pairs(Roll.Eligible) do
+        if (not Roll.Received[id]) then
+            return false;
+        end
+    end
+
+    return true;
+end
+
+--- The identity of a player in a PackMule target, empty when it's the disenchanter and there is none
+---
+---@param name string
+---@return string
+local function targetIdentity(name)
+    if (name == GL.PackMule.SELF) then
+        return ownIdentity();
+    end
+
+    if (name == GL.PackMule.DE) then
+        name = GL.PackMule.disenchanter;
+    end
+
+    return not GL:empty(name) and identity(GL:addRealm(name)) or "";
+end
+
+--- Who gets an item that goes to specific players. The list decides: players with full bags or without the roll are skipped.
+---
+---@param Roll table
+---@param final boolean Don't wait for players whose Gargul didn't report the roll yet
+---@return string|nil id
+---@return boolean waiting
+function Monitor:choosePlayer(Roll, final)
+    local Names, mode = GL.PackMule:targetPlayers(Roll.players);
+    local Candidates, Pool = {}, {};
+    local waiting = false;
+
+    for _, Candidate in ipairs(self:candidates(Roll)) do
+        Candidates[Candidate.id] = Candidate;
+    end
+
+    for _, name in ipairs(Names) do
+        local id = targetIdentity(name);
+        local Candidate = Candidates[id];
+
+        if (Candidate) then
+            if (Candidate.bagSpace) then
+                table.insert(Pool, id);
+            end
+        elseif (not final and getsRoll(Mode.Members[id])) then
+            waiting = true;
+        end
+
+        -- Players further down the list only matter when this one can't have it
+        if (mode == "first" and (waiting or #Pool > 0)) then
+            break;
+        end
+    end
+
+    if (waiting or #Pool == 0) then
+        return nil, waiting;
+    end
+
+    return Pool[math.random(#Pool)], false;
+end
+
+--- Give the item to one of its players, or leave it to the master looter when none of them can have it
+---
+---@param Roll table
+---@param final boolean Don't wait for players whose Gargul didn't report the roll yet
+---@return nil
+function Monitor:assignToPlayers(Roll, final)
+    if (not self.running or self.OpenRolls[Roll.key] ~= Roll or not Roll.choosing or Roll.cancelled) then
+        return;
+    end
+
+    -- Right after a reload our bags may not be known yet, we'd skip ourselves
+    if (Roll.restored and not Roll.settled and not final) then
+        return;
+    end
+
+    local id, waiting = self:choosePlayer(Roll, final);
+    if (waiting or (id and not final and not self:canAssignYet(Roll))) then
+        return;
+    end
+
+    Roll.choosing = false;
+    GL:cancelTimer(Roll.playersTimerID);
+
+    if (id and self:assign(Roll, id)) then
+        return;
+    end
+
+    GL:warning((L["Gargul Master Loot: nobody you picked for %s can receive it (%s), assign it yourself"]):format(
+        Roll.itemLink,
+        GL.PackMule:describeTarget(Roll.players)
+    ));
     GL.Interface.GargulMasterLoot.Assign:open();
 end
 
@@ -771,7 +910,12 @@ function Monitor:pendingAssignments()
     local Pending = {};
 
     for _, Roll in pairs(self.OpenRolls) do
-        if (Roll.action == ItemActions.ASSIGN and Roll.deadline and not Roll.assignee and not Roll.cancelled) then
+        if (Roll.action == ItemActions.ASSIGN
+            and Roll.deadline
+            and not Roll.choosing
+            and not Roll.assignee
+            and not Roll.cancelled
+        ) then
             table.insert(Pending, Roll);
         end
     end
@@ -1001,7 +1145,12 @@ end
 ---@param Roll table
 ---@return nil
 function Monitor:assignmentTimedOut(Roll)
-    self:assign(Roll, ownIdentity(), ASSIGNED_ON_TIMEOUT);
+    -- Picked up right before its deadline after a reload, its players still go first
+    self:assignToPlayers(Roll, true);
+
+    if (not Roll.assignee) then
+        self:assign(Roll, ownIdentity(), ASSIGNED_ON_TIMEOUT);
+    end
 end
 
 --- A player's Gargul is holding a roll for our assignment
@@ -1030,6 +1179,7 @@ function Monitor:onRollReceived(Message)
     end
 
     Roll.Received[id] = { bagSpace = Message.content.bagSpace ~= false, };
+    self:assignToPlayers(Roll, false);
     self:assignmentsChanged();
 end
 
@@ -1120,7 +1270,7 @@ function Monitor:evaluate(Roll)
 
     self.OpenRolls[Roll.key] = nil;
     self.AutoRolled[Roll.rollID] = nil;
-    GL:cancelTimer({ Roll.reminderTimerID, Roll.assignTimerID, });
+    GL:cancelTimer({ Roll.reminderTimerID, Roll.assignTimerID, Roll.playersTimerID, });
 
     if (Mode.Session and type(Mode.Session.Rolls) == "table") then
         Mode.Session.Rolls[Roll.key] = nil;

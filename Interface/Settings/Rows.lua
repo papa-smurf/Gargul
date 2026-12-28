@@ -37,12 +37,14 @@ local SettingsWindow = GL.Interface.SettingsWindow;
         options = function () return { { value, text, }, } end,              -- select
         multiple = L["Nothing picked"],                                      -- select: pick several, the value is a set
         dynamicOptions = true,                                               -- select: read options again on every refresh
+        display = function (value) return text or nil end,                   -- select: describes values that aren't an option
         min, max, integer = true,                                            -- number
         parse = function (text) return value or nil end,                     -- number and text: nil is invalid (red)
         display = function (value) return text end,                          -- number: how the saved value is shown
         width = number,                                                      -- number and text: other than the default
         buttonText, action = function () end, confirm = L["..."],            -- button
                                                                              -- info: only label and description
+        below = function (Parent, Row) end,                                  -- Any type with a control: extra widgets below it, extend Row.fill to fill them
         build = function (Parent, Row) return Widget; end,                   -- custom, full width below the label
         watch = { "PackMule.Profiles", },                                    -- custom: also refresh when these keys (or keys in them) change
         stores = "GDKP.SettingsPerItem",                                     -- custom: the setting it saves to, for sharing a page
@@ -306,6 +308,10 @@ function Rows:describeValue(Setting, value)
                 return Option.text;
             end
         end
+    end
+
+    if (Setting.type == "select" and Setting.display) then
+        return Setting.display(value) or tostring(value);
     end
 
     return tostring(value);
@@ -723,6 +729,10 @@ function Rows:build(Parent, Setting, Options)
         end
     elseif (Controls[Setting.type]) then
         Frame.Control = Controls[Setting.type](Frame, Setting);
+
+        if (Setting.below) then
+            Setting.below(Frame, Frame);
+        end
     end
 
     Frame:restyle();

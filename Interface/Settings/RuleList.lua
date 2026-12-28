@@ -526,6 +526,93 @@ function RuleList.checker(Parent, SettingRow, Config)
     return Box;
 end
 
+--[[ SPECIFIC PLAYERS ]]
+
+--- Names as players type them, "Me" and "Disenchanter" stand for SELF and DE
+---
+---@param Names table
+---@return string
+local function namesText(Names)
+    local Shown = {};
+
+    for _, name in ipairs(Names) do
+        table.insert(Shown, (name == GL.PackMule.SELF and L["Me"]) or (name == GL.PackMule.DE and L["Disenchanter"]) or name);
+    end
+
+    return table.concat(Shown, ", ");
+end
+
+---@param text string
+---@return table
+local function parseNames(text)
+    local PackMule = GL.PackMule;
+    local Names = {};
+
+    for _, part in ipairs(GL:explode(text or "", ",")) do
+        local name = strtrim((part:gsub("!", "")));
+        local placeholder = PackMule:placeholder(name);
+
+        if (GL:iEquals(name, L["Me"]) or placeholder == PackMule.SELF) then
+            name = PackMule.SELF;
+        elseif (GL:iEquals(name, L["Disenchanter"]) or placeholder == PackMule.DE) then
+            name = PackMule.DE;
+        end
+
+        if (name ~= "") then
+            table.insert(Names, name);
+        end
+    end
+
+    return Names;
+end
+
+--- Player names and how one of them is picked
+---
+---@param Parent table
+---@param onSave function (target) A PackMule target, nil without names
+---@return table { Row, setTarget = function (target), focus = function (), isTyping = function (), }
+function RuleList.players(Parent, onSave)
+    local Players = { Row = UI.Row(Parent):gap("sm"), };
+
+    local Names = UI.Input(Players.Row):placeholder(L["Player names, separated by commas. Me and Disenchanter work too"]):grow();
+    Names.EditBox:SetMaxLetters(0); -- Room for a long list, names can have a realm
+    local Mode = UI.Select(Players.Row):width(UI:theme().Settings.controlWidth):options({
+        { value = "first", text = L["First one available"], },
+        { value = "random", text = L["Random one"], },
+    }):value("first"):tooltip(L["First one available: the first player in the list who's in the group gets it. Random one: a random player from the list who's in the group gets it"]);
+
+    local function save()
+        onSave(GL.PackMule:playersTarget(parseNames(Names:getText()), Mode:getValue()));
+    end
+
+    Names:onBlur(save):onSubmit(function ()
+        Names:clearFocus();
+    end);
+    Mode:onChange(save);
+
+    ---@param target string|nil Nothing to empty the names
+    function Players.setTarget(target)
+        local List, mode = GL.PackMule:targetPlayers(target);
+
+        Names:text(namesText(List));
+
+        if (#List > 0) then
+            Mode:value(mode);
+        end
+    end
+
+    function Players.focus()
+        Names:focus();
+    end
+
+    ---@return boolean
+    function Players.isTyping()
+        return Names.hasFocus == true;
+    end
+
+    return Players;
+end
+
 --[[ PROFILES ]]
 
 --- Rule profiles are shared by every settings profile, say so where it matters

@@ -45,6 +45,7 @@ Tests/
     ItemTooltip.lua -- Item tooltip sections and every provider, outside the game (not in the TOC)
     GDKPPrices.lua -- GDKP item prices: the price order, all versions, split/merge and remembering, outside the game (not in the TOC)
     SettingsSearch.lua -- /gl settings definitions, search and case folding, outside the game (not in the TOC)
+    SettingsPlayers.lua -- Settings that give items to specific players, outside the game (not in the TOC)
     AutoRoll.lua -- Auto roll rules: which rule decides, where it applies and group loot, outside the game (not in the TOC)
     SoftResSession.lua -- In-game soft-reserves: sessions, changes, sharing, whispers and windows, outside the game (not in the TOC)
 ```
@@ -59,8 +60,9 @@ Tests/
 - **Tests/Offline/AutoRoll.lua** – Loads the real Auto roll, PackMule and ItemDataManager code. Covers which rule decides (item, name, quality), Do nothing, Gargul rolls versus group loot, items sharing a name, the group loot safety checks and the roll values sent to the game.
 - **Tests/E2E/GDKPAuction.lua** – GDKP single-item auction E2E (create session, open Auctioneer via item, start auction, bid minimum, assert award, cleanup).
 - **Tests/E2E/GDKPMultiAuction.lua** – GDKP MultiAuction E2E (create session, open MultiAuction, fill items, version check, expired countdown bar, terminate, cleanup).
-- **Tests/Offline/GargulMasterLoot.lua** – Loads the real Gargul Master Loot, GroupLoot, Shims, Timers and version comparison code with stubbed WoW APIs and a fake clock. Covers what the E2E suite stubs out: hiding roll frames, the loot method switch and its timeouts, guild checks, the opt-in dialog's guild checkbox and `GL.SetLootMethod` in combat. Also covers one session per group, coverage fingerprints, cross-realm names, missing pass grouping, auto roll reminders, bag space, cleaned up text, removing players, status lines, the violation popup and item rules (precedence, the cap and how they reach everyone in the session).
+- **Tests/Offline/GargulMasterLoot.lua** – Loads the real Gargul Master Loot, GroupLoot, Shims, Timers and version comparison code with stubbed WoW APIs and a fake clock. Covers what the E2E suite stubs out: hiding roll frames, the loot method switch and its timeouts, guild checks, the opt-in dialog's guild checkbox and `GL.SetLootMethod` in combat. Also covers one session per group, coverage fingerprints, cross-realm names, missing pass grouping, auto roll reminders, bag space, cleaned up text, removing players, status lines, the violation popup, item rules (precedence, the cap and how they reach everyone in the session) and qualities that go to specific players.
 - **Tests/Offline/BagInspector.lua** – Loads the real bag check, ItemDataManager and Gargul_ItemData with a simulated raid and a fake clock. Covers answering older versions, asking only about new items, late and missing answers, players who join, items sharing a name, lists, needed amounts, splitting the chat report, the one-time scan for consumables and item scans after a game update (new, slow, renamed and changed items, logging out early or halfway).
+- **Tests/Offline/SettingsPlayers.lua** – Loads the real Gargul Master Loot and Automatic loot quality rows and PackMule with fake frames. Covers picking Specific players, typing and saving names, switching back, resetting and how shared settings describe them.
 - **Tests/Offline/GDKPMutators.lua** – Loads the real default mutators editor with fake frames. Covers that a mutator is never lost while its name or numbers are invalid.
 - **Tests/Offline/SoftResSession.lua** – Gives every simulated player their own copy of the real SoftRes and session code, and passes their messages around with a fake clock. Covers the rules, hidden sessions, changes to imported lists, late joiners, two people editing at once, taking over, forged senders, whispers, the CSV, what older versions read and the real windows on fake frames.
 - **Tests/Offline/UIWidgets.lua** – Loads the real UI library with fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long lists and picking several options), the editable table, what windows share (Escape, saved scale, menu button) and the error on a settings page. The fake frames are in `Tests/Offline/Fakes/Frames.lua`, use those for other tests that need real widgets.
@@ -81,6 +83,7 @@ Scripts\bin\lua5.1.exe Tests\Offline\VirtualGroup.lua      # Windows, virtual gr
 Scripts\bin\lua5.1.exe Tests\Offline\ItemTooltip.lua       # Windows, item tooltips
 Scripts\bin\lua5.1.exe Tests\Offline\GDKPPrices.lua        # Windows, GDKP item prices
 Scripts\bin\lua5.1.exe Tests\Offline\SettingsSearch.lua    # Windows, settings window search
+Scripts\bin\lua5.1.exe Tests\Offline\SettingsPlayers.lua   # Windows, settings with specific players
 Scripts\bin\lua5.1.exe Tests\Offline\AutoRoll.lua          # Windows, Auto roll rules
 Scripts\bin\lua5.1.exe Tests\Offline\SoftResSession.lua    # Windows, in-game soft-reserves
 ```

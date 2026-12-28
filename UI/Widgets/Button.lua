@@ -39,7 +39,7 @@ function Button:getText()
     return self:GetText() or "";
 end
 
---- default, primary, ghost, outline or link (see the theme's Button styles)
+--- default, primary, ghost, outline, link or handle (see the theme's Button styles)
 ---
 ---@param name string
 ---@return table
@@ -62,6 +62,11 @@ end
 ---
 ---@return nil
 function Button:handleShow()
+    -- The scale can be different from when the bars were placed
+    if (self.GlyphBars) then
+        self:restyle();
+    end
+
     if (self.fontRefreshedOnShow) then
         return;
     end
@@ -295,27 +300,52 @@ function Button:applyStyle(Theme)
     end
 
     if (self.GlyphBars) then
-        local shape = BAR_GLYPHS[self.glyphName];
-        local length = Variant.glyphLength or Style.glyphLength;
-        local thickness = Variant.glyphThickness or Style.glyphThickness;
-        local gap = Variant.glyphGap or Style.glyphGap;
-        local Horizontal, Second, Third = unpack(self.GlyphBars);
-        local isMenu = shape == "menu";
+        self:placeBars(Variant, Style, yOffset);
 
-        Horizontal:SetShown(shape ~= nil);
-        Horizontal:SetSize(length, thickness);
-        Second:SetShown(shape == "plus" or isMenu);
-        Second:SetSize(isMenu and length or thickness, isMenu and thickness or length);
-        Third:SetShown(isMenu);
-        Third:SetSize(length, thickness);
-
-        for i, Bar in ipairs(self.GlyphBars) do
-            local barOffset = isMenu and ({ 0, gap + thickness, -gap - thickness, })[i] or 0;
-
+        for _, Bar in ipairs(self.GlyphBars) do
             Bar:SetVertexColor(unpack(State.text));
-            Bar:ClearAllPoints();
-            Bar:SetPoint("CENTER", self, "CENTER", 0, yOffset + barOffset);
         end
+    end
+end
+
+--- Size and space the bars in whole screen pixels. A bar thinner than a pixel disappears on some spots of the screen
+---
+---@param Variant table
+---@param Style table
+---@param yOffset number
+---@return nil
+function Button:placeBars(Variant, Style, yOffset)
+    local pixel = UI:pixel(self);
+    local function pixels(size)
+        return math.max(1, math.floor(size / pixel + .5));
+    end
+
+    local shape = BAR_GLYPHS[self.glyphName];
+    local isMenu = shape == "menu";
+    local length = pixels(Variant.glyphLength or Style.glyphLength);
+    local thickness = pixels(Variant.glyphThickness or Style.glyphThickness);
+    local step = pixels(Variant.glyphGap or Style.glyphGap) + thickness;
+    local Horizontal, Second, Third = unpack(self.GlyphBars);
+
+    -- Both odd or both even, otherwise the bars of a plus can't share a center
+    if ((length - thickness) % 2 == 1) then
+        length = length + 1;
+    end
+
+    Horizontal:SetShown(shape ~= nil);
+    Horizontal:SetSize(length * pixel, thickness * pixel);
+    Second:SetShown(shape == "plus" or isMenu);
+    Second:SetSize((isMenu and length or thickness) * pixel, (isMenu and thickness or length) * pixel);
+    Third:SetShown(isMenu);
+    Third:SetSize(length * pixel, thickness * pixel);
+
+    -- The quarter pixel keeps the edges away from the middle of a pixel, where they could round either way
+    local shift = pixel / 4;
+    local Offsets = { 0, step * pixel, -step * pixel, };
+
+    for i, Bar in ipairs(self.GlyphBars) do
+        Bar:ClearAllPoints();
+        Bar:SetPoint("CENTER", self, "CENTER", shift, shift + yOffset + (isMenu and Offsets[i] or 0));
     end
 end
 

@@ -7,6 +7,7 @@ local L = Gargul_L;
     picks an action: random (everyone Greeds), self (everyone passes, the ML Needs) or assign
     (everyone waits, the ML picks who Needs). Item rules override that action for specific items.
     Untradable and legendary items are always assigned.
+    A quality can also go to specific players: that's assign for everyone else, the ML's Gargul picks who Needs.
     This class owns the lifecycle of such a session: roster/version checks,
     activation, pausing/ending, persistence and resuming after a reload.
 ]]
@@ -41,6 +42,7 @@ local ACTIONS_RESEND_SECONDS = 60; -- The same actions go to the same player at 
 local HEALTHY_COLOR = "1EFF00";
 local PROBLEM_COLOR = "F7922E";
 local OFFLINE_COLOR = "9D9D9D";
+local PLAYERS_PREFIX = "players:"; -- Quality actions that go to specific players: this and a PackMule target
 
 ---@class GargulMasterLootMode
 ---@field _initialized boolean
@@ -336,6 +338,26 @@ local function isAction(action)
     return action == ItemActions.RANDOM or action == ItemActions.SELF or action == ItemActions.ASSIGN;
 end
 
+--- The quality action that gives items to specific players
+---
+---@param target? string A PackMule target that only holds players, nothing to let the master looter assign
+---@return string
+function Mode.playersAction(target)
+    return PLAYERS_PREFIX .. (target or "");
+end
+
+--- The players a quality action gives items to, nil when it's another action
+---
+---@param action any
+---@return string|nil target A PackMule target, empty when no players are picked yet
+function Mode.actionPlayers(action)
+    if (type(action) ~= "string" or strsub(action, 1, #PLAYERS_PREFIX) ~= PLAYERS_PREFIX) then
+        return nil;
+    end
+
+    return strsub(action, #PLAYERS_PREFIX + 1);
+end
+
 --- Only the qualities and actions we know, everything else is dropped
 ---
 ---@param Actions any
@@ -355,7 +377,8 @@ function Mode.sanitizeActions(Actions)
     return Clean;
 end
 
---- The action per quality: the master looter's settings, or what the master looter sent us
+--- The action per quality: the master looter's settings, or what the master looter sent us.
+--- Qualities that go to specific players are assign here, nobody but the master looter needs to know who's on the list.
 ---
 ---@return table
 function Mode:qualityActions()
@@ -365,7 +388,8 @@ function Mode:qualityActions()
 
     local Actions = {};
     for _, key in ipairs(self.ActionKeys) do
-        Actions[key] = GL.Settings:get("GargulMasterLoot.QualityActions." .. key);
+        local action = GL.Settings:get("GargulMasterLoot.QualityActions." .. key);
+        Actions[key] = self.actionPlayers(action) and ItemActions.ASSIGN or action;
     end
 
     return self.sanitizeActions(Actions);
@@ -519,7 +543,8 @@ end
 ---
 ---@param Details table
 ---@param itemID number
----@return string|nil
+---@return string|nil action
+---@return string|nil players Master looter only: the PackMule target an assigned item goes to by itself
 function Mode:itemAction(Details, itemID)
     if (type(Details) ~= "table" or not itemID or not tonumber(Details.quality)) then
         return nil;
@@ -548,12 +573,14 @@ function Mode:itemAction(Details, itemID)
         return ruleAction;
     end
 
-    local Actions = self:qualityActions();
-    if (isRecipe) then
-        return Actions[self.RECIPE_KEY] or ItemActions.ASSIGN;
+    local key = isRecipe and self.RECIPE_KEY or self.QualityKeys[Details.quality];
+    local action = self:qualityActions()[key] or (isRecipe and ItemActions.ASSIGN or ItemActions.SELF);
+
+    if (action ~= ItemActions.ASSIGN or not self:isMasterLooter()) then
+        return action;
     end
 
-    return Actions[self.QualityKeys[Details.quality]] or ItemActions.SELF;
+    return action, self.actionPlayers(GL.Settings:get("GargulMasterLoot.QualityActions." .. key));
 end
 
 ---@param Details table

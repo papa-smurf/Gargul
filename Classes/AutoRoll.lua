@@ -543,7 +543,7 @@ function AutoRoll:performAutoRoll(itemLink, itemID, SupportedRolls, rule)
     return true;
 end
 
---- Check if SupportedRolls has exactly two brackets: first 1-100 (no OS), second 1-99 (OS).
+--- Check if SupportedRolls has exactly two brackets: 1-100 (no OS) and 1-99 (OS), in any order.
 --- Labels are ignored. Only RollTracking-style brackets (6 elements) count; BoostedRolls are excluded.
 ---
 ---@param SupportedRolls table
@@ -566,6 +566,12 @@ function AutoRoll:areBracketsDefault(SupportedRolls)
 
     local first = rollTrackingBrackets[1];
     local second = rollTrackingBrackets[2];
+
+    -- The master looter picks the order of the roll buttons
+    if (first[5]) then
+        first, second = second, first;
+    end
+
     local firstMin = math.floor(tonumber(first[2]) or 0);
     local firstMax = math.floor(tonumber(first[3]) or 0);
     local firstOS = first[5];

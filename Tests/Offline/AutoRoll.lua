@@ -253,6 +253,19 @@ test("Leaving the group turns group loot off when asked to", function ()
     equals(Stored["AutoRoll.groupLoot"], false, "turned off");
 end);
 
+test("The default brackets count in any order", function ()
+    local MS, OS = { "MS", 1, 100, 1, false, true, }, { "OS", 1, 99, 2, true, false, };
+
+    check(AutoRoll:areBracketsDefault({ MS, OS, }), "MS first");
+    check(AutoRoll:areBracketsDefault({ OS, MS, }), "OS first");
+    equals(select(2, AutoRoll:getBracketForAction({ OS, MS, }, "need")), 100, "need still rolls MS");
+    equals(select(2, AutoRoll:getBracketForAction({ OS, MS, }, "greed")), 99, "greed still rolls OS");
+
+    check(not AutoRoll:areBracketsDefault({ MS, MS, }), "two MS brackets");
+    check(not AutoRoll:areBracketsDefault({ OS, OS, }), "two OS brackets");
+    check(not AutoRoll:areBracketsDefault({ { "OS", 1, 100, 1, true, false, }, { "MS", 1, 99, 2, false, false, }, }), "swapped ranges");
+end);
+
 test("Any rule counts as having rules", function ()
     check(not AutoRoll:hasRules({}), "empty");
     check(AutoRoll:hasRules({ [1001] = "need", }), "an item rule");

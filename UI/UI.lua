@@ -50,6 +50,21 @@ function UI:color(value)
     return self:theme().color[value] or self:theme().color.text;
 end
 
+--- How big one screen pixel is on this frame, for lines that have to stay sharp. Changes with the scale
+---
+---@param Frame Frame
+---@return number
+function UI:pixel(Frame)
+    local screenHeight = GetPhysicalScreenSize and select(2, GetPhysicalScreenSize()) or 0;
+
+    if (screenHeight <= 0) then
+        return 1;
+    end
+
+    -- The game's UI is 768 units high at scale 1, whatever the resolution
+    return 768 / screenHeight / Frame:GetEffectiveScale();
+end
+
 --- Accepts any class notation: "DEATHKNIGHT", "Death Knight", "deathknight"
 ---
 ---@param class string|nil

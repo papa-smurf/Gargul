@@ -27,6 +27,10 @@ local UI = GL.UI; ---@type UI
     }
 ]]
 
+-- The game's own open hand
+local DRAG_CURSOR = "Interface\\Cursor\\openhand";
+local LINE_GAP = "xs";
+
 ---@class UIEditTable
 local EditTable = {};
 
@@ -135,6 +139,20 @@ function EditTable:addText(text)
     self.AddButton:text(text);
 
     return self;
+end
+
+--- Give every line a handle to drag it to another spot. Set once, before the items
+---
+---@param tooltip string Shown on the handles
+---@return table
+function EditTable:sortable(tooltip)
+    self.sortTooltip = tooltip;
+
+    -- As wide as the handles, so the columns line up
+    self.HeaderStart = UI.Spacer(self.Header):grow(false);
+    self.Header:add(self.HeaderStart, 1);
+
+    return self:refreshAround();
 end
 
 ---@param count number
@@ -315,6 +333,10 @@ function EditTable:line(index)
     Line.Controls = {};
     self.Pool[index] = Line;
 
+    if (self.sortTooltip) then
+        Line.Handle = self:buildHandle(Line);
+    end
+
     for _, Column in ipairs(self.Columns) do
         local Control = controlType(Column).build(self, Line, Column);
 
@@ -453,7 +475,124 @@ function EditTable:removeLine(Removed)
     self:save();
 end
 
---- The header and the add button
+--[[ SORTING ]]
+
+---@param Line table
+---@return table
+function EditTable:buildHandle(Line)
+    local Handle = UI.Button(Line):glyph("menu"):variant("handle"):width(UI:theme().EditTable.handleWidth);
+
+    Handle:tooltip(function ()
+        if (not self.Dragged) then
+            UI:showTooltip(Handle, self.sortTooltip);
+        end
+    end);
+    Handle:onEnter(function ()
+        SetCursor(DRAG_CURSOR);
+    end);
+    Handle:onLeave(function ()
+        if (not self.Dragged) then
+            ResetCursor();
+        end
+    end);
+
+    Handle:HookScript("OnMouseDown", function (_, mouseButton)
+        if (mouseButton == "LeftButton") then
+            self:startDrag(Line);
+        end
+    end);
+    Handle:HookScript("OnMouseUp", function (_, mouseButton)
+        if (mouseButton == "LeftButton") then
+            self:stopDrag();
+        end
+    end);
+    Handle:HookScript("OnHide", function ()
+        if (self.Dragged == Line) then
+            self:stopDrag();
+        end
+    end);
+
+    return Handle;
+end
+
+---@param Line table
+---@return nil
+function EditTable:startDrag(Line)
+    self.Dragged, self.isMoved = Line, false;
+
+    UI:hideTooltip(Line.Handle);
+    Line:SetAlpha(UI:theme().EditTable.draggedAlpha);
+    Line.Handle:SetScript("OnUpdate", function ()
+        self:drag();
+    end);
+end
+
+--- The dragged line takes the spot under the cursor right away
+---
+---@return nil
+function EditTable:drag()
+    -- Other widgets under the cursor can change it
+    SetCursor(DRAG_CURSOR);
+
+    local target = self:dropIndex();
+    for index, Line in ipairs(self.Lines) do
+        if (Line == self.Dragged) then
+            if (index ~= target) then
+                self:moveLine(index, target);
+            end
+
+            return;
+        end
+    end
+end
+
+---@return nil
+function EditTable:stopDrag()
+    local Line = self.Dragged;
+
+    if (not Line) then
+        return;
+    end
+
+    self.Dragged = nil;
+    Line.Handle:SetScript("OnUpdate", nil);
+    Line:SetAlpha(1);
+
+    if (not Line.Handle.isHovered) then
+        ResetCursor();
+    end
+
+    if (self.isMoved) then
+        self:save();
+    end
+end
+
+--- The spot under the cursor, all lines are equally tall
+---
+---@return number
+function EditTable:dropIndex()
+    local _, y = GetCursorPosition();
+    local distance = self.LineStack:GetTop() - y / self.LineStack:GetEffectiveScale();
+    local index = math.floor(distance / (self.Dragged:GetHeight() + UI:space(LINE_GAP))) + 1;
+
+    return math.max(1, math.min(index, #self.Lines));
+end
+
+--- Moves the line itself instead of its values, so whatever is being typed stays as it is
+---
+---@param from number
+---@param to number
+---@return nil
+function EditTable:moveLine(from, to)
+    local Line = table.remove(self.Lines, from);
+
+    table.insert(self.Lines, to, Line);
+    table.insert(self.Pool, to, table.remove(self.Pool, from));
+    self.LineStack:add(Line, to);
+    self.isMoved = true;
+end
+
+--- The header, the drag handles and the add button
 ---
 ---@return table
 function EditTable:refreshAround()
@@ -461,6 +600,19 @@ function EditTable:refreshAround()
 
     self.Header:shown(First ~= nil);
     self.AddButton:enabled(not self.maxLinesValue or #self.Lines < self.maxLinesValue);
+
+    if (self.sortTooltip) then
+        local canSort = #self.Lines > 1;
+
+        self.HeaderStart:shown(canSort);
+        for _, Line in ipairs(self.Lines) do
+            Line.Handle:shown(canSort);
+        end
+
+        if (First) then
+            self.HeaderStart:width((First.Handle:naturalSize()));
+        end
+    end
 
     if (First) then
         self.HeaderEnd:width((First.Remove:naturalSize()));
@@ -479,7 +631,7 @@ function UI.EditTable(Parent)
     UI:mix(Frame, EditTable);
     Frame.Columns, Frame.Lines, Frame.Pool = {}, {}, {};
     Frame.Header = UI.Row(Frame):gap("sm");
-    Frame.LineStack = UI.Stack(Frame):gap("xs");
+    Frame.LineStack = UI.Stack(Frame):gap(LINE_GAP);
     Frame.Footer = UI.Row(Frame):gap("sm");
     Frame.AddButton = UI.Button(Frame.Footer):onClick(function ()
         Frame:addLine();

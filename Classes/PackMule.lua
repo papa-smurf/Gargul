@@ -1016,6 +1016,21 @@ function PackMule:playersTarget(Names, mode)
     return #Parts > 0 and table.concat(Parts, ",") or nil;
 end
 
+--- The players in a target that can only hold players, a target that's just SELF or DE included
+---
+---@param target string|nil
+---@return table Names Players (SELF and DE included), empty when there are none
+---@return string mode first or random
+function PackMule:targetPlayers(target)
+    local kind, Names, mode = self:parseTarget(target);
+
+    if (kind == self.SELF or kind == self.DE) then
+        return { kind, }, "random";
+    end
+
+    return Names, mode or "first";
+end
+
 --- What a target means, for people
 ---
 ---@param target string|nil

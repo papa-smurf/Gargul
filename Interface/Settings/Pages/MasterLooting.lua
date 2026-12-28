@@ -255,6 +255,7 @@ function Brackets:build(Parent)
             { key = "os", type = "checkbox", text = L["OS"], help = L["Rolls in this bracket count as off-spec"], width = width / 2, },
             { key = "plusOne", type = "checkbox", text = L["+1"], help = L["Winning in this bracket gives a +1"], width = width / 2, },
         })
+        :sortable(L["Drag to change the order of the roll buttons"])
         :addText(L["Add bracket"])
         :maxLines(10)
         :onChange(function (_, Entries)

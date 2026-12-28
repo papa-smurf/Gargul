@@ -16,6 +16,7 @@ SettingsWindow.Pages = SettingsWindow.Pages or {};
 local Pages = SettingsWindow.Pages;
 local Options = SettingsWindow.Rows.Options;
 
+local PLAYERS = "players";
 local STATUS_TIMER_ID = "SettingsWindow.GargulMasterLoot.Status";
 local LOOT_THRESHOLDS = { [0] = "poor", "common", "uncommon", "rare", "epic", "legendary", };
 
@@ -33,6 +34,90 @@ local function actionOptions()
         { value = ItemActions.SELF, text = L["Self"], },
         { value = ItemActions.ASSIGN, text = L["Assign"], },
     };
+end
+
+--- Qualities can go to specific players too, item rules can't
+---
+---@return table
+local function qualityOptions()
+    local Result = actionOptions();
+    table.insert(Result, { value = PLAYERS, text = L["Specific players"], });
+
+    return Result;
+end
+
+--- A dropdown with an action, and the players who get the items when it's set to Specific players
+---
+---@param key string One of Mode.ActionKeys
+---@param Extra table The other fields of the setting
+---@return table
+local function qualityAction(key, Extra)
+    local id = "GargulMasterLoot.QualityActions." .. key;
+
+    ---@return string|nil target Empty when nobody is picked yet, nil when it's another action
+    local function players()
+        return Mode().actionPlayers(Settings:get(id));
+    end
+
+    local Setting;
+    Setting = {
+        id = id,
+        type = "select",
+        options = qualityOptions,
+        get = function ()
+            return players() and PLAYERS or Settings:get(id);
+        end,
+        set = function (action)
+            Settings:set(id, action == PLAYERS and Mode().playersAction(players()) or action);
+        end,
+        display = function (action)
+            local target = Mode().actionPlayers(action);
+
+            return target and (target ~= "" and GL.PackMule:describeTarget(target) or L["Specific players"]);
+        end,
+        below = function (Parent, Row)
+            local PlayersInput = SettingsWindow.RuleList.players(Parent, function (target)
+                target = #GL.PackMule:targetPlayers(target) > 0 and target or "";
+
+                -- Leaving the names by picking another action keeps that action
+                if (not players()) then
+                    return;
+                end
+
+                if (players() ~= target) then
+                    SettingsWindow.Rows:save(Setting, Mode().playersAction(target));
+                else
+                    Row.fill();
+                end
+            end);
+
+            local fill = Row.fill;
+            local wasPlayers = true;
+            Row.fill = function ()
+                fill();
+
+                local target = players();
+                PlayersInput.Row:shown(target ~= nil);
+
+                if (not PlayersInput.isTyping()) then
+                    PlayersInput.setTarget(target);
+                end
+
+                -- Just picked, the names are next
+                if (target == "" and not wasPlayers) then
+                    PlayersInput.focus();
+                end
+
+                wasPlayers = target ~= nil;
+            end;
+        end,
+    };
+
+    for field, value in pairs(Extra) do
+        Setting[field] = value;
+    end
+
+    return Setting;
 end
 
 --[[ STATUS ]]
@@ -126,30 +211,30 @@ local function qualityActionRows()
             label = L["Random, Self or Assign"],
             description = L["Random: everyone with free bag space Greeds\nSelf: everyone passes, you Need\nAssign: nobody sees roll buttons, you pick who gets the item before time runs out (you keep it otherwise)\n\nLegendary and untradable items are always assigned. Changes apply to a running session right away."],
         },
+        {
+            id = "gml.players",
+            type = "info",
+            label = L["Specific players"],
+            description = L["Gargul gives the item to someone on your list the moment it drops, like your bank character or disenchanter. Nobody on it nearby, with Gargul and free bag space? Then you assign it yourself"],
+        },
     };
 
     local Keys = { [0] = "poor", "common", "uncommon", "rare", "epic", };
 
     for quality = 0, 4 do
-        table.insert(Rows, {
-            id = "GargulMasterLoot.QualityActions." .. Keys[quality],
-            type = "select",
+        table.insert(Rows, qualityAction(Keys[quality], {
             label = _G["ITEM_QUALITY" .. quality .. "_DESC"] or Keys[quality],
             keywords = L["quality"],
-            options = actionOptions,
             showIf = quality < 2 and function ()
                 return GL.isEra;
             end or nil,
-        });
+        }));
     end
 
-    table.insert(Rows, {
-        id = "GargulMasterLoot.QualityActions.recipe",
-        type = "select",
+    table.insert(Rows, qualityAction("recipe", {
         label = L["Recipes"],
         keywords = L["pattern plans formula"],
-        options = actionOptions,
-    });
+    }));
 
     table.insert(Rows, {
         id = "gml.itemRules",

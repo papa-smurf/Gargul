@@ -109,6 +109,8 @@ _G.STANDARD_TEXT_FONT = "font";
 _G.GetLocale = function () return "enUS"; end;
 _G.GetTime = function () return 0; end;
 _G.GetCursorPosition = function () return 0, Frames.cursorY; end;
+_G.SetCursor = function (cursor) Frames.cursor = cursor; end;
+_G.ResetCursor = function () Frames.cursor = nil; end;
 _G.C_Timer = { After = function (_, fn) fn(); end, };
 _G.strsub, _G.strlower, _G.gsub, _G.strmatch, _G.strfind = string.sub, string.lower, string.gsub, string.match, string.find;
 _G.strtrim = function (value) return (value:gsub("^%s+", ""):gsub("%s+$", "")); end;

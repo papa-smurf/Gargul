@@ -440,6 +440,79 @@ test("No more lines than allowed", function ()
     check(Table.AddButton:IsEnabled(), "room again");
 end);
 
+test("Lines can be dragged into another order", function ()
+    local Table = levelTable({}):sortable("Drag me");
+    Table:items({ { level = 1, price = 10, }, });
+    check(not Table.Lines[1].Handle:IsShown(), "nothing to sort with one line");
+
+    Table:items({ { level = 1, price = 10, }, { level = 2, price = 20, }, { level = 3, price = 30, }, });
+    UI:flush();
+
+    local First = Table.Lines[1];
+    local Handle = First.Handle;
+    local step = First:GetHeight() + UI:space("xs");
+    check(Handle:IsShown() and Table.HeaderStart:IsShown(), "handles, with room for them in the header");
+    equals(First.Children[1], Handle, "in front of the line");
+
+    run(Handle, "OnEnter");
+    check(Frames.cursor ~= nil, "a hand on hover");
+
+    cursorAt(1);
+    run(Handle, "OnMouseDown", "LeftButton");
+    run(Handle, "OnUpdate");
+    run(Handle, "OnMouseUp", "LeftButton");
+    equals(Stored, nil, "a click changes nothing");
+
+    Frames.type(Table.Lines[2].Controls.price, "x");
+    run(Handle, "OnMouseDown", "LeftButton");
+    cursorAt(step * 1.5);
+    run(Handle, "OnUpdate");
+    equals(Table.Lines[2], First, "moves along with the cursor");
+    equals(Stored[1].level, 1, "not saved while dragging");
+
+    run(Handle, "OnLeave");
+    check(Frames.cursor ~= nil, "still a hand next to the handle");
+    cursorAt(5000);
+    run(Handle, "OnUpdate");
+    run(Handle, "OnMouseUp", "LeftButton");
+    equals(Frames.cursor, nil, "back to normal after letting go");
+    equals(("%d%d%d"):format(Stored[1].level, Stored[2].level, Stored[3].level), "231", "saved in the new order");
+    equals(Table.Lines[1].Controls.price:getText(), "x", "what's typed moved along");
+    equals(Table.LineStack.Children[3], First, "and it's shown there");
+
+    Table.Lines[1].Remove:Click();
+    equals(("%d%d"):format(Stored[1].level, Stored[2].level), "31", "removing still takes the right line");
+
+    Stored = nil;
+    run(Table.Lines[1].Handle, "OnMouseDown", "RightButton");
+    check(not Table.Dragged, "only the left button drags");
+    run(Table.Lines[1].Handle, "OnMouseDown", "LeftButton");
+    Table.Lines[1].Handle:Hide();
+    check(not Table.Dragged and Stored == nil, "hiding stops the drag");
+end);
+
+test("Drawn glyphs keep all their bars on every spot of the screen", function ()
+    local Handle = UI.Button(UIParent):variant("handle"):glyph("menu");
+    local scale;
+
+    _G.GetPhysicalScreenSize = function () return 1920, 1080; end;
+    Handle.GetEffectiveScale = function () return scale; end;
+
+    for _, value in ipairs({ .5, .64, .71, .9, 1, 1.3, }) do
+        scale = value;
+        run(Handle, "OnShow");
+
+        local pixel = UI:pixel(Handle);
+        for _, Bar in ipairs(Handle.GlyphBars) do
+            local thickness = Bar.h / pixel;
+            check(thickness > .99, "at least a pixel thick at scale " .. scale);
+            check(math.abs(thickness - math.floor(thickness + .5)) < .001, "whole pixels at scale " .. scale);
+        end
+    end
+
+    _G.GetPhysicalScreenSize = nil;
+end);
+
 --[[ WINDOW ]]
 
 ---@param name string
