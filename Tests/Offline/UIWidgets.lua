@@ -784,6 +784,96 @@ test("Windows hear about theme switches, hidden ones once they're shown", functi
     equals(calls, 2, "but as soon as it's back");
 end);
 
+test("Only the player's own minimizing is remembered", function ()
+    local Saved = {};
+    local get, set = GL.Settings.get, GL.Settings.set;
+    GL.Settings.get = function (_, key, default) if (Saved[key] == nil) then return default; end return Saved[key]; end;
+    GL.Settings.set = function (_, key, value) Saved[key] = value; end;
+
+    local compacted;
+    local function minimizable(key)
+        return UI.Window("L"):minimizable(true):onCompact(function (_, compact) compacted = compact; end):rememberMinimized(key);
+    end
+
+    local Minimized = minimizable();
+    check(not Minimized.isCompact, "in full by default");
+    Minimized:compact(true);
+    equals(Saved["UI.L.minimized"], nil, "not when the addon does it");
+    Minimized:compact(false);
+
+    Minimized.Minimize:Click();
+    equals(Saved["UI.L.minimized"], true, "minimized");
+    compacted = nil;
+    check(minimizable().isCompact and compacted, "still minimized when it's built again");
+
+    Minimized.Restore:Click();
+    equals(Saved["UI.L.minimized"], false, "restored");
+    check(not minimizable().isCompact, "also when it's built again");
+
+    Minimized:rememberMinimized("Test.minimized").Minimize:Click();
+    equals(Saved["Test.minimized"], true, "under its own setting");
+
+    GL.Settings.get, GL.Settings.set = get, set;
+end);
+
+--[[ DENSITY ]]
+
+test("A dense window draws everything in it dense, other windows don't change", function ()
+    local Regular, Dense = UI:theme(), UI:resolvedTheme(UI.themeName, "dense");
+    check(Dense.Button.height < Regular.Button.height, "there's something to see");
+
+    local function filled(density)
+        local Owner = UI.Window("M", nil, density);
+        local Button = UI.Button(Owner.Body):text("Button");
+        local List = UI.List(Owner.Body):rowFiller(function () end):items(numbers(2));
+        UI:flush();
+
+        return Owner, Button, List;
+    end
+
+    local Owner, Button, List = filled("dense");
+    equals(Button:GetHeight(), Dense.Button.height, "buttons");
+    equals(List.Rows[1]:GetHeight(), Dense.List.rowHeight, "list rows");
+    equals(Owner.Close:GetWidth(), Dense.Window.actionSize, "title bar buttons");
+    equals(Button:GetWidth(), Owner.Body:GetWidth() - Dense.space.lg * 2, "less padding");
+
+    Owner, Button, List = filled();
+    equals(Button:GetHeight(), Regular.Button.height, "a regular button");
+    equals(List.Rows[1]:GetHeight(), Regular.List.rowHeight, "regular rows");
+    equals(Owner.Close:GetWidth(), Regular.Window.actionSize, "a regular title bar");
+    equals(UI:theme(), Regular, "the active theme is untouched");
+end);
+
+test("Themes inherit densities and can override them", function ()
+    UI:registerTheme("Child", { extends = "Obsidian", space = { md = 20, }, });
+    equals(UI:resolvedTheme("Child", "dense").space.md, UI:resolvedTheme("Obsidian", "dense").space.md, "inherited");
+    equals(UI:resolvedTheme("Child").space.md, 20, "only when asked for");
+
+    UI:registerTheme("Child", { extends = "Obsidian", densities = { dense = {
+        space = { md = 3, },
+        components = function (T) return { Button = { height = T.space.md * 5, }, }; end,
+    }, }, });
+    local Child = UI:resolvedTheme("Child", "dense");
+    equals(Child.space.md, 3, "its own token");
+    equals(Child.Button.height, 15, "and component");
+    equals(Child.List.rowHeight, UI:resolvedTheme("Obsidian", "dense").List.rowHeight, "the rest is still inherited");
+    equals(UI:resolvedTheme("Child", "unknown").Button.height, UI:resolvedTheme("Child").Button.height, "unknown densities change nothing");
+
+    UI:registerTheme("Child", nil);
+end);
+
+test("Dense windows follow theme switches", function ()
+    local original = UI.themeName;
+    local Owner = UI.Window("N", nil, "dense");
+    local Button = UI.Button(Owner.Body):text("Button");
+
+    UI:activateTheme("Azeroth");
+    UI:flush();
+    equals(Button:GetHeight(), UI:resolvedTheme("Azeroth", "dense").Button.height, "the other theme's dense");
+    equals(Owner.TitleBar:GetHeight(), UI:resolvedTheme("Azeroth", "dense").Window.titleHeight - UI:theme().Window.inset, "with its own title bar");
+    UI:activateTheme(original);
+end);
+
 --[[ LAYOUT ]]
 
 test("A container that found a new parent is only laid out by that parent", function ()

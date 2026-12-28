@@ -283,7 +283,25 @@ test("Layout, theme, module profiles and per-character settings are shared", fun
     equals(Settings:get("LootTradeTimers.scale"), 1, "shared defaults come from DefaultSettings");
     equals(Settings:get("chatLocale"), "deDE", "per-character overrides still win");
     check(Settings:isShared("GDKP.MultiAuction.setupScale"), "nested scale keys are shared");
+    check(Settings:isShared("UI.Roller.minimized"), "minimized windows are shared");
     check(not Settings:isShared("GDKP.Mutators"), "regular settings aren't shared");
+end);
+
+test("Minimized windows move out of the active profile", function ()
+    local Data = GL.DB.SettingsProfiles.Profiles.default.data;
+
+    GL:tableSet(Data, "LootTradeTimers.minimize", true);
+    GL:tableSet(Data, "GDKP.minimizeBidderQueue", true);
+    GL:tableSet(GL.DB.Settings, "GDKP.minimizeBidderQueue", false);
+    Settings:prepareProfiles();
+    Settings:overrideDefaultsWithUserSettings();
+
+    equals(Settings:get("LootTradeTimers.minimize"), true, "still minimized");
+    equals(Settings:get("GDKP.minimizeBidderQueue"), false, "what's already shared wins");
+
+    Data = GL.DB.SettingsProfiles.Profiles.default.data;
+    equals(Data.LootTradeTimers.minimize, nil, "gone from the profile, so sharing it leaves this out");
+    equals(Data.GDKP.minimizeBidderQueue, nil, "both of them");
 end);
 
 test("Each settings profile remembers its Auto roll profile", function ()

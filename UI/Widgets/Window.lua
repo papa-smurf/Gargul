@@ -18,13 +18,28 @@ function Window:title(text)
     return self;
 end
 
+--- Muted text behind the title, cut off when it doesn't fit
+---
+---@param text string|nil
+---@return table
+function Window:subtitle(text)
+    if (not self.Subtitle) then
+        self.Subtitle = UI.Text(self.TitleBar):size("sm"):color("muted"):tooltipWhenCut();
+        self:restyle();
+    end
+
+    self.Subtitle:text(text);
+
+    return self;
+end
+
 --- Title bar icon, nil falls back to the theme's icon
 ---
 ---@param texture string|number|nil
 ---@return table
 function Window:icon(texture)
     self.iconTexture = texture;
-    self.Icon.Logo:SetTexture(texture or UI:theme().Window.icon);
+    self.Icon.Logo:SetTexture(texture or self:theme().Window.icon);
 
     return self;
 end
@@ -74,6 +89,28 @@ function Window:compact(compact)
     UI:flush();
 
     return self;
+end
+
+--- Minimize the window if the player left it that way, and remember it from now on. Call this once it's built
+---
+---@param key? string The setting that holds it
+---@return table
+function Window:rememberMinimized(key)
+    self.minimizedKey = key or ("UI.%s.minimized"):format(self.identifier);
+
+    return self:compact(GL.Settings:get(self.minimizedKey));
+end
+
+--- The player minimized or restored the window, compact() alone isn't remembered
+---
+---@param minimized boolean
+---@return nil
+function Window:minimizedByPlayer(minimized)
+    if (self.minimizedKey) then
+        GL.Settings:set(self.minimizedKey, minimized);
+    end
+
+    self:compact(minimized);
 end
 
 --- Called with (Window, isCompact) when the view changes
@@ -145,7 +182,7 @@ function Window:resizeRows(List, key, Options)
 
         if (not Start) then
             -- There can be fewer rows on the screen than we make room for
-            local shown = math.floor((List:GetHeight() - UI:theme().List.padding * 2) / rowHeight + .5) - List.pinnedCount;
+            local shown = math.floor((List:GetHeight() - List:theme().List.padding * 2) / rowHeight + .5) - List.pinnedCount;
             local screenHeight = UIParent:GetHeight() * UIParent:GetEffectiveScale() / self:GetEffectiveScale();
             local fits = shown + math.floor((screenHeight - self:GetHeight()) / rowHeight);
 
@@ -396,8 +433,11 @@ end
 ---@param inCompact? boolean Also show it while the window is minimized
 ---@return table
 function Window:menu(Menu, inCompact)
-    local function add(Actions, size)
+    local Style = self:theme().Window;
+
+    local function add(Actions, Buttons, size)
         local Button = UI.Button(Actions):variant("ghost"):glyph("menu"):size(size, size):tooltip(L["Settings"]);
+        table.insert(Buttons, Button);
 
         Button:onClick(function ()
             local Opened = type(Menu) == "function" and Menu() or Menu;
@@ -408,10 +448,10 @@ function Window:menu(Menu, inCompact)
         return Button;
     end
 
-    self.MenuButton = add(self.Actions, 22);
+    self.MenuButton = add(self.Actions, self.TitleButtons, Style.actionSize);
 
     if (inCompact) then
-        self.CompactMenuButton = add(self.CompactActions, 18);
+        self.CompactMenuButton = add(self.CompactActions, self.CompactButtons, Style.compactActionSize);
     end
 
     return self;
@@ -424,19 +464,43 @@ function Window:applyWidth()
     if (width) then
         self.fixedWidth = width;
         self:SetWidth(width);
-        self.Body:width(width - UI:theme().Window.inset * 2);
+        self.Body:width(width - self:theme().Window.inset * 2);
     end
 end
 
 ---@param bodyHeight number
 ---@return nil
 function Window:fitToBody(bodyHeight)
-    local Style = UI:theme().Window;
+    local Style = self:theme().Window;
     local top = self.isCompact and Style.inset or Style.titleHeight;
 
     UI:pinTopLeft(self);
     self:SetHeight(top + bodyHeight + Style.inset);
     self:placeDocked();
+end
+
+--- The icon, the title and what's behind it, up to the buttons
+---
+---@param Style table
+---@return nil
+function Window:placeTitle(Style)
+    local gap = UI:space("md");
+
+    self.Icon:SetSize(Style.iconSize, Style.iconSize);
+    self.Icon:ClearAllPoints();
+    self.Icon:SetPoint("LEFT", self.TitleBar, "LEFT", UI:space("lg"), 0);
+    self.Actions:ClearAllPoints();
+    self.Actions:SetPoint("RIGHT", self.TitleBar, "RIGHT", -gap, 0);
+
+    self.Title:ClearAllPoints();
+    self.Title:SetPoint("LEFT", self.Icon, "RIGHT", gap, 0);
+
+    if (self.Subtitle) then
+        self.Subtitle:ClearAllPoints();
+        self.Subtitle:SetPoint("LEFT", self.Title, "RIGHT", gap, 0);
+    end
+
+    (self.Subtitle or self.Title):SetPoint("RIGHT", self.Actions, "LEFT", -gap, 0);
 end
 
 ---@param Theme table
@@ -467,6 +531,16 @@ function Window:applyStyle(Theme)
     self.TitleBar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -inset, -inset);
     self.TitleBar:SetHeight(titleHeight - inset);
     self.TitleBar.Divider:SetColorTexture(unpack(Style.divider));
+    self:placeTitle(Style);
+
+    for _, Button in ipairs(self.TitleButtons) do
+        Button:size(Style.actionSize, Style.actionSize);
+    end
+
+    for _, Button in ipairs(self.CompactButtons) do
+        Button:size(Style.compactActionSize, Style.compactActionSize);
+    end
+
     self.Icon.Surface:apply();
     self.Icon.Surface:colors(Style.iconFill, Style.iconRing);
     self.Icon.Logo:SetTexture(self.iconTexture or Style.icon);
@@ -522,7 +596,7 @@ local Grip = {};
 ---
 ---@return nil
 function Grip:place()
-    local inset = UI:theme().Window.inset;
+    local inset = self:theme().Window.inset;
 
     self:SetHeight(inset + 10);
 
@@ -538,7 +612,7 @@ end
 ---
 ---@return nil
 function Grip:refresh()
-    local Style = UI:theme().Window;
+    local Style = self:theme().Window;
     local Color = (self.isHovered or self.dragStart) and Style.gripHover or Style.grip;
 
     for _, Line in ipairs(self.Lines) do
@@ -640,9 +714,16 @@ end
 ---
 ---@param identifier string Used to remember the position
 ---@param globalName? string
+---@param density? string Draw everything in it in one of the theme's densities, e.g. "dense" for windows that are often on screen
 ---@return table
-function UI.Window(identifier, globalName)
+function UI.Window(identifier, globalName, density)
     local Frame = CreateFrame("Frame", globalName, UIParent);
+
+    -- Before anything goes in it, so it's all styled right from the start
+    if (density) then
+        UI.hasOwnThemes = true;
+        Frame.densityName = density;
+    end
 
     Frame:Hide();
     Frame.identifier = identifier;
@@ -672,29 +753,26 @@ function UI.Window(identifier, globalName)
     Frame.TitleBar = TitleBar;
 
     local Icon = CreateFrame("Frame", nil, TitleBar);
-    Icon:SetSize(22, 22);
-    Icon:SetPoint("LEFT", TitleBar, "LEFT", 12, 0);
     -- The ring goes on top: pixel rounding can push the logo over a ring that sits underneath
     Icon.Surface = UI:surface(Icon, "md", { ringLayer = "OVERLAY", });
     Icon.Logo = Icon:CreateTexture(nil, "ARTWORK");
     Frame.Icon = Icon;
 
     Frame.Actions = UI.Row(TitleBar):gap("xxs");
-    Frame.Actions:SetPoint("RIGHT", TitleBar, "RIGHT", -8, 0);
-    Frame.Minimize = UI.Button(Frame.Actions):variant("ghost"):glyph("minimize"):size(22, 22):tooltip(L["Minimize"]):shown(false);
-    Frame.Close = UI.Button(Frame.Actions):variant("ghost"):glyph("close"):size(22, 22);
+    Frame.Minimize = UI.Button(Frame.Actions):variant("ghost"):glyph("minimize"):tooltip(L["Minimize"]):shown(false);
+    Frame.Close = UI.Button(Frame.Actions):variant("ghost"):glyph("close");
+    Frame.TitleButtons = { Frame.Minimize, Frame.Close, };
 
     Frame.Title = UI.Text(TitleBar):font("bold");
-    Frame.Title:SetPoint("LEFT", Icon, "RIGHT", 8, 0);
-    Frame.Title:SetPoint("RIGHT", Frame.Actions, "LEFT", -8, 0);
 
     Frame.Body = UI.Stack(Frame);
     Frame.Grip = createGrip(Frame);
 
     -- Shown in the owner's compact header, which takes the place of the title bar
     Frame.CompactActions = UI.Row(Frame):gap("xxs");
-    Frame.Restore = UI.Button(Frame.CompactActions):variant("ghost"):glyph("restore"):size(18, 18):tooltip(L["Restore"]);
-    Frame.CompactClose = UI.Button(Frame.CompactActions):variant("ghost"):glyph("close"):size(18, 18);
+    Frame.Restore = UI.Button(Frame.CompactActions):variant("ghost"):glyph("restore"):tooltip(L["Restore"]);
+    Frame.CompactClose = UI.Button(Frame.CompactActions):variant("ghost"):glyph("close");
+    Frame.CompactButtons = { Frame.Restore, Frame.CompactClose, };
 
     UI:adopt(Frame, nil, Window);
 
@@ -702,10 +780,10 @@ function UI.Window(identifier, globalName)
         Frame:fitToBody(height);
     end);
     Frame.Minimize:onClick(function ()
-        Frame:compact(true);
+        Frame:minimizedByPlayer(true);
     end);
     Frame.Restore:onClick(function ()
-        Frame:compact(false);
+        Frame:minimizedByPlayer(false);
     end);
     Frame.Close:onClick(function ()
         Frame:close();
@@ -714,7 +792,7 @@ function UI.Window(identifier, globalName)
         Frame:close();
     end);
 
-    Frame:width(UI:theme().Window.width);
+    Frame:width(Frame:theme().Window.width);
     Frame:restyle();
     UI:restorePosition(Frame, identifier);
 

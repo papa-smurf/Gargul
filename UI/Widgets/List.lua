@@ -52,7 +52,7 @@ end
 ---@param Row table
 ---@return nil
 local function styleRow(Row)
-    UI:styleRow(Row, Row.selected);
+    UI:withTheme(Row.List:theme(), UI.styleRow, UI, Row, Row.selected);
 end
 
 ---@param Row table
@@ -181,7 +181,7 @@ end
 
 ---@return nil
 function List:placeEmptyText()
-    local Style = UI:theme().List;
+    local Style = self:theme().List;
 
     self.Empty:ClearAllPoints();
     self.Empty:SetPoint("TOPLEFT", self, "TOPLEFT", Style.lineInset, -Style.emptyTop);
@@ -328,7 +328,7 @@ end
 
 ---@return number
 function List:currentRowHeight()
-    return self.rowHeightValue or UI:theme().List.rowHeight;
+    return self.rowHeightValue or self:theme().List.rowHeight;
 end
 
 --- Fill and position the visible rows
@@ -339,7 +339,14 @@ function List:refresh()
         return self;
     end
 
-    local Style = UI:theme().List;
+    local Theme = self:theme();
+
+    -- Row builders and fillers get the list's stylesheet too
+    if (UI.Theme ~= Theme) then
+        return UI:withTheme(Theme, self.refresh, self);
+    end
+
+    local Style = Theme.List;
     local rowHeight = self:currentRowHeight();
     local Items = self.Items;
     local scrollingItems = math.max(0, #Items - self.pinnedCount);
@@ -441,7 +448,7 @@ function List:refreshScrollbar(shown, visibleRows, scrollingItems)
     end
 
     local rowHeight = self:currentRowHeight();
-    local top = UI:theme().List.padding + self.pinnedCount * rowHeight + 6;
+    local top = self:theme().List.padding + self.pinnedCount * rowHeight + 6;
 
     self.ScrollBar:ClearAllPoints();
     self.ScrollBar:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -top);

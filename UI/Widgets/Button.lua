@@ -351,7 +351,7 @@ end
 
 ---@return number, number
 function Button:naturalSize()
-    local Style = UI:theme().Button;
+    local Style = self:theme().Button;
     local width = self.fixedWidth;
 
     if (not width) then

@@ -351,8 +351,6 @@ end
 function Overview:applyCompact(compact)
     self.CompactHeader:shown(compact);
     self:refreshHint();
-    Settings:set("LootTradeTimers.minimize", compact);
-
     self:draw();
 end
 
@@ -491,12 +489,15 @@ end
 ---
 ---@return nil
 function TimerRow:placeTime()
+    -- Hovering calls this too, outside of applyStyle
+    local Space = self:theme().space;
+
     self.Time:ClearAllPoints();
 
     if (self.HideButton:IsShown()) then
-        self.Time:SetPoint("RIGHT", self.HideButton, "LEFT", -UI:space("xs"), 0);
+        self.Time:SetPoint("RIGHT", self.HideButton, "LEFT", -Space.xs, 0);
     else
-        self.Time:SetPoint("RIGHT", self, "TOPRIGHT", -UI:space("md"), self.lineCenter);
+        self.Time:SetPoint("RIGHT", self, "TOPRIGHT", -Space.md, self.lineCenter);
     end
 end
 
@@ -723,9 +724,8 @@ function Overview:build()
 
     self:migrateScale();
 
-    local Window = UI.Window(IDENTIFIER, "GargulUI_TradeTimers_Window")
+    local Window = UI.Window(IDENTIFIER, "GargulUI_TradeTimers_Window", "dense")
         :title(L["Loot trade timers"])
-        :width(UI:theme().TradeTimers.width, UI:theme().TradeTimers.compactWidth)
         :minimizable(true)
         :onCompact(function (_, compact)
             self:applyCompact(compact);
@@ -753,7 +753,6 @@ function Overview:build()
     self.Hint = UI.Text(Body):size("sm"):color("muted");
 
     self.List = UI.List(Body)
-        :rowHeight(UI:theme().TradeTimers.rowHeight)
         :rowBuilder(function (Row)
             self:buildRow(Row);
         end)
@@ -764,9 +763,16 @@ function Overview:build()
             self:clickRow(Item, mouseButton);
         end);
 
-    local minimized = Settings:get("LootTradeTimers.minimize") and true or false;
+    self.CompactHeader.applyStyle = function (_, Theme)
+        local Style = Theme.TradeTimers;
+
+        Window:width(Style.width, Style.compactWidth);
+        self.List:rowHeight(Style.rowHeight);
+    end;
+    self.CompactHeader:restyle();
+
     self:applyCompact(false);
-    Window:compact(minimized);
+    Window:rememberMinimized("LootTradeTimers.minimize");
 
     return Window;
 end

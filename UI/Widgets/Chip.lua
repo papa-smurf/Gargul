@@ -40,7 +40,7 @@ end
 
 ---@return number, number
 function Chip:naturalSize()
-    local Style = UI:theme().Chip;
+    local Style = self:theme().Chip;
     local textWidth = (self.Label.GetUnboundedStringWidth or self.Label.GetStringWidth)(self.Label);
 
     return self.fixedWidth or math.ceil(textWidth) + Style.paddingX * 2, self.fixedHeight or Style.height;

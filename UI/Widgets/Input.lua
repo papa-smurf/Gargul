@@ -166,7 +166,7 @@ end
 
 ---@return number, number
 function Input:naturalSize()
-    local Style = UI:theme().Input;
+    local Style = self:theme().Input;
 
     return self.fixedWidth or Style.width, self.fixedHeight or Style.height;
 end

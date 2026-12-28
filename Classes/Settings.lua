@@ -44,8 +44,11 @@ local hasOverrides = false;
 ]]
 local DEFAULT_PROFILE = "default";
 
---- What every profile shares: module profiles (a profile only remembers which one is active), window positions
---- and scales, the theme, per-character overrides and internal flags
+--- Windows that remember being minimized under their own key instead of UI.<window>.minimized
+local MINIMIZED_KEYS = { ["LootTradeTimers.minimize"] = true, ["GDKP.minimizeBidderQueue"] = true, };
+
+--- What every profile shares: module profiles (a profile only remembers which one is active), window positions,
+--- scales and which ones are minimized, the theme, per-character overrides and internal flags
 ---
 ---@param keyString string
 ---@return boolean
@@ -59,6 +62,8 @@ local function isShared(keyString)
         or second == "Profiles"
         or second == "ActiveProfileByChar"
         or strfind(("." .. keyString .. "."), ".Position.", 1, true) ~= nil
+        or MINIMIZED_KEYS[keyString] == true
+        or strfind(keyString, "^UI%..+%.minimized$") ~= nil
         or strfind(keyString, "[Ss]cale$") ~= nil;
 end
 
@@ -327,6 +332,15 @@ function Settings:prepareProfiles()
     end
 
     Shared = DB.Settings;
+
+    -- These used to be part of a profile, keep what the active one has
+    for key in pairs(MINIMIZED_KEYS) do
+        local minimized = GL:tableGet(self:activeProfile().data or {}, key);
+
+        if (minimized ~= nil and GL:tableGet(Shared, key) == nil) then
+            GL:tableSet(Shared, key, minimized);
+        end
+    end
 end
 
 --- PackMule targets used to be space separated too, rewrite those rules once with commas

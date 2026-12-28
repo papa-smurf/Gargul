@@ -90,6 +90,9 @@ UI:registerTheme("Obsidian", {
                 inset = 1,
                 width = 380, -- Unless a window sets its own
                 titleHeight = 38,
+                iconSize = 22,
+                actionSize = 22, -- Title bar buttons
+                compactActionSize = 18, -- The same while minimized
                 padding = "lg",
                 gap = "lg",
                 compactPadding = "md",
@@ -126,8 +129,6 @@ UI:registerTheme("Obsidian", {
                 progressWidth = 300, -- UI.ProgressWindow, e.g. broadcasting a multi-auction or shared settings
                 profilerWidth = 360,
                 rollOffWidth = 520,
-                rollerWidth = 380,
-                rollerCompactWidth = 340,
                 textExportWidth = 440,
                 textExportHeight = 240,
 
@@ -135,6 +136,14 @@ UI:registerTheme("Obsidian", {
                 testsWidth = 420,
                 testsLogHeight = 130,
                 virtualGroupWidth = 340,
+            },
+
+            -- The window players roll in
+            Roller = {
+                width = 380,
+                compactWidth = 340,
+                iconSize = 40,
+                compactIconSize = 28,
             },
 
             Text = {
@@ -855,6 +864,8 @@ UI:registerTheme("Obsidian", {
                 -- The window raiders bid in
                 bidderWidth = 320,
                 bidderCompactWidth = 300,
+                bidderIconSize = 40,
+                bidderCompactIconSize = 28,
 
                 -- The auctioneer (/gl auction), its compact view and the bid list
                 auctioneerWidth = 420,
@@ -934,4 +945,42 @@ UI:registerTheme("Obsidian", {
             },
         };
     end,
+
+    -- Partial themes for windows that ask for one, see UI.Window. They only hold what differs, other themes can
+    -- override them the same way
+    densities = {
+        -- For windows that are often on screen while playing: tighter, but the text stays the same size
+        dense = {
+            space = { md = 6, lg = 8, },
+
+            components = function ()
+                return {
+                    Window = {
+                        titleHeight = 26,
+                        titleSize = "md",
+                        iconSize = 16,
+                        actionSize = 18,
+                        gap = "md",
+                    },
+
+                    Button = { height = 24, },
+                    Input = { height = 24, },
+                    Bar = { height = 4, },
+                    List = { rowHeight = 22, padding = 2, },
+
+                    -- As narrow as the columns of the roll tracker allow
+                    Roller = { width = 372, iconSize = 34, compactIconSize = 24, },
+
+                    GDKP = {
+                        bidderIconSize = 34,
+                        bidderCompactIconSize = 24,
+                        bidderQueueRowHeight = 20,
+                        bidderQueueIconSize = 16,
+                    },
+
+                    TradeTimers = { rowHeight = 28, iconSize = 22, badgeSize = 14, },
+                };
+            end,
+        },
+    },
 });

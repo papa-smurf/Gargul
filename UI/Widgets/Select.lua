@@ -364,7 +364,7 @@ end
 
 ---@return number, number
 function Select:naturalSize()
-    local Style = UI:theme().Select;
+    local Style = self:theme().Select;
 
     return self.fixedWidth or Style.width, self.fixedHeight or Style.height;
 end

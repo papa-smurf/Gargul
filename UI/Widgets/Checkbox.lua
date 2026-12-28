@@ -99,7 +99,7 @@ end
 
 ---@return number, number
 function Checkbox:naturalSize()
-    local Style = UI:theme().Checkbox;
+    local Style = self:theme().Checkbox;
     local width = Style.size;
 
     if (not GL:empty(self.Label:GetText())) then

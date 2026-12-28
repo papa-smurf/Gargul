@@ -229,7 +229,6 @@ function ClientInterface:resetView()
     end
 
     self.Search:text("");
-    self.Window:compact(false);
     self:refreshToolbar();
     self:filterAndSort();
     self:resetScroll();
@@ -1589,6 +1588,7 @@ function ClientInterface:build()
 
     self:refreshToolbar();
     self:applyCompact(false);
+    Window:rememberMinimized();
 
     return Window;
 end

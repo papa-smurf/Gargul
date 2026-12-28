@@ -11,8 +11,12 @@ local COLOR_GROUPS = { "color", "class", "quality", "roll", };
 ---@type table<string, table>
 local Themes = {};
 
----@type table<string, table>
+--- Stylesheets by theme name and density ("" without one)
+---@type table<string, table<string, table>>
 local ResolvedThemes = {};
+
+--- What a definition holds besides tokens
+local NO_TOKENS = { components = true, densities = true, extends = true, };
 
 --- Parse "RRGGBB" (with an optional alpha) into { r, g, b, a }
 ---
@@ -90,6 +94,7 @@ end
 
 --- Register a theme. It only has to define what differs from its parent: `extends = "Name"` or the default theme.
 --- `components` is a function that receives the resolved tokens and returns the component styles.
+--- `densities = { dense = { ... }, }` holds partial themes for windows that ask for one (see UI.Window).
 --- Registering a name again replaces it, nil removes it.
 ---
 ---@param name string
@@ -113,11 +118,12 @@ function UI:themes()
     return Names;
 end
 
---- Flatten a theme and its parents into one stylesheet
+--- Flatten a theme and its parents into one stylesheet, a density goes on top of all of them
 ---
 ---@param name string
+---@param density? string
 ---@return table
-local function resolve(name)
+local function resolve(name, density)
     local Chain = {};
     local Seen = {};
 
@@ -128,10 +134,18 @@ local function resolve(name)
         name = Themes[name].extends or (name ~= DEFAULT_THEME and DEFAULT_THEME or nil);
     end
 
+    for i = 1, density and #Chain or 0 do
+        local Density = Chain[i].densities and Chain[i].densities[density];
+
+        if (Density) then
+            table.insert(Chain, Density);
+        end
+    end
+
     local Resolved = {};
     for _, Definition in ipairs(Chain) do
         for key, value in pairs(Definition) do
-            if (key ~= "components" and key ~= "extends") then
+            if (not NO_TOKENS[key]) then
                 merge(Resolved, { [key] = value, });
             end
         end
@@ -155,34 +169,37 @@ end
 --- The stylesheet of any registered theme (unknown names fall back to the default), active or not
 ---
 ---@param name? string
+---@param density? string
 ---@return table
-function UI:resolvedTheme(name)
+function UI:resolvedTheme(name, density)
     if (not name or not Themes[name]) then
         name = DEFAULT_THEME;
     end
 
-    if (not ResolvedThemes[name]) then
-        ResolvedThemes[name] = resolve(name);
-        ResolvedThemes[name].name = name;
+    density = density or "";
+    ResolvedThemes[name] = ResolvedThemes[name] or {};
+
+    local Resolved = ResolvedThemes[name];
+    if (not Resolved[density]) then
+        Resolved[density] = resolve(name, density ~= "" and density or nil);
+        Resolved[density].name = name;
     end
 
-    return ResolvedThemes[name];
+    return Resolved[density];
 end
 
---- Run fn while UI:theme() returns another theme, used by widgets pinned to a theme (Widget:pinTheme)
+--- Run fn while UI:theme() returns another stylesheet, e.g. the one of a widget (Widget:theme)
 ---
----@param name string
+---@param Theme table
 ---@param fn function
 ---@return any, any
-function UI:withTheme(name, fn, ...)
-    local Pinned = self:resolvedTheme(name);
-
-    if (self.Theme == Pinned) then
+function UI:withTheme(Theme, fn, ...)
+    if (self.Theme == Theme) then
         return fn(...);
     end
 
     local Previous = self:theme();
-    self.Theme = Pinned;
+    self.Theme = Theme;
 
     local ok, first, second = pcall(fn, ...);
     self.Theme = Previous;

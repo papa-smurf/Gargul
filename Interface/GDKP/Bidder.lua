@@ -160,9 +160,7 @@ end
 ---@return nil
 function Bidder:drawItem(itemLink)
     self.ItemIcon:item(itemLink);
-    self.CompactIcon:item(itemLink);
     self.ItemName:text(itemLink);
-    self.CompactName:text(itemLink);
     self.ItemInfo:text("");
 
     GL:onItemLoadDo(itemLink, function (Details)
@@ -178,20 +176,17 @@ end
 ---@param remaining number
 ---@return nil
 function Bidder:tick(Bar, remaining)
-    local time = ("%.1fs"):format(remaining);
-
-    self.CountValue:text(time):color(Bar.currentColor);
-    self.CompactTime:text(time):color(Bar.currentColor);
+    self.TimeText:text(("%.1fs"):format(remaining)):color(Bar.currentColor);
 end
 
---- Switch between the full window and the minimized one (no title bar, item card or countdown label)
+--- Switch between the full window and the minimized one (no title bar or item info)
 ---
 ---@param compact boolean
 ---@return nil
 function Bidder:applyCompact(compact)
-    self.CompactHeader:shown(compact);
-    self.ItemCard:shown(not compact);
-    self.CountRow:shown(not compact);
+    self.ItemInfo:shown(not compact);
+    self.Frame.CompactActions:shown(compact);
+    self.ItemRow:restyle();
 end
 
 --[[ ACTIONS ]]
@@ -290,9 +285,8 @@ function Bidder:build()
         return self.Frame;
     end
 
-    local Window = UI.Window("Bidder", "GargulUI_Bidder_Window")
+    local Window = UI.Window("Bidder", "GargulUI_Bidder_Window", "dense")
         :title(L["Auction"])
-        :width(UI:theme().GDKP.bidderWidth, UI:theme().GDKP.bidderCompactWidth)
         :minimizable(true)
         :closeOnRightClick(true)
         :tooltip(L["Right click to close"])
@@ -306,28 +300,26 @@ function Bidder:build()
 
     local Body = Window.Body;
 
-    -- Minimized header: icon, name, time left and the restore/close buttons
-    self.CompactHeader = UI.Row(Body):gap("md");
-    self.CompactIcon = UI.ItemIcon(self.CompactHeader):size(28, 28);
-    self.CompactName = UI.Text(self.CompactHeader):font("bold"):grow();
-    self.CompactTime = UI.Text(self.CompactHeader):font("bold"):color("accent");
-    self.CompactHeader:add(Window.CompactActions);
-    self:makeItemHandle(self.CompactHeader);
-
-    -- Item card
-    self.ItemCard = UI.Card(Body):padding("md"):gap("md");
-    self.ItemIcon = UI.ItemIcon(self.ItemCard):size(40, 40);
-    local Info = UI.Stack(self.ItemCard):gap("xs"):grow();
+    -- The item and the time left, minimized it also holds the restore/close buttons
+    self.ItemRow = UI.Row(Body):gap("md");
+    self.ItemIcon = UI.ItemIcon(self.ItemRow);
+    local Info = UI.Stack(self.ItemRow):gap("xs"):grow();
     self.ItemName = UI.Text(Info):font("bold"):size("lg");
     self.ItemInfo = UI.Text(Info):size("sm"):color("muted");
-    self:makeItemHandle(self.ItemCard);
+    self.TimeText = UI.Text(self.ItemRow):font("bold"):color("accent");
+    self.ItemRow:add(Window.CompactActions:shown(false));
+    self:makeItemHandle(self.ItemRow);
 
-    -- Countdown
-    local Countdown = UI.Stack(Body):gap("sm");
-    self.CountRow = UI.Row(Countdown);
-    UI.Text(self.CountRow):text(L["Auction ends in"]):size("sm"):color("muted"):grow();
-    self.CountValue = UI.Text(self.CountRow):font("bold"):color("accent"):justify("RIGHT");
-    self.Bar = UI.ProgressBar(Countdown):onTick(function (Bar, remaining)
+    self.ItemRow.applyStyle = function (_, Theme)
+        local Style = Theme.GDKP;
+        local iconSize = Window.isCompact and Style.bidderCompactIconSize or Style.bidderIconSize;
+
+        self.ItemIcon:size(iconSize, iconSize);
+        Window:width(Style.bidderWidth, Style.bidderCompactWidth);
+    end;
+    self.ItemRow:restyle();
+
+    self.Bar = UI.ProgressBar(Body):onTick(function (Bar, remaining)
         self:tick(Bar, remaining);
     end);
 
@@ -353,6 +345,8 @@ function Bidder:build()
     UI.Button(ActionRow, "GargulUI_Bidder_Pass"):text(L["Pass"]):grow(true, 0):onClick(function ()
         self:pass();
     end);
+
+    Window:rememberMinimized();
 
     return Window;
 end

@@ -204,4 +204,16 @@ UI:registerTheme("Azeroth", {
             },
         };
     end,
+
+    densities = {
+        dense = {
+            components = function ()
+                return {
+                    -- Room for the metal frame and the bevel
+                    Window = { titleHeight = 30, },
+                    Bar = { height = 6, },
+                };
+            end,
+        },
+    },
 });

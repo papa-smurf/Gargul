@@ -90,7 +90,7 @@ function RollerUI:draw(time, itemLink, itemIcon, note, SupportedRolls, userCanUs
     self:drawButtons(SupportedRolls or {}, userCanUseItem, boostedRollIdentifier);
     self:drawCountdown(time);
     self:drawRollTracker();
-    self:drawFooter();
+    self:drawInitiator();
     self:applyCompact(Window.isCompact);
 
     Window:Show();
@@ -149,7 +149,7 @@ function RollerUI:markRollOffEnded()
     self.Pass:text(L["Close"]);
     self.AutoRollHint:shown(false);
     self.Bar:pause():fillShown(false);
-    self:refreshCountdownLabels();
+    self:refreshTimeText();
 end
 
 --- Bring the roller UI back for the current (or last) roll off, rolls included
@@ -257,7 +257,7 @@ function RollerUI:refreshRollTracker()
     local SortedRolls = GL.RollOff:buildSortedRollData();
     local numberOfRolls = #SortedRolls;
 
-    self.RollCount:text(numberOfRolls > 0 and (L["Rolls: %s"]):format(numberOfRolls) or L["No rolls yet"]);
+    self.Window:title(numberOfRolls > 0 and (L["Rolls: %s"]):format(numberOfRolls) or L["Roll"]);
 
     if (not self.showTracker) then
         self.Window:resizable(false);
@@ -323,18 +323,19 @@ end
 ---@return nil
 function RollerUI:drawItem(itemLink)
     self.ItemIcon:item(itemLink);
-    self.CompactIcon:item(itemLink);
     self.ItemName:text(itemLink);
-    self.CompactName:text(itemLink);
-    self.ItemInfo:text("");
 
-    GL:onItemLoadDo(itemLink, function (Details)
-        if (not Details or self.itemLink ~= itemLink) then
-            return;
-        end
+    if (self.userCanUseItem) then
+        self.ItemInfo:text(""):color("muted");
 
-        self.ItemInfo:text(UI:itemSummary(Details));
-    end);
+        GL:onItemLoadDo(itemLink, function (Details)
+            if (Details and self.itemLink == itemLink and self.userCanUseItem) then
+                self.ItemInfo:text(UI:itemSummary(Details));
+            end
+        end);
+    else
+        self.ItemInfo:text(L["You can't use this item!"]):color("danger");
+    end
 
     local numberOfTMBEntries = GL.TMB:available() and GL:count(GL.TMB:byItemLink(itemLink)) or 0;
     local numberOfReserves = GL.SoftRes:available() and #GL.SoftRes:byItemLink(itemLink) or 0;
@@ -442,20 +443,24 @@ end
 ---@return nil
 function RollerUI:drawCountdown(time)
     self.Bar:tone(not self.userCanUseItem and "dim" or nil):fillShown(true):start(time, time);
-    self:refreshCountdownLabels();
+    self:refreshTimeText();
 end
 
+--- The minimized view has no room for the "You can't use this item!" line, so it takes the place of the time there
+---
+---@return boolean
+function RollerUI:showsCannotUse()
+    return self.Frame.isCompact and not self.userCanUseItem;
+end
+
+--- What's shown instead of the time left, tick() takes care of the time itself
+---
 ---@return nil
-function RollerUI:refreshCountdownLabels()
+function RollerUI:refreshTimeText()
     if (self.rollOffEnded) then
-        self.CountLabel:text(L["Roll ended"]):color("dim");
-        self.CountValue:text("");
-        self.CompactTime:text(L["Ended"]):color("dim");
-    elseif (not self.userCanUseItem) then
-        self.CountLabel:text(L["You can't use this item!"]):color("danger");
-        self.CompactTime:text(L["Can't use"]):color("danger");
-    else
-        self.CountLabel:text(L["Roll ends in"]):color("muted");
+        self.TimeText:text(L["Ended"]):color("dim");
+    elseif (self:showsCannotUse()) then
+        self.TimeText:text(L["Can't use"]):color("danger");
     end
 end
 
@@ -463,16 +468,8 @@ end
 ---@param remaining number
 ---@return nil
 function RollerUI:tick(Bar, remaining)
-    if (self.rollOffEnded) then
-        return;
-    end
-
-    local time = ("%.1fs"):format(remaining);
-
-    self.CountValue:text(time):color(Bar.currentColor);
-
-    if (self.userCanUseItem) then
-        self.CompactTime:text(time):color(Bar.currentColor);
+    if (not self.rollOffEnded and not self:showsCannotUse()) then
+        self.TimeText:text(("%.1fs"):format(remaining)):color(Bar.currentColor);
     end
 end
 
@@ -482,7 +479,7 @@ function RollerUI:drawRollTracker()
     self.RollTrackerTopRow = nil;
     self.Tracker:shown(false);
 
-    -- Also without the tracker: the footer counts the rolls
+    -- Also without the tracker: the title counts the rolls
     local refresh = function ()
         GL:after(.05, "RollerUIRollTrackerRefresh", function ()
             self:refreshRollTracker();
@@ -502,20 +499,20 @@ function RollerUI:drawRollTracker()
     self:refreshToggle();
 end
 
+--- Show who started the roll off in the title bar
+---
 ---@return nil
-function RollerUI:drawFooter()
+function RollerUI:drawInitiator()
     local initiator = GL.RollOff.CurrentRollOff.initiator;
     local Initiator = initiator and GL.Player.fromID(initiator);
+    local text;
 
     if (Initiator and Initiator.name) then
         local name = ("|c%s%s|r"):format(UI:hex(UI:classColor(Initiator.class)), Initiator.name);
-        self.StartedBy:text((L["Started by %s"]):format(name)):shown(true);
-    else
-        self.StartedBy:text(""):shown(false);
+        text = (L["Started by %s"]):format(name);
     end
 
-    -- Also fills the roll count, catching up on rolls that arrived before the window was drawn
-    self:refreshRollTracker();
+    self.Frame:subtitle(text);
 end
 
 --- Switch between the full window and the minimized one (item, countdown and buttons only)
@@ -523,10 +520,10 @@ end
 ---@param compact boolean
 ---@return nil
 function RollerUI:applyCompact(compact)
-    self.CompactHeader:shown(compact);
-    self.ItemCard:shown(not compact);
-    self.CountRow:shown(not compact);
-    self.Footer:shown(not compact);
+    self.Meta:shown(not compact);
+    self.Frame.CompactActions:shown(compact);
+    self.ItemRow:restyle();
+    self:refreshTimeText();
 
     -- The compact view keeps the buttons on one line, long names get cut off instead
     self.ButtonRow:wrap(not compact);
@@ -535,6 +532,7 @@ function RollerUI:applyCompact(compact)
         self.GearPanel:Hide();
     end
 
+    -- Also catches up on rolls that arrived before the window was drawn
     self:refreshRollTracker();
 end
 
@@ -813,9 +811,8 @@ function RollerUI:build()
         return self.Frame;
     end
 
-    local Window = UI.Window("Roller", "GargulUI_RollerUI_Window")
+    local Window = UI.Window("Roller", "GargulUI_RollerUI_Window", "dense")
         :title(L["Roll"])
-        :width(UI:theme().Windows.rollerWidth, UI:theme().Windows.rollerCompactWidth)
         :minimizable(true)
         :closeOnRightClick(true)
         :tooltip(L["Right click to close"])
@@ -838,7 +835,7 @@ function RollerUI:build()
     Window.Actions:add(self.AutoRollHint, 1);
 
     local function setHintText()
-        self.AutoRollHint.Label:text(("%s: |c%s/gl autoroll|r"):format(L["Auto Roll"], UI:hex(UI:color("accent"))));
+        self.AutoRollHint.Label:text(("|c%s/gl autoroll|r"):format(UI:hex(UI:color("accent"))));
     end
 
     setHintText();
@@ -846,31 +843,29 @@ function RollerUI:build()
 
     local Body = Window.Body;
 
-    -- Minimized header: icon, name, time left and the restore/close buttons
-    self.CompactHeader = UI.Row(Body):gap("md");
-    self.CompactIcon = UI.ItemIcon(self.CompactHeader):size(28, 28);
-    self.CompactName = UI.Text(self.CompactHeader):font("bold"):grow();
-    self.CompactTime = UI.Text(self.CompactHeader):font("bold"):color("accent");
-    self.CompactHeader:add(Window.CompactActions);
-    self:makeItemHandle(self.CompactHeader);
-
-    -- Item card
-    self.ItemCard = UI.Card(Body):padding("md"):gap("md");
-    self.ItemIcon = UI.ItemIcon(self.ItemCard):size(40, 40);
-    local Info = UI.Stack(self.ItemCard):gap("xs"):grow();
+    -- The item and the time left, minimized it also holds the restore/close buttons
+    self.ItemRow = UI.Row(Body):gap("md");
+    self.ItemIcon = UI.ItemIcon(self.ItemRow);
+    local Info = UI.Stack(self.ItemRow):gap("xs"):grow();
     self.ItemName = UI.Text(Info):font("bold"):size("lg");
-    local Meta = UI.Row(Info):gap("sm");
-    self.ItemInfo = UI.Text(Meta):size("sm"):color("muted");
-    self.TMBChip = UI.Chip(Meta):variant("tmb");
-    self.SRChip = UI.Chip(Meta):variant("sr");
-    self:makeItemHandle(self.ItemCard);
+    self.Meta = UI.Row(Info):gap("sm");
+    self.ItemInfo = UI.Text(self.Meta):size("sm"):color("muted");
+    self.TMBChip = UI.Chip(self.Meta):variant("tmb");
+    self.SRChip = UI.Chip(self.Meta):variant("sr");
+    self.TimeText = UI.Text(self.ItemRow):font("bold"):color("accent");
+    self.ItemRow:add(Window.CompactActions:shown(false));
+    self:makeItemHandle(self.ItemRow);
 
-    -- Countdown
-    local Countdown = UI.Stack(Body):gap("sm");
-    self.CountRow = UI.Row(Countdown);
-    self.CountLabel = UI.Text(self.CountRow):size("sm"):color("muted"):grow();
-    self.CountValue = UI.Text(self.CountRow):font("bold"):color("accent"):justify("RIGHT");
-    self.Bar = UI.ProgressBar(Countdown):onTick(function (Bar, remaining)
+    self.ItemRow.applyStyle = function (_, Theme)
+        local Style = Theme.Roller;
+        local iconSize = Window.isCompact and Style.compactIconSize or Style.iconSize;
+
+        self.ItemIcon:size(iconSize, iconSize);
+        Window:width(Style.width, Style.compactWidth);
+    end;
+    self.ItemRow:restyle();
+
+    self.Bar = UI.ProgressBar(Body):onTick(function (Bar, remaining)
         self:tick(Bar, remaining);
     end);
 
@@ -948,12 +943,8 @@ function RollerUI:build()
     end);
     self.Toggle = Toggle;
 
-    -- Footer
-    self.Footer = UI.Row(Body);
-    self.StartedBy = UI.Text(self.Footer):size("sm"):color("muted"):grow();
-    self.RollCount = UI.Text(self.Footer):size("sm"):color("muted"):justify("RIGHT");
-
     self.GearPanel = UI.GearPanel();
+    Window:rememberMinimized();
 
     return Window;
 end

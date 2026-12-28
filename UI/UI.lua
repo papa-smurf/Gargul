@@ -335,25 +335,25 @@ function Widget:onLeave(handler)
     return self;
 end
 
---- The theme this widget or one of its parents is pinned to, nil follows the active theme
+--- This widget's stylesheet: the active theme, unless it or one of its parents has a pinned theme or a density
 ---
----@return string|nil
-function Widget:pinnedTheme()
-    if (not UI.hasPinnedThemes) then
-        return nil;
+---@return table
+function Widget:theme()
+    local Active = UI:theme();
+
+    if (not UI.hasOwnThemes) then
+        return Active;
     end
 
-    local Node = self;
+    local Node, name, density = self, nil, nil;
 
     while (Node) do
-        if (Node.pinnedThemeName) then
-            return Node.pinnedThemeName;
-        end
-
+        name = name or Node.pinnedThemeName;
+        density = density or Node.densityName;
         Node = Node.LayoutParent or (Node.GetParent and Node:GetParent());
     end
 
-    return nil;
+    return UI:resolvedTheme(name or UI.themeName, density);
 end
 
 --- Always show this widget and everything in it in one theme, e.g. a theme preview. Pin before adding children.
@@ -361,33 +361,21 @@ end
 ---@param name string
 ---@return table
 function Widget:pinTheme(name)
-    UI.hasPinnedThemes = true;
+    UI.hasOwnThemes = true;
     self.pinnedThemeName = name;
     self:restyle();
 
     return self:invalidate();
 end
 
----@param Self table
----@return nil
-local function applyActiveStyle(Self)
-    Self:applyStyle(UI:theme());
-end
-
---- Re-apply the theme (the active one, or the pinned one) to this widget
+--- Re-apply its stylesheet to this widget
 ---
 ---@return table
 function Widget:restyle()
-    if (not self.applyStyle) then
-        return self;
-    end
+    if (self.applyStyle) then
+        local Theme = self:theme();
 
-    local pinned = self:pinnedTheme();
-
-    if (pinned) then
-        UI:withTheme(pinned, applyActiveStyle, self);
-    else
-        applyActiveStyle(self);
+        UI:withTheme(Theme, self.applyStyle, self, Theme);
     end
 
     return self;

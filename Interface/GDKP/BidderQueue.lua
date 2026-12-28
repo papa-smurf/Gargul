@@ -181,10 +181,7 @@ end
 ---@param Row table
 ---@return nil
 function BidderQueue:buildRow(Row)
-    local Style = UI:theme().GDKP;
-
-    Row.Icon = UI.ItemIcon(Row):size(Style.bidderQueueIconSize, Style.bidderQueueIconSize)
-        :point("LEFT", Row, "LEFT", 8, 0);
+    Row.Icon = UI.ItemIcon(Row):point("LEFT", Row, "LEFT", 8, 0);
 
     Row.MaxBid = UI.Text(Row):size("sm"):color("accent"):justify("RIGHT")
         :point("RIGHT", Row, "RIGHT", -8, 0);
@@ -248,9 +245,10 @@ end
 ---@return nil
 function BidderQueue:fillRow(Row, Queued)
     local autoBid = tonumber(Auction:getQueuedAutoBid(Queued.itemID)) or 0;
+    local iconSize = UI:theme().GDKP.bidderQueueIconSize;
 
     Row.hasAutoBid = autoBid > 0;
-    Row.Icon:item(Queued.itemLink):dimmed(self.Usable[Queued.itemLink] == false);
+    Row.Icon:size(iconSize, iconSize):item(Queued.itemLink):dimmed(self.Usable[Queued.itemLink] == false);
     Row.MaxBid:text(Row.hasAutoBid and (L["(max %sg)"]):format(autoBid) or "");
 
     Row.Name:ClearAllPoints();
@@ -347,8 +345,6 @@ function BidderQueue:applyCompact(compact)
     self.CompactHeader:shown(compact);
     self.List:shown(not compact);
     self.Window:resizable(not compact);
-
-    Settings:set("GDKP.minimizeBidderQueue", compact);
 end
 
 --- Built once, hidden and shown from then on
@@ -359,11 +355,8 @@ function BidderQueue:build()
         return self.Window;
     end
 
-    local Style = UI:theme().GDKP;
-
-    local Window = UI.Window(IDENTIFIER, GLOBAL_NAME)
+    local Window = UI.Window(IDENTIFIER, GLOBAL_NAME, "dense")
         :title(L["Queue"])
-        :width(Style.bidderQueueWidth, Style.bidderQueueCompactWidth)
         :minimizable(true)
         :onCompact(function (_, compact)
             self:applyCompact(compact);
@@ -396,7 +389,6 @@ function BidderQueue:build()
     Window:dragHandle(self.CompactHeader);
 
     self.List = UI.List(Body)
-        :rowHeight(Style.bidderQueueRowHeight)
         :rowBuilder(function (Row)
             self:buildRow(Row);
         end)
@@ -411,13 +403,17 @@ function BidderQueue:build()
     self.List:items({});
     Window:resizeRows(self.List, "GDKP.bidderQueueRows", { min = MIN_ROWS, }):resizable(true);
 
-    -- The default number of rows comes from the theme
-    self.CompactHeader.applyStyle = function ()
+    -- The default number of rows comes from the theme too
+    self.CompactHeader.applyStyle = function (_, Theme)
+        local Style = Theme.GDKP;
+
+        Window:width(Style.bidderQueueWidth, Style.bidderQueueCompactWidth);
+        self.List:rowHeight(Style.bidderQueueRowHeight);
         self:applyRows();
     end;
     self.CompactHeader:restyle();
 
-    Window:compact(Settings:get("GDKP.minimizeBidderQueue"));
+    Window:rememberMinimized("GDKP.minimizeBidderQueue");
 
     return Window;
 end

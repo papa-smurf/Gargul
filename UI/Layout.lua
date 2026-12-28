@@ -258,8 +258,8 @@ end
 ---@param maxWidth? number The width a parent stack will stretch us to
 ---@return number, number
 function Container:measure(maxWidth)
-    if (self.pinnedThemeName and UI.Theme ~= UI:resolvedTheme(self.pinnedThemeName)) then
-        return UI:withTheme(self.pinnedThemeName, self.measure, self, maxWidth);
+    if (self.pinnedThemeName and UI.Theme ~= self:theme()) then
+        return UI:withTheme(self:theme(), self.measure, self, maxWidth);
     end
 
     local top, right, bottom, left = self:paddings();
@@ -310,8 +310,8 @@ end
 ---@param height number
 ---@return nil
 function Container:arrange(width, height)
-    if (self.pinnedThemeName and UI.Theme ~= UI:resolvedTheme(self.pinnedThemeName)) then
-        return UI:withTheme(self.pinnedThemeName, self.arrange, self, width, height);
+    if (self.pinnedThemeName and UI.Theme ~= self:theme()) then
+        return UI:withTheme(self:theme(), self.arrange, self, width, height);
     end
 
     local top, right, bottom, left = self:paddings();
@@ -457,6 +457,13 @@ end
 ---
 ---@return nil
 function Container:layout()
+    local Theme = self:theme();
+
+    if (UI.Theme ~= Theme) then
+        UI:withTheme(Theme, self.layout, self);
+        return;
+    end
+
     local width, height = self:measure();
 
     -- A zero sized frame has no position, so whatever is anchored to an empty container would drift
