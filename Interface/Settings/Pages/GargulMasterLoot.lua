@@ -374,13 +374,14 @@ end
 
 Pages.gmlSettings = {
     id = "gmlSettings",
-    title = L["Settings"],
+    title = L["Gargul Master Loot"],
     description = GL.GargulMasterLoot and ("%s\n\n%s %s"):format(
         GL.GargulMasterLoot.Mode.PITCH,
         L["Set your rules below, then start it here, from the right-click menu of your own portrait or with /gl gml."],
         GL.GargulMasterLoot.Mode.REQUIREMENT
     ) or nil,
-    keywords = L["gml group loot auto pass"],
+    keywords = L["gml group loot auto pass autoloot"],
+    seeAlso = { page = "lootGuide", text = L["Use this when your group uses group loot and you want to decide who gets what."], },
     Groups = {
         {
             title = L["Status"],

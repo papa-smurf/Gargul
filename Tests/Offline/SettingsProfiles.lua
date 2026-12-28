@@ -232,7 +232,7 @@ test("PackMule rules split into master loot and Auto roll, once", function ()
     Data.PackMule.Rules, Data.PackMule.RulesBackup = Original, nil;
 end);
 
-test("PackMule rules move to Automatic loot profiles, once", function ()
+test("PackMule rules move to shared profiles, once", function ()
     local Store = GL.DB.SettingsProfiles.Profiles;
     local Data = Store.default.data;
     local Original = Data.PackMule.Rules;

@@ -345,7 +345,7 @@ local function explain(Details)
     local Rule, reason = PackMule():ruleForItem(Details, Details.id);
 
     if (not Settings:get("PackMule.enabledForMasterLoot")) then
-        table.insert(Lines, L["Automatic loot is off, so nothing happens until you turn it on"]);
+        table.insert(Lines, L["PackMule is off, so nothing happens until you turn it on"]);
     end
 
     if (Rule and PackMule():placeholder(Rule.target) ~= PackMule().IGNORE) then
@@ -363,14 +363,13 @@ end
 
 Pages.autoLoot = {
     id = "autoLoot",
-    title = L["Automatic loot"],
-    headerTitle = ("%s (PackMule)"):format(L["Automatic loot"]),
+    title = L["PackMule (master loot)"],
     description = L["For master looters: Gargul hands out items the moment you open the loot window, by quality, by item or by name. An item rule beats a name rule, which beats a quality rule."],
     keywords = L["packmule pack mule autoloot auto loot master loot give"],
-    seeAlso = { page = "autoRoll", text = L["Want to Need, Greed or Pass automatically on group loot or Gargul rolls instead?"], },
+    seeAlso = { page = "lootGuide", text = L["Use this when your group uses master loot and you're the master looter."], },
     Groups = {
         {
-            title = L["Automatic loot"],
+            title = L["PackMule (master loot)"],
             Settings = {
                 {
                     id = "PackMule.enabledForMasterLoot",
@@ -383,7 +382,7 @@ Pages.autoLoot = {
         },
         {
             title = L["Profile"],
-            help = L["Automatic loot profiles and their rules are the same in every settings profile: adding, changing or deleting them changes them everywhere. A settings profile only remembers which Automatic loot profile it uses"],
+            help = L["PackMule profiles and their rules are the same in every settings profile: adding, changing or deleting them changes them everywhere. A settings profile only remembers which PackMule profile it uses"],
             Settings = {
                 {
                     id = "autoLoot.profile",

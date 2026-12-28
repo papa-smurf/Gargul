@@ -58,7 +58,7 @@ Change hotkeys in `/gl` -> Shortcut Keys.
 | `/gdkp` | GDKP session manager |
 | `/gl ma` | Multi-auction (batch auction) |
 | `/gl sr` | Softres import |
-| `/gl pm` | Automatic loot rules for master looting (PackMule), Auto roll rules on Retail |
+| `/gl pm` | PackMule rules for master looting, Auto roll rules on Retail |
 | `/gl autoroll` | Auto roll rules |
 
 ## Support Gargul

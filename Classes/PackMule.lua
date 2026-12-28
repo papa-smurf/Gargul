@@ -1185,7 +1185,7 @@ function PackMule:lootMatchesSpecificRule(lootName, ruleItemName)
     return strfind(lootName, ruleItemName, 1, true) ~= nil;
 end
 
---- The rules of the active Automatic loot profile
+--- The rules of the active PackMule profile
 ---
 ---@return table
 function PackMule:activeRules()

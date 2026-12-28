@@ -2,7 +2,7 @@
     Offline tests for settings that give items to specific players, run outside the game with the bundled Lua 5.1:
         Scripts/bin/lua5.1 Tests/Offline/SettingsPlayers.lua
 
-    Loads the real quality rows and item rules of the Gargul Master Loot and Automatic loot pages, PackMule and the
+    Loads the real quality rows and item rules of the Gargul Master Loot and PackMule pages, PackMule itself and the
     UI library with fake frames. Covers picking Specific players, typing names, how one of them is picked, switching
     back, refreshing while typing, resetting, how the setting is described, picking another rule while typing and
     what "Check an item" says about Gargul Master Loot. Not part of the TOC.
@@ -289,9 +289,9 @@ test("Recipes can go to specific players too", function ()
     equals(Stored[id], "players:!Bob", "saved");
 end);
 
---[[ AUTOMATIC LOOT ]]
+--[[ PACKMULE ]]
 
-test("Automatic loot still saves its players", function ()
+test("PackMule still saves its players", function ()
     autoLootTarget = "SELF";
     local Parts = build("autoLoot.quality.4");
     check(not Parts.Names:IsVisible(), "no names for Me");
@@ -428,7 +428,7 @@ test("Removing a rule while typing its names doesn't bring it back", function ()
     check(not Parts.Names:IsVisible(), "names hidden");
 end);
 
-test("Automatic loot's item rules still take players, also when another rule is picked while typing", function ()
+test("PackMule's item rules still take players, also when another rule is picked while typing", function ()
     local Targets = { [100] = "SELF", [200] = "!Alice", };
     GL.PackMule.itemAndNameRules = function ()
         local Rules = {};

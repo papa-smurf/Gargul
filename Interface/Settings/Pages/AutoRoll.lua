@@ -249,10 +249,10 @@ end
 
 Pages.autoRoll = {
     id = "autoRoll",
-    title = L["Auto roll rules"],
+    title = L["Auto roll"],
     description = L["For when you're the one rolling: Gargul picks Need, Greed or Pass for you on Gargul rolls, on the game's group loot or both. An item rule beats a name rule, which beats a quality rule. Do nothing on an item or name rule keeps its quality rule from rolling."],
     keywords = L["pass need greed autoroll packmule group loot"],
-    seeAlso = { page = "autoLoot", text = L["Master looting and want to give items away automatically?"], },
+    seeAlso = { page = "lootGuide", text = L["Use this when you only want Gargul to roll for you."], },
     Groups = {
         {
             title = L["Auto roll"],

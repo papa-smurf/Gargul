@@ -147,15 +147,12 @@ local function lootCouncilPreview(Card)
     end
 end
 
+--- A line per item quality with what happens to it
+---
 ---@param Card table
+---@param Rules table[] { quality, label, target, }
 ---@return nil
-local function packMulePreview(Card)
-    local Rules = {
-        { quality = "uncommon", label = L["Uncommon"], target = L["Disenchanter"], },
-        { quality = "rare", label = L["Rare"], target = "SELF", },
-        { quality = "epic", label = L["Epic"], target = L["Master Looter"], },
-    };
-
+local function rulesPreview(Card, Rules)
     for _, Entry in ipairs(Rules) do
         local Row = UI.Row(Card):gap("md");
 
@@ -163,6 +160,26 @@ local function packMulePreview(Card)
         UI.Text(Row):text("-->"):color("muted");
         UI.Text(Row):text(Entry.target);
     end
+end
+
+---@param Card table
+---@return nil
+local function packMulePreview(Card)
+    rulesPreview(Card, {
+        { quality = "uncommon", label = L["Uncommon"], target = L["Disenchanter"], },
+        { quality = "rare", label = L["Rare"], target = "SELF", },
+        { quality = "epic", label = L["Epic"], target = L["Master Looter"], },
+    });
+end
+
+---@param Card table
+---@return nil
+local function gargulMasterLootPreview(Card)
+    rulesPreview(Card, {
+        { quality = "uncommon", label = L["Uncommon"], target = L["Random"], },
+        { quality = "rare", label = L["Rare"], target = L["Self"], },
+        { quality = "epic", label = L["Epic"], target = L["Assign"], },
+    });
 end
 
 ---@param Card table
@@ -317,7 +334,7 @@ local function slideConfigs()
             end,
         },
         {
-            title = L["Autolooting"],
+            title = L["PackMule (master loot)"],
             subtitle = L["Funnel loot to the right player without clicking"],
             icon = "Interface/Icons/INV_Misc_Bag_10",
             preview = packMulePreview,
@@ -328,9 +345,24 @@ local function slideConfigs()
                 L["Hold |c00FFF569Shift|r while looting to temporarily skip rules"],
                 L["Works while you master loot, group loot rolls are set up in Auto Roll"],
             },
-            buttonText = L["Set up Automatic loot"],
+            buttonText = L["Set up PackMule"],
             action = function ()
                 GL.Settings:draw("PackMule");
+            end,
+        },
+        {
+            title = L["Gargul Master Loot"],
+            subtitle = L["Decide who gets what while your group uses group loot"],
+            icon = "Interface/Icons/INV_Misc_Coin_01",
+            preview = gargulMasterLootPreview,
+            steps = {
+                L["Pick what happens by quality or item: random, to you or assigned by hand"],
+                L["Start it with |c00FFF569/gl gml|r, you need lead or assist"],
+                L["Everyone in the group needs Gargul and has to accept."],
+            },
+            buttonText = L["Set up Gargul Master Loot"],
+            action = function ()
+                GL.Settings:draw("GargulMasterLoot");
             end,
         },
         {

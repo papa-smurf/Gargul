@@ -11,7 +11,7 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 
 --[[ RULE LISTS
 
-    The item and name rule lists of Gargul Master Loot, Automatic loot and Auto roll: an add row, a filter,
+    The item and name rule lists of Gargul Master Loot, PackMule and Auto roll: an add row, a filter,
     Clear all and a list with a dropdown per value. Use it in a custom setting row:
 
     local Rules = SettingsWindow.RuleList.new({

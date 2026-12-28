@@ -183,7 +183,7 @@ local function sections()
                 },
                 {
                     icon = ICONS .. "INV_Misc_Bag_10",
-                    name = L["Autolooting"],
+                    name = L["Auto Loot"],
                     description = L["Funnel loot to the right player without clicking"],
                     command = "pm",
                     -- Retail has no master loot

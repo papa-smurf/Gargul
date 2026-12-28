@@ -546,7 +546,7 @@ function Settings:splitPackMuleRules()
     Shared._PackMuleSplit = true;
 end
 
---- PackMule rules moved from every settings profile to Automatic loot profiles that they all share. Once: every
+--- PackMule rules moved from every settings profile to PackMule profiles that they all share. Once: every
 --- settings profile gets one with its rules, settings profiles with the same rules share one
 ---@return nil
 function Settings:movePackMuleRulesToProfiles()

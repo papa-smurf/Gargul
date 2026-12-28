@@ -29,11 +29,24 @@ SettingsWindow.Sections = {
         },
     },
     {
+        id = "automaticLoot",
+        title = L["Auto Loot"],
+        Pages = GL.isRetail and { -- Retail has no master loot
+            Pages.lootGuide,
+            Pages.gmlSettings,
+            Pages.autoRoll,
+        } or {
+            Pages.lootGuide,
+            Pages.autoLoot,
+            Pages.gmlSettings,
+            Pages.autoRoll,
+        },
+    },
+    {
         id = "rolling",
         title = L["Rolling"],
         Pages = {
             Pages.rollWindow,
-            Pages.autoRoll,
             Pages.highlighting,
         },
     },
@@ -46,14 +59,6 @@ SettingsWindow.Sections = {
             Pages.awarding,
             Pages.lootCouncil,
             Pages.droppedLoot,
-            not GL.isRetail and Pages.autoLoot or nil, -- Retail has no master loot
-        },
-    },
-    {
-        id = "gargulMasterLoot",
-        title = L["Gargul Master Loot"],
-        Pages = {
-            Pages.gmlSettings,
         },
     },
     {
@@ -225,6 +230,14 @@ function SettingsWindow:resolve(text)
     for _, Section in ipairs(self.Sections) do
         if (string.lower(Section.id) == text or GL.SettingsSearch:normalize(Section.title) == text) then
             return Section.Pages[1];
+        end
+    end
+
+    for _, Section in ipairs(self.Sections) do
+        for _, Page in ipairs(Section.Pages) do
+            if (GL.SettingsSearch:normalize(Page.title) == text) then
+                return Page;
+            end
         end
     end
 end

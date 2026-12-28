@@ -72,6 +72,7 @@ load("Interface/Settings/Pages/General.lua");
 load("Interface/Settings/Pages/GDKP.lua");
 load("Interface/Settings/Pages/GDKPPrices.lua");
 load("Interface/Settings/Pages/GDKPMutators.lua");
+load("Interface/Settings/Pages/LootGuide.lua");
 load("Interface/Settings/Pages/Rolling.lua");
 load("Interface/Settings/Pages/MasterLooting.lua");
 load("Interface/Settings/Pages/GargulMasterLoot.lua");
@@ -163,12 +164,19 @@ test("A dependent setting says what turns it on", function ()
     equals(Match and Match.HiddenBy and Match.HiddenBy.id, "GDKP.addDropsToQueue", "parent given");
 end);
 
-test("PackMule finds Automatic loot, Auto roll rules and Looting", function ()
+test("Auto Loot searches lead to the guide and its features, not to Looting", function ()
     local Results = search("packmule");
 
-    check(resultFor(Results, "autoLoot") ~= nil, "Automatic loot found");
-    check(resultFor(Results, "autoRoll") ~= nil, "Auto roll rules found");
-    check(resultFor(Results, "looting") ~= nil, "Looting found");
+    equals(Results[1] and Results[1].Page.id, "lootGuide", "PackMule: the guide first");
+    equals(Results[2] and Results[2].Page.id, "autoLoot", "PackMule: then its own page");
+    check(resultFor(Results, "autoRoll") ~= nil, "PackMule: Auto roll found");
+    check(resultFor(Results, "looting") == nil, "PackMule: not Looting");
+
+    Results = search("autoloot");
+    equals(Results[1] and Results[1].Page.id, "lootGuide", "autoloot: the guide first");
+    check(resultFor(Results, "autoLoot") ~= nil, "autoloot: PackMule found");
+    check(resultFor(Results, "gmlSettings") ~= nil, "autoloot: Gargul Master Loot found");
+    check(resultFor(Results, "looting") == nil, "autoloot: not Looting");
 
     local Result = resultFor(search("greed"), "autoRoll");
     check(Result and #Result.Matches > 0, "Auto roll settings found by their keywords");
@@ -191,7 +199,32 @@ test("Arguments of /gl settings resolve to pages and settings", function ()
     equals(Page and Page.id, "gdkpBidding", "page of a setting");
     equals(Setting and Setting.id, "GDKP.outbidSound", "the setting");
 
+    equals(Window:resolve("auto loot").id, "lootGuide", "a section title");
+    equals(Window:resolve("Gargul Master Loot").id, "gmlSettings", "a page title");
+
     equals(Window:resolve("outbid sound"), nil, "anything else is searched for");
+end);
+
+test("The Auto Loot guide leads to every feature and back", function ()
+    local Opened = {};
+    local OriginalShowPage = Window.showPage;
+    local function chain() return setmetatable({}, { __index = function (_, _) return function (Self) return Self; end; end, }); end
+    GL.UI.Chip, GL.UI.Button = chain, chain;
+    Window.showPage = function (_, pageID) table.insert(Opened, pageID); end;
+    GL.Events = { register = function () end, };
+
+    for _, Setting in ipairs(Window:findPage("lootGuide").Groups[1].Settings) do
+        Setting.build(nil, { clickable = function (_, _, onClick) onClick(); end, });
+    end
+    Window.showPage = OriginalShowPage;
+
+    equals(table.concat(Opened, " "), "autoLoot gmlSettings autoRoll", "a page per situation");
+    for _, pageID in ipairs(Opened) do
+        local Page = Window:findPage(pageID);
+
+        equals(Page and Page.Section.id, "automaticLoot", pageID .. " sits in the same section");
+        equals(Page and Page.seeAlso and Page.seeAlso.page, "lootGuide", pageID .. " links back");
+    end
 end);
 
 test("Dependent settings follow their parents, inverted ones included", function ()
@@ -239,9 +272,9 @@ end);
 test("Old section names open their new page", function ()
     equals(Window:routeSection("GDKPPrices"), "gdkpPrices", "an old GDKP section");
     equals(Window:routeSection("Rolling"), "rollWindow", "the old roll section");
-    equals(Window:routeSection("PackMule"), "autoLoot", "PackMule opens Automatic loot");
+    equals(Window:routeSection("PackMule"), "autoLoot", "PackMule opens its page");
     equals(Window:routeSection("PackMuleRules"), "autoLoot", "and so do its rules");
-    equals(Window:routeSection("AutoRollRules"), "autoRoll", "Auto roll rules");
+    equals(Window:routeSection("AutoRollRules"), "autoRoll", "Auto roll");
     equals(Window:routeSection(nil), "", "no section opens the window where you left it");
     equals(Window:routeSection("SomethingElse"), "", "an unknown section too");
 

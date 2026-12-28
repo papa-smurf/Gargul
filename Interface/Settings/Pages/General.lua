@@ -46,6 +46,17 @@ Pages.gettingStarted = {
                     end,
                 },
                 {
+                    id = "gettingStarted.lootGuide",
+                    type = "button",
+                    label = L["Auto Loot"],
+                    description = L["Let Gargul hand out loot or roll for you. This page helps you pick what you need"],
+                    keywords = L["autoloot packmule gml autoroll help"],
+                    buttonText = L["Open"],
+                    action = function ()
+                        SettingsWindow:showPage("lootGuide");
+                    end,
+                },
+                {
                     id = "gettingStarted.bonusFeatures",
                     type = "button",
                     label = L["Bonus Features"],
@@ -230,7 +241,7 @@ Pages.looting = {
     id = "looting",
     title = L["Looting"],
     description = L["Small helpers for your own looting. Hold Shift while looting to skip them."],
-    keywords = L["packmule autoloot gold money bind confirm"],
+    keywords = L["gold money bind confirm"],
     Groups = {
         {
             title = L["Looting"],

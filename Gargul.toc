@@ -202,6 +202,7 @@ Interface/Settings/Pages/General.lua
 Interface/Settings/Pages/GDKP.lua
 Interface/Settings/Pages/GDKPPrices.lua
 Interface/Settings/Pages/GDKPMutators.lua
+Interface/Settings/Pages/LootGuide.lua
 Interface/Settings/Pages/Rolling.lua
 Interface/Settings/Pages/MasterLooting.lua
 Interface/Settings/Pages/GargulMasterLoot.lua
