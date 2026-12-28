@@ -1,0 +1,31 @@
+---
+description: Halt and ask as soon as access needed for the task is missing
+alwaysApply: true
+---
+
+# Halt on Missing Access
+
+If you can't access something the task needs, **stop immediately and ask before you continue**. Don't work around it, guess, or answer from what you can still reach.
+
+## What counts as missing access
+
+- The shell, sandbox, clipboard or network is blocked or unavailable
+- A script or tool can't run, e.g. `Scripts/decode_bug_report.py` for a `/gl bug` output
+- A file, log, repo or service can't be read, or needs a login
+- The current mode (e.g. Ask mode) forbids a step the task needs
+
+A typo, wrong path or failing test is not missing access: fix it and carry on. If the tool offers a permission request (e.g. `required_permissions`), use that first. Halt if it's denied or doesn't help.
+
+## How to halt
+
+1. Make no further tool calls for the task, other than the question itself.
+2. Say in one or two sentences what is blocked, the exact error, and what you need it for.
+3. Ask with the AskQuestion tool, or in plain text if it isn't available. Offer the ways to restore access first, and "Continue without it" last, naming what stays unverified.
+4. Wait for the answer. Only continue without access if the user picks that.
+
+## Example
+
+A user shares a `/gl bug` output and the shell can't start.
+
+- ❌ BAD: read the code, list likely causes, and mention at the end that the report wasn't decoded
+- ✅ GOOD: "I can't decode the report, the shell won't start: `<error>`. How do you want to continue?" Options: switch to Agent mode, paste the decoded JSON, continue without the report
