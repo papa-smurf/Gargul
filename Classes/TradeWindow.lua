@@ -92,6 +92,10 @@ local TradeWindow = {
     ItemsToAdd = {},
     ItemsAdded = {},
     State = newState(),
+
+    ---@type table? Copy of the state when a trade was last accepted
+    AcceptedState = nil,
+    isAccepted = false,
 };
 
 ---@type TradeWindow
@@ -454,10 +458,14 @@ function TradeWindow:handleEvents(event, ...)
 
         -- Trade was successful
         if (message == ERR_TRADE_COMPLETE) then
-            -- Check the value of the "Announce trade" checkbox in the trade frame
-            self.State.announce = self.AnnouncementCheckBox:isChecked();
+            -- The state can be wiped before we get here, what was accepted is what changed hands
+            local Details = self.AcceptedState or self.State;
+            self.AcceptedState, self.isAccepted = nil, false;
 
-            GL.Events:fire("GL.TRADE_COMPLETED", self.State);
+            -- Check the value of the "Announce trade" checkbox in the trade frame
+            Details.announce = self.AnnouncementCheckBox:isChecked();
+
+            GL.Events:fire("GL.TRADE_COMPLETED", Details);
         else
             return;
         end
@@ -466,6 +474,10 @@ function TradeWindow:handleEvents(event, ...)
     -- Trade started
     if (event == "TRADE_SHOW") then
         self.ItemsToAdd, self.ItemsAdded = {}, {};
+
+        -- Not every trade that falls through cleans up after itself
+        self.AcceptedState, self.isAccepted = nil, false;
+        self:resetState();
 
         -- Trade window shown, show/update the announcement checkbox
         self:updateAnnouncementCheckBox();
@@ -541,6 +553,19 @@ function TradeWindow:handleEvents(event, ...)
         -- We only need to update the state if the trade frame is actually shown
         if (TradeFrame:IsShown()) then
             self:updateState();
+
+            if (event == "TRADE_ACCEPT_UPDATE") then
+                local playerAccepted, targetAccepted = ...;
+                local wasAccepted = self.isAccepted;
+                self.isAccepted = playerAccepted == 1 or targetAccepted == 1;
+
+                -- Accepted again after a change, the old copy no longer counts
+                if (self.isAccepted and not wasAccepted) then
+                    self.AcceptedState = nil;
+                end
+            end
+
+            self:rememberAcceptedState();
         end
 
         -- Fire a custom GL event. This ensures that the listeners have access to the data set in self.State
@@ -571,6 +596,89 @@ function TradeWindow:handleEvents(event, ...)
     self:resetState();
 end
 
+--- Did any items, gold or enchants disappear between two trade states?
+---
+---@param Before table
+---@param After table
+---@return boolean
+local lostSomething = function (Before, After)
+    if ((After.myGold or 0) < (Before.myGold or 0)
+        or (After.theirGold or 0) < (Before.theirGold or 0)
+        or (Before.EnchantedByMe.itemID and not After.EnchantedByMe.itemID)
+        or (Before.EnchantedByThem.itemID and not After.EnchantedByThem.itemID)
+    ) then
+        return true;
+    end
+
+    for _, side in ipairs({ "MyItems", "TheirItems", }) do
+        for slot, Item in pairs(Before[side]) do
+            if (Item.itemID and not (After[side][slot] or {}).itemID) then
+                return true;
+            end
+        end
+    end
+
+    return false;
+end;
+
+--- Keep a copy of what was accepted. Changing the trade takes back the accept, so the last copy is what gets traded
+---
+---@return nil
+function TradeWindow:rememberAcceptedState()
+    if (not self.isAccepted) then
+        return;
+    end
+
+    -- Things that disappear while accepted are already changing hands
+    if (self.AcceptedState and lostSomething(self.AcceptedState, self.State)) then
+        return;
+    end
+
+    self.AcceptedState = GL:cloneTable(self.State);
+end
+
+--- The full name of whomever we're trading with
+---
+---@return string
+function TradeWindow:currentPartner()
+    -- NPC is currently the player you're trading
+    local name, realm = UnitName("NPC");
+    local partner = GL:formatPlayerName(name, { realm = realm, includeRealm = "always", });
+    local windowName = strtrim(_G.TradeFrameRecipientNameText:GetText() or "");
+
+    -- The game can lose the name halfway through, the partner never changes during a trade
+    if (GL:empty(partner)) then
+        partner = self.State.partner;
+    end
+
+    if (GL.isForever) then
+        -- The space is part of the name, and hyphens mustn't be stripped
+        windowName = GL:storedPlayerName(strtrim((windowName:gsub("[%(%)%*]", ""))));
+
+        -- Awards hold full names, so a first name alone won't do
+        for _, candidate in ipairs({ partner, windowName, self.State.partner, }) do
+            local fullName = GL:groupMemberIdentity(candidate);
+
+            if (strfind(fullName, " ", 1, true)) then
+                return fullName;
+            end
+        end
+
+        return GL:empty(partner) and windowName or partner;
+    end
+
+    -- Retail can add (*) or similar to the trade window's partner name ie "Name (*)". Hence the explode+replace
+    windowName = sanitizePartnerName(GL:explode(windowName, " ")[1]);
+
+    -- This should never happen and is nothing but a failsafe
+    -- An empty frame is no reason to wipe a perfectly good partner name though
+    if (not GL:empty(windowName) and not GL:strStartsWith(partner, windowName)) then
+        return windowName;
+    end
+
+    return partner;
+end
+
 --- Keep track of the trade window's state (e.g. which items, how much money etc)
 ---
 ---@return nil
@@ -580,32 +688,7 @@ function TradeWindow:updateState()
         return;
     end
 
-    -- NPC is currently the player you're trading
-    local partnerName, partnerRealm = UnitName("NPC");
-    self.State.partner = GL:formatPlayerName(partnerName, { realm = partnerRealm, includeRealm = "always", });
-
-    -- Fetch the player name of whomever we're trading with
-    partnerName = strtrim(_G.TradeFrameRecipientNameText:GetText());
-
-    if (GL.isForever) then
-        -- The space is part of the name, and hyphens mustn't be stripped
-        partnerName = GL:storedPlayerName(strtrim((partnerName:gsub("[%(%)%*]", ""))));
-    else
-        -- Retail can add (*) or similar to the trade window's partner name ie "Name (*)". Hence the explode+replace
-        partnerName = sanitizePartnerName(GL:explode(partnerName, " ")[1]);
-    end
-
-    -- If the frame doesn't hold the player name that we set earlier then override it
-    -- This should never happen and is nothing but a failsafe
-    -- An empty frame is no reason to wipe a perfectly good partner name though
-    -- On Forever UnitName("NPC") holds the full name, the frame text is only a fallback
-    if (not GL:empty(partnerName)
-        and not (GL.isForever and not GL:empty(self.State.partner))
-        and not GL:strStartsWith(self.State.partner, partnerName)
-    ) then
-        self.State.partner = partnerName;
-    end
-
+    self.State.partner = self:currentPartner();
     self.State.myGold = tonumber(GetPlayerTradeMoney());
     self.State.theirGold = tonumber(GetTargetTradeMoney());
 

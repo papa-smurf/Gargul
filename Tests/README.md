@@ -49,6 +49,7 @@ Tests/
     SettingsPlayers.lua -- Settings that give items to specific players, outside the game (not in the TOC)
     AutoRoll.lua -- Auto roll rules: which rule decides, where it applies and group loot, outside the game (not in the TOC)
     SoftResSession.lua -- In-game soft-reserves: sessions, changes, sharing, whispers and windows, outside the game (not in the TOC)
+    TradeReceived.lua -- Traded items are marked as received, outside the game (not in the TOC)
 ```
 
 - **Tests/Base.lua** – Loaded first (TOC). Provides `GL.Tests.Assert` (assert, assertEquals, isNil) and `GL.Tests.log(message)` for any test type.
@@ -67,6 +68,7 @@ Tests/
 - **Tests/Offline/GDKPMutators.lua** – Loads the real default mutators editor with fake frames. Covers that a mutator is never lost while its name or numbers are invalid.
 - **Tests/Offline/GDKPCuts.lua** – Loads the real GDKP pot code with a fake raid. Covers players added by hand, raiders who leave and return, raiders without a base cut, renaming, deleting, clearing and importing.
 - **Tests/Offline/SoftResSession.lua** – Gives every simulated player their own copy of the real SoftRes and session code, and passes their messages around with a fake clock. Covers the rules, hidden sessions, changes to imported lists, late joiners, two people editing at once, taking over, forged senders, whispers, the CSV, what older versions read and the real windows on fake frames.
+- **Tests/Offline/TradeReceived.lua** – Loads the real event, trade window, award and player name code with a fake trade window. Covers partner names the game drops or shortens, trades wiped right before they complete, swapped items, trades that fell through and the disenchanter.
 - **Tests/Offline/UIWidgets.lua** – Loads the real UI library with fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long lists and picking several options), color swatches, the editable table, what windows share (Escape, saved scale, menu button) and the error on a settings page. The fake frames are in `Tests/Offline/Fakes/Frames.lua`, use those for other tests that need real widgets.
 
 ## Quick start
@@ -89,6 +91,7 @@ Scripts\bin\lua5.1.exe Tests\Offline\SettingsSearch.lua    # Windows, settings w
 Scripts\bin\lua5.1.exe Tests\Offline\SettingsPlayers.lua   # Windows, settings with specific players
 Scripts\bin\lua5.1.exe Tests\Offline\AutoRoll.lua          # Windows, Auto roll rules
 Scripts\bin\lua5.1.exe Tests\Offline\SoftResSession.lua    # Windows, in-game soft-reserves
+Scripts\bin\lua5.1.exe Tests\Offline\TradeReceived.lua     # Windows, traded items marked as received
 ```
 
 ### E2E tests (Launcher)

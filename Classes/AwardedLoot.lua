@@ -983,7 +983,7 @@ function AwardedLoot:tradeCompleted(Details)
     GL:debug("AwardedLoot:tradeCompleted");
 
     local ItemsTradedByMe = {};
-    local tradedDisenchanter = Details.partner == GL.PackMule.disenchanter;
+    local tradedDisenchanter = GL.PackMule.disenchanter and GL:playerNamesMatch(Details.partner, GL.PackMule.disenchanter);
 
     for _, Entry in pairs(Details.MyItems) do
         local itemID = tonumber(Entry.itemID);
