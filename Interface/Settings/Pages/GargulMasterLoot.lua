@@ -26,24 +26,84 @@ local function Mode()
 end
 
 ---@return table
-local function actionOptions()
+local function ruleOptions()
     local ItemActions = GL.Data.Constants.GargulMasterLoot.ItemActions;
 
     return {
         { value = ItemActions.RANDOM, text = L["Random"], },
         { value = ItemActions.SELF, text = L["Self"], },
         { value = ItemActions.ASSIGN, text = L["Assign"], },
+        { value = PLAYERS, text = L["Specific players"], },
     };
 end
 
---- Qualities can go to specific players too, item rules can't
+--- What a dropdown shows for a stored action
 ---
----@return table
-local function qualityOptions()
-    local Result = actionOptions();
-    table.insert(Result, { value = PLAYERS, text = L["Specific players"], });
+---@param action string
+---@return string
+local function optionFor(action)
+    return Mode().actionPlayers(action) and PLAYERS or action;
+end
 
-    return Result;
+--- What to store for a picked option, Specific players keeps the names that were already there
+---
+---@param option string
+---@param current string The stored action
+---@return string
+local function actionFor(option, current)
+    return option == PLAYERS and Mode().playersAction(Mode().actionPlayers(current)) or option;
+end
+
+--- The names for an action that's set to Specific players, hidden for every other action
+---
+---@param Parent table
+---@param get function () Returns the stored action
+---@param set function (action)
+---@return table { refresh = function (isNew), save = function (), }
+local function playersEditor(Parent, get, set)
+    local Editor = {};
+    local wasPlayers = true;
+
+    ---@return string|nil target Empty when nobody is picked yet, nil when it's another action
+    local function current()
+        return Mode().actionPlayers(get());
+    end
+
+    local PlayersInput = SettingsWindow.RuleList.players(Parent, function (target)
+        target = #GL.PackMule:targetPlayers(target) > 0 and target or "";
+
+        -- Leaving the names by picking another action keeps that action
+        if (not current()) then
+            return;
+        end
+
+        if (current() ~= target) then
+            set(Mode().playersAction(target));
+        else
+            Editor.refresh();
+        end
+    end);
+
+    ---@param isNew? boolean True when it's about another rule than before
+    function Editor.refresh(isNew)
+        local target = current();
+        PlayersInput.Row:shown(target ~= nil);
+
+        if (isNew or not PlayersInput.isTyping()) then
+            PlayersInput.setTarget(target);
+        end
+
+        -- Just picked, the names are next
+        if (target == "" and (isNew or not wasPlayers)) then
+            PlayersInput.focus();
+        end
+
+        wasPlayers = target ~= nil;
+    end
+
+    Editor.save = PlayersInput.save;
+
+    return Editor;
 end
 
 --- A dropdown with an action, and the players who get the items when it's set to Specific players
@@ -54,21 +114,20 @@ end
 local function qualityAction(key, Extra)
     local id = "GargulMasterLoot.QualityActions." .. key;
 
-    ---@return string|nil target Empty when nobody is picked yet, nil when it's another action
-    local function players()
-        return Mode().actionPlayers(Settings:get(id));
+    local function stored()
+        return Settings:get(id);
     end
 
     local Setting;
     Setting = {
         id = id,
         type = "select",
-        options = qualityOptions,
+        options = ruleOptions,
         get = function ()
-            return players() and PLAYERS or Settings:get(id);
+            return optionFor(stored());
         end,
-        set = function (action)
-            Settings:set(id, action == PLAYERS and Mode().playersAction(players()) or action);
+        set = function (option)
+            Settings:set(id, actionFor(option, stored()));
         end,
         display = function (action)
             local target = Mode().actionPlayers(action);
@@ -76,39 +135,14 @@ local function qualityAction(key, Extra)
             return target and (target ~= "" and GL.PackMule:describeTarget(target) or L["Specific players"]);
         end,
         below = function (Parent, Row)
-            local PlayersInput = SettingsWindow.RuleList.players(Parent, function (target)
-                target = #GL.PackMule:targetPlayers(target) > 0 and target or "";
-
-                -- Leaving the names by picking another action keeps that action
-                if (not players()) then
-                    return;
-                end
-
-                if (players() ~= target) then
-                    SettingsWindow.Rows:save(Setting, Mode().playersAction(target));
-                else
-                    Row.fill();
-                end
+            local Editor = playersEditor(Parent, stored, function (action)
+                SettingsWindow.Rows:save(Setting, action);
             end);
 
             local fill = Row.fill;
-            local wasPlayers = true;
             Row.fill = function ()
                 fill();
-
-                local target = players();
-                PlayersInput.Row:shown(target ~= nil);
-
-                if (not PlayersInput.isTyping()) then
-                    PlayersInput.setTarget(target);
-                end
-
-                -- Just picked, the names are next
-                if (target == "" and not wasPlayers) then
-                    PlayersInput.focus();
-                end
-
-                wasPlayers = target ~= nil;
+                Editor.refresh();
             end;
         end,
     };
@@ -236,19 +270,107 @@ local function qualityActionRows()
         keywords = L["pattern plans formula"],
     }));
 
-    table.insert(Rows, {
-        id = "gml.itemRules",
-        type = "button",
-        label = L["Item rules"],
-        description = L["Pick an action for specific items, it beats the action of their quality"],
-        buttonText = L["Open"],
-        action = function ()
-            SettingsWindow:showPage("gmlItemRules");
-        end,
-    });
-
     return Rows;
 end
+
+--[[ ITEM RULES ]]
+
+local ItemEditor = SettingsWindow.RuleList.selectedRule(function (Panel, Line, selected)
+    local function get()
+        return selected() and Mode():ownItemRules()[selected().itemID];
+    end
+
+    local function set(action)
+        if (selected()) then
+            Mode():setItemRules(selected().itemIDs, action);
+        end
+    end
+
+    local Select = UI.Select(Line):width(UI:theme().Settings.controlWidth):options(ruleOptions()):onChange(function (_, option)
+        set(actionFor(option, get()));
+    end);
+    local Editor = playersEditor(Panel, get, set);
+
+    return {
+        save = Editor.save,
+        refresh = function (_, isNew)
+            Select:value(optionFor(get()));
+            Editor.refresh(isNew);
+
+            return optionFor(get()) == PLAYERS;
+        end,
+    };
+end);
+
+local ItemRules = SettingsWindow.RuleList.new({
+    id = "gmlItemRules",
+    Selects = {
+        {
+            key = "action",
+            options = ruleOptions,
+            tooltip = L["The action new rules get"],
+            default = function ()
+                return GL.Data.Constants.GargulMasterLoot.ItemActions.ASSIGN;
+            end,
+        },
+    },
+    entries = function (List)
+        return List:itemEntries(Mode():ownItemRules(), function (action)
+            return { { action = optionFor(action), raw = action, }, };
+        end);
+    end,
+    add = function (itemIDs, Values)
+        local current = Mode():ownItemRules()[itemIDs[1]];
+
+        -- The names are next
+        return Mode():setItemRules(itemIDs, actionFor(Values.action, current)) and Values.action == PLAYERS;
+    end,
+    change = function (Entry, _, option)
+        Mode():setItemRules(Entry.itemIDs, actionFor(option, Entry.Values.raw));
+    end,
+    remove = function (Entry)
+        Mode():removeItemRules(Entry.itemIDs);
+    end,
+    clear = function ()
+        Mode():clearItemRules();
+    end,
+    detail = function (Entry)
+        local target = Mode().actionPlayers(Entry.Values.raw);
+
+        return not GL:empty(target) and GL.PackMule:describeTarget(target) or nil;
+    end,
+    afterList = ItemEditor.afterList,
+    onSelect = ItemEditor.onSelect,
+    clearQuestion = L["Remove all item rules?"],
+});
+
+--[[ ITEM CHECKER ]]
+
+---@param Details table
+---@return string[]
+local function explain(Details)
+    local ItemActions = GL.Data.Constants.GargulMasterLoot.ItemActions;
+    local action, reason = Mode():ruleForItem(Details, Details.id, true);
+
+    if (not action) then
+        return { reason, };
+    end
+
+    local target = Mode().actionPlayers(action);
+    local text = L["Assign: you pick who gets it"];
+
+    if (not GL:empty(target)) then
+        text = L["Goes to: %s"]:format(GL.PackMule:describeTarget(target));
+    elseif (action == ItemActions.RANDOM) then
+        text = L["Random: everyone with free bag space Greeds"];
+    elseif (action == ItemActions.SELF) then
+        text = L["Self: everyone passes, you Need"];
+    end
+
+    return { text, L["Decided by: %s"]:format(reason), };
+end
+
+--[[ PAGE ]]
 
 Pages.gmlSettings = {
     id = "gmlSettings",
@@ -284,8 +406,40 @@ Pages.gmlSettings = {
             },
         },
         {
-            title = L["What happens to items"],
+            title = L["By quality"],
             Settings = qualityActionRows(),
+        },
+        {
+            title = L["By item"],
+            help = L["Pick what happens to specific items. This beats the action of their quality and the Recipes action. Legendary and untradable items are always assigned, and items below your loot threshold don't roll at all."],
+            Settings = {
+                {
+                    id = "GargulMasterLoot.ItemRules",
+                    type = "custom",
+                    label = L["Item rules"],
+                    description = L["Rules go by item name: every item with that name goes to the same place. Pick Specific players to name who gets it"],
+                    keywords = L["gml random self assign item"],
+                    build = function (Parent, Row)
+                        return ItemRules:build(Parent, Row);
+                    end,
+                },
+            },
+        },
+        {
+            title = L["What happens to this item?"],
+            Settings = {
+                {
+                    id = "gml.checker",
+                    type = "custom",
+                    label = L["Check an item"],
+                    description = L["Shows who gets an item and which rule or safety check decided that"],
+                    keywords = L["random self assign"],
+                    watch = { "GargulMasterLoot", },
+                    build = function (Parent, Row)
+                        return SettingsWindow.RuleList.checker(Parent, Row, { id = "gmlChecker", explain = explain, });
+                    end,
+                },
+            },
         },
         {
             title = L["Options"],
@@ -307,64 +461,6 @@ Pages.gmlSettings = {
                     type = "checkbox",
                     label = L["Auto accept from guild members"],
                     description = L["Skip the opt-in dialog and join Gargul Master Loot right away when the master looter is in your guild"],
-                },
-            },
-        },
-    },
-};
-
---[[ ITEM RULES ]]
-
-local ItemRules = SettingsWindow.RuleList.new({
-    id = "gmlItemRules",
-    Selects = {
-        {
-            key = "action",
-            options = actionOptions,
-            tooltip = L["The action new rules get"],
-            default = function ()
-                return GL.Data.Constants.GargulMasterLoot.ItemActions.ASSIGN;
-            end,
-        },
-    },
-    entries = function (List)
-        return List:itemEntries(Mode():ownItemRules(), function (action)
-            return { { action = action, }, };
-        end);
-    end,
-    add = function (itemIDs, Values)
-        Mode():setItemRules(itemIDs, Values.action);
-    end,
-    change = function (Entry, _, action)
-        Mode():setItemRules(Entry.itemIDs, action);
-    end,
-    remove = function (Entry)
-        Mode():removeItemRules(Entry.itemIDs);
-    end,
-    clear = function ()
-        Mode():clearItemRules();
-    end,
-    clearQuestion = L["Remove all item rules?"],
-});
-
-Pages.gmlItemRules = {
-    id = "gmlItemRules",
-    title = L["Item rules"],
-    description = L["Pick what happens to specific items. This beats the action of their quality and the Recipes action. Legendary and untradable items are always assigned, and items below your loot threshold don't roll at all."],
-    keywords = L["gml random self assign item"],
-    Groups = {
-        {
-            title = L["Item rules"],
-            Settings = {
-                {
-                    id = "GargulMasterLoot.ItemRules",
-                    type = "custom",
-                    label = L["Your item rules"],
-                    description = L["Rules go by item name: every item with that name gets the action"],
-                    keywords = L["random self assign"],
-                    build = function (Parent, Row)
-                        return ItemRules:build(Parent, Row);
-                    end,
                 },
             },
         },

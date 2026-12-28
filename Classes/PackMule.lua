@@ -1067,9 +1067,10 @@ end
 ---@param text string
 ---@return string|nil
 function PackMule:namePattern(match, text)
-    text = strtrim((tostring(text or ""):gsub("%*", "")));
+    -- A space at the start or end matters ("Zandalarian " only matches the whole word), more than one in a row is a typo
+    text = tostring(text or ""):gsub("%*", ""):gsub("%s%s+", " ");
 
-    if (text == "") then
+    if (strtrim(text) == "") then
         return nil;
     end
 
@@ -1082,6 +1083,15 @@ function PackMule:namePattern(match, text)
     end
 
     return text;
+end
+
+--- Whether two name patterns are the same rule, spaces at the start or end make it another one
+---
+---@param pattern any
+---@param other any
+---@return boolean
+function PackMule:isSamePattern(pattern, other)
+    return type(pattern) == "string" and type(other) == "string" and strlower(pattern) == strlower(other);
 end
 
 --- The opposite of namePattern, following how lootMatchesSpecificRule reads asterisks
@@ -1171,7 +1181,8 @@ function PackMule:lootMatchesSpecificRule(lootName, ruleItemName)
     end
 
     -- There are two asterisks, so check if the ruleItemName exists in the lootName
-    return GL:strContains(lootName, ruleItemName);
+    -- As plain text: strContains reads characters like - and ( as a Lua pattern
+    return strfind(lootName, ruleItemName, 1, true) ~= nil;
 end
 
 --- The rules of the active Automatic loot profile
@@ -1380,12 +1391,12 @@ end
 ---@param target string
 ---@return boolean
 function PackMule:setNameTarget(pattern, target)
-    if (GL:empty(pattern) or GL:empty(target) or pattern:gsub("%*", "") == "") then
+    if (GL:empty(pattern) or GL:empty(target) or strtrim((pattern:gsub("%*", ""))) == "") then
         return false;
     end
 
     for _, Rule in ipairs(self.Rules or {}) do
-        if (not Rule.operator and not self:ruleItemID(Rule) and GL:iEquals(Rule.item, pattern)) then
+        if (not Rule.operator and not self:ruleItemID(Rule) and self:isSamePattern(Rule.item, pattern)) then
             Rule.target = target;
             self:saveRules(self.Rules);
 
@@ -1406,7 +1417,7 @@ function PackMule:removeNameRule(pattern)
     local Rules = {};
 
     for _, Rule in ipairs(self.Rules or {}) do
-        if (Rule.operator or self:ruleItemID(Rule) or not GL:iEquals(Rule.item, pattern)) then
+        if (Rule.operator or self:ruleItemID(Rule) or not self:isSamePattern(Rule.item, pattern)) then
             table.insert(Rules, Rule);
         end
     end

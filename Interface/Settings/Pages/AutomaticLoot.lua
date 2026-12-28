@@ -124,6 +124,7 @@ local function targetEditor(Parent, Line, Binding)
     end
 
     Editor.Players = Players;
+    Editor.save = PlayersInput.save;
 
     return Editor;
 end
@@ -177,54 +178,37 @@ end
 ---@param setTarget function (Entry, target)
 ---@return table Config fields: afterList and onSelect
 local function selectedRuleEditor(setTarget)
-    local Editor, Selected, Panel, Title;
+    return RuleList.selectedRule(function (Panel, Line, selected)
+        local Editor = targetEditor(Panel, Line, {
+            get = function ()
+                return selected() and selected().Values.raw;
+            end,
+            set = function (target)
+                if (selected()) then
+                    setTarget(selected(), target);
+                end
+            end,
+            leave = PackMule().IGNORE,
+        });
 
-    return {
-        afterList = function (Box)
-            Panel = UI.Stack(Box):gap("xs");
-            local Line = UI.Row(Panel):gap("sm");
-            Title = UI.Text(Line):font("bold"):grow();
+        return {
+            save = Editor.save,
+            refresh = function (Entry, isNew)
+                if (isNew) then
+                    Editor.forced = nil;
+                end
 
-            Editor = targetEditor(Panel, Line, {
-                get = function ()
-                    return Selected and Selected.Values.raw;
-                end,
-                set = function (target)
-                    if (Selected) then
-                        setTarget(Selected, target);
-                    end
-                end,
-                leave = PackMule().IGNORE,
-            });
-            Panel:shown(false);
-        end,
-        onSelect = function (Entry)
-            local wasSelected = Selected and Entry and (Selected.selectKey or Selected.key) == (Entry.selectKey or Entry.key);
-            Selected = Entry;
+                if (Entry.forcePlayers) then
+                    Entry.forcePlayers = nil;
+                    Editor.forced = PLAYERS;
+                end
 
-            if (not Panel) then
-                return;
-            end
+                Editor.refresh();
 
-            if (not Entry) then
-                Panel:shown(false);
-                return;
-            end
-
-            if (not wasSelected) then
-                Editor.forced = nil;
-            end
-
-            if (Entry.forcePlayers) then
-                Entry.forcePlayers = nil;
-                Editor.forced = PLAYERS;
-            end
-
-            Title:text(L["Who gets %s"]:format(Entry.itemID and (Entry.name or ("#" .. Entry.itemID)) or PackMule():describeNamePattern(Entry.name)));
-            Editor.refresh();
-            Panel:shown(Editor.shown == PLAYERS or Editor.shown == CUSTOM);
-        end,
-    };
+                return Editor.shown == PLAYERS or Editor.shown == CUSTOM;
+            end,
+        };
+    end);
 end
 
 ---@param target string

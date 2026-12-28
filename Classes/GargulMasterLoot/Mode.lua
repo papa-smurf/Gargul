@@ -7,7 +7,8 @@ local L = Gargul_L;
     picks an action: random (everyone Greeds), self (everyone passes, the ML Needs) or assign
     (everyone waits, the ML picks who Needs). Item rules override that action for specific items.
     Untradable and legendary items are always assigned.
-    A quality can also go to specific players: that's assign for everyone else, the ML's Gargul picks who Needs.
+    Qualities and item rules can also go to specific players: that's assign for everyone else,
+    the ML's Gargul picks who Needs.
     This class owns the lifecycle of such a session: roster/version checks,
     activation, pausing/ending, persistence and resuming after a reload.
 ]]
@@ -42,7 +43,7 @@ local ACTIONS_RESEND_SECONDS = 60; -- The same actions go to the same player at 
 local HEALTHY_COLOR = "1EFF00";
 local PROBLEM_COLOR = "F7922E";
 local OFFLINE_COLOR = "9D9D9D";
-local PLAYERS_PREFIX = "players:"; -- Quality actions that go to specific players: this and a PackMule target
+local PLAYERS_PREFIX = "players:"; -- Actions that go to specific players: this and a PackMule target
 
 ---@class GargulMasterLootMode
 ---@field _initialized boolean
@@ -338,7 +339,7 @@ local function isAction(action)
     return action == ItemActions.RANDOM or action == ItemActions.SELF or action == ItemActions.ASSIGN;
 end
 
---- The quality action that gives items to specific players
+--- The action that gives items to specific players
 ---
 ---@param target? string A PackMule target that only holds players, nothing to let the master looter assign
 ---@return string
@@ -346,7 +347,7 @@ function Mode.playersAction(target)
     return PLAYERS_PREFIX .. (target or "");
 end
 
---- The players a quality action gives items to, nil when it's another action
+--- The players an action gives items to, nil when it's another action
 ---
 ---@param action any
 ---@return string|nil target A PackMule target, empty when no players are picked yet
@@ -356,6 +357,22 @@ function Mode.actionPlayers(action)
     end
 
     return strsub(action, #PLAYERS_PREFIX + 1);
+end
+
+--- An action the master looter can pick, specific players included
+---
+---@param action any
+---@return boolean
+local function isOwnAction(action)
+    return isAction(action) or Mode.actionPlayers(action) ~= nil;
+end
+
+--- What everyone else gets to know about an action: who's on a list of players is nobody else's business
+---
+---@param action string
+---@return string
+local function sharedAction(action)
+    return Mode.actionPlayers(action) and ItemActions.ASSIGN or action;
 end
 
 --- Only the qualities and actions we know, everything else is dropped
@@ -377,29 +394,49 @@ function Mode.sanitizeActions(Actions)
     return Clean;
 end
 
+--- Do our own settings decide? Not while we're in someone else's session
+---
+---@return boolean
+function Mode:usesOwnRules()
+    return not self.Session or self:isMasterLooter();
+end
+
 --- The action per quality: the master looter's settings, or what the master looter sent us.
---- Qualities that go to specific players are assign here, nobody but the master looter needs to know who's on the list.
+--- Specific players are assign here, see ownQualityActions.
 ---
 ---@return table
 function Mode:qualityActions()
-    if (self.Session and not self:isMasterLooter()) then
+    if (not self:usesOwnRules()) then
         return self.Session.Actions or {};
     end
 
+    local Actions = self:ownQualityActions();
+    for key, action in pairs(Actions) do
+        Actions[key] = sharedAction(action);
+    end
+
+    return Actions;
+end
+
+--- The master looter's own action per quality, specific players included
+---
+---@return table
+function Mode:ownQualityActions()
     local Actions = {};
     for _, key in ipairs(self.ActionKeys) do
         local action = GL.Settings:get("GargulMasterLoot.QualityActions." .. key);
-        Actions[key] = self.actionPlayers(action) and ItemActions.ASSIGN or action;
+        Actions[key] = isOwnAction(action) and action or nil;
     end
 
-    return self.sanitizeActions(Actions);
+    return Actions;
 end
 
 --- Only positive item IDs with an action we know, capped so a session message stays small
 ---
 ---@param Rules any
+---@param withPlayers? boolean Keep rules for specific players, only the master looter's own settings have those
 ---@return table
-function Mode.sanitizeItemRules(Rules)
+function Mode.sanitizeItemRules(Rules, withPlayers)
     local Clean = {};
     if (type(Rules) ~= "table") then
         return Clean;
@@ -408,7 +445,11 @@ function Mode.sanitizeItemRules(Rules)
     local itemIDs = {};
     for key, action in pairs(Rules) do
         local itemID = tonumber(key);
-        if (itemID and itemID > 0 and itemID == math.floor(itemID) and isAction(action)) then
+        if (itemID
+            and itemID > 0
+            and itemID == math.floor(itemID)
+            and (isAction(action) or (withPlayers and isOwnAction(action)))
+        ) then
             table.insert(itemIDs, itemID);
             Clean[itemID] = action;
         end
@@ -429,22 +470,28 @@ function Mode.sanitizeItemRules(Rules)
     return Clean;
 end
 
---- The action per item ID: the master looter's settings, or what the master looter sent us
+--- The action per item ID: the master looter's settings, or what the master looter sent us.
+--- Specific players are assign here, see ownItemRules.
 ---
 ---@return table
 function Mode:itemRules()
-    if (self.Session and not self:isMasterLooter()) then
+    if (not self:usesOwnRules()) then
         return self.Session.ItemRules or {};
     end
 
-    return self:ownItemRules();
+    local Rules = self:ownItemRules();
+    for itemID, action in pairs(Rules) do
+        Rules[itemID] = sharedAction(action);
+    end
+
+    return Rules;
 end
 
---- The master looter's own rules, keyed by numeric item ID
+--- The master looter's own rules, keyed by numeric item ID, specific players included
 ---
 ---@return table
 function Mode:ownItemRules()
-    return self.sanitizeItemRules(GL.Settings:get("GargulMasterLoot.ItemRules", {}));
+    return self.sanitizeItemRules(GL.Settings:get("GargulMasterLoot.ItemRules", {}), true);
 end
 
 ---@param itemID number|string
@@ -460,7 +507,7 @@ end
 ---@param action string
 ---@return boolean
 function Mode:setItemRules(itemIDs, action)
-    if (type(itemIDs) ~= "table" or not isAction(action)) then
+    if (type(itemIDs) ~= "table" or not isOwnAction(action)) then
         return false;
     end
 
@@ -546,41 +593,60 @@ end
 ---@return string|nil action
 ---@return string|nil players Master looter only: the PackMule target an assigned item goes to by itself
 function Mode:itemAction(Details, itemID)
-    if (type(Details) ~= "table" or not itemID or not tonumber(Details.quality)) then
+    local action = self:ruleForItem(Details, itemID);
+    if (not action) then
         return nil;
+    end
+
+    return sharedAction(action), self.actionPlayers(action);
+end
+
+--- The action an item gets and what decided that
+---
+---@param Details table
+---@param itemID number
+---@param withOwnRules? boolean Use our own rules, also while we're in someone else's session
+---@return string|nil action Specific players included, nil when the item isn't covered
+---@return string reason Why it isn't covered when there's no action
+function Mode:ruleForItem(Details, itemID, withOwnRules)
+    if (type(Details) ~= "table" or not itemID or not tonumber(Details.quality)) then
+        return nil, L["The item isn't loaded"];
     end
 
     local threshold = GetLootThreshold and tonumber(GetLootThreshold());
     if (threshold and Details.quality < threshold) then
-        return nil;
+        return nil, L["Nobody rolls: it's below your loot threshold"];
     end
 
     if (self:isExcluded(Details, itemID)) then
-        return nil;
+        return nil, L["Nothing changes: quest items and companion pets keep their normal group loot roll"];
+    end
+
+    -- The master looter can't trade legendary and untradable items, so the winner has to win the roll itself
+    if (Details.quality >= LEGENDARY) then
+        return ItemActions.ASSIGN, L["Legendary items are always assigned by hand"];
     end
 
     -- PackMule never passes recipes in group loot, its master loot rules tell whether a recipe can be traded
     local isRecipe = Details.classID == GL.LE_ITEM_CLASS_RECIPE;
-    local tradable = GL.PackMule:isItemPassable(Details, itemID, isRecipe and "master" or "gml");
-
-    -- The master looter can't trade these, so the winner has to win the roll itself
-    if (Details.quality >= LEGENDARY or not tradable) then
-        return ItemActions.ASSIGN;
+    local context = isRecipe and "master" or "gml";
+    if (not GL.PackMule:isItemPassable(Details, itemID, context)) then
+        return ItemActions.ASSIGN, GL.PackMule:unpassableReason(Details, itemID, context) or L["Items that can't be traded are skipped"];
     end
 
-    local ruleAction = GL.ItemDataManager:valueByName(self:itemRules(), itemID);
+    local useOwnRules = withOwnRules or self:usesOwnRules();
+    local ruleAction = GL.ItemDataManager:valueByName(useOwnRules and self:ownItemRules() or self:itemRules(), itemID);
     if (ruleAction) then
-        return ruleAction;
+        return ruleAction, L["Item rule"];
     end
 
-    local key = isRecipe and self.RECIPE_KEY or self.QualityKeys[Details.quality];
-    local action = self:qualityActions()[key] or (isRecipe and ItemActions.ASSIGN or ItemActions.SELF);
-
-    if (action ~= ItemActions.ASSIGN or not self:isMasterLooter()) then
-        return action;
+    local Actions = useOwnRules and self:ownQualityActions() or self:qualityActions();
+    if (isRecipe) then
+        return Actions[self.RECIPE_KEY] or ItemActions.ASSIGN, L["Recipes"];
     end
 
-    return action, self.actionPlayers(GL.Settings:get("GargulMasterLoot.QualityActions." .. key));
+    return Actions[self.QualityKeys[Details.quality]] or ItemActions.SELF,
+        L["%s quality rule"]:format(_G["ITEM_QUALITY" .. Details.quality .. "_DESC"] or tostring(Details.quality));
 end
 
 ---@param Details table

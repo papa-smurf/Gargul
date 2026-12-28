@@ -347,6 +347,11 @@ function Select:applyStyle(Theme)
         self.Label:ClearAllPoints();
         self.Label:SetPoint("LEFT", self, "LEFT", Style.paddingX, 0);
         self.Label:SetPoint("RIGHT", self.Arrow, "LEFT", -UI:space("sm"), 0);
+
+        -- No container does it for us, e.g. in the row of a list. Without a height it can't be seen
+        if (not self.LayoutParent) then
+            self:SetSize(self:naturalSize());
+        end
     end
 
     self.Surface:colors(State.fill, State.ring);

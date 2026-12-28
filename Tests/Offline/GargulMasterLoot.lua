@@ -2249,6 +2249,54 @@ test("Item rules, legendary and untradable items don't go to a quality's players
     equals(select(2, Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 26)), "!Alice", "recipe");
 end);
 
+test("Item rules for specific players are assign for everyone else and beat the quality's players", function ()
+    setPlayers("uncommon", "!Bob");
+    setItemRules({ [25] = "assign", });
+    local fingerprint = Mode:actionsFingerprint();
+
+    equals(Mode:setItemRules({ 25, }, Mode.playersAction("!A,!B")), true, "saved");
+    equals(Mode:ownItemRules()[25], "players:!A,!B", "our own rule");
+    equals(Mode:itemRules()[25], "assign", "rule we send");
+    equals(Mode:actionsFingerprint(), fingerprint, "fingerprint");
+    equals(Mode.sanitizeItemRules({ [25] = "players:!A", })[25], nil, "players sent by someone else");
+
+    activeMasterLooterSession({ "A", "B", });
+    Mode:broadcastActions();
+    equals(sentOf("gmlActions")[1].content.itemRules[25], "assign", "rule in the message");
+
+    startRoll(221, { need = true, greed = true, });
+    reportRoll("B", 221);
+    equals(winners(), "", "assigned while A can still report");
+    reportRoll("A", 221);
+    equals(winners(), "A", "winner");
+    equals(count("AssignOpen"), 0, "assign window");
+    Monitor:stop();
+end);
+
+test("ruleForItem says what decides, also with our own rules in someone else's session", function ()
+    setPlayers("uncommon", "!Bob");
+    setAction("recipe", "random");
+    setItemRules({ [25] = "self", });
+
+    local function rule(Details, itemID, withOwnRules)
+        local action, reason = Mode:ruleForItem(Details, itemID, withOwnRules);
+        return tostring(action) .. " / " .. tostring(reason);
+    end
+
+    equals(rule({ quality = 2, }, 25), "self / Item rule", "item rule");
+    equals(rule({ quality = 2, }, 26), "players:!Bob / Uncommon quality rule", "quality");
+    equals(rule({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 26), "random / Recipes", "recipe");
+    equals(rule({ quality = 5, }, 25), "assign / Legendary items are always assigned by hand", "legendary");
+    equals(Mode:ruleForItem({ quality = 2, untradable = true, }, 25), "assign", "untradable");
+    equals(rule({ quality = 1, }, 25), "nil / Nobody rolls: it's below your loot threshold", "below the threshold");
+    equals(Mode:ruleForItem({ quality = 2, classID = GL.LE_ITEM_CLASS_QUESTITEM, }, 25), nil, "quest item");
+
+    GL.User.name = "Member";
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", Actions = { uncommon = "random", }, };
+    equals(rule({ quality = 2, }, 25), "random / Uncommon quality rule", "the master looter's rules");
+    equals(rule({ quality = 2, }, 25, true), "self / Item rule", "our own rules");
+end);
+
 test("First available: the highest player on the list with the roll gets it, without the assign window", function ()
     setPlayers("uncommon", "!Away,!B,!A");
     activeMasterLooterSession({ "A", "B", "C", "Away", });

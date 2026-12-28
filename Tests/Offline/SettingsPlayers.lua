@@ -2,9 +2,10 @@
     Offline tests for settings that give items to specific players, run outside the game with the bundled Lua 5.1:
         Scripts/bin/lua5.1 Tests/Offline/SettingsPlayers.lua
 
-    Loads the real quality rows of the Gargul Master Loot and Automatic loot pages, PackMule and the UI library
-    with fake frames. Covers picking Specific players, typing names, how one of them is picked, switching back,
-    refreshing while typing, resetting and how the setting is described. Not part of the TOC.
+    Loads the real quality rows and item rules of the Gargul Master Loot and Automatic loot pages, PackMule and the
+    UI library with fake frames. Covers picking Specific players, typing names, how one of them is picked, switching
+    back, refreshing while typing, resetting, how the setting is described, picking another rule while typing and
+    what "Check an item" says about Gargul Master Loot. Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -34,12 +35,15 @@ local ID = "GargulMasterLoot.QualityActions.epic";
 local Stored = {};
 local Built = {};
 local autoLootTarget;
+local pickItem;
+local Items = { [100] = "Sword", [101] = "Sword", [200] = "Ring", };
 
 local Frames = dofile(ROOT .. "/Tests/Offline/Fakes/Frames.lua");
 local GL = Frames.start(ROOT, {
     Data = {
         Constants = {
-            GargulMasterLoot = { ItemActions = { RANDOM = "random", SELF = "self", ASSIGN = "assign", }, },
+            GargulMasterLoot = { maximumItemRules = 500, ItemActions = { RANDOM = "random", SELF = "self", ASSIGN = "assign", }, },
+            ItemQualityColors = {},
             Comm = { Actions = {}, },
         },
     },
@@ -49,11 +53,27 @@ local GL = Frames.start(ROOT, {
             if (Stored[key] ~= nil) then return Stored[key]; end
             return default;
         end,
-        set = function (_, key, value) Stored[key] = value; end,
+        set = function (_, key, value)
+            Stored[key] = value;
+
+            -- The settings window refreshes the rows of a setting that changed
+            for _, Row in ipairs(Built) do
+                if (Row.Setting.id == key) then Row:refresh(); end
+            end
+        end,
         isShared = function () return false; end,
     },
     Events = { register = function () end, fire = function () end, },
-    Interface = {},
+    Interface = {
+        ItemPicker = {
+            attach = function (_, _, Options) pickItem = Options.onSelect; return { release = function () end, }; end,
+            acceptDrops = function () return function () end; end,
+        },
+    },
+    SettingsSearch = { normalize = function (_, text) return text:lower(); end, },
+    GetItemInfo = function (itemID) return Items[tonumber(itemID)], nil, 4; end,
+    GetItemInfoInstant = function (itemID) return tonumber(itemID); end,
+    onItemLoadDo = function () end,
     GargulMasterLoot = {},
     isEra = true,
     registerForInit = function () end,
@@ -72,8 +92,11 @@ end
 loadFunction("Utils/Strings.lua", "function GL:explode");
 loadFunction("Utils/Tables.lua", "function GL:inTable");
 loadFunction("Utils/Tables.lua", "function GL:tableGet");
+loadFunction("Utils/Tables.lua", "function GL:count");
 
 for _, path in ipairs({
+    "UI/Widgets/ItemIcon.lua",
+    "Classes/ItemDataManager.lua",
     "Classes/PackMule.lua",
     "Classes/GargulMasterLoot/Mode.lua",
     "Interface/Settings/Rows.lua",
@@ -99,6 +122,7 @@ SettingsWindow.settingChanged = function ()
     end
 end;
 SettingsWindow.findSetting = function () end;
+SettingsWindow.OnClosed = {};
 
 --- Every setting definition with this ID, wherever the pages put it
 local function findDefinition(id)
@@ -288,6 +312,169 @@ test("Automatic loot still saves its players", function ()
     local Again = build("autoLoot.quality.4");
     equals(Again.Names:getText(), "Bob, Alice", "names when it's opened again");
     equals(Again.Mode:getValue(), "random", "mode when it's opened again");
+end);
+
+--[[ ITEM RULES ]]
+
+local RULES = "GargulMasterLoot.ItemRules";
+
+--- The item rule list of a page: a row per item, and the editor for the selected rule below it
+local function buildRules(id)
+    local Parts = build(id);
+    local ListRow = {};
+
+    for _, Made in ipairs(Widgets) do
+        local Parent = Made.Widget:GetParent();
+        if (Parent and Parent.Remove and Parent.Item) then
+            ListRow[Parent.Item.name] = Parent;
+        end
+    end
+
+    function Parts.row(name)
+        for _, Row in pairs(ListRow) do
+            if (Row.Item and Row.Item.name == name) then return Row; end
+        end
+    end
+
+    -- The editor's names box is made after the add and filter boxes
+    Parts.Names = Parts.Inputs[3];
+    for _, Input in ipairs(Parts.Inputs) do
+        if (Input.EditBox and Input ~= Parts.Inputs[1] and Input ~= Parts.Inputs[2]) then
+            Parts.Names = Input;
+            break;
+        end
+    end
+
+    return Parts;
+end
+
+test("An item rule can go to specific players, every item with that name included", function ()
+    Stored = { [RULES] = { [100] = "assign", [101] = "assign", [200] = "random", }, };
+    local Parts = buildRules(RULES);
+    check(not Parts.Names:IsVisible(), "no names before a rule needs them");
+
+    Parts.row("Sword").Selects[1]:choose("players");
+    equals(Stored[RULES][100], "players:", "nobody yet");
+    check(Parts.Names:IsVisible() and Parts.Names.hasFocus, "names shown with the cursor in them");
+
+    typeNames(Parts, "Bob, me");
+    submit(Parts);
+    equals(Stored[RULES][100], "players:!Bob,!SELF", "saved");
+    equals(Stored[RULES][101], "players:!Bob,!SELF", "the other sword too");
+    equals(Stored[RULES][200], "random", "another item");
+    equals(Parts.row("Sword").Selects[1]:getValue(), "players", "the dropdown");
+    equals(Parts.row("Sword").Count:getText(), "First one available: Bob, Me", "who gets it");
+
+    Parts.row("Sword").Selects[1]:choose("self");
+    equals(Stored[RULES][100], "self", "back to another action");
+    check(not Parts.Names:IsVisible(), "names hidden");
+end);
+
+test("A new item rule can go to specific players right away", function ()
+    Stored = { [RULES] = { [200] = "players:!Alice", }, };
+    local Parts = buildRules(RULES);
+    local onItemLoadDo, itemIDsNamed = GL.onItemLoadDo, GL.ItemDataManager.itemIDsNamed;
+    GL.onItemLoadDo = function (_, IDs, callback) if (type(IDs) == "table") then callback({ { name = Items[IDs[1]], }, }); end end;
+    GL.ItemDataManager.itemIDsNamed = function (_, name) return name == "Sword" and { 100, 101, } or { 200, }; end;
+
+    Parts.Selects[1]:choose("players");
+    pickItem(101);
+    equals(Stored[RULES][100], "players:", "nobody yet");
+    check(Parts.Names:IsVisible() and Parts.Names.hasFocus, "names shown with the cursor in them");
+    typeNames(Parts, "Bob");
+    submit(Parts);
+    equals(Stored[RULES][100], "players:!Bob", "saved");
+    equals(Stored[RULES][101], "players:!Bob", "the other sword too");
+
+    pickItem(200);
+    equals(Stored[RULES][200], "players:!Alice", "adding an item again keeps its players");
+    equals(Parts.Names:getText(), "Alice", "and shows them");
+
+    Parts.Selects[1]:choose("random");
+    pickItem(200);
+    equals(Stored[RULES][200], "random", "another action");
+    GL.onItemLoadDo, GL.ItemDataManager.itemIDsNamed = onItemLoadDo, itemIDsNamed;
+end);
+
+test("The dropdown of a rule can be seen", function ()
+    Stored = { [RULES] = { [100] = "assign", }, };
+    local Select = buildRules(RULES).row("Sword").Selects[1];
+    equals(Select:GetHeight(), UI:theme().Select.height, "height");
+    equals(Select:GetWidth(), UI:theme().Settings.numberWidth * 1.5, "width");
+end);
+
+test("Picking another rule while typing saves the names for the rule they belong to", function ()
+    Stored = { [RULES] = { [100] = "players:!Bob", [200] = "players:!Alice", }, };
+    local Parts = buildRules(RULES);
+    Parts.row("Sword"):Click();
+    equals(Parts.Names:getText(), "Bob", "names of the sword");
+
+    typeNames(Parts, "Bob, Carl");
+    Parts.row("Ring"):Click();
+    equals(Stored[RULES][100], "players:!Bob,!Carl", "sword");
+    equals(Stored[RULES][200], "players:!Alice", "ring");
+    equals(Parts.Names:getText(), "Alice", "names of the ring");
+end);
+
+test("Removing a rule while typing its names doesn't bring it back", function ()
+    Stored = { [RULES] = { [100] = "players:!Bob", [200] = "random", }, };
+    local Parts = buildRules(RULES);
+    Parts.row("Sword"):Click();
+    typeNames(Parts, "Bob, Carl");
+    Parts.row("Sword").Remove:Click();
+    Parts.Names:clearFocus();
+    equals(Stored[RULES][100], nil, "sword");
+    equals(Stored[RULES][200], "random", "ring");
+    check(not Parts.Names:IsVisible(), "names hidden");
+end);
+
+test("Automatic loot's item rules still take players, also when another rule is picked while typing", function ()
+    local Targets = { [100] = "SELF", [200] = "!Alice", };
+    GL.PackMule.itemAndNameRules = function ()
+        local Rules = {};
+        for itemID, target in pairs(Targets) do table.insert(Rules, { itemID = itemID, Rule = { target = target, }, }); end
+        return Rules, {};
+    end;
+    GL.PackMule.setItemTarget = function (_, itemIDs, target)
+        for _, itemID in ipairs(itemIDs) do Targets[itemID] = target; end
+        for _, Row in ipairs(Built) do Row:refresh(); end
+    end;
+
+    local Parts = buildRules("autoLoot.itemRules");
+    Parts.row("Sword").Selects[1]:choose("players");
+    equals(Targets[100], "SELF", "nothing saved without names");
+    check(Parts.Names:IsVisible(), "names shown");
+
+    typeNames(Parts, "Bob");
+    submit(Parts);
+    equals(Targets[100], "!Bob", "saved");
+
+    typeNames(Parts, "Bob, Carl");
+    Parts.row("Ring"):Click();
+    equals(Targets[100], "!Bob,!Carl", "sword");
+    equals(Targets[200], "!Alice", "ring");
+    equals(Parts.Names:getText(), "Alice", "names of the ring");
+end);
+
+test("Check an item says what happens and what decided it", function ()
+    Stored = { [RULES] = { [100] = "players:!Bob", }, [ID] = "random", };
+    local explain;
+    local checker = SettingsWindow.RuleList.checker;
+    SettingsWindow.RuleList.checker = function (_, _, Config) explain = Config.explain; end;
+    findDefinition("gml.checker").build();
+    SettingsWindow.RuleList.checker = checker;
+
+    local function said(Details)
+        Details.classID, Details.bindType = Details.classID or 2, 2;
+        return table.concat(explain(Details), " / ");
+    end
+
+    GL.Data.Constants.TradableItems, GL.Data.Constants.UntradableItems = {}, { 300, };
+    equals(said({ id = 100, quality = 4, }), "Goes to: First one available: Bob / Decided by: Item rule", "item rule");
+    equals(said({ id = 101, quality = 4, }), "Goes to: First one available: Bob / Decided by: Item rule", "same name");
+    equals(said({ id = 200, quality = 4, }), "Random: everyone with free bag space Greeds / Decided by: 4 quality rule", "quality");
+    equals(said({ id = 200, quality = 5, }), "Assign: you pick who gets it / Decided by: Legendary items are always assigned by hand", "legendary");
+    equals(said({ id = 300, quality = 4, }), "Assign: you pick who gets it / Decided by: Items that can't be traded are skipped", "untradable");
 end);
 
 if (failures > 0) then

@@ -271,9 +271,9 @@ end
 ---@param appliesTo string
 ---@return boolean
 function AutoRoll:setNameRule(name, action, appliesTo)
-    name = strtrim(tostring(name or ""));
+    name = tostring(name or "");
 
-    if (name:gsub("%*", "") == "" or not GL:inTable(self.ACTIONS, action)) then
+    if (strtrim((name:gsub("%*", ""))) == "" or not GL:inTable(self.ACTIONS, action)) then
         return false;
     end
 
@@ -281,7 +281,7 @@ function AutoRoll:setNameRule(name, action, appliesTo)
     Data.Names = Data.Names or {};
 
     for _, Rule in ipairs(Data.Names) do
-        if (GL:iEquals(Rule.name, name)) then
+        if (GL.PackMule:isSamePattern(Rule.name, name)) then
             Rule.action, Rule.appliesTo = action, appliesTo or self.BOTH;
             self:save(Data);
 
@@ -301,7 +301,7 @@ function AutoRoll:removeNameRule(name)
     local Data = self:data();
 
     for index, Rule in ipairs(Data.Names or {}) do
-        if (GL:iEquals(Rule.name, name)) then
+        if (GL.PackMule:isSamePattern(Rule.name, name)) then
             table.remove(Data.Names, index);
             break;
         end

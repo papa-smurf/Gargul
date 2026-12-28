@@ -15,11 +15,11 @@ local SettingsWindow = GL.Interface.SettingsWindow;
     Clear all and a list with a dropdown per value. Use it in a custom setting row:
 
     local Rules = SettingsWindow.RuleList.new({
-        id = "gmlItemRules",                 -- Unique, for SettingsWindow.OnClosed
+        id = "autoLootItemRules",            -- Unique, for SettingsWindow.OnClosed
         names = true,                        -- Optional, name rules (is / contains / starts with / ends with) instead of items
         Selects = { { key = "action", options = function () return { { value, text, }, } end, default = value, tooltip, }, },
         entries = function (RuleList) end,   -- Every rule: { key, name, Values = { [select key] = value, }, ... }, see itemEntries
-        add = function (value, Values) end,  -- value is an item ID or a name pattern
+        add = function (value, Values) end,  -- value is a list of item IDs or a name pattern, return true to select a new item rule
         change = function (Entry, key, value) end,
         remove = function (Entry) end,
         clear = function () end,
@@ -28,6 +28,8 @@ local SettingsWindow = GL.Interface.SettingsWindow;
         afterList = function (Box, RuleList) end, -- Optional, add widgets below the list (e.g. an editor for the selected rule)
         detail = function (Entry) return text end, -- Optional, muted text next to the dropdowns
     });
+
+    RuleList.selectedRule(build) returns the onSelect and afterList that show an editor for the selected rule.
 
     build = function (Parent, Row) return Rules:build(Parent, Row); end,
 ]]
@@ -127,7 +129,14 @@ end
 ---@return table[], number Entries matching the filter, total number of rules
 function RuleList:entries()
     local Entries = self.Config.entries(self);
-    local filter = GL.SettingsSearch:normalize(strtrim(self.filter or ""));
+    local filter = strtrim(self.filter or "");
+
+    -- Spaces at the start or end of a name rule matter, so you can look for them too
+    if (self.Config.names and filter ~= "") then
+        filter = self.filter:gsub("%s%s+", " ");
+    end
+
+    filter = GL.SettingsSearch:normalize(filter);
     local Matching = {};
 
     for _, Entry in ipairs(Entries) do
@@ -186,9 +195,24 @@ function RuleList:addItem(itemID)
             table.insert(itemIDs, itemID);
         end
 
-        self.Config.add(itemIDs, self.New);
+        local needsMore = self.Config.add(itemIDs, self.New);
         self:clearFilter();
+
+        if (needsMore) then
+            self:selectItem(itemID);
+        end
     end);
+end
+
+---@param itemID number
+---@return nil
+function RuleList:selectItem(itemID)
+    for _, Entry in ipairs(self.Config.entries(self)) do
+        if (GL:inTable(Entry.itemIDs, itemID)) then
+            self:select(Entry);
+            return;
+        end
+    end
 end
 
 ---@return nil
@@ -570,7 +594,7 @@ end
 ---
 ---@param Parent table
 ---@param onSave function (target) A PackMule target, nil without names
----@return table { Row, setTarget = function (target), focus = function (), isTyping = function (), }
+---@return table { Row, setTarget = function (target), focus = function (), isTyping = function (), save = function (), }
 function RuleList.players(Parent, onSave)
     local Players = { Row = UI.Row(Parent):gap("sm"), };
 
@@ -610,7 +634,63 @@ function RuleList.players(Parent, onSave)
         return Names.hasFocus == true;
     end
 
+    --- Save names that are still being typed
+    function Players.save()
+        if (Players.isTyping()) then
+            Names:clearFocus();
+        end
+    end
+
     return Players;
+end
+
+--[[ SELECTED RULE ]]
+
+--- Below a rule list: who gets the selected rule's items, only shown when the rule needs more than its dropdown
+---
+---@param build function (Panel, Line, selected) Adds the widgets, selected() is the selected entry. Returns
+---     { refresh = function (Entry, isNew) return needsPanel end, save = function () end, }
+---@return table Config fields for RuleList.new: afterList and onSelect
+function RuleList.selectedRule(build)
+    local Editor, Selected, Panel, Title;
+
+    return {
+        afterList = function (Box)
+            Panel = UI.Stack(Box):gap("xs");
+            local Line = UI.Row(Panel):gap("sm");
+            Title = UI.Text(Line):font("bold"):grow();
+
+            Editor = build(Panel, Line, function ()
+                return Selected;
+            end);
+            Panel:shown(false);
+        end,
+        onSelect = function (Entry)
+            local isNew = not (Selected and Entry and (Selected.selectKey or Selected.key) == (Entry.selectKey or Entry.key));
+
+            if (not Panel or not Entry) then
+                Selected = Entry;
+
+                if (Panel) then
+                    Panel:shown(false);
+                end
+
+                return;
+            end
+
+            -- Names that are still being typed belong to the rule that was selected before
+            if (isNew) then
+                Editor.save();
+            end
+
+            Selected = Entry;
+            Title:text(L["Who gets %s"]:format(Entry.itemID and (Entry.name or ("#" .. Entry.itemID)) or GL.PackMule:describeNamePattern(Entry.name)));
+
+            -- Shown first, a hidden input can't take the keyboard
+            Panel:shown(true);
+            Panel:shown(Editor.refresh(Entry, isNew) and true or false);
+        end,
+    };
 end
 
 --[[ PROFILES ]]

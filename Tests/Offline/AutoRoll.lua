@@ -4,8 +4,8 @@
 
     Loads the real Utils/Tables.lua, Classes/ItemDataManager.lua, Classes/PackMule.lua and Classes/AutoRoll.lua.
     Covers which rule decides (item, name, quality), Do nothing, where a rule applies (Gargul rolls, group loot
-    or both), rules shared by items with the same name, the group loot safety checks and rolling on group loot.
-    Not part of the TOC.
+    or both), rules shared by items with the same name, name rules with spaces or special characters, the group loot
+    safety checks and rolling on group loot. Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -69,9 +69,10 @@ local GL = {
 };
 function GL:iEquals(a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower(); end
 function GL:registerForInit() end
+function GL:higherThanZero(value) return type(value) == "number" and value > 0; end
 function GL:strStartsWith(value, part) return value:sub(1, #part) == part; end
 function GL:strEndsWith(value, part) return part == "" or value:sub(-#part) == part; end
-function GL:strContains(value, part) return value:find(part, 1, true) ~= nil; end
+function GL:strContains(value, part) return value:find(part) ~= nil; end -- Like the real one, it takes patterns
 function GL:getItemIDFromLink(link) return tonumber(tostring(link or ""):match("item:(%d+)")); end
 function GL.GetItemInfo(itemID)
     local Item = Items[tonumber(itemID)];
@@ -195,6 +196,58 @@ test("A name rule with the same name replaces the old one", function ()
     equals(#AutoRoll:nameRules(), 1, "one rule");
     equals(AutoRoll:nameRules()[1].action, "pass", "with the new action");
     check(not AutoRoll:setNameRule("**", "need", BOTH), "a pattern without text is refused");
+end);
+
+test("Name rules keep single spaces at the start and end", function ()
+    local PackMule = GL.PackMule;
+
+    equals(PackMule:namePattern("contains", "Zandalarian "), "*Zandalarian *", "at the end");
+    equals(PackMule:namePattern("contains", " Zandalarian "), "* Zandalarian *", "at both ends");
+    equals(PackMule:namePattern("starts", "Zandalarian  "), "Zandalarian *", "two at the end become one");
+    equals(PackMule:namePattern("ends", "   Hero's   Charm"), "* Hero's Charm", "at the start and in between");
+    equals(PackMule:namePattern("exact", "Zandalarian "), "Zandalarian ", "exact names too");
+    equals(PackMule:namePattern("contains", "  "), nil, "only spaces is still nothing");
+    equals(PackMule:describeNamePattern("*Zandalarian *"), "contains \"Zandalarian \"", "the list shows them");
+
+    check(PackMule:lootMatchesSpecificRule("Zandalarian Hero Charm", "*Zandalarian *"), "a whole word matches");
+    check(not PackMule:lootMatchesSpecificRule("Zandalarians", "*Zandalarian *"), "part of a word doesn't");
+    check(not PackMule:lootMatchesSpecificRule("Zandalarian Hero Charm", "* Zandalarian *"), "nothing before it");
+end);
+
+test("Hyphens, brackets and other special characters in a name are just text", function ()
+    local function matches(name, pattern) return GL.PackMule:lootMatchesSpecificRule(name, pattern); end
+
+    check(matches("Two-Handed Sword", "*two-handed*"), "contains a hyphen");
+    check(matches("Tome (Rank 2)", "*(rank 2)*"), "contains brackets");
+    check(matches("Relic [Old]", "*[old]*"), "contains square brackets");
+    check(matches("100% Wool", "*100%*"), "contains a percent sign");
+    check(matches("Mr. Pinchy", "*mr.*"), "contains a dot");
+    check(not matches("Mrs Pinchy", "*mr.*"), "a dot isn't any character");
+    check(matches("Two-Handed Sword", "two-*") and matches("Two-Handed Sword", "*-handed sword"), "starts and ends with");
+end);
+
+test("Name rules that only differ in outer spaces are different rules", function ()
+    AutoRoll:setNameRule("*Bolt", "greed", BOTH);
+    AutoRoll:setNameRule("*Bolt ", "pass", BOTH);
+    equals(#AutoRoll:nameRules(), 2, "Auto roll keeps both");
+    AutoRoll:removeNameRule("*bolt ");
+    equals(#AutoRoll:nameRules(), 1, "removes one");
+    equals(AutoRoll:nameRules()[1].name, "*Bolt", "the right one");
+    check(not AutoRoll:setNameRule("* *", "need", BOTH), "only spaces is refused");
+
+    local PackMule, Rules, saveRules = GL.PackMule, GL.PackMule.Rules, GL.PackMule.saveRules;
+    PackMule.saveRules = function (_, New) PackMule.Rules = New; end;
+    PackMule.Rules = {};
+    PackMule:setNameTarget("Bolt*", "SELF");
+    PackMule:setNameTarget(" Bolt*", "DE");
+    equals(#PackMule.Rules, 2, "PackMule keeps both");
+    PackMule:setNameTarget("bolt*", "RR");
+    equals(PackMule.Rules[1].target, "RR", "changes the right one");
+    PackMule:removeNameRule(" bolt*");
+    equals(#PackMule.Rules, 1, "removes one");
+    equals(PackMule.Rules[1].item, "Bolt*", "the right one");
+    check(not PackMule:setNameTarget("* *", "SELF"), "only spaces is refused");
+    PackMule.Rules, PackMule.saveRules = Rules, saveRules;
 end);
 
 test("Group loot quality rules keep the safety checks", function ()
