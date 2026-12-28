@@ -434,6 +434,7 @@ UI:registerTheme("Obsidian", {
                 navSelectedText = C.accent,
                 sectionSize = "sm",
                 sectionColor = C.brand,
+                sectionIconSize = 22,
                 sectionGap = "md",
 
                 pageTitleSize = "xl",

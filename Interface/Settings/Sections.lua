@@ -17,6 +17,7 @@ SettingsWindow.Sections = {
     {
         id = "general",
         title = L["General"],
+        icon = "Interface/Icons/INV_Misc_Gear_01",
         Pages = {
             Pages.gettingStarted,
             Pages.language,
@@ -31,6 +32,7 @@ SettingsWindow.Sections = {
     {
         id = "automaticLoot",
         title = L["Auto Loot"],
+        icon = "Interface/Icons/INV_Misc_Bag_10",
         Pages = GL.isRetail and { -- Retail has no master loot
             Pages.lootGuide,
             Pages.gmlSettings,
@@ -45,6 +47,7 @@ SettingsWindow.Sections = {
     {
         id = "rolling",
         title = L["Rolling"],
+        icon = "Interface/Icons/INV_Misc_Dice_02",
         Pages = {
             Pages.rollWindow,
             Pages.highlighting,
@@ -53,6 +56,7 @@ SettingsWindow.Sections = {
     {
         id = "masterLooting",
         title = L["Master looting"],
+        icon = "Interface/Icons/INV_Crown_01",
         Pages = {
             Pages.rollingOut,
             Pages.rollTracking,
@@ -64,6 +68,7 @@ SettingsWindow.Sections = {
     {
         id = "gdkp",
         title = L["GDKP"],
+        icon = "Interface/Icons/INV_Misc_Coin_01",
         Pages = {
             Pages.gdkpBidding,
             Pages.gdkpAuctions,
@@ -77,6 +82,7 @@ SettingsWindow.Sections = {
     {
         id = "reserves",
         title = L["Reserves and priorities"],
+        icon = "Interface/Icons/INV_Misc_Note_01",
         Pages = {
             Pages.softRes,
             Pages.tmb,
@@ -87,6 +93,7 @@ SettingsWindow.Sections = {
     {
         id = "trading",
         title = L["Trading and export"],
+        icon = "Interface/Icons/INV_Misc_Gift_01",
         Pages = {
             Pages.tradeTimers,
             Pages.tradeAnnouncements,

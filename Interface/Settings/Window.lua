@@ -261,7 +261,9 @@ function SettingsWindow:build()
             UI.Spacer(self.Nav.Content):height(UI:space(Style.sectionGap)):grow(false);
         end
 
-        local SectionTitle = UI.Text(self.Nav.Content):text(Section.title):font("bold"):size(Style.sectionSize):themeColor("Settings", "sectionColor");
+        local SectionTitle = UI.Row(self.Nav.Content):gap("sm");
+        UI.ItemIcon(SectionTitle):size(Style.sectionIconSize, Style.sectionIconSize):texture(Section.icon);
+        UI.Text(SectionTitle):text(Section.title):font("bold"):size(Style.sectionSize):themeColor("Settings", "sectionColor"):grow():tooltipWhenCut();
 
         for _, Page in ipairs(Section.Pages) do
             local Item = createNavItem(self.Nav.Content, Page);

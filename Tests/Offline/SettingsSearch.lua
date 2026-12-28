@@ -287,7 +287,7 @@ test("Definitions are complete", function ()
     local Seen, PageIDs = {}, {};
 
     for _, Section in ipairs(Window.Sections) do
-        check(Section.id and Section.title, "section has an id and title");
+        check(Section.id and Section.title and Section.icon, "section has an id, title and icon: " .. tostring(Section.id));
 
         for _, Page in ipairs(Section.Pages) do
             check(Page.id and Page.title, "page has an id and title in " .. tostring(Section.id));
