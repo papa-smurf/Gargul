@@ -275,6 +275,12 @@ Pages.rollTracking = {
     title = L["Roll tracking"],
     description = L["Which rolls Gargul counts, and how they're sorted in the roll out window."],
     keywords = L["brackets rnd ms os"],
+    error = {
+        text = function ()
+            return GL.BoostedRolls:identifierError();
+        end,
+        setting = "BoostedRolls.identifier",
+    },
     Groups = {
         {
             title = L["Roll brackets"],

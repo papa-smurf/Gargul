@@ -517,13 +517,14 @@ L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers 
 L["Switch your group to master loot with you as looter and the threshold above"] = "파티를 전리품 담당자 방식으로 바꾸고, 당신을 담당자로 위의 등급 기준을 사용합니다";
 L["The action new rules get"] = "새 규칙의 작업";
 L["The auctioneer remembers the time and anti snipe you used last"] = "경매인은 마지막으로 사용한 시간과 스나이핑 방지를 기억합니다";
+L["The boosted roll button won't show, \"%s\" is also the identifier of a roll bracket"] = "부스트 주사위 버튼이 표시되지 않습니다. \"%s\"은(는) 주사위 범위의 식별자로도 사용 중입니다";
 L["The following players did not use all their reserves:"] = "다음 플레이어는 리저브를 모두 사용하지 않았습니다:";
 L["The language of the messages Gargul sends to group and raid chat"] = "Gargul이 파티 및 공격대 채팅에 보내는 메시지의 언어";
 L["The look of Gargul's windows"] = "Gargul 창의 모양";
 L["The part of the group that has to be in your guild"] = "파티 중 길드원이어야 하는 비율";
 L["The points an awarded item costs, you can change it when awarding"] = "배분한 아이템의 점수 비용. 배분할 때 바꿀 수 있습니다";
 L["The points players start with"] = "플레이어가 시작할 때 가진 점수";
-L["The text on the boosted roll button, up to 3 characters"] = "부스트 주사위 버튼의 텍스트, 최대 3자";
+L["The text on the boosted roll button"] = "부스트 주사위 버튼의 텍스트";
 L["These settings apply to everything imported from TMB and DFT. Type /gl tmb or /gl dft to import."] = "이 설정은 TMB와 DFT에서 가져온 모든 데이터에 적용됩니다. /gl tmb 또는 /gl dft를 입력해 가져오세요.";
 L["This changes %d settings in profile \"%s\":"] = "설정 %d개가 \"%s\" 프로필에서 바뀝니다:";
 L["This changes it in every settings profile"] = "모든 설정 프로필에서 변경됩니다";

@@ -299,6 +299,12 @@ Pages.boostedRolls = {
     Actions = {
         openAction(L["Open boosted rolls"], "points"),
     },
+    error = {
+        text = function ()
+            return GL.BoostedRolls:identifierError();
+        end,
+        setting = "RollTracking.Brackets",
+    },
     Groups = {
         {
             title = L["Boosted rolls"],
@@ -328,17 +334,13 @@ Pages.boostedRolls = {
                     id = "BoostedRolls.identifier",
                     type = "text",
                     label = L["Button text"],
-                    description = L["The text on the boosted roll button, up to 3 characters"],
+                    description = L["The text on the boosted roll button"],
                     keywords = L["identifier"],
                     parent = "BoostedRolls.enabled",
                     parse = function (text)
                         text = strtrim(text or "");
 
-                        if (text == "" or strlenutf8(text) > 3) then
-                            return nil;
-                        end
-
-                        return text;
+                        return text ~= "" and text or nil;
                     end,
                 },
                 {

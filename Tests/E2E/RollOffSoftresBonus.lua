@@ -120,16 +120,10 @@ GL.Tests.E2E.RollOffSoftresBonus = E2E; ---@type RollOffSoftresBonus
 
 local ML = GL.MasterLooterUI;
 
---- The identifier rolls are classified with
+--- The identifier on the roll buttons, rolls are classified with it too
 ---@return string
 local function identifier()
     return GL.Settings:get("BoostedRolls.identifier", "BR");
-end
-
---- The identifier on the roll buttons, the roll start message only carries three characters
----@return string
-local function buttonIdentifier()
-    return strsub(identifier(), 1, 3);
 end
 
 ---@param range string e.g. "21-120"
@@ -146,7 +140,7 @@ end
 local function describe(Buttons)
     local Parts = {};
     for suffix, range in pairs(Buttons) do
-        tinsert(Parts, ("%s%s %s"):format(buttonIdentifier(), suffix, range));
+        tinsert(Parts, ("%s%s %s"):format(identifier(), suffix, range));
     end
     table.sort(Parts);
 
@@ -294,7 +288,7 @@ function E2E:boostedRollButtons()
 
     for _, Button in ipairs(GL.RollerUI.RollButtons or {}) do
         for _, suffix in pairs({ "", " S", "+", }) do
-            if (Button:GetText() == buttonIdentifier() .. suffix) then
+            if (Button:GetText() == identifier() .. suffix) then
                 Buttons[suffix] = Button;
             end
         end
@@ -423,7 +417,7 @@ function E2E:stepCaseRollBR()
     local Case = self:currentCase();
     local Button = self:boostedRollButtons()[Case.roll];
     if (not Button) then
-        self:error(("%s%s button not found"):format(buttonIdentifier(), Case.roll));
+        self:error(("%s%s button not found"):format(identifier(), Case.roll));
         return;
     end
 
@@ -435,7 +429,7 @@ function E2E:stepCaseRollBR()
     Button:Click();
     self.expectedRolls = self.expectedRolls + 1;
 
-    self:success(("%s%s clicked"):format(buttonIdentifier(), Case.roll));
+    self:success(("%s%s clicked"):format(identifier(), Case.roll));
     self:next();
 end
 

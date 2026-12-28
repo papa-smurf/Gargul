@@ -520,13 +520,14 @@ L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers 
 L["Switch your group to master loot with you as looter and the threshold above"] = "Passe votre groupe en maître du butin, avec vous comme maître et le seuil ci-dessus";
 L["The action new rules get"] = "L'action des nouvelles règles";
 L["The auctioneer remembers the time and anti snipe you used last"] = "Le commissaire-priseur retient la durée et l'anti snipe utilisés en dernier";
+L["The boosted roll button won't show, \"%s\" is also the identifier of a roll bracket"] = "Le bouton de jet boosté ne s'affichera pas, \"%s\" est aussi l'identifiant d'une plage de jet";
 L["The following players did not use all their reserves:"] = "Les joueurs suivants n'ont pas utilisé toutes leurs réserves :";
 L["The language of the messages Gargul sends to group and raid chat"] = "La langue des messages que Gargul envoie dans les discussions de groupe et de raid";
 L["The look of Gargul's windows"] = "L'apparence des fenêtres de Gargul";
 L["The part of the group that has to be in your guild"] = "La part du groupe qui doit être dans votre guilde";
 L["The points an awarded item costs, you can change it when awarding"] = "Les points que coûte un objet attribué, tu peux le changer lors de l'attribution";
 L["The points players start with"] = "Les points avec lesquels les joueurs commencent";
-L["The text on the boosted roll button, up to 3 characters"] = "Le texte du bouton de jet boosté, jusqu'à 3 caractères";
+L["The text on the boosted roll button"] = "Le texte du bouton de jet boosté";
 L["These settings apply to everything imported from TMB and DFT. Type /gl tmb or /gl dft to import."] = "Ces paramètres s'appliquent à tout ce qui est importé depuis TMB et DFT. Tape /gl tmb ou /gl dft pour importer.";
 L["This changes %d settings in profile \"%s\":"] = "Cela modifie %d paramètres du profil \"%s\" :";
 L["This changes it in every settings profile"] = "Cela le modifie dans chaque profil de paramètres";

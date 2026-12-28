@@ -517,13 +517,14 @@ L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers 
 L["Switch your group to master loot with you as looter and the threshold above"] = "Cambia tu grupo a maestro despojador, contigo como despojador y el umbral de arriba";
 L["The action new rules get"] = "La acción que reciben las reglas nuevas";
 L["The auctioneer remembers the time and anti snipe you used last"] = "El subastador recuerda el tiempo y el anti snipe que usaste por última vez";
+L["The boosted roll button won't show, \"%s\" is also the identifier of a roll bracket"] = "El botón de tirada potenciada no se mostrará, \"%s\" también es el identificador de un rango de tirada";
 L["The following players did not use all their reserves:"] = "Los siguientes jugadores no usaron todas sus reservas:";
 L["The language of the messages Gargul sends to group and raid chat"] = "El idioma de los mensajes que Gargul envía al chat de grupo y de banda";
 L["The look of Gargul's windows"] = "El aspecto de las ventanas de Gargul";
 L["The part of the group that has to be in your guild"] = "La parte del grupo que tiene que estar en tu hermandad";
 L["The points an awarded item costs, you can change it when awarding"] = "Los puntos que cuesta un objeto otorgado, puedes cambiarlo al otorgarlo";
 L["The points players start with"] = "Los puntos con los que empiezan los jugadores";
-L["The text on the boosted roll button, up to 3 characters"] = "El texto del botón de tirada potenciada, hasta 3 caracteres";
+L["The text on the boosted roll button"] = "El texto del botón de tirada potenciada";
 L["These settings apply to everything imported from TMB and DFT. Type /gl tmb or /gl dft to import."] = "Estos ajustes se aplican a todo lo importado desde TMB y DFT. Escribe /gl tmb o /gl dft para importar.";
 L["This changes %d settings in profile \"%s\":"] = "Esto cambia %d ajustes en el perfil \"%s\":";
 L["This changes it in every settings profile"] = "Esto lo cambia en todos los perfiles de ajustes";

@@ -3,7 +3,8 @@
         Scripts/bin/lua5.1 Tests/Offline/UIWidgets.lua
 
     Loads the real UI library against fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long
-    lists and picking several options), lists, the editable table and what windows share. Not part of the TOC.
+    lists and picking several options), lists, the editable table, what windows share and the error on a settings
+    page. Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -688,6 +689,60 @@ test("Search results that open a page work as one button", function ()
 
     Row:Hide();
     check(not Row.isHovered, "doesn't come back lit up");
+end);
+
+test("A settings page shows an error while the boosted roll button and a roll bracket share their text", function ()
+    local Stored = {
+        ["BoostedRolls.enabled"] = true,
+        ["BoostedRolls.identifier"] = "BOOST",
+        ["RollTracking.Brackets"] = { { "MS", 1, 100, }, { "OS", 1, 99, }, },
+    };
+    local OriginalSettings = GL.Settings;
+    GL.Settings = { get = function (_, key, default)
+        if (Stored[key] ~= nil) then return Stored[key]; end
+        return default;
+    end, };
+    GL.DB, GL.Data = GL.DB or {}, GL.Data or {};
+    GL.Data.Constants = GL.Data.Constants or {};
+    GL.Data.Constants.Comm = GL.Data.Constants.Comm or { Actions = {}, };
+    GL.ItemTooltip = GL.ItemTooltip or { register = function () end, };
+    GL.registerForInit = GL.registerForInit or function () end;
+    Frames.load(ROOT, "UI/Widgets/Card.lua", GL);
+    Frames.load(ROOT, "Classes/BoostedRolls.lua", GL);
+    Frames.load(ROOT, "Interface/Settings/Window.lua", GL);
+
+    local SettingsWindow = GL.Interface.SettingsWindow;
+    local opened;
+    SettingsWindow.findSetting = function () return {}, { title = "Roll tracking", }; end;
+    SettingsWindow.showSetting = function (_, settingID) opened = settingID; end;
+    SettingsWindow.isOpen = function () return true; end;
+
+    local Card = SettingsWindow:buildError(UI.Stack(Window), {
+        text = function () return GL.BoostedRolls:identifierError(); end,
+        setting = "RollTracking.Brackets",
+    });
+    SettingsWindow.CurrentRows, SettingsWindow.currentPageID, SettingsWindow.Views = {}, "test", { test = { Error = Card, }, };
+
+    local function isShown()
+        SettingsWindow:refreshView("BoostedRolls.identifier");
+        return Card:IsShown();
+    end
+
+    check(not isShown(), "hidden while the texts differ");
+
+    Stored["BoostedRolls.identifier"] = "OS";
+    check(isShown(), "shown when a bracket has the same text");
+    check(Card.Children[1]:getText():find("\"OS\"", 1, true), "names the text");
+    run(Card.Children[2], "OnClick", "LeftButton");
+    equals(opened, "RollTracking.Brackets", "the button opens the other setting");
+
+    Stored["RollTracking.Brackets"] = { { "MS", 1, 100, }, };
+    check(not isShown(), "gone once the bracket is");
+
+    Stored["BoostedRolls.identifier"], Stored["BoostedRolls.enabled"] = "MS", false;
+    check(not isShown(), "never while boosted rolls are off");
+
+    GL.Settings = OriginalSettings;
 end);
 
 test("Both themes can style everything", function ()

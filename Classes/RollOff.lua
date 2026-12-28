@@ -167,7 +167,7 @@ function RollOff:announceStart(itemLink, time, note)
     if (GL.BoostedRolls:enabled()
         and GL.BoostedRolls:available()
     ) then
-        local identifier = strsub(GL.Settings:get("BoostedRolls.identifier", "BR"), 1, 3);
+        local identifier = GL.Settings:get("BoostedRolls.identifier", "BR");
         local RangePerPlayer = {};
 
         -- Ranges depend on the item (item boosts, Softres bad luck protection with up to three ranges)

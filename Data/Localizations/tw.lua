@@ -520,13 +520,14 @@ L["Switch the loot method to Group Loot and start Gargul Master Loot? It covers 
 L["Switch your group to master loot with you as looter and the threshold above"] = "將隊伍切換為隊長分配，由你分配並使用上方的品質門檻";
 L["The action new rules get"] = "新規則的動作";
 L["The auctioneer remembers the time and anti snipe you used last"] = "拍賣師會記住你上次使用的時長與防狙擊時間";
+L["The boosted roll button won't show, \"%s\" is also the identifier of a roll bracket"] = "加成擲骰按鈕不會顯示，\"%s\" 同時也是某個擲骰範圍的標識";
 L["The following players did not use all their reserves:"] = "以下玩家沒有用完所有預留：";
 L["The language of the messages Gargul sends to group and raid chat"] = "Gargul 發送到隊伍和團隊聊天的訊息所用的語言";
 L["The look of Gargul's windows"] = "Gargul 視窗的外觀";
 L["The part of the group that has to be in your guild"] = "隊伍中必須是你公會成員的比例";
 L["The points an awarded item costs, you can change it when awarding"] = "分配物品花費的點數，分配時可以變更";
 L["The points players start with"] = "玩家的初始點數";
-L["The text on the boosted roll button, up to 3 characters"] = "加成擲骰按鈕上的文字，最多3個字元";
+L["The text on the boosted roll button"] = "加成擲骰按鈕上的文字";
 L["These settings apply to everything imported from TMB and DFT. Type /gl tmb or /gl dft to import."] = "這些設定適用於從 TMB 和 DFT 匯入的所有資料。輸入 /gl tmb 或 /gl dft 匯入。";
 L["This changes %d settings in profile \"%s\":"] = "這會變更 %d 項設定（設定檔「%s」）：";
 L["This changes it in every settings profile"] = "這會在所有設定檔中生效";

@@ -457,6 +457,10 @@ function SettingsWindow:view(Page)
         end);
     end
 
+    if (Page.error) then
+        View.Error = self:buildError(View, Page.error);
+    end
+
     for _, Action in ipairs(Page.Actions or {}) do
         UI.Button(Header):text(Action.text):onClick(Action.onClick);
     end
@@ -508,6 +512,32 @@ function SettingsWindow:view(Page)
     self.Views[Page.id] = View;
 
     return View;
+end
+
+--- A red card that shows while something on the page is wrong, with a button to the setting it clashes with
+---
+---@param Parent table
+---@param Definition table { text = function () return string|nil end, setting = string }
+---@return table
+function SettingsWindow:buildError(Parent, Definition)
+    local Card = UI.Card(Parent):variant("danger"):padding("md", "lg"):gap("md"):shown(false);
+    local Text = UI.Text(Card):font("bold"):color("danger"):wrap(true):fitHeight():grow();
+    local _, Page = self:findSetting(Definition.setting);
+
+    if (Page) then
+        UI.Button(Card):text(("%s  >"):format(Page.title)):onClick(function ()
+            self:showSetting(Definition.setting);
+        end);
+    end
+
+    Card.refresh = function ()
+        local message = Definition.text();
+
+        Text:text(message or "");
+        Card:shown(message ~= nil);
+    end;
+
+    return Card;
 end
 
 ---@param Page table
@@ -614,6 +644,11 @@ function SettingsWindow:refreshView(key)
         if (Row.Setting.type ~= "custom" or not key or Row.Setting.id == key or self:watches(Row.Setting, key)) then
             Row:refresh();
         end
+    end
+
+    local View = self.Views[self.currentPageID];
+    if (View and View.Error) then
+        View.Error:refresh();
     end
 end
 

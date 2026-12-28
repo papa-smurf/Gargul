@@ -176,6 +176,23 @@ function BoostedRolls:enabled()
     return GL.Settings:get("BoostedRolls.enabled", false);
 end
 
+--- Raiders don't get a boosted roll button when a roll bracket already uses its text
+---
+---@return string|nil What's wrong, nil when the button text is fine
+function BoostedRolls:identifierError()
+    if (not self:enabled()) then
+        return;
+    end
+
+    local identifier = GL.Settings:get("BoostedRolls.identifier", "BR");
+
+    for _, Bracket in pairs(GL.Settings:get("RollTracking.Brackets", {})) do
+        if (Bracket[1] == identifier) then
+            return (L["The boosted roll button won't show, \"%s\" is also the identifier of a roll bracket"]):format(identifier);
+        end
+    end
+end
+
 --- Check whether there are boosted rolls available
 ---
 ---@return boolean

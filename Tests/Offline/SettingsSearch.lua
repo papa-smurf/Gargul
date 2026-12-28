@@ -229,6 +229,13 @@ test("Back to default compares like the control shows it", function ()
     Stored["Test.ranks"] = nil;
 end);
 
+test("The boosted roll button can have any text", function ()
+    local ButtonText = Window:findSetting("BoostedRolls.identifier");
+
+    equals(ButtonText.parse("  Boosted "), "Boosted", "longer than 3 characters");
+    equals(ButtonText.parse("  "), nil, "but not empty");
+end);
+
 test("Old section names open their new page", function ()
     equals(Window:routeSection("GDKPPrices"), "gdkpPrices", "an old GDKP section");
     equals(Window:routeSection("Rolling"), "rollWindow", "the old roll section");
@@ -254,6 +261,11 @@ test("Definitions are complete", function ()
             check(not PageIDs[Page.id], "unique page id " .. tostring(Page.id));
             PageIDs[Page.id] = true;
             check(Page.Groups, "page has groups: " .. tostring(Page.id));
+
+            if (Page.error) then
+                check(type(Page.error.text) == "function", "error text: " .. tostring(Page.id));
+                check(Window:findSetting(Page.error.setting) ~= nil, "error points to a setting: " .. tostring(Page.id));
+            end
 
             for _, Group in ipairs(Page.Groups or {}) do
                 for _, Setting in ipairs(Group.Settings or {}) do

@@ -244,7 +244,7 @@ end
 ---@param itemID number
 ---@return string
 function Overview:rangesText(key, itemID)
-    local identifier = strsub(GL.Settings:get("BoostedRolls.identifier", "BR"), 1, 3);
+    local identifier = GL.Settings:get("BoostedRolls.identifier", "BR");
     local Parts = {};
 
     for _, Option in ipairs(BoostedRolls:rollOptions(key, itemID)) do
