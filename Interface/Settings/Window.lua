@@ -439,6 +439,11 @@ function SettingsWindow:view(Page)
     View.Rows = {};
 
     local Header = UI.Row(View):gap("sm");
+    -- As tall as its buttons, so the title sits at the same height on pages without any
+    Header.applyStyle = function (Row, Theme)
+        Row:height(Theme.Button.height);
+    end;
+    Header:restyle();
     UI.Text(Header):text(Page.headerTitle or Page.title):font("bold"):size(Style.pageTitleSize):themeColor("Settings", "pageTitleColor"):grow();
 
     if (Page.description) then
