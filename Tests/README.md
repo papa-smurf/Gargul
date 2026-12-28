@@ -41,6 +41,7 @@ Tests/
     BagInspector.lua -- /gl inspect asking, answers, lists and the consumable scan, outside the game (not in the TOC)
     RaidGroups.lua -- /gl groups sorting, invites, kicks and pasted rosters, outside the game (not in the TOC)
     WhisperTransport.lua -- Whisper transport chunking and reassembly, outside the game (not in the TOC)
+    VirtualGroup.lua -- /gl vg invites, switching groups, leaving and reloading between simulated players, outside the game (not in the TOC)
     ItemTooltip.lua -- Item tooltip sections and every provider, outside the game (not in the TOC)
     GDKPPrices.lua -- GDKP item prices: the price order, all versions, split/merge and remembering, outside the game (not in the TOC)
     SettingsSearch.lua -- /gl settings definitions, search and case folding, outside the game (not in the TOC)
@@ -76,6 +77,7 @@ Scripts\bin\lua5.1.exe Tests\Offline\GargulMasterLoot.lua  # Windows
 Scripts\bin\lua5.1.exe Tests\Offline\BagInspector.lua      # Windows, bag check
 Scripts\bin\lua5.1.exe Tests\Offline\RaidGroups.lua        # Windows, raid groups
 Scripts\bin\lua5.1.exe Tests\Offline\WhisperTransport.lua  # Windows, whisper transport
+Scripts\bin\lua5.1.exe Tests\Offline\VirtualGroup.lua      # Windows, virtual groups
 Scripts\bin\lua5.1.exe Tests\Offline\ItemTooltip.lua       # Windows, item tooltips
 Scripts\bin\lua5.1.exe Tests\Offline\GDKPPrices.lua        # Windows, GDKP item prices
 Scripts\bin\lua5.1.exe Tests\Offline\SettingsSearch.lua    # Windows, settings window search
@@ -123,8 +125,8 @@ Test code isn't packaged: the TOC test block sits between `#@do-not-package@` ma
 Since patch 12.1.7 (Forever 1.60.1) trial accounts can't send or receive addon messages, invite or be invited. Testing still works:
 
 - **Solo:** on a trial account `Comm:transmit` (shipped code) hands messages to yourself straight to `Comm:listen`, so solo roll-offs and every solo E2E work, in releases too. Try the same on other accounts with "Comm loopback" in `/gl t`.
-- **With other testers:** group up with `/gl vg invite <name>`, the other side gets an alert: click it to accept or decline (or run `/gl vg accept`). Gargul then believes you're grouped (only the raw WoW group APIs are faked) and comm messages for the others go over hidden whispers. Paid accounts in a virtual group use whispers too, they can't hear trial accounts either. Your `/roll` results are forwarded to the group, and so is everything you or Gargul send to party, raid or raid warning (shown as `[Virtual raid]` lines), so GDKP chat bids work. Roll windows are shortened by the time the start message spent in the whisper queue.
-- **Commands:** "Virtual group" in `/gl t` opens a window (`Interface/Tests/VirtualGroup.lua`) with the roster, whisper counters and buttons for all of these. Or type `/gl vg invite <name>`, `accept`, `decline`, `leave`, `kick <name>`, `disband`, `raid`, `assist <name>`, `status`. A `/reload` leaves the group, invite again afterwards.
+- **With other testers:** group up with `/gl vg invite <name>`, the other side gets an alert: click it to accept or decline (or run `/gl vg accept`). Accepting leaves the virtual group they were in. Gargul then believes you're grouped (only the raw WoW group APIs are faked) and comm messages for the others go over hidden whispers. Paid accounts in a virtual group use whispers too, they can't hear trial accounts either. Your `/roll` results are forwarded to the group, and so is everything you or Gargul send to party, raid or raid warning (shown as `[Virtual raid]` lines), so GDKP chat bids work. Roll windows are shortened by the time the start message spent in the whisper queue.
+- **Commands:** "Virtual group" in `/gl t` opens a window (`Interface/Tests/VirtualGroup.lua`) with the roster, whisper counters and buttons for all of these. Or type `/gl vg invite <name>`, `accept`, `decline`, `leave`, `kick <name>`, `disband`, `raid`, `assist <name>`, `status`. The group survives a `/reload` (or a relog within 10 minutes): Gargul restores it and asks the others whether they're still in it. Whoever doesn't answer within about 30 seconds is dropped.
 - **Throughput:** the server queues whispers and delivers about 1.4 per second, bursts lose lines. The transport sends one 255 character line per second (about 170 bytes of payload), so keep tests small: two items in a multi-auction, a handful of players. Messages that hold the full current state (master loot heartbeat, equipped gear, GDKP queue, loot council votes) replace an older copy that hasn't started going out yet. Measure again with "Whisper rate calibration" in `/gl t`.
 - **Two-player E2E:** "RollOff Virtual Group E2E" is only listed while you're in a virtual group and starts unchecked (the solo roll-off scenarios refuse to run in a group). Run it as the leader: it whispers the other member a hidden command, their Gargul clicks MS on the roll window and reports back once the award reached them.
 - **Not covered:** real loot windows, master loot candidates, and trading. Whisper bids only count while solo, like in a real group. The PackMule E2Es fake the group themselves, starting one leaves the virtual group.

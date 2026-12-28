@@ -4579,6 +4579,9 @@ do
                 GL.PackMule:showLootErrorAlert(Details.link, (L["%s's bags are full (%s)"]):format("Brakkus", Details.link));
             end);
         end);
+        button("Virtual group invite", function ()
+            GL.Tests.Fakes.VirtualGroup:showInviteAlert("Brakkus");
+        end);
         button("Update available", function ()
             GL.Version:showUpdateAlert((L["v%s is available, you have v%s"]):format("99.0.0", GL.version));
         end);

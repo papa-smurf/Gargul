@@ -7,12 +7,16 @@ GL.Tests.Fakes = GL.Tests.Fakes or {};
 --- Group up with other testers without a real group: /gl vg invite, accept, decline, leave, kick, disband, raid, assist, status.
 --- The leader owns the roster and whispers it to everyone after every change, members apply it as-is.
 --- While grouped, comm messages for the others go over whispers (WhisperTransport) and /roll results are forwarded.
+--- The group survives a /reload: it's restored right away, then the others are asked whether they're still in it.
 ---@class VirtualGroupFake
 local VirtualGroup = {
     PendingInvites = {},
 
     ---@type table|nil { leaderFqn, classFile } of the last invite we got
     ReceivedInvite = nil,
+
+    ---@type table<string, string> Who still has to answer after a /reload, fqn by lowercase fqn
+    Unconfirmed = {},
 };
 
 GL.Tests.Fakes.VirtualGroup = VirtualGroup; ---@type VirtualGroupFake
@@ -23,6 +27,14 @@ local WhisperTransport = GL.Tests.Fakes.WhisperTransport;
 
 local FIELD_SEPARATOR = ";";
 local VALUE_SEPARATOR = ",";
+local STOP_TIMER_ID = "Tests.Fakes.VirtualGroup.StopTransport";
+local CHECK_TIMER_ID = "Tests.Fakes.VirtualGroup.Check";
+
+-- Seconds
+local RESTORE_WITHIN = 600;
+local CHECK_DELAY = 2;
+local CHECK_INTERVAL = 5;
+local MAX_CHECKS = 6; -- Long enough for someone who's reloading too
 
 ---@param name string
 ---@return string
@@ -53,12 +65,14 @@ end
 --- Paid accounts can't hear trial accounts either, so everyone in a virtual group uses the whisper transport
 ---@return nil
 function VirtualGroup:useWhisperTransport()
+    GL:cancelTimer(STOP_TIMER_ID);
     CommTransport:install();
     CommTransport.Remote = WhisperTransport;
 end
 
 ---@return nil
 function VirtualGroup:stopWhisperTransport()
+    GL:cancelTimer(STOP_TIMER_ID);
     CommTransport.Remote = nil;
     WhisperTransport:clearQueues();
     CommTransport:uninstall();
@@ -187,12 +201,17 @@ function VirtualGroup:invite(name)
     say(("Invited %s, waiting for them to accept"):format(target));
 end
 
+--- Leaves the virtual group you're in first
 ---@return nil
 function VirtualGroup:accept()
     local Invite = self.ReceivedInvite;
     if (not Invite) then
         say("Nobody invited you");
         return;
+    end
+
+    if (Group.active) then
+        self:leave();
     end
 
     self.ReceivedInvite = nil;
@@ -225,8 +244,9 @@ function VirtualGroup:promptInvite()
         return;
     end
 
+    local question = Group.active and "%s invited you to a virtual group. Leave yours and join?" or "%s invited you to a virtual group. Join?";
     GL.Interface.Dialogs.PopupDialog:open({
-        question = ("%s invited you to a virtual group. Join?"):format(GL:formatPlayerName(Invite.leaderFqn, { colorize = true, })),
+        question = (question):format(GL:formatPlayerName(Invite.leaderFqn, { colorize = true, })),
         OnYes = function ()
             self:accept();
         end,
@@ -282,16 +302,7 @@ function VirtualGroup:disband()
         WhisperTransport:sendControl("DISBAND", nil, Targets);
     end
 
-    -- Let the disband go out before the transport stops
-    local Transport = WhisperTransport;
-    Group:clear();
-    self.PendingInvites = {};
-    GL:after(#Targets * Transport.interval + 1, "Tests.Fakes.VirtualGroup.StopTransport", function ()
-        if (not Group.active) then
-            self:stopWhisperTransport();
-        end
-    end);
-
+    self:reset();
     say("Virtual group disbanded");
 end
 
@@ -360,35 +371,178 @@ function VirtualGroup:removeMember(memberFqn)
         end
     end
 
+    self.Unconfirmed[strlower(memberFqn)] = nil;
     self:updateRoster(Members, Group.isRaid);
 end
 
+--- Back to solo. An invite we received stays open
 ---@return nil
 function VirtualGroup:reset()
     Group:clear();
+    GL:cancelTimer(CHECK_TIMER_ID);
+    self.Unconfirmed = {};
     self.PendingInvites = {};
-    self.ReceivedInvite = nil;
     self.acceptedLeaderFqn = nil;
-    self:stopWhisperTransport();
+
+    -- Let queued control messages (leave, disband) go out before the transport stops
+    local queued = #WhisperTransport.Queues.ALERT;
+    if (queued == 0) then
+        self:stopWhisperTransport();
+        return;
+    end
+
+    GL:after(queued * WhisperTransport.interval + 1, STOP_TIMER_ID, function ()
+        self:stopWhisperTransport();
+    end);
+end
+
+--[[ RELOAD ]]
+
+--- Saved outside DB.Tables, players don't need it
+---@return nil
+function VirtualGroup:save()
+    GargulDB.TestsVirtualGroup = GargulDB.TestsVirtualGroup or {};
+    GargulDB.TestsVirtualGroup[GL.User.fqn] = Group.active and {
+        roster = self:serializeRoster(),
+        PendingInvites = self.PendingInvites,
+        savedAt = GetServerTime(),
+    } or nil;
+end
+
+---@return nil
+function VirtualGroup:restore()
+    local SavedGroups = GargulDB.TestsVirtualGroup or {};
+    local Saved = SavedGroups[GL.User.fqn];
+    SavedGroups[GL.User.fqn] = nil;
+
+    if (not Saved or Group.active or GetServerTime() - Saved.savedAt > RESTORE_WITHIN) then
+        return;
+    end
+
+    local Roster = self:deserializeRoster(Saved.roster);
+    if (not Roster or not Group:set(Roster.Members, Roster.leaderFqn, Roster.isRaid)) then
+        return;
+    end
+
+    self.PendingInvites = Saved.PendingInvites or {};
+    self:useWhisperTransport();
+
+    for _, memberFqn in ipairs(Group:isLeader() and otherMemberFqns() or { Group.leaderFqn, }) do
+        self.Unconfirmed[strlower(memberFqn)] = memberFqn;
+    end
+
+    if (not next(self.Unconfirmed)) then
+        say("Restored your virtual group, there's nobody else in it");
+        return;
+    end
+
+    say("Restored your virtual group, checking who's still in it");
+    GL:after(CHECK_DELAY, CHECK_TIMER_ID, function ()
+        self:check(1);
+    end);
+end
+
+--- Ask everyone who hasn't answered yet, give up on them after a few tries
+---
+---@param attempt number
+---@return nil
+function VirtualGroup:check(attempt)
+    -- A loot E2E clears the group without telling us
+    if (not Group.active) then
+        self.Unconfirmed = {};
+        return;
+    end
+
+    local Targets = {};
+    for _, memberFqn in pairs(self.Unconfirmed) do
+        tinsert(Targets, memberFqn);
+    end
+
+    if (#Targets == 0) then
+        return;
+    end
+
+    if (attempt <= MAX_CHECKS) then
+        WhisperTransport:sendControl("CHECK", Group:isLeader() and "leader" or "member", Targets);
+        GL:after(#Targets * WhisperTransport.interval + CHECK_INTERVAL, CHECK_TIMER_ID, function ()
+            self:check(attempt + 1);
+        end);
+        return;
+    end
+
+    if (not Group:isLeader()) then
+        say(("%s didn't answer, you left the virtual group"):format(Group.leaderFqn));
+        self:reset();
+        return;
+    end
+
+    for _, memberFqn in ipairs(Targets) do
+        self:removeMember(memberFqn);
+        say(("%s didn't answer, removed them"):format(memberFqn));
+    end
+end
+
+---@param memberFqn string
+---@return nil
+function VirtualGroup:confirm(memberFqn)
+    local key = strlower(memberFqn);
+    if (not self.Unconfirmed[key]) then
+        return;
+    end
+
+    self.Unconfirmed[key] = nil;
+    say(("%s is still in your virtual group"):format(memberFqn));
 end
 
 --[[ CONTROL MESSAGES ]]
 
+--- Someone reloaded and wants to know whether we're still in a group together
+---
 ---@param sender string
+---@param role string What they are in that group: leader|member
 ---@return nil
-function VirtualGroup:onInvite(sender)
-    if (Group.active) then
-        say(("%s invited you, leave your virtual group first (/gl vg leave)"):format(sender));
+function VirtualGroup:onCheck(sender, role)
+    local senderFqn = fqn(sender);
+
+    if (role == "leader") then
+        -- We accepted their invite but they reloaded before we got the roster, ask for it
+        if (not Group.active and self.acceptedLeaderFqn and GL:playerNamesMatch(self.acceptedLeaderFqn, senderFqn)) then
+            WhisperTransport:sendControl("CHECK", "member", { senderFqn, });
+            return;
+        end
+
+        local stillIn = Group.active and GL:playerNamesMatch(Group.leaderFqn, senderFqn);
+        WhisperTransport:sendControl(stillIn and "HERE" or "LEAVE", nil, { senderFqn, });
         return;
     end
 
-    self.ReceivedInvite = { leaderFqn = fqn(sender), };
-    say(("%s invited you to a virtual group, click the alert or use /gl vg accept or decline"):format(sender));
+    if (Group:isLeader() and Group:memberByName(senderFqn)) then
+        self:confirm(senderFqn);
+        WhisperTransport:sendControl("ROS", self:serializeRoster(), { senderFqn, });
+        return;
+    end
 
+    WhisperTransport:sendControl("DISBAND", nil, { senderFqn, });
+end
+
+---@param sender string
+---@return nil
+function VirtualGroup:onInvite(sender)
+    self.ReceivedInvite = { leaderFqn = fqn(sender), };
+    say(("%s invited you to a virtual group, click the alert or use /gl vg accept or decline%s"):format(
+        sender,
+        Group.active and ". Accepting leaves the virtual group you're in" or ""
+    ));
+    self:showInviteAlert(sender);
+end
+
+---@param sender string
+---@return nil
+function VirtualGroup:showInviteAlert(sender)
     GL.Interface.Alerts:fire("GargulAlert", {
         icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\gargul",
         title = ("%s invited you"):format(GL:formatPlayerName(sender, { colorize = true, })),
-        message = "Join their virtual group?",
+        message = Group.active and "Leave your virtual group and join theirs?" or "Join their virtual group?",
         hint = "Click to accept or decline",
         duration = 60,
         onClick = function ()
@@ -419,6 +573,12 @@ function VirtualGroup:onAccept(sender, data)
     end
 
     self.PendingInvites[strlower(senderFqn)] = nil;
+    self.Unconfirmed[strlower(senderFqn)] = nil;
+
+    -- They left their own group to join ours, so their invite is void
+    if (self.ReceivedInvite and GL:playerNamesMatch(self.ReceivedInvite.leaderFqn, senderFqn)) then
+        self.ReceivedInvite = nil;
+    end
 
     local NewMember = deserializeMember(data) or Group:newMember(senderFqn);
 
@@ -462,6 +622,7 @@ function VirtualGroup:onRoster(sender, data)
 
     local joined = not Group.active;
     self.acceptedLeaderFqn = nil;
+    self:confirm(senderFqn);
     Group:set(Roster.Members, Roster.leaderFqn, Roster.isRaid);
 
     if (joined) then
@@ -581,6 +742,15 @@ function VirtualGroup:_init()
     WhisperTransport.ControlHandlers.DISBAND = function (...) self:onDisband(...); end;
     WhisperTransport.ControlHandlers.ROLL = function (...) self:onRoll(...); end;
     WhisperTransport.ControlHandlers.CHAT = function (...) self:onChat(...); end;
+    WhisperTransport.ControlHandlers.CHECK = function (...) self:onCheck(...); end;
+    WhisperTransport.ControlHandlers.HERE = function (sender) self:confirm(fqn(sender)); end;
+
+    GL.Events:register("TestsVirtualGroupLogoutListener", "PLAYER_LOGOUT", function ()
+        self:save();
+    end);
+    GL.Events:register("TestsVirtualGroupEnteringWorldListener", "PLAYER_ENTERING_WORLD", function ()
+        self:restore();
+    end);
 
     local onOutgoingChat = function (message, chatType)
         self:onOutgoingChat(message, chatType);

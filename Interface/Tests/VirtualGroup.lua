@@ -59,10 +59,10 @@ function VirtualGroupWindow:refresh()
     local leader = active and Group:isLeader();
     local Invite = VirtualGroup.ReceivedInvite;
 
-    if (active) then
+    if (Invite) then
+        self.Status:text(("%s invited you%s"):format(Invite.leaderFqn, active and ", accepting leaves this group" or "")):color("accent");
+    elseif (active) then
         self.Status:text(("%s led by %s"):format(Group.isRaid and "Raid" or "Party", Group.leaderFqn)):color("text");
-    elseif (Invite) then
-        self.Status:text(("%s invited you"):format(Invite.leaderFqn)):color("accent");
     elseif (VirtualGroup.acceptedLeaderFqn) then
         self.Status:text(("Waiting for %s's roster"):format(VirtualGroup.acceptedLeaderFqn)):color("accent");
     else
@@ -83,10 +83,11 @@ function VirtualGroupWindow:refresh()
         Transport.Stats.messagesSuperseded
     ));
 
-    self.Invite:enabled(not active or leader);
+    -- The footer has no room for every button: answer the invite first
+    self.Invite:shown(not active or not Invite):enabled(not active or leader);
     self.Accept:shown(Invite ~= nil);
     self.Decline:shown(Invite ~= nil);
-    self.Raid:shown(leader):text(Group.isRaid and "Make party" or "Make raid");
+    self.Raid:shown(leader and not Invite):text(Group.isRaid and "Make party" or "Make raid");
     self.Leave:shown(active):text(leader and "Disband" or "Leave");
 end
 
@@ -166,7 +167,7 @@ function VirtualGroupWindow:build()
 
     local Body = Window.Body;
 
-    self.Status = UI.Text(Body);
+    self.Status = UI.Text(Body):wrap(true);
 
     self.List = UI.List(Body)
         :rowBuilder(function (Row)
