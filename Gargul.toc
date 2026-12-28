@@ -104,6 +104,7 @@ UI/Widgets/Input.lua
 UI/Widgets/Select.lua
 UI/Widgets/Tabs.lua
 UI/Widgets/Slider.lua
+UI/Widgets/ColorSwatch.lua
 UI/Widgets/Chip.lua
 UI/Widgets/Help.lua
 UI/Widgets/EditTable.lua

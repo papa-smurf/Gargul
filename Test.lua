@@ -8756,7 +8756,7 @@ end
 
 The /gl settings window with fake item prices (your own, for all versions and remembered) and buttons that
 jump to pages and searches. Every change saves for real while testing, your GDKP settings, item prices,
-Gargul Master Loot rules, Automatic loot rules and Auto roll profiles come back on close and on logout.
+Gargul Master Loot rules, Automatic loot rules, Auto roll profiles and highlight colors come back on close and on logout.
 ]]
 do
     local UI = GL.UI; ---@type UI
@@ -8765,7 +8765,7 @@ do
     local ITEM_IDS = { 19019, 19364, 18832, 17182, 19137, 18803, 17076, 18814, 19347, 19348, 18816, 17063, };
     local RULE_KEYS = {
         "PackMule.Profiles", "PackMule.activeProfile", "AutoRoll.Profiles", "AutoRoll.activeProfile",
-        "GargulMasterLoot.QualityActions", "GargulMasterLoot.ItemRules",
+        "GargulMasterLoot.QualityActions", "GargulMasterLoot.ItemRules", "HighlightColors",
     };
 
     local Harness;
@@ -8837,6 +8837,7 @@ do
         button("Gargul Master Loot page", function () SettingsWindow:open("gmlSettings"); end);
         button("Automatic loot page", function () SettingsWindow:open("autoLoot"); end);
         button("Auto roll rules page", function () SettingsWindow:open("autoRoll"); end);
+        button("Loot highlighting page", function () SettingsWindow:open("highlighting"); end);
         button("Looting page", function () SettingsWindow:open("looting"); end);
         button("Search: nothing found", function () SettingsWindow:open("qwertyuiop"); end);
         button("300 remembered prices", function ()

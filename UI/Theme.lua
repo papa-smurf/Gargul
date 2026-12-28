@@ -28,6 +28,16 @@ function UI:rgba(hex, alpha)
     };
 end
 
+--- Parse a saved or shared color, nil when it isn't "RRGGBB"
+---
+---@param value any
+---@return table|nil
+function UI:savedColor(value)
+    if (type(value) == "string" and strmatch(value, "^%x%x%x%x%x%x$")) then
+        return self:rgba(value);
+    end
+end
+
 --- The same color with a different alpha
 ---
 ---@param Color table

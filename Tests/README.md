@@ -65,7 +65,7 @@ Tests/
 - **Tests/Offline/SettingsPlayers.lua** – Loads the real Gargul Master Loot and Automatic loot quality rows and item rule lists and PackMule with fake frames. Covers picking Specific players, typing and saving names, switching back, resetting, picking or removing a rule while typing, how shared settings describe them and what "Check an item" says for Gargul Master Loot.
 - **Tests/Offline/GDKPMutators.lua** – Loads the real default mutators editor with fake frames. Covers that a mutator is never lost while its name or numbers are invalid.
 - **Tests/Offline/SoftResSession.lua** – Gives every simulated player their own copy of the real SoftRes and session code, and passes their messages around with a fake clock. Covers the rules, hidden sessions, changes to imported lists, late joiners, two people editing at once, taking over, forged senders, whispers, the CSV, what older versions read and the real windows on fake frames.
-- **Tests/Offline/UIWidgets.lua** – Loads the real UI library with fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long lists and picking several options), the editable table, what windows share (Escape, saved scale, menu button) and the error on a settings page. The fake frames are in `Tests/Offline/Fakes/Frames.lua`, use those for other tests that need real widgets.
+- **Tests/Offline/UIWidgets.lua** – Loads the real UI library with fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long lists and picking several options), color swatches, the editable table, what windows share (Escape, saved scale, menu button) and the error on a settings page. The fake frames are in `Tests/Offline/Fakes/Frames.lua`, use those for other tests that need real widgets.
 
 ## Quick start
 

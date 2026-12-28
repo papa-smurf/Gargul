@@ -298,6 +298,14 @@ UI:registerTheme("Obsidian", {
                 text = C.text,
             },
 
+            ColorSwatch = {
+                width = 44,
+                height = 22,
+                radius = "sm",
+                ring = UI:fade(white, .30),
+                ringHover = C.accent,
+            },
+
             Chip = {
                 height = 14,
                 radius = "sm",
@@ -428,6 +436,7 @@ UI:registerTheme("Obsidian", {
                 cardTitleColor = C.accent,
                 labelSize = "md",
                 iconSize = 28, -- In front of a setting's label, e.g. the Discord logo
+                glowIconSize = 36, -- An example of a loot highlight, about as big as in the loot window
                 descriptionSize = "sm",
                 descriptionColor = C.muted,
                 sharedColor = C.brand, -- "Same in every settings profile" below a setting

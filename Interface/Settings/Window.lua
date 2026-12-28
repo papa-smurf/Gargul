@@ -640,10 +640,21 @@ function SettingsWindow:refreshView(key)
         return;
     end
 
+    local CardHasRows = {};
+
     for _, Row in ipairs(self.CurrentRows) do
         if (Row.Setting.type ~= "custom" or not key or Row.Setting.id == key or self:watches(Row.Setting, key)) then
             Row:refresh();
         end
+
+        if (Row.Card) then
+            CardHasRows[Row.Card] = CardHasRows[Row.Card] or Row:IsShown();
+        end
+    end
+
+    -- Don't leave a title behind when everything below it is hidden
+    for Card, hasRows in pairs(CardHasRows) do
+        Card:shown(hasRows);
     end
 
     local View = self.Views[self.currentPageID];

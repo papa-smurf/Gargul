@@ -19,7 +19,7 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 
     {
         id = "GDKP.showBidWindow",  -- The setting key, or a unique name for buttons and custom rows
-        type = "checkbox",          -- checkbox, slider, select, number, text, sound, button, info or custom
+        type = "checkbox",          -- checkbox, slider, select, number, text, sound, color, button, info or custom
         label = L["..."],
         description = L["..."],     -- Optional
         icon = "Interface/...",     -- Optional, a texture in front of the label
@@ -42,6 +42,7 @@ local SettingsWindow = GL.Interface.SettingsWindow;
         parse = function (text) return value or nil end,                     -- number and text: nil is invalid (red)
         display = function (value) return text end,                          -- number: how the saved value is shown
         width = number,                                                      -- number and text: other than the default
+        glow = true,                                                         -- color ("RRGGBB"): the icon glows in it, like highlighted loot
         buttonText, action = function () end, confirm = L["..."],            -- button
                                                                              -- info: only label and description
         below = function (Parent, Row) end,                                  -- Any type with a control: extra widgets below it, extend Row.fill to fill them
@@ -302,6 +303,10 @@ function Rows:describeValue(Setting, value)
         return Setting.display(value);
     end
 
+    if (Setting.type == "color" and UI:savedColor(value)) then
+        return ("|cFF%s#%s|r"):format(value, value);
+    end
+
     if (Setting.type == "select" or Setting.type == "sound") then
         for _, Option in ipairs(self:options(Setting)) do
             if (Option.value == value) then
@@ -536,6 +541,31 @@ end
 ---@param Row table
 ---@param Setting table
 ---@return table
+function Controls.color(Row, Setting)
+    local Swatch = UI.ColorSwatch(Row.Line):tooltip(L["Click to change the color"]):onChange(function (_, hex)
+        Rows:save(Setting, hex);
+    end);
+
+    Row.fill = function ()
+        local hex = Rows:value(Setting);
+
+        if (not UI:savedColor(hex)) then
+            hex = Rows:default(Setting);
+        end
+
+        Swatch:value(hex);
+
+        if (Setting.glow) then
+            GL:startHighlight(Row.Icon, UI:rgba(hex));
+        end
+    end;
+
+    return Swatch;
+end
+
+---@param Row table
+---@param Setting table
+---@return table
 function Controls.button(Row, Setting)
     local function run()
         if (not Setting.confirm) then
@@ -688,7 +718,7 @@ function Rows:build(Parent, Setting, Options)
     Frame.Line = Line;
 
     if (Setting.icon) then
-        local iconSize = UI:theme().Settings.iconSize;
+        local iconSize = UI:theme().Settings[Setting.glow and "glowIconSize" or "iconSize"];
         Frame.Icon = UI.ItemIcon(Line):size(iconSize, iconSize):texture(Setting.icon);
     end
 

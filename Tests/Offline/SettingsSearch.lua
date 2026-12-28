@@ -286,6 +286,9 @@ test("Definitions are complete", function ()
                         check(type(Setting.options) == "function", "select options: " .. id);
                     elseif (Setting.type == "button") then
                         check(type(Setting.action) == "function", "button action: " .. id);
+                    elseif (Setting.type == "color") then
+                        check(tostring(Rows:default(Setting)):match("^%x%x%x%x%x%x$"), "default color: " .. id);
+                        check(Setting.icon or not Setting.glow, "an icon to glow: " .. id);
                     elseif (Setting.type == "custom") then
                         check(type(Setting.build) == "function", "custom build: " .. id);
                     end

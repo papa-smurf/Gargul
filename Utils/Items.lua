@@ -994,6 +994,40 @@ function GL:isItemOfInterest(itemIdentifier)
     return false;
 end
 
+--- The player's color for a type of highlight
+---
+---@param kind string A key of the HighlightColors setting
+---@return table
+function GL:highlightColor(kind)
+    local key = "HighlightColors." .. kind;
+
+    return GL.UI:savedColor(GL.Settings:get(key)) or GL.UI:rgba(GL:tableGet(GL.Settings.Defaults, key));
+end
+
+--- Put the animated border around a frame, or recolor the one it already has
+---
+---@param ItemFrame Frame
+---@param Color table
+---@param Details? table
+---@return nil
+function GL:startHighlight(ItemFrame, Color, Details)
+    Details = Details or {};
+
+    -- function lib.PixelGlow_Start(r,color,N,frequency,length,th,xOffset,yOffset,border,key,frameLevel)
+    LCG.PixelGlow_Start(ItemFrame,
+        Color,
+        Details.dots or 10,
+        Details.speed or .05,
+        Details.length or 5,
+        Details.width or 2,
+        Details.offsetX,
+        Details.offsetY,
+        Details.border,
+        Details.key,
+        Details.level
+    );
+end
+
 ---@param ItemFrame Frame
 ---@param itemLink string
 ---@param Details? table
@@ -1017,19 +1051,15 @@ function GL:highlightItem(ItemFrame, itemLink, Details)
         return;
     end
 
-    Details = Details or {};
-
     -- Remove any existing highlight
     GL:stopHighlight(ItemFrame);
-    local enableHighlight = false;
-    local BorderColor = { 1, 1, 1, 1, }; -- The default border color is priest-white and applies to wishlisted items
+    local highlight;
 
     -- The item is hard-reserved
     if (GL.Settings:get("highlightHardReservedItems")
         and GL.SoftRes:linkIsHardReserved(itemLink)
     ) then
-        enableHighlight = true;
-        BorderColor = { .77, .12, .23, 1, };  -- Make the border red for hard-reserved items
+        highlight = "hardReserved";
 
     -- The item is soft-reserved
     elseif (GL.Settings:get("highlightSoftReservedItems")
@@ -1039,8 +1069,7 @@ function GL:highlightItem(ItemFrame, itemLink, Details)
             and not GL.SoftRes:itemLinkIsReservedByMe(itemLink)
         )
     ) then
-        enableHighlight = true;
-        BorderColor = { .95686, .5490, .72941, 1, }; -- Make the border paladin-pink for reserved items
+        highlight = "softReserved";
 
     -- Check if it's wishlisted/priolisted
     elseif (GL.Settings:get("highlightWishlistedItems")
@@ -1063,11 +1092,8 @@ function GL:highlightItem(ItemFrame, itemLink, Details)
 
         -- Check for active wishlist entries
         for _, Entry in pairs(TMBInfo) do
-            BorderColor = { 1, 1, 1, 1, }; -- Make the border priest-white for TMB wishlisted items
-
             if (Entry.type == Constants.tmbTypePrio) then
                 concernsPrio = true;
-                BorderColor = { 1, .48627, .0392, 1, }; -- Make the border druid-orange for TMB character prio items
                 break;
             end
         end
@@ -1078,28 +1104,13 @@ function GL:highlightItem(ItemFrame, itemLink, Details)
                 or (concernsPrio and GL.Settings:get("highlightPriolistedItems"))
             )
         ) then
-            enableHighlight = true;
+            highlight = concernsPrio and "priolisted" or "wishlisted";
         end
     end
 
-    if (not enableHighlight) then
-        return;
+    if (highlight) then
+        GL:startHighlight(ItemFrame, GL:highlightColor(highlight), Details);
     end
-
-    -- Add an animated border to indicate that this item was reserved / wishlisted
-    -- function lib.PixelGlow_Start(r,color,N,frequency,length,th,xOffset,yOffset,border,key,frameLevel)
-    LCG.PixelGlow_Start(ItemFrame,
-        BorderColor,
-        Details.dots or 10,
-        Details.speed or .05,
-        Details.length or 5,
-        Details.width or 2,
-        Details.offsetX,
-        Details.offsetY,
-        Details.border,
-        Details.key,
-        Details.level
-    );
 end
 
 --- Only call this function directly if you need the callback functionality, in all other cases use

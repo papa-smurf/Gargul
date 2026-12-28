@@ -311,6 +311,71 @@ test("Cut-off labels show in full while the menu is open", function ()
     check(not Select.showsFullText and not Select.isHovered, "hidden along with the menu");
 end);
 
+--[[ COLOR SWATCH ]]
+
+--- The game's color picker, it rounds like the real one and calls back while it opens
+local function fakePicker()
+    local Picker = newFrame("Frame", UIParent);
+    Picker:Hide();
+    Picker.pickColor = function (_, r, g, b)
+        Picker.Color = { r + .0001, g - .0001, b, };
+        if (Picker.swatchFunc) then Picker.swatchFunc(); end
+    end;
+    Picker.GetColorRGB = function () return unpack(Picker.Color); end;
+    Picker.SetupColorPickerAndShow = function (_, Info)
+        Picker.swatchFunc, Picker.cancelFunc = Info.swatchFunc, Info.cancelFunc;
+        Picker:pickColor(Info.r, Info.g, Info.b);
+        Picker:Show();
+    end;
+    _G.ColorPickerFrame = Picker;
+
+    return Picker;
+end
+
+test("A color swatch follows the color picker", function ()
+    local Picker = fakePicker();
+    local Picked = {};
+    local Swatch = UI.ColorSwatch(Window):value("F48CBA"):onChange(function (_, hex) table.insert(Picked, hex); end);
+
+    Swatch:Click();
+    check(Picker:IsShown(), "open");
+    Picker.swatchFunc();
+    equals(#Picked, 0, "opening it or clicking Okay right away changes nothing");
+
+    Picker:pickColor(0, 1, 0);
+    equals(Picked[1], "00FF00", "while picking");
+    equals(Swatch:getValue(), "00FF00", "and shown");
+
+    Picker.cancelFunc();
+    equals(Picked[2], "F48CBA", "cancel brings the exact old color back");
+end);
+
+test("The color picker closes along with its swatch, unless someone else uses it", function ()
+    local Picker = fakePicker();
+    local Swatch = UI.ColorSwatch(Window):value("F48CBA");
+
+    Swatch:Click();
+    Swatch:value("F48CBA");
+    check(Picker:IsShown(), "a refresh leaves it open");
+    Swatch:value("FFFFFF");
+    check(not Picker:IsShown(), "a reset closes it");
+
+    Swatch:Click();
+    Swatch:Hide();
+    check(not Picker:IsShown(), "so does hiding the swatch");
+
+    Swatch:Show();
+    Swatch:Click();
+    Picker.swatchFunc = function () end;
+    Swatch:Hide();
+    check(Picker:IsShown(), "another addon's stays");
+end);
+
+test("Saved colors have to be valid", function ()
+    equals(UI:savedColor("00FF00")[2], 1, "a color");
+    check(not UI:savedColor("00FF0") and not UI:savedColor("GGGGGG") and not UI:savedColor({}) and not UI:savedColor(nil), "anything else");
+end);
+
 --[[ TEXT ]]
 
 test("Text that's cut off shows in full on hover", function ()
@@ -762,6 +827,44 @@ test("Search results that open a page work as one button", function ()
 
     Row:Hide();
     check(not Row.isHovered, "doesn't come back lit up");
+end);
+
+test("A highlight color shows an example that glows in it", function ()
+    local Stored = {};
+    local OriginalSettings = GL.Settings;
+    local Glowing, glow;
+    fakePicker();
+    Frames.load(ROOT, "UI/Widgets/ItemIcon.lua", GL);
+    GL.Settings = {
+        Defaults = {},
+        isShared = function () return false; end,
+        get = function (_, key) return Stored[key]; end,
+        set = function (_, key, value) Stored[key] = value; end,
+    };
+    GL.tableGet = GL.tableGet or function () end;
+    GL.startHighlight = function (_, Icon, Color) Glowing, glow = Icon, UI:hex(Color); end;
+    Frames.load(ROOT, "Interface/Settings/Rows.lua", GL);
+
+    local SettingsWindow = GL.Interface.SettingsWindow;
+    SettingsWindow.settingChanged = function () end;
+    local Row = SettingsWindow.Rows:build(UI.Stack(Window), {
+        id = "color", type = "color", label = "Color", icon = "icon", glow = true, default = "FF0000",
+    });
+    equals(glow, "FFFF0000", "the default without a saved color");
+    equals(Glowing, Row.Icon, "around the icon");
+
+    Row.Control:Click();
+    ColorPickerFrame:pickColor(0, 0, 1);
+    equals(Stored.color, "0000FF", "saved while picking");
+    Row:refresh();
+    equals(glow, "FF0000FF", "the example follows");
+    check(Row.ResetButton:IsShown(), "and can be reset");
+
+    Stored.color = "nonsense";
+    Row:refresh();
+    equals(glow, "FFFF0000", "a broken color falls back to the default");
+
+    GL.Settings = OriginalSettings;
 end);
 
 test("A settings page shows an error while the boosted roll button and a roll bracket share their text", function ()

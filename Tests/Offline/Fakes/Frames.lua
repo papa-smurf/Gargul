@@ -156,7 +156,8 @@ function Frames.start(root, GL)
     for _, path in ipairs({
         "UI/UI.lua", "UI/Theme.lua", "UI/Themes/Obsidian.lua", "UI/Themes/Azeroth.lua", "UI/Layout.lua",
         "UI/Widgets/Text.lua", "UI/Widgets/Button.lua", "UI/Widgets/Checkbox.lua", "UI/Widgets/Input.lua",
-        "UI/Widgets/Select.lua", "UI/Widgets/Tabs.lua", "UI/Widgets/Slider.lua", "UI/Widgets/Help.lua",
+        "UI/Widgets/Select.lua", "UI/Widgets/Tabs.lua", "UI/Widgets/Slider.lua",
+        "UI/Widgets/ColorSwatch.lua", "UI/Widgets/Help.lua",
         "UI/Widgets/EditTable.lua", "UI/Widgets/ScrollBar.lua", "UI/Widgets/List.lua", "UI/Widgets/TextArea.lua",
         "UI/Widgets/Scroll.lua", "UI/Widgets/Menu.lua", "UI/Widgets/Window.lua", "UI/Widgets/Dialog.lua",
     }) do

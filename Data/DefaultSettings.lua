@@ -25,6 +25,12 @@ GL.Data.DefaultSettings = {
     welcomeMessage = true,
     chatLocale = nil,
 
+    HighlightColors = {
+        hardReserved = "C41F3B",
+        softReserved = "F48CBA",
+        wishlisted = "FFFFFF",
+        priolisted = "FF7C0A",
+    },
     DroppedLoot = {
         announceLootToChat = true,
         announceDroppedLootInRW = false,
