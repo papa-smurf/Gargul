@@ -1509,7 +1509,7 @@ test("Each quality gets the master looter's action, unknown or missing actions f
     equals(Mode:itemAction({ quality = 1, }, 25), "self", "no action");
 end);
 
-test("Legendary and untradable items are always assigned, quest items and items below the threshold aren't covered", function ()
+test("Legendary and untradable items without a rule are assigned, quest items and items below the threshold aren't covered", function ()
     setAction("epic", "random");
     equals(Mode:itemAction({ quality = 4, untradable = true, }, 25), "assign", "untradable epic");
     equals(Mode:itemAction({ quality = 5, }, 25), "assign", "legendary");
@@ -1624,7 +1624,7 @@ local function withConfig(key, value, func)
     end
 end
 
-test("An item rule beats the quality and Recipes actions, not legendary or untradable items, and does nothing below the threshold", function ()
+test("An item rule beats the quality and Recipes actions, also for legendary and untradable items, and does nothing below the threshold", function ()
     setAction("uncommon", "assign");
     setAction("recipe", "assign");
     setItemRules({ [25] = "random", [26] = "self", });
@@ -1632,10 +1632,25 @@ test("An item rule beats the quality and Recipes actions, not legendary or untra
     equals(Mode:itemAction({ quality = 2, }, "25"), "random", "item ID as a string");
     equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 26), "self", "rule over the Recipes action");
     equals(Mode:itemAction({ quality = 2, }, 27), "assign", "item without a rule");
-    equals(Mode:itemAction({ quality = 5, }, 25), "assign", "legendary");
-    equals(Mode:itemAction({ quality = 2, untradable = true, }, 25), "assign", "untradable");
+    equals(Mode:itemAction({ quality = 5, }, 25), "random", "legendary");
+    equals(Mode:itemAction({ quality = 5, }, 27), "assign", "legendary without a rule");
+    equals(Mode:itemAction({ quality = 2, untradable = true, }, 26), "self", "untradable");
+    equals(Mode:itemAction({ quality = 2, untradable = true, }, 27), "assign", "untradable without a rule");
     equals(Mode:itemAction({ quality = 2, classID = GL.LE_ITEM_CLASS_QUESTITEM, }, 25), nil, "quest item");
     equals(Mode:itemAction({ quality = 1, }, 25), nil, "below the threshold");
+
+    setItemRules({ [25] = Mode.playersAction("!Bob"), });
+    local action, players = Mode:itemAction({ quality = 5, }, 25);
+    equals(action, "assign", "legendary for specific players");
+    equals(players, "!Bob", "players of the legendary");
+end);
+
+test("Clients follow the master looter's item rule for a legendary", function ()
+    setItemRules({ [25] = "random", });
+    GL.User.name = "Member";
+    Mode.Session = { active = true, sessionID = "s1", masterLooter = "Leader", masterLooterFqn = "Leader-Realm", ItemRules = { [25] = "self", }, };
+    equals(Mode:itemAction({ quality = 5, }, 25), "self", "with a rule");
+    equals(Mode:itemAction({ quality = 5, }, 26), "assign", "without a rule");
 end);
 
 test("An item rule covers other items with the same name, a rule of their own comes first", function ()
@@ -2286,8 +2301,10 @@ test("ruleForItem says what decides, also with our own rules in someone else's s
     equals(rule({ quality = 2, }, 25), "self / Item rule", "item rule");
     equals(rule({ quality = 2, }, 26), "players:!Bob / Uncommon quality rule", "quality");
     equals(rule({ quality = 2, classID = GL.LE_ITEM_CLASS_RECIPE, }, 26), "random / Recipes", "recipe");
-    equals(rule({ quality = 5, }, 25), "assign / Legendary items are always assigned by hand", "legendary");
-    equals(Mode:ruleForItem({ quality = 2, untradable = true, }, 25), "assign", "untradable");
+    equals(rule({ quality = 5, }, 25), "self / Item rule", "legendary with a rule");
+    equals(rule({ quality = 5, }, 26), "assign / Legendary items are assigned by hand unless they have an item rule", "legendary");
+    equals(rule({ quality = 2, untradable = true, }, 25), "self / Item rule", "untradable with a rule");
+    equals(Mode:ruleForItem({ quality = 2, untradable = true, }, 26), "assign", "untradable");
     equals(rule({ quality = 1, }, 25), "nil / Nobody rolls: it's below your loot threshold", "below the threshold");
     equals(Mode:ruleForItem({ quality = 2, classID = GL.LE_ITEM_CLASS_QUESTITEM, }, 25), nil, "quest item");
 

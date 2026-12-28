@@ -6,7 +6,7 @@ local L = Gargul_L;
     Everyone opts in and Gargul rolls for them. Per item quality the master looter (the "pseudo ML")
     picks an action: random (everyone Greeds), self (everyone passes, the ML Needs) or assign
     (everyone waits, the ML picks who Needs). Item rules override that action for specific items.
-    Untradable and legendary items are always assigned.
+    Untradable and legendary items are assigned unless they have an item rule.
     Qualities and item rules can also go to specific players: that's assign for everyone else,
     the ML's Gargul picks who Needs.
     This class owns the lifecycle of such a session: roster/version checks,
@@ -77,7 +77,7 @@ local ItemActions = Config.ItemActions;
 Mode.PITCH = L["Master looter control, with Group Loot under the hood.\n\nLoot drops and rolls like normal Group Loot, Gargul just makes the rolls for everyone:\n- Anyone can loot, not just one person\n- Nobody has to remember to pass"];
 Mode.REQUIREMENT = L["Everyone in the group needs Gargul and has to accept."];
 
---- Setting keys of the qualities the master looter picks an action for. Legendaries are always assigned.
+--- Setting keys of the qualities the master looter picks an action for. Legendaries only listen to item rules.
 Mode.QualityKeys = {
     [0] = "poor",
     [1] = "common",
@@ -622,9 +622,16 @@ function Mode:ruleForItem(Details, itemID, withOwnRules)
         return nil, L["Nothing changes: quest items and companion pets keep their normal group loot roll"];
     end
 
+    -- An item rule is a deliberate choice, so it also beats the safety checks below
+    local useOwnRules = withOwnRules or self:usesOwnRules();
+    local ruleAction = GL.ItemDataManager:valueByName(useOwnRules and self:ownItemRules() or self:itemRules(), itemID);
+    if (ruleAction) then
+        return ruleAction, L["Item rule"];
+    end
+
     -- The master looter can't trade legendary and untradable items, so the winner has to win the roll itself
     if (Details.quality >= LEGENDARY) then
-        return ItemActions.ASSIGN, L["Legendary items are always assigned by hand"];
+        return ItemActions.ASSIGN, L["Legendary items are assigned by hand unless they have an item rule"];
     end
 
     -- PackMule never passes recipes in group loot, its master loot rules tell whether a recipe can be traded
@@ -632,12 +639,6 @@ function Mode:ruleForItem(Details, itemID, withOwnRules)
     local context = isRecipe and "master" or "gml";
     if (not GL.PackMule:isItemPassable(Details, itemID, context)) then
         return ItemActions.ASSIGN, GL.PackMule:unpassableReason(Details, itemID, context) or L["Items that can't be traded are skipped"];
-    end
-
-    local useOwnRules = withOwnRules or self:usesOwnRules();
-    local ruleAction = GL.ItemDataManager:valueByName(useOwnRules and self:ownItemRules() or self:itemRules(), itemID);
-    if (ruleAction) then
-        return ruleAction, L["Item rule"];
     end
 
     local Actions = useOwnRules and self:ownQualityActions() or self:qualityActions();

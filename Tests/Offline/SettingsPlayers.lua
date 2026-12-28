@@ -473,7 +473,8 @@ test("Check an item says what happens and what decided it", function ()
     equals(said({ id = 100, quality = 4, }), "Goes to: First one available: Bob / Decided by: Item rule", "item rule");
     equals(said({ id = 101, quality = 4, }), "Goes to: First one available: Bob / Decided by: Item rule", "same name");
     equals(said({ id = 200, quality = 4, }), "Random: everyone with free bag space Greeds / Decided by: 4 quality rule", "quality");
-    equals(said({ id = 200, quality = 5, }), "Assign: you pick who gets it / Decided by: Legendary items are always assigned by hand", "legendary");
+    equals(said({ id = 100, quality = 5, }), "Goes to: First one available: Bob / Decided by: Item rule", "legendary with a rule");
+    equals(said({ id = 200, quality = 5, }), "Assign: you pick who gets it / Decided by: Legendary items are assigned by hand unless they have an item rule", "legendary");
     equals(said({ id = 300, quality = 4, }), "Assign: you pick who gets it / Decided by: Items that can't be traded are skipped", "untradable");
 end);
 

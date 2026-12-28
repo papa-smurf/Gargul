@@ -243,7 +243,7 @@ local function qualityActionRows()
             id = "gml.actions",
             type = "info",
             label = L["Random, Self or Assign"],
-            description = L["Random: everyone with free bag space Greeds\nSelf: everyone passes, you Need\nAssign: nobody sees roll buttons, you pick who gets the item before time runs out (you keep it otherwise)\n\nLegendary and untradable items are always assigned. Changes apply to a running session right away."],
+            description = L["Random: everyone with free bag space Greeds\nSelf: everyone passes, you Need\nAssign: nobody sees roll buttons, you pick who gets the item before time runs out (you keep it otherwise)\n\nLegendary and untradable items are assigned unless they have an item rule. Changes apply to a running session right away."],
         },
         {
             id = "gml.players",
@@ -411,7 +411,7 @@ Pages.gmlSettings = {
         },
         {
             title = L["By item"],
-            help = L["Pick what happens to specific items. This beats the action of their quality and the Recipes action. Legendary and untradable items are always assigned, and items below your loot threshold don't roll at all."],
+            help = L["Pick what happens to specific items. This beats the action of their quality and the Recipes action. Legendary and untradable items without a rule are assigned, and items below your loot threshold don't roll at all."],
             Settings = {
                 {
                     id = "GargulMasterLoot.ItemRules",
