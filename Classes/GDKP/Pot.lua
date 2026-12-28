@@ -522,6 +522,7 @@ function Pot:resetCuts(sessionID)
 
     GL:tableSet(Session, "Pot.Cuts", {});
     GL:tableSet(Session, "Pot.DistributionDetails", {});
+    GL:tableSet(Session, "Pot.ManualPlayers", {});
 
     return true;
 end
@@ -572,6 +573,10 @@ function Pot:addPlayer(sessionID, player)
     Session.Pot.DistributionDetails[playerGUID] = {};
     Session.Pot.DistributionDetails[playerGUID] = self:determineDistributionDefaults(Player, Session);
 
+    -- Players added by hand keep their cut, even when they're not in the raid
+    Session.Pot.ManualPlayers = Session.Pot.ManualPlayers or {};
+    Session.Pot.ManualPlayers[playerGUID] = true;
+
     GDKPSession:store(Session);
 
     return true;
@@ -589,6 +594,7 @@ function Pot:deletePlayer(sessionID, player)
     local playerGUID = GDKP:playerGUID(player);
     local DistributionDetails = GL:tableGet(Session, "Pot.DistributionDetails", {});
     DistributionDetails[playerGUID] = nil;
+    GL:tableGet(Session, "Pot.ManualPlayers", {})[playerGUID] = nil;
 
     local PlayerDetails = {};
     for name, Details in pairs(Session.Pot.DistributionDetails or {}) do
@@ -618,8 +624,14 @@ function Pot:renamePlayer(sessionID, playerOld, playerNew)
 
     Session.Pot = Session.Pot or {};
     Session.Pot.DistributionDetails = Session.Pot.DistributionDetails or {};
-    Session.Pot.DistributionDetails[playerNew] = Session.Pot.DistributionDetails[playerOld];
-    Session.Pot.DistributionDetails[playerOld] = nil;
+    Session.Pot.ManualPlayers = Session.Pot.ManualPlayers or {};
+
+    -- Clear the old name first, it can be the same as the new one
+    for _, Players in ipairs({ Session.Pot.DistributionDetails, Session.Pot.ManualPlayers, }) do
+        local value = Players[playerOld];
+        Players[playerOld] = nil;
+        Players[playerNew] = value;
+    end
 
     local PlayerDetails = {};
     for name, Details in pairs(Session.Pot.DistributionDetails or {}) do
@@ -634,7 +646,7 @@ function Pot:renamePlayer(sessionID, playerOld, playerNew)
     return true;
 end
 
---- Remove cut details from players who are no longer in the raid and have no specific mutators set besides the base
+--- Reset players who only have a base cut: whoever left loses it (unless added by hand), raiders get their defaults again
 ---
 ---@param sessionID string
 ---
@@ -645,9 +657,22 @@ function Pot:clearUnavailablePlayerDetails(sessionID)
         return false;
     end
 
+    local InGroup = {};
+    for _, Player in pairs(GL.User:groupMembers() or {}) do
+        InGroup[strlower(Player.fqn)] = true;
+    end
+
+    local ManualPlayers = Session.Pot.ManualPlayers or {};
     local somethingChanged = false;
-    for player in pairs(Session.Pot.DistributionDetails or {}) do
-        if (self:clearPlayerDetails(sessionID, player)) then
+    for player, Details in pairs(Session.Pot.DistributionDetails or {}) do
+        local keep = ManualPlayers[player];
+
+        -- Raiders get their defaults again in case their role changed, unless their base was unticked
+        if (InGroup[player]) then
+            keep = not Details[Constants.GDKP.baseMutatorIdentifier];
+        end
+
+        if (not keep and self:clearPlayerDetails(sessionID, player)) then
             somethingChanged = true;
         end
     end
@@ -788,6 +813,7 @@ function Pot:importCuts(sessionID, data)
 
     Session.Pot = Session.Pot or {};
     Session.Pot.DistributionDetails = {};
+    Session.Pot.ManualPlayers = {};
     Session.Pot.Cuts = {};
 
     for _, Player in pairs(GL.User:groupMembers() or {}) do

@@ -1,0 +1,248 @@
+--[[
+    Offline tests for who keeps their GDKP cut when the raid changes, run outside the game with the bundled Lua 5.1:
+        Scripts/bin/lua5.1 Tests/Offline/GDKPCuts.lua
+
+    Loads the real Classes/GDKP/Pot.lua with a fake raid. Covers players added by hand, raiders who leave
+    and raiders without a base cut. Not part of the TOC.
+]]
+
+local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
+
+local failures = 0;
+local function check(condition, message)
+    if (not condition) then
+        failures = failures + 1;
+        print("FAIL: " .. message);
+    end
+end
+
+local function equals(actual, expected, message)
+    check(actual == expected, ("%s (expected %s, got %s)"):format(message, tostring(expected), tostring(actual)));
+end
+
+local function readFile(path)
+    local File = assert(io.open(ROOT .. "/" .. path, "rb"));
+    local source = File:read("*a"):gsub("^\239\187\191", ""):gsub("\r\n", "\n");
+    File:close();
+
+    return source;
+end
+
+--[[ WORLD ]]
+
+_G.strfind, _G.strmatch, _G.strlower, _G.strupper = string.find, string.match, string.lower, string.upper;
+_G.strsub, _G.strlen, _G.tinsert, _G.tremove = string.sub, string.len, table.insert, table.remove;
+_G.strtrim = function (value) return (value:gsub("^%s+", ""):gsub("%s+$", "")); end;
+_G.strjoin = function (separator, ...) return table.concat({ ... }, separator); end;
+local Roles = {};
+_G.UnitGroupRolesAssigned = function (name) return Roles[name] or "NONE"; end;
+_G.Gargul_L = setmetatable({ CHAT = {}, }, { __index = function (_, key) return key; end, });
+
+local BASE, ADJUST = "+___base___+", "+___adjust___+";
+local Raid, Session = {}, {};
+local GL = {
+    Data = { Constants = { GDKP = {
+        baseMutatorIdentifier = BASE,
+        adjustMutatorIdentifier = ADJUST,
+        adjustPercentageMutatorIdentifier = "+__%adjust%__+",
+        potIncreaseItemID = 1,
+    }, }, },
+    Settings = { get = function (_, key, default) if (key == "GDKP.precision") then return 0; end return default; end, },
+    Events = { fire = function () end, },
+    Player = { fromName = function () return false; end, },
+    User = { name = "Me", realm = "Realm", fqn = "Me-Realm", },
+    GDKP = {
+        Auction = {},
+        Session = {
+            byID = function (_, ID) return ID == Session.ID and Session or nil; end,
+            store = function () return true; end,
+        },
+    },
+};
+
+function GL.User:groupMembers()
+    local Members = {};
+    for _, name in ipairs(Raid) do
+        table.insert(Members, { name = name, realm = "Realm", fqn = name .. "-Realm", class = "mage", });
+    end
+
+    return Members;
+end
+
+function GL:addRealm(name, realm) return name:find("-", 1, true) and name or ("%s-%s"):format(name, realm or "Realm"); end
+function GL:stripRealm(name) return name:match("^([^-]+)-?(.*)$"); end
+function GL:formatPlayerName(name) return name or ""; end
+function GL:disambiguateName(name) return name or ""; end
+function GL:playerNamesMatch(a, b) return a == b; end
+function GL:warning() end
+function GL:error() end
+function GL.GDKP:playerGUID(player, realm) return strlower(GL:addRealm(player, realm)); end
+
+--- Load one function from a file whose other code needs far more of the client
+local function loadFunction(path, signature)
+    local body = readFile(path):match("\n(" .. signature:gsub("%p", "%%%0") .. "%(.-\nend)\n");
+    assert(body, ("%s not found in %s"):format(signature, path));
+    assert(loadstring("local _, GL = ...;\n" .. body))("Gargul", GL);
+end
+
+assert(loadstring(readFile("Utils/Tables.lua"), "@Tables"))("Gargul", GL);
+loadFunction("Utils/Strings.lua", "function GL:explode");
+loadFunction("Utils/Misc.lua", "function GL:toboolean");
+loadFunction("Utils/Misc.lua", "function GL:floor");
+loadFunction("Utils/Misc.lua", "function GL:higherThanZero");
+assert(loadstring(readFile("Classes/GDKP/Pot.lua"), "@Pot"))("Gargul", GL);
+
+local Pot = GL.GDKP.Pot;
+
+--- What Session.lua does when the group changes
+local function raidIs(...)
+    Raid = { ... };
+    Pot:clearUnavailablePlayerDetails(Session.ID);
+    Pot:calculateCuts(Session.ID);
+end
+
+--- A session with a pot of 1200 gold
+local function start(...)
+    Roles = {};
+    Session = { ID = "1", Auctions = { { price = 1200, }, }, Pot = { Mutators = {}, }, };
+    raidIs(...);
+end
+
+local function cut(player)
+    return Session.Pot.Cuts[player .. "-realm"];
+end
+
+local function hasBase(player)
+    return ((Session.Pot.DistributionDetails[player .. "-realm"] or {})[BASE]) and true or false;
+end
+
+local function test(name, fn)
+    local ok, message = pcall(fn);
+    check(ok, name .. ": " .. tostring(message));
+end
+
+--[[ TESTS ]]
+
+test("A player added by hand keeps their cut when the raid changes", function ()
+    start("Me", "Bob");
+    check(Pot:addPlayer("1", "Bankalt"), "added");
+
+    raidIs("Me", "Bob", "Joiner");
+    check(hasBase("bankalt"), "base after someone joined");
+    equals(cut("bankalt"), 300, "cut after someone joined");
+
+    raidIs("Me", "Bob");
+    raidIs("Me", "Bob", "Bankalt");
+    raidIs("Me", "Bob");
+    check(hasBase("bankalt"), "base after joining and leaving themselves");
+    equals(cut("bankalt"), 400, "cut after joining and leaving themselves");
+end);
+
+test("A player added by hand without a base stays without one", function ()
+    start("Me");
+    Pot:addPlayer("1", "Bankalt");
+    Pot:setPlayerMutatorValue("1", "bankalt-realm", BASE, false);
+    raidIs("Me", "Bob");
+
+    check(not hasBase("bankalt"), "still unticked");
+end);
+
+test("A raider who leaves loses their base cut and gets it back when they return", function ()
+    start("Me", "Bob");
+    raidIs("Me");
+    check(not hasBase("bob"), "no base after leaving");
+    equals(cut("bob"), 0, "no cut after leaving");
+    equals(cut("me"), 1200, "the rest goes to who's left");
+
+    raidIs("Me", "Bob");
+    check(hasBase("bob"), "base after returning");
+end);
+
+test("A raider who leaves with an adjustment keeps their cut", function ()
+    start("Me", "Bob");
+    Pot:setPlayerMutatorValue("1", "bob-realm", ADJUST, "0");
+    raidIs("Me");
+
+    check(hasBase("bob"), "still has a base");
+end);
+
+test("A raider in the raid without a base stays without one", function ()
+    start("Me", "Bob");
+    Pot:setPlayerMutatorValue("1", "bob-realm", BASE, false);
+    raidIs("Me", "Bob", "Joiner");
+
+    check(not hasBase("bob"), "still unticked");
+    equals(cut("bob"), 0, "no cut");
+end);
+
+test("Mutators still apply to raiders who get their role later", function ()
+    start("Me", "Bob");
+    Pot:addMutator("1", { name = "Tanks", flat = "100", autoApplyTo = "TANK", });
+    Pot:addPlayer("1", "Bankalt");
+    Roles = { ["Bob-Realm"] = "TANK", ["Bankalt-Realm"] = "TANK", };
+    raidIs("Me", "Bob", "Bankalt");
+
+    check(Session.Pot.DistributionDetails["bob-realm"].Tanks, "a raider");
+    check(Session.Pot.DistributionDetails["bankalt-realm"].Tanks, "a player added by hand who joined");
+    check(hasBase("bob") and hasBase("bankalt"), "both keep their base");
+end);
+
+test("Renaming a player added by hand keeps their cut", function ()
+    start("Me");
+    Pot:addPlayer("1", "Bankalt");
+    check(Pot:renamePlayer("1", "bankalt-realm", "Otheralt"), "renamed");
+    raidIs("Me", "Bob");
+
+    check(hasBase("otheralt"), "the new name has a base");
+    equals(cut("bankalt"), nil, "the old name is gone");
+    equals(Session.Pot.ManualPlayers["bankalt-realm"], nil, "and forgotten");
+end);
+
+test("Saving a player under the same name changes nothing", function ()
+    start("Me");
+    Pot:addPlayer("1", "Bankalt");
+    Pot:renamePlayer("1", "bankalt-realm", "Bankalt");
+    raidIs("Me", "Bob");
+
+    check(hasBase("bankalt"), "still has a base");
+end);
+
+test("Deleting, clearing and importing forget who was added by hand", function ()
+    for name, forget in pairs({
+        delete = function () Pot:deletePlayer("1", "bankalt-realm"); end,
+        clear = function () Pot:resetCuts("1"); end,
+        import = function () Pot:importCuts("1", { ["me-realm"] = 1200, }); end,
+    }) do
+        start("Me");
+        Pot:addPlayer("1", "Bankalt");
+        forget();
+        raidIs("Me", "Bankalt");
+        raidIs("Me");
+
+        check(not hasBase("bankalt"), name .. ": treated like any raider who left");
+    end
+end);
+
+test("Sessions from before players added by hand were remembered still work", function ()
+    start("Me", "Bob");
+    Session.Pot.ManualPlayers = nil;
+    raidIs("Me");
+    check(not hasBase("bob"), "raid change");
+    check(Pot:deletePlayer("1", "bob-realm"), "delete");
+    check(Pot:addPlayer("1", "Bankalt"), "add");
+end);
+
+test("A locked session doesn't change", function ()
+    start("Me", "Bob");
+    Session.lockedAt = 1;
+    raidIs("Me");
+
+    equals(cut("bob"), 600, "still has their cut");
+end);
+
+if (failures > 0) then
+    print(("%d check(s) failed"):format(failures));
+    os.exit(1);
+end
+
+print("GDKPCuts: all tests passed");
