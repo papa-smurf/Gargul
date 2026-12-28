@@ -859,7 +859,7 @@ function AuctioneerUI:build()
     ]]
     local Footer = UI.Row(Body):gap("sm");
 
-    UI.Button(Footer):variant("link"):text(L["Check out Multi Auctions!"])
+    UI.Button(Footer):text(L["Check out Multi Auctions!"])
         :tooltip(strtrim(L["\n\nWith multi auctions (or batch auctions) you can auction off as many items as you want at once!\nThis speeds up your raid nights immensely and makes for a seamless experience for your raiders\n\nAll tradable items still in your inventory can automatically be auctioned with 'Fill from inventory'\nGive it a shot!\n\n|c00808080There is but one con: in order for people to partake in a batch auction raiders will need Gargul!\n\n"]))
         :onClick(function ()
             self:close();
