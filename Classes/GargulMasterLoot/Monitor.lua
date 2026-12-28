@@ -599,11 +599,12 @@ function Monitor:persistedRoll(key, fresh)
     return Persisted;
 end
 
---- Did this player's Gargul get the roll too? Only opted in players near us do
+--- Did this player's Gargul get the roll too? Only opted in players near us do.
+--- A method because the E2E fakes can't reach local functions.
 ---
 ---@param Entry table|nil
 ---@return boolean
-local function getsRoll(Entry)
+function Monitor:getsRoll(Entry)
     return Entry ~= nil
         and Entry.status == "accepted"
         and Entry.online ~= false
@@ -629,7 +630,7 @@ function Monitor:track(rollID, seconds, timeLeft, restored)
     local Eligible = {};
     if (not restored) then
         for id, Entry in pairs(Mode.Members) do
-            if (getsRoll(Entry)) then
+            if (self:getsRoll(Entry)) then
                 Eligible[id] = true;
             end
         end
@@ -852,7 +853,7 @@ function Monitor:choosePlayer(Roll, final)
             if (Candidate.bagSpace) then
                 table.insert(Pool, id);
             end
-        elseif (not final and getsRoll(Mode.Members[id])) then
+        elseif (not final and self:getsRoll(Mode.Members[id])) then
             waiting = true;
         end
 
