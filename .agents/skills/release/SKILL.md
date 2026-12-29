@@ -26,6 +26,8 @@ Every commit and push must be made as `papa-smurf <4224975+papa-smurf@users.nore
 python3 .agents/skills/release/scripts/release.py <level>
 ```
 
+Only when the user names a `minimumAppVersion`, add `--minimum X.Y.Z` here and in step 4.
+
 This changes nothing. It aborts if HEAD is detached, the branch is behind its upstream, an unpushed commit has a different author or committer, `Gargul.toc` or `Data/Constants.lua` has uncommitted changes, or the tag already exists. On error, report the message and stop; don't work around it.
 
 ## 2. Test the package in game

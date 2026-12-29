@@ -12,7 +12,7 @@ the release workflow fills in "## Version: X.Y.Z.N". Clients only compare X.Y.Z,
 
 The other levels do this:
 Bumps "## Version" in Gargul.toc and raises Comm.minimumAppVersion in Data/Constants.lua
-to the newest vX.Y.Z tag that is at least one calendar month old (never lowers it).
+to the newest vX.Y.Z tag that is at least one calendar month old, or to --minimum X.Y.Z (never lowers it).
 Commits only those two files as "Version vX.Y.Z", pushes, then creates and pushes tag vX.Y.Z.
 Without --confirm nothing is changed; --confirm must match the previewed tag.
 
@@ -98,6 +98,14 @@ def newest_tag_older_than(cutoff):
         if best is None or version > best:
             best = version
     return best
+
+
+def chosen_minimum(version, current_minimum):
+    if not TAG_RE.match(f"v{version}") or not run("git", "tag", "--list", f"v{version}"):
+        raise ReleaseError(f"--minimum {version} is not a released version (X.Y.Z)")
+    if parse(version) < current_minimum:
+        raise ReleaseError(f"--minimum {version} is lower than the current {fmt(current_minimum)}")
+    return parse(version)
 
 
 def unreleased_commits():
@@ -195,7 +203,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("level", nargs="?", default="patch", choices=["patch", "minor", "major", "beta"])
     parser.add_argument("--confirm", metavar="TAG", help="release; must equal the previewed tag, e.g. v8.0.3 or v8.0.3.1-beta")
+    parser.add_argument("--minimum", metavar="X.Y.Z", help="use this minimumAppVersion instead of the month-old tag")
     args = parser.parse_args()
+    if args.minimum and args.level == "beta":
+        parser.error("--minimum doesn't work with beta, betas commit nothing")
     sys.stdout.reconfigure(encoding="utf-8")
 
     branch = run("git", "rev-parse", "--abbrev-ref", "HEAD")
@@ -230,6 +241,8 @@ def main():
     cutoff = one_month_ago(datetime.now(timezone.utc))
     candidate = newest_tag_older_than(cutoff)
     new_minimum = max(current_minimum, candidate) if candidate else current_minimum
+    if args.minimum:
+        new_minimum = chosen_minimum(args.minimum, current_minimum)
 
     warn_uncommitted()
 
