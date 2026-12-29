@@ -92,6 +92,50 @@ local function columnTooltip(Column, tooltip)
     Column:tooltip(tooltip);
 end
 
+--- Explains Pot:calculateCuts to players, keep the two in line
+---
+---@param Owner Frame
+---@param Tooltip table
+---@return nil
+local function explainCuts(Owner, Tooltip)
+    local r, g, b = unpack(UI:color("muted"));
+
+    Tooltip:SetOwner(Owner, "ANCHOR_RIGHT");
+    Tooltip:SetText(L["How are cuts calculated?"]);
+    Tooltip:AddLine(L["Example: there's 1000g left to distribute after all the fees"], 1, 1, 1);
+    Tooltip:AddLine(" ");
+
+    -- Keep count of the base cuts, step by step
+    for _, Step in ipairs({
+        { L["25 raiders each get a base cut"], 25, },
+        { L["One raider gets 50% extra"], 25.5, },
+        { L["Two raiders get -50%"], 24.5, },
+        { L["The raid leader gets 200% extra"], 26.5, },
+    }) do
+        Tooltip:AddDoubleLine(Step[1], (L["%s base cuts"]):format(Step[2]), 1, 1, 1);
+    end
+
+    Tooltip:AddLine(" ");
+    Tooltip:AddLine(L["One full cut is worth 1000g / 26.5 = 37.73g"]);
+    Tooltip:AddLine(" ");
+
+    for _, Payout in ipairs({
+        { L["Normal cut"], 37, },
+        { L["50% extra (1.5 cuts)"], 56, },
+        { L["-50% (half a cut)"], 18, },
+        { L["200% extra (3 cuts)"], 113, },
+    }) do
+        Tooltip:AddDoubleLine(Payout[1], Payout[2] .. L["g"], 1, 1, 1);
+    end
+
+    Tooltip:AddLine(" ");
+    Tooltip:AddLine(L["-50% is always half of a normal cut, no matter how many raiders have it"], 1, 1, 1, true);
+    Tooltip:AddLine(" ");
+    Tooltip:AddLine(L["Fees are the management cut, mutators and adjust [g]"], r, g, b, true);
+    Tooltip:AddLine(L["Cuts are rounded down, so a little gold can be left over"], r, g, b, true);
+    Tooltip:Show();
+end
+
 --- Players can only be renamed or removed when they're not in the group and the session isn't locked
 ---
 ---@param Entry table|nil
@@ -180,6 +224,14 @@ function Overview:window()
     UI.Text(RaiderHeader):text(L["Raiders"]):font("bold");
     self.RaidersMeta = UI.Text(RaiderHeader):size("sm"):color("muted");
     UI.Spacer(RaiderHeader);
+
+    -- The label explains it too, not just the "?"
+    local Explanation = UI.Row(RaiderHeader):gap("xs");
+    UI.Text(Explanation):text(L["How are cuts calculated?"]):size("sm"):color("muted");
+    UI.Help(Explanation):tooltip(explainCuts);
+    Explanation:EnableMouse(true);
+    Explanation:tooltip(explainCuts);
+
     self.AddRaiderButton = UI.Button(RaiderHeader):text(L["Add Raider"]):onClick(function ()
         self:closeSubWindows();
         GL.Interface.GDKP.Distribute.AddRaider:open(self.sessionID);

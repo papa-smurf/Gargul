@@ -240,6 +240,45 @@ test("A locked session doesn't change", function ()
     equals(cut("bob"), 600, "still has their cut");
 end);
 
+--[[ THE "HOW ARE CUTS CALCULATED?" TOOLTIP ]]
+
+local PERCENTAGE = "+__%adjust%__+";
+
+test("The example in the tooltip is right", function ()
+    local Raiders = { "Leader", "Extra", "Docka", "Dockb", };
+    for i = 1, 21 do
+        table.insert(Raiders, "Normal" .. string.char(96 + i));
+    end
+
+    start(unpack(Raiders));
+    Session.Auctions[1].price = 1000;
+    Pot:setPlayerMutatorValue("1", "extra-realm", PERCENTAGE, "50");
+    Pot:setPlayerMutatorValue("1", "docka-realm", PERCENTAGE, "-50");
+    Pot:setPlayerMutatorValue("1", "dockb-realm", PERCENTAGE, "-50");
+    Pot:setPlayerMutatorValue("1", "leader-realm", PERCENTAGE, "200");
+    Pot:calculateCuts("1");
+
+    equals(GL:floor(Session.lastAvailableBase, 2), 37.73, "one full cut");
+    equals(cut("normala"), 37, "normal cut");
+    equals(cut("extra"), 56, "50% extra");
+    equals(cut("docka"), 18, "-50%");
+    equals(cut("leader"), 113, "200% extra");
+end);
+
+test("The management cut, mutators and gold adjustments come off before the base cuts", function ()
+    start("Me", "Bob");
+    Session.Auctions[1].price = 2000;
+    Session.managementCut = 10;
+    Pot:addMutator("1", { name = "Tanks", percentage = "10", autoApplyTo = "", });
+    Pot:setPlayerMutatorValue("1", "me-realm", "Tanks", true);
+    Pot:setPlayerMutatorValue("1", "bob-realm", ADJUST, "-200");
+    Pot:calculateCuts("1");
+
+    -- 2000 - 200 management + 200 taken from Bob = 2000, 10% of that is 200, 1800 left for 2 cuts
+    equals(cut("me"), 1100, "a cut and 10% of what's left after the gold amounts");
+    equals(cut("bob"), 700, "a cut minus 200");
+end);
+
 if (failures > 0) then
     print(("%d check(s) failed"):format(failures));
     os.exit(1);
