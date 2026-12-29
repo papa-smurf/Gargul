@@ -73,7 +73,45 @@ local function section(Parent, title, description)
     return Section;
 end
 
---- Looks like a small window of its theme, the picked one gets an accent ring
+--- The animated border of highlighted loot around the active theme's tile
+---
+---@param Tile table
+---@return nil
+local function updateTileGlow(Tile)
+    local Glow = Tile.Glow;
+
+    if (not Tile.isSelected) then
+        GL:stopHighlight(Glow);
+        return;
+    end
+
+    -- The dashes can't be longer than the tile, so wait until it has a size
+    if (Tile:GetWidth() <= 1 or Tile:GetHeight() <= 1) then
+        return;
+    end
+
+    local pixel = UI:pixel(Tile);
+    local function pixels(size)
+        return math.floor(size / pixel + .5);
+    end
+
+    -- Drawn in whole screen pixels, otherwise some sides end up thinner than others
+    Glow:SetScale(pixel);
+    Glow:SetSize(pixels(Tile:GetWidth()), pixels(Tile:GetHeight()));
+
+    local Style = Tile:theme().ThemePicker;
+    local Details = Style.glow;
+    GL:startHighlight(Glow, Style.active, {
+        dots = Details.dots,
+        speed = Details.speed,
+        length = pixels(Details.length),
+        width = math.max(1, math.ceil(Details.width / pixel - .01)),
+        offsetX = pixels(Details.offsetX),
+        offsetY = pixels(Details.offsetY),
+    });
+end
+
+--- Looks like a small window of its theme, the active one gets a glow around it
 ---
 ---@param Tile table
 ---@param Theme table
@@ -82,8 +120,9 @@ local function styleThemeTile(Tile, Theme)
     local Style = Theme.Window;
 
     Tile.Surface:shape(Style.radius, Style.texture);
-    Tile.Surface:colors(Style.fill, Tile.isSelected and Theme.color.accent or Style.ring);
+    Tile.Surface:colors(Style.fill, Style.ring);
     Tile:padding(Style.inset + UI:space("md"));
+    updateTileGlow(Tile);
 end
 
 --- A mini roll window drawn in the given theme, with a button in the active theme below it to pick it
@@ -96,6 +135,8 @@ local function themeTile(Parent, name, onPick)
     local Column = UI.Stack(Parent):gap("sm"):grow(true, 0);
     local Tile = UI.Card(Column, "vertical"):gap("sm"):grow();
 
+    Tile.Glow = CreateFrame("Frame", nil, Tile);
+    Tile.Glow:SetPoint("TOPLEFT", Tile, "TOPLEFT");
     Tile.applyStyle = styleThemeTile;
     Tile:pinTheme(name);
 
@@ -105,6 +146,7 @@ local function themeTile(Parent, name, onPick)
 
     Tile:EnableMouse(true);
     Tile:SetScript("OnMouseUp", pick);
+    Tile:SetScript("OnSizeChanged", updateTileGlow);
 
     local Item = UI.Row(Tile):gap("sm");
     UI.ItemIcon(Item):size(28, 28):texture("Interface/Icons/INV_Sword_39");

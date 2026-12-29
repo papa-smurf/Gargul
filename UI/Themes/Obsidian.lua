@@ -587,6 +587,12 @@ UI:registerTheme("Obsidian", {
                 hover = { fill = UI:fade(white, .08), ring = C.accent, },
             },
 
+            -- The theme tiles of /gl start and /gl locale. Not the accent color, gold is all over both themes
+            ThemePicker = {
+                active = C.brand,
+                glow = { dots = 48, speed = .025, length = 7, width = 1, offsetX = 2, offsetY = 2, }, -- See GL:startHighlight
+            },
+
             -- The worn gear window (/gl gear): a row per player, a column per slot
             GearOverview = {
                 nameWidth = 130,

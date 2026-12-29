@@ -3,7 +3,8 @@
         Scripts/bin/lua5.1 Tests/Offline/Windows.lua
 
     Draws the real windows against fake frames. Covers hiding the whole interface (Alt-Z, cinematics) and bringing it
-    back, the item boxes of the roll off and award windows and what closing the settings does. Not part of the TOC.
+    back, the item boxes of the roll off and award windows, what closing the settings does and which theme tile glows.
+    Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -350,6 +351,51 @@ test("The gear panel stays open when the interface was hidden", function ()
 
     MasterLooterUI:close();
     check(not MasterLooterUI.GearPanel:IsShown(), "closes along with the window");
+end);
+
+--[[ THEME PICKER ]]
+
+test("Only the active theme's tile glows", function ()
+    local Glowing = {};
+    GL.Data.Constants.commandHexColor = "FFFFFF";
+    GL.startHighlight = function (_, Glow, Color, Details)
+        check(Color ~= nil, "has a color");
+        for _, size in ipairs({ Glow.w, Glow.h, Details.width, Details.length, Details.offsetX, Details.offsetY, }) do
+            check(size > 0 and size == math.floor(size), "whole screen pixels, so every side is as thick");
+        end
+        Glowing[Glow] = true;
+    end;
+    GL.stopHighlight = function (_, Glow) Glowing[Glow] = nil; end;
+    _G.GetPhysicalScreenSize = function () return 1920, 1080; end;
+    GL.Settings.isPerCharacter = no;
+
+    Frames.load(ROOT, "UI/Widgets/ProgressBar.lua", GL);
+    Frames.load(ROOT, "Interface/Locale.lua", GL);
+
+    local Locale = Interface.Locale;
+    local original = UI:theme().name;
+    Locale:open();
+    local Tiles = Locale.Picker.ThemeTiles;
+
+    -- The game runs this once the layout gave the tiles their size
+    local function resized()
+        for _, Tile in pairs(Tiles) do run(Tile, "OnSizeChanged"); end
+    end
+
+    resized();
+    check(Glowing[Tiles[original].Glow], "the active theme");
+    equals(count(Glowing), 1, "one tile");
+
+    for name, Tile in pairs(Tiles) do
+        Tile.Pick:Click();
+        resized();
+        check(Glowing[Tile.Glow], name .. " after picking it");
+        equals(count(Glowing), 1, "still one tile");
+    end
+
+    Locale:close();
+    equals(UI:theme().name, original, "closing undoes the preview");
+    _G.GetPhysicalScreenSize = nil;
 end);
 
 --[[ SETTINGS PAGES ]]
