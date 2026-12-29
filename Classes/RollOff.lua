@@ -488,8 +488,6 @@ function RollOff:start(CommMessage)
                     itemName = Details.name,
                     itemLink = Details.link,
                     itemIcon = Details.icon,
-                    SupportedRolls = SupportedRolls,
-                    note = content.note,
                 };
 
                 self:resetInspectState();
@@ -507,6 +505,8 @@ function RollOff:start(CommMessage)
             end
 
             -- Stored so that the roller UI can be redrawn later on (see /gl rolls)
+            self.CurrentRollOff.SupportedRolls = SupportedRolls;
+            self.CurrentRollOff.note = content.note;
             self.CurrentRollOff.bth = content.bth;
             self.CurrentRollOff.boostedRollIdentifier = boostedRollIdentifier;
 

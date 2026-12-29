@@ -3,7 +3,7 @@
         Scripts/bin/lua5.1 Tests/Offline/RollerUI.lua
 
     Draws the real window against fake frames. Covers its size, the minimized view and what it shows for items you
-    can't use and roll offs that ended. Not part of the TOC.
+    can't use, roll offs that ended and reopening it after the same item is rolled again. Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -165,6 +165,76 @@ test("It stays minimized for the next roll and the next session", function ()
 
     RollerUI.Window.Restore:Click();
     equals(Stored["UI.Roller.minimized"], false, "until it's restored");
+end);
+
+test("Rolling the same item again reopens with the new buttons", function ()
+    local FakeRollOff = GL.RollOff;
+    local Saved, respond = {}, nil;
+
+    _G.RANDOM_ROLL_RESULT, _G.SOUNDKIT = "", {};
+    _G.FlashClientIcon, _G.GetServerTime = nothing, function () return 1; end;
+    GL.createPattern, GL.registerForInit, GL.playSound, GL.isItemOfInterest = nothing, nothing, nothing, nothing;
+    GL.Data.Constants.Comm = { Actions = {}, };
+    GL.DB = { get = function (_, key, default) return Saved[key] or default; end, set = function (_, key, value) Saved[key] = value; end, };
+    GL.User = { id = "Me", fqn = "Me-Realm", };
+    GL.ItemTooltip = { register = nothing, };
+    GL.iEquals = function (_, a, b) return tostring(a):lower() == tostring(b):lower(); end;
+    GL.AutoRoll.onRollStart = nothing;
+    GL.LootCouncil.beginSession = nothing;
+    GL.Events.fire = nothing;
+    GL.hydrateItemLink = function (_, link, callback) callback(link); end;
+    GL.timeLeft = function () return 20; end;
+    GL.CommMessage = { new = function (Message)
+        respond = Message.onResponse;
+        return { send = nothing, };
+    end, };
+    Frames.load(ROOT, "Classes/BoostedRolls.lua", GL);
+    GL.BoostedRolls.normalizedName = function (_, name) return name:lower(); end;
+
+    GL.RollOff = nil;
+    Frames.load(ROOT, "Classes/RollOff.lua", GL);
+    local RollOff = GL.RollOff;
+    RollOff.refreshRollsTable = nothing;
+    RollOff.buildSortedRollData, RollOff.gearDisplayForRollEntry = FakeRollOff.buildSortedRollData, FakeRollOff.gearDisplayForRollEntry;
+
+    local MS, OS = { "MS", 1, 100, 1, false, false, }, { "OS", 1, 99, 2, true, false, };
+    local function start(SupportedRolls, Boosted, note)
+        RollerUI:hide();
+        RollOff:start({ Sender = { id = "Foobar", }, senderFqn = "Foobar-Realm", content = {
+            item = ITEM, time = 30, SupportedRolls = SupportedRolls, b = Boosted, note = note,
+        }, });
+    end
+    local function reopened()
+        local Labels = {};
+
+        RollerUI:hide();
+        RollerUI:reopen();
+        for _, Button in ipairs(RollerUI.RollButtons) do
+            if (Button:IsShown()) then table.insert(Labels, Button.identifier); end
+        end
+
+        return table.concat(Labels, " ");
+    end
+
+    start({ MS, OS, }, nil, "First");
+    equals(reopened(), "MS OS", "the first roll");
+    RollOff.CurrentRollOff.Rolls = { { player = "Foobar", amount = 50, }, };
+
+    start({ OS, MS, }, nil, "Second");
+    equals(reopened(), "OS MS", "in the new order");
+    equals(RollOff.CurrentRollOff.note, "Second", "with the new note");
+    equals(#RollOff.CurrentRollOff.Rolls, 1, "rolls are kept");
+
+    start({ MS, OS, }, { i = "BR", h = 1, p = 1, R = { ["me-realm"] = "41-140", }, });
+    equals(reopened(), "BR MS OS", "with the boosted roll button in front");
+
+    start({ MS, OS, }, { i = "BR", h = 2, p = 2, });
+    equals(reopened(), "MS OS", "still waiting for the new boosted roll");
+    respond({ content = { identifier = "BR", hash = 2, RangePerPlayer = { ["me-realm"] = "51-150", }, }, });
+    equals(reopened(), "MS BR OS", "added in its new spot");
+    equals(RollOff.CurrentRollOff.SupportedRolls[2][2], "51", "with its new range");
+
+    GL.RollOff = FakeRollOff;
 end);
 
 if (failures > 0) then
