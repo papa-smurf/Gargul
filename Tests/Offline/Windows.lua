@@ -395,6 +395,60 @@ test("Only the active theme's tile glows", function ()
 
     Locale:close();
     equals(UI:theme().name, original, "closing undoes the preview");
+
+    -- The same tiles on the settings page, picking one there saves it
+    local Theme;
+    SettingsWindow.Pages = nil;
+    Frames.load(ROOT, "Interface/Settings/Pages/General.lua", GL);
+    for _, Group in ipairs(SettingsWindow.Pages.language.Groups) do
+        for _, Setting in ipairs(Group.Settings) do
+            if (Setting.id == "UI.theme") then Theme = Setting; end
+        end
+    end
+
+    local saved;
+    local set, isShared = GL.Settings.set, GL.Settings.isShared;
+    GL.Settings.set = function (_, key, value) if (key == "UI.theme") then saved = value; end end;
+    GL.Settings.isShared = function (_, key) return key == "UI.theme"; end;
+
+    Glowing = {};
+    local Row = SettingsWindow.Rows:build(UI.Stack(UI.Window("ThemeSetting")), Theme);
+    Tiles = Row.Control;
+    check(Row.Shared ~= nil, "says every profile uses the same theme");
+
+    for name, Tile in pairs(Tiles) do
+        Tile.Pick:Click();
+        Row:refresh();
+        resized();
+        equals(saved, name, "saved right away");
+        -- The closed /gl locale window has tiles too, only look at these
+        for other, Other in pairs(Tiles) do
+            equals(Glowing[Other.Glow] or false, other == name, other .. " after picking " .. name .. " in the settings");
+        end
+        equals(Row.ResetButton:IsShown(), name ~= Theme.default, "undo shows for " .. name);
+    end
+
+    SettingsWindow.Rows:reset(Theme);
+    equals(saved, Theme.default, "undo goes back to the default");
+
+    -- The guide stays open while its buttons open the settings
+    Interface.BonusFeatures = stub();
+    Frames.load(ROOT, "Interface/Onboarding.lua", GL);
+    Interface.Onboarding:open();
+    for name, Tile in pairs(Tiles) do
+        Tile.Pick:Click();
+        for other, Other in pairs(Interface.Onboarding.Picker.ThemeTiles) do
+            equals(Other.isSelected, other == name, "the guide follows " .. name .. " picked in the settings: " .. other);
+        end
+    end
+    for name, Tile in pairs(Interface.Onboarding.Picker.ThemeTiles) do
+        Tile.Pick:Click();
+        check(Tile.isSelected, name .. " picked in the guide");
+    end
+    Interface.Onboarding:close();
+
+    GL.Settings.set, GL.Settings.isShared = set, isShared;
+    UI:activateTheme(original);
     _G.GetPhysicalScreenSize = nil;
 end);
 

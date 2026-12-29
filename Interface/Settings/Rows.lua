@@ -19,7 +19,7 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 
     {
         id = "GDKP.showBidWindow",  -- The setting key, or a unique name for buttons and custom rows
-        type = "checkbox",          -- checkbox, slider, select, number, text, sound, color, button, info or custom
+        type = "checkbox",          -- checkbox, slider, select, number, text, sound, color, theme, button, info or custom
         label = L["..."],
         description = L["..."],     -- Optional
         icon = "Interface/...",     -- Optional, a texture in front of the label
@@ -409,7 +409,7 @@ function Controls.select(Row, Setting)
     end);
 
     Row.fill = function ()
-        -- Options can depend on the game (guild ranks, themes), set them again when they change
+        -- Options can depend on the game (guild ranks), set them again when they change
         if (Setting.dynamicOptions) then
             Select:options(Rows:options(Setting));
         end
@@ -561,6 +561,24 @@ function Controls.color(Row, Setting)
     end;
 
     return Swatch;
+end
+
+--- The preview tiles of the quick start guide, full width below the label
+---
+---@param Row table
+---@param Setting table
+---@return table
+function Controls.theme(Row, Setting)
+    local Locale = GL.Interface.Locale; ---@type LocaleInterface
+    local Tiles = Locale:buildThemeTiles(Row, function (name)
+        Rows:save(Setting, name);
+    end);
+
+    Row.fill = function ()
+        Locale:refreshThemeTiles(Tiles);
+    end;
+
+    return Tiles;
 end
 
 ---@param Row table

@@ -8846,6 +8846,7 @@ do
         button("Auto roll page", function () SettingsWindow:open("autoRoll"); end);
         button("Loot highlighting page", function () SettingsWindow:open("highlighting"); end);
         button("Looting page", function () SettingsWindow:open("looting"); end);
+        button("Language and theme page", function () SettingsWindow:open("language"); end);
         button("Search: nothing found", function () SettingsWindow:open("qwertyuiop"); end);
         button("300 remembered prices", function ()
             GL.Settings:set("GDKP.SettingsPerItem", fakePrices(300), true);

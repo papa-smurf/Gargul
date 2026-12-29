@@ -165,6 +165,38 @@ local function themeTile(Parent, name, onPick)
     return Tile;
 end
 
+--- A preview tile per theme, next to each other
+---
+---@param Parent table
+---@param onPick function Called with the theme name
+---@return table<string, table> Tiles By theme name
+function Locale:buildThemeTiles(Parent, onPick)
+    local Row = UI.Row(Parent):gap("md"):align("stretch");
+    local Tiles = {};
+
+    for _, name in ipairs(UI:themes()) do
+        Tiles[name] = themeTile(Row, name, onPick);
+    end
+
+    return Tiles;
+end
+
+--- Mark the active theme
+---
+---@param Tiles table<string, table>
+---@return nil
+function Locale:refreshThemeTiles(Tiles)
+    local active = UI.themeName or UI:theme().name;
+
+    for name, Tile in pairs(Tiles) do
+        Tile.isSelected = name == active;
+        Tile.Pick
+            :text((L["Use theme: %s"]):format(Tile.name))
+            :variant(Tile.isSelected and "primary" or "default");
+        Tile:restyle();
+    end
+end
+
 --- Where to change the language and theme later
 ---
 ---@param Parent table
@@ -184,7 +216,7 @@ end
 ---@param Options table { onLocale = function (locale), onTheme = function (name), notice = string, perCharacter? = boolean, }
 ---@return table Picker { Select, Notice, PerCharacter?, ThemeTiles, }
 function Locale:buildPicker(Parent, Options)
-    local Picker = { ThemeTiles = {}, };
+    local Picker = {};
     local Sections = UI.Stack(Parent):gap("xl");
 
     local Language = section(
@@ -216,11 +248,7 @@ function Locale:buildPicker(Parent, Options)
         :shown(false);
 
     local Theme = section(Sections, L["Window theme"], L["Changes how Gargul's windows look"]);
-    local Tiles = UI.Row(Theme):gap("md"):align("stretch");
-
-    for _, name in ipairs(UI:themes()) do
-        Picker.ThemeTiles[name] = themeTile(Tiles, name, Options.onTheme);
-    end
+    Picker.ThemeTiles = self:buildThemeTiles(Theme, Options.onTheme);
 
     self:changeLaterNote(Sections);
 
@@ -235,15 +263,7 @@ end
 function Locale:refreshPicker(Picker, locale)
     Picker.Select:value(locale);
     Picker.Notice:shown(locale ~= self:current());
-
-    local active = UI.themeName or UI:theme().name;
-    for name, Tile in pairs(Picker.ThemeTiles) do
-        Tile.isSelected = name == active;
-        Tile.Pick
-            :text((L["Use theme: %s"]):format(Tile.name))
-            :variant(Tile.isSelected and "primary" or "default");
-        Tile:restyle();
-    end
+    self:refreshThemeTiles(Picker.ThemeTiles);
 end
 
 --[[ WINDOW ]]

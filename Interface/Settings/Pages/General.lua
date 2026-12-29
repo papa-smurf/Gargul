@@ -144,7 +144,7 @@ Pages.language = {
             Settings = {
                 {
                     id = "UI.theme",
-                    type = "select",
+                    type = "theme",
                     label = L["Window theme"],
                     description = L["The look of Gargul's windows"],
                     keywords = L["style skin color"],
@@ -154,15 +154,6 @@ Pages.language = {
                     end,
                     set = function (name)
                         GL.UI:activateTheme(name, true);
-                    end,
-                    options = function ()
-                        local Options = {};
-
-                        for _, name in ipairs(GL.UI:themes()) do
-                            table.insert(Options, { value = name, text = name, });
-                        end
-
-                        return Options;
                     end,
                 },
             },

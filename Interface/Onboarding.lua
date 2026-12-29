@@ -256,7 +256,6 @@ local function themeSlide(Slide)
         end,
         onTheme = function (name)
             Onboarding:changeTheme(name);
-            Onboarding:refreshControls();
         end,
     });
 end
@@ -450,6 +449,11 @@ function Onboarding:build()
 
     Window:onHidden(function ()
         self.isVisible = false;
+    end);
+
+    -- The theme can also change in the settings while the guide is open
+    Window:onThemeChange(function ()
+        self:refreshControls();
     end);
 
     for _, Config in ipairs(slideConfigs()) do
