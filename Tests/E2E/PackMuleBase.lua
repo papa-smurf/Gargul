@@ -18,6 +18,10 @@ assert(GL.Tests.E2E and GL.Tests.E2E.Base and type(GL.Tests.E2E.Base.startWith) 
 ---     afterOpen/poll/check return a failure message, ready returns true or false plus what it's waiting for
 ---   expect = { handouts, untouched, remaining, removed, errors, messages, rolls, }
 ---   allowMessages, allowExtraHandouts, settle, timeout, pollInterval, leaveOpen
+---   inGame: keep running this case in the game when the scenario is coveredOffline
+---
+--- Scenarios with coveredOffline = true run every case in Tests/Offline and only the inGame ones in the game.
+--- Set allCases = true on the scenario to run everything in the game too.
 ---@class PackMuleE2EBase : E2EBase
 local Base = {};
 setmetatable(Base, { __index = GL.Tests.E2E.Base, });
@@ -78,10 +82,27 @@ function Base:extend(Definition)
     return setmetatable(Definition, { __index = Base, });
 end
 
+--- The cases this run goes through
+---@return table
+function Base:activeCases()
+    if (not self.coveredOffline or self.allCases) then
+        return self.CASES or {};
+    end
+
+    local Cases = {};
+    for _, Case in ipairs(self.CASES or {}) do
+        if (Case.inGame) then
+            table.insert(Cases, Case);
+        end
+    end
+
+    return Cases;
+end
+
 ---@return table
 function Base:buildSteps()
     local Steps = { { title = "Setup", fn = "stepSetup", }, };
-    for _, Case in ipairs(self.CASES or {}) do
+    for _, Case in ipairs(self:activeCases()) do
         table.insert(Steps, { title = Case.title, fn = "stepCase", Case = Case, });
     end
     table.insert(Steps, { title = "Cleanup", fn = "stepCleanup", });
@@ -473,7 +494,7 @@ function Base:collectCacheIDs()
         end
     end
 
-    for _, Case in ipairs(self.CASES or {}) do
+    for _, Case in ipairs(self:activeCases()) do
         for _, Item in ipairs(Case.items or {}) do
             if (not Item.money and not Item.name and not Item.link and not Item.allowSynthetic) then
                 add(Item.id or Item.itemID);

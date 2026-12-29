@@ -18,8 +18,11 @@ local Launcher = {
 };
 GL.Interface.Tests.Launcher = Launcher; ---@type Launcher
 
---- Seconds to wait between finishing one scenario and starting the next.
-local QUEUE_DELAY_SECONDS = 3;
+--- Seconds to wait between finishing one scenario and starting the next, scenarios can ask for more with delayAfter.
+local QUEUE_DELAY_SECONDS = .5;
+
+--- GDKP scenarios delete their session 2 seconds after they finish
+local GDKP_DELAY_SECONDS = 3;
 
 local REFRESH_TIMER_ID = "GargulTestsLauncher.Refresh";
 local NEXT_SCENARIO_TIMER_ID = "GargulTestsLauncher.NextScenario";
@@ -45,9 +48,21 @@ local E2E_SCENARIOS = {
     { key = "RollOffReopen", label = "RollOff Reopen Button E2E", },
     { key = "RollOffDisenchant", label = "RollOff Disenchant E2E", },
     { key = "RollOffSoftresBonus", label = "RollOff Softres Bonus Rolls E2E", },
-    { key = "GDKPMultiAuction", label = "GDKP Multi-Auction E2E", },
-    { key = "GDKPAuction", label = "GDKP Auction E2E", },
+    { key = "GDKPMultiAuction", label = "GDKP Multi-Auction E2E", delayAfter = GDKP_DELAY_SECONDS, },
+    { key = "GDKPAuction", label = "GDKP Auction E2E", delayAfter = GDKP_DELAY_SECONDS, },
 };
+
+---@param key string
+---@return number
+local function delayAfter(key)
+    for _, entry in ipairs(E2E_SCENARIOS) do
+        if (entry.key == key) then
+            return entry.delayAfter or QUEUE_DELAY_SECONDS;
+        end
+    end
+
+    return QUEUE_DELAY_SECONDS;
+end
 
 ---@return TestsWindow
 local function window()
@@ -156,7 +171,7 @@ function Launcher:startRefreshTimer()
     end);
 end
 
---- If the current queued scenario finished, remove it and schedule the next after QUEUE_DELAY_SECONDS.
+--- If the current queued scenario finished, remove it and schedule the next.
 ---@return nil
 function Launcher:checkScenarioFinished()
     if (not self.currentRunningKey) then
@@ -166,11 +181,13 @@ function Launcher:checkScenarioFinished()
     if (scenario and scenario.isRunning) then
         return;
     end
+
+    local delay = delayAfter(self.currentRunningKey);
     tremove(self.pendingQueue, 1);
     self.currentRunningKey = nil;
     self.queueWaitScheduled = true;
     self.nextScenarioTimerID = NEXT_SCENARIO_TIMER_ID;
-    GL:after(QUEUE_DELAY_SECONDS, NEXT_SCENARIO_TIMER_ID, function ()
+    GL:after(delay, NEXT_SCENARIO_TIMER_ID, function ()
         self.queueWaitScheduled = false;
         self.nextScenarioTimerID = nil;
         self:startNextInQueue();
