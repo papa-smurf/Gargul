@@ -180,7 +180,7 @@ Other code and the E2E tests rely on these in `Classes/RollerUI.lua`:
 - Globals `GargulUI_RollerUI_Window`, `GargulUI_RollerUI_Pass`.
 - `RollerUI.Window` (set while shown, nil after `hide`), `RollerUI.RollButtons` (roll buttons in order, `[1]:GetText()` is the first roll type), `RollerUI.PassButton`, `RollerUI.RollAcceptedNotification` (set after rolling), `RollerUI.RollTrackerFrame`.
 - Public methods: `show`, `draw`, `showRollAcceptedNotification`, `rollOffStopped`, `markRollOffEnded`, `reopen`, `closeIfRollOffEnded`, `hide`, `refreshRollTracker`, `toggleRollTracker`, `showVoteTooltip`.
-- It's a `dense` window, sizes come from `Theme.Roller`. The full and the minimized view share `ItemRow` (icon, name, `Meta` line, `TimeText`), `applyCompact` only hides what doesn't fit. The title counts the rolls, the subtitle says who started the roll off. Offline tests: `Tests/Offline/RollerUI.lua`.
+- It's a `dense` window, sizes come from `Theme.Roller`. The full and the minimized view share `ItemRow` (icon, name with `TimeText` on the same line, `Meta` line below), `applyCompact` only hides what doesn't fit. The title counts the rolls, the subtitle says who started the roll off. Offline tests: `Tests/Offline/RollerUI.lua`.
 - With all rolls shown, the bottom grip sets how many rolls are visible below the winner (at least 3), saved as `Rolling.trackerRows`. Above 3 the room is kept even when there are fewer rolls.
 - Test harness: `Test:themeRoller()` / `Test:themeRollerClose()` in `Test.lua` fakes a roll off (and loot council) and drives the real window.
 
@@ -197,7 +197,7 @@ Other code and the E2E tests rely on these in `Classes/RollerUI.lua`:
 Other code and the E2E tests rely on these in `Interface/GDKP/Bidder.lua`:
 - Globals `GargulUI_Bidder_Window`, `GargulUI_Bidder_Minimum` (clicked by `Tests/E2E/GDKPAuction.lua`).
 - `Bidder.Window` (set while shown, nil after `hide`), its scale comes from `GDKP.bidderScale`.
-- It's a `dense` window (`GDKP.bidder*`) built like the roll window: the full and the minimized view share `ItemRow` (icon, name, `ItemInfo`, `TimeText`), the top bid shows in both.
+- It's a `dense` window (`GDKP.bidder*`) built like the roll window: the full and the minimized view share `ItemRow` (icon, name with `TimeText` on the same line, `ItemInfo` below), the top bid shows in both.
 - Public methods called by `Classes/GDKP/Auction.lua`: `show(time, itemLink)`, `hide`, `refresh` (top bid line), `changeDuration` (anti snipe), `autoBidChanged`.
 - Test harness: `Test:themeBidder()` / `Test:themeBidderClose()` in `Test.lua` fakes an auction (our bids never reach chat) and drives the real window.
 

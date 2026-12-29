@@ -847,12 +847,13 @@ function RollerUI:build()
     self.ItemRow = UI.Row(Body):gap("md");
     self.ItemIcon = UI.ItemIcon(self.ItemRow);
     local Info = UI.Stack(self.ItemRow):gap("xs"):grow();
-    self.ItemName = UI.Text(Info):font("bold"):size("lg");
+    local NameRow = UI.Row(Info):gap("md");
+    self.ItemName = UI.Text(NameRow):font("bold"):size("lg"):grow();
+    self.TimeText = UI.Text(NameRow):font("bold"):color("accent");
     self.Meta = UI.Row(Info):gap("sm");
-    self.ItemInfo = UI.Text(self.Meta):size("sm"):color("muted");
+    self.ItemInfo = UI.Text(self.Meta):size("sm"):color("muted"):grow(); -- Gets cut off instead of pushing the chips out
     self.TMBChip = UI.Chip(self.Meta):variant("tmb");
     self.SRChip = UI.Chip(self.Meta):variant("sr");
-    self.TimeText = UI.Text(self.ItemRow):font("bold"):color("accent");
     self.ItemRow:add(Window.CompactActions:shown(false));
     self:makeItemHandle(self.ItemRow);
 

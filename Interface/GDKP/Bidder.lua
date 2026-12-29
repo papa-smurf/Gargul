@@ -304,9 +304,10 @@ function Bidder:build()
     self.ItemRow = UI.Row(Body):gap("md");
     self.ItemIcon = UI.ItemIcon(self.ItemRow);
     local Info = UI.Stack(self.ItemRow):gap("xs"):grow();
-    self.ItemName = UI.Text(Info):font("bold"):size("lg");
+    local NameRow = UI.Row(Info):gap("md");
+    self.ItemName = UI.Text(NameRow):font("bold"):size("lg"):grow();
+    self.TimeText = UI.Text(NameRow):font("bold"):color("accent");
     self.ItemInfo = UI.Text(Info):size("sm"):color("muted");
-    self.TimeText = UI.Text(self.ItemRow):font("bold"):color("accent");
     self.ItemRow:add(Window.CompactActions:shown(false));
     self:makeItemHandle(self.ItemRow);
 

@@ -156,6 +156,7 @@ test("Everything in the bid window is dense", function ()
 
     Bidder:tick(Bidder.Bar, 12.34);
     equals(Bidder.TimeText:getText(), "12.3s", "the time left");
+    equals(Bidder.TimeText:GetParent(), Bidder.ItemName:GetParent(), "on the name's line");
 
     Bidder.Window:compact(true);
     check(not Bidder.ItemInfo:IsShown() and Bidder.TimeText:IsShown() and Bidder.Status:IsShown(), "minimized keeps the time and the top bid");

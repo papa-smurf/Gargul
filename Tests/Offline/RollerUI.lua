@@ -134,6 +134,24 @@ test("The time follows the countdown until it ended", function ()
     equals(RollerUI.TimeText:getText(), "Ended", "stays ended");
 end);
 
+test("Long item info never runs into the time or the chips", function ()
+    open();
+    RollerUI:tick(RollerUI.Bar, 282.5);
+    RollerUI.ItemInfo:text(("Main Hand  ·  "):rep(10));
+    RollerUI.TMBChip:text("TMB 3"):shown(true);
+    RollerUI.SRChip:text("SR 2"):shown(true);
+    UI:flush();
+
+    local ItemInfo, Meta = RollerUI.ItemInfo, RollerUI.Meta;
+    local gap = UI:resolvedTheme("Obsidian", "dense").space.sm;
+    local used = ItemInfo:GetWidth() + RollerUI.TMBChip:GetWidth() + RollerUI.SRChip:GetWidth() + 2 * gap;
+
+    equals(RollerUI.TimeText:GetParent(), RollerUI.ItemName:GetParent(), "the time is on the name's line");
+    equals(Meta:GetWidth(), RollerUI.ItemName:GetParent():GetWidth(), "the info line is as wide as the name's line");
+    check(ItemInfo:IsTruncated(), "cut off");
+    check(used <= Meta:GetWidth(), ("everything fits (%d of %d)"):format(used, Meta:GetWidth()));
+end);
+
 test("Items you can't use say so in both views", function ()
     canUse = false;
 
