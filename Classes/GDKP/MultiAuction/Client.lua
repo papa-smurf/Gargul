@@ -42,9 +42,10 @@ function Client:_init()
             return;
         end
 
+        -- The details go first, closing with auctions still running tells the player how to reopen the window
+        self.AuctionDetails = {};
         UI:clear();
         UI:close();
-        self.AuctionDetails = {};
     end);
 end
 

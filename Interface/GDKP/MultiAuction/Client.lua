@@ -1424,7 +1424,7 @@ function ClientInterface:handleHide()
         MultiAuction.AddItem:close();
     end
 
-    if (not self.isOpeningSettings and GL.User.isInGroup and hasRunningAuctions()) then
+    if (not self.isOpeningSettings and hasRunningAuctions()) then
         GL:notice(L["Bidding window closed, use |c00A79EFF/gl bid to reopen it!"]);
     end
 end
