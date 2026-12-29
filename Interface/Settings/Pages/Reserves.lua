@@ -344,6 +344,19 @@ Pages.boostedRolls = {
                     end,
                 },
                 {
+                    id = "boostedRolls.changeButtonPosition",
+                    type = "button",
+                    label = L["Button position"],
+                    description = L["Drag the boosted roll button to its spot between your roll brackets"],
+                    keywords = L["order move reorder"],
+                    parent = "BoostedRolls.enabled",
+                    stores = "BoostedRolls.buttonPosition",
+                    buttonText = L["Change"],
+                    action = function ()
+                        SettingsWindow:showSetting("RollTracking.Brackets");
+                    end,
+                },
+                {
                     id = "BoostedRolls.priority",
                     type = "number",
                     label = L["Sorting priority"],

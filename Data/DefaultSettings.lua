@@ -238,6 +238,7 @@ GL.Data.DefaultSettings = {
     BoostedRolls = {
         automaticallyAcceptDataFrom = "",
         automaticallyShareData = true,
+        buttonPosition = 0, -- Spot between the roll buttons, 0 is behind them
         defaultCost = 10,
         defaultPoints = 100,
         defaultStep = 10,

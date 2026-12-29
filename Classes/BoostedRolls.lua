@@ -193,6 +193,17 @@ function BoostedRolls:identifierError()
     end
 end
 
+--- Where the boosted roll button goes between the other roll buttons, behind them unless the position is one of theirs
+---
+---@param position any Saved or received over comm
+---@param numberOfBrackets number
+---@return number
+function BoostedRolls:buttonIndex(position, numberOfBrackets)
+    position = math.floor(tonumber(position) or 0);
+
+    return position >= 1 and position <= numberOfBrackets and position or numberOfBrackets + 1;
+end
+
 --- Check whether there are boosted rolls available
 ---
 ---@return boolean

@@ -73,8 +73,9 @@ local BOOSTED_RANGE_KEY_SUFFIXES = {
 ---@param SupportedRolls table
 ---@param identifier string|nil
 ---@param RangePerPlayer table|nil
+---@param position any Spot between the other roll buttons, older versions don't send one
 ---@return boolean added
-local function appendBoostedRollBracket(SupportedRolls, identifier, RangePerPlayer)
+local function addBoostedRollBracket(SupportedRolls, identifier, RangePerPlayer, position)
     if (type(SupportedRolls) ~= "table"
         or GL:empty(identifier)
         or GL:empty(RangePerPlayer)
@@ -91,6 +92,7 @@ local function appendBoostedRollBracket(SupportedRolls, identifier, RangePerPlay
 
     -- Ranges arrive over comm and out of the DB, don't trust their shape
     local myName = GL.BoostedRolls:normalizedName(GL.User.fqn);
+    local index = GL.BoostedRolls:buttonIndex(position, #SupportedRolls);
     local function bracket(label, range)
         if (type(range) ~= "string") then
             return false;
@@ -98,7 +100,8 @@ local function appendBoostedRollBracket(SupportedRolls, identifier, RangePerPlay
 
         local low, high = range:match("^(%d+)-(%d+)$");
         if (low) then
-            table.insert(SupportedRolls, { label, low, high, });
+            table.insert(SupportedRolls, index, { label, low, high, });
+            index = index + 1;
         end
 
         return low ~= nil;
@@ -162,7 +165,7 @@ function RollOff:announceStart(itemLink, time, note)
     self:listenForRolls();
 
     --- If boosted rolls are enabled, sending additional data is required
-    local b; -- Boosted-roll payload: identifier + range hash, range map only when it changed
+    local b; -- Boosted-roll payload: identifier, button position + range hash, range map only when it changed
 
     if (GL.BoostedRolls:enabled()
         and GL.BoostedRolls:available()
@@ -194,6 +197,7 @@ function RollOff:announceStart(itemLink, time, note)
         b = {
             i = identifier,
             h = hash,
+            p = GL.Settings:get("BoostedRolls.buttonPosition", 0),
             R = hash ~= self.BoostedRangeCache.hash and RangePerPlayer or nil,
         };
 
@@ -448,11 +452,12 @@ function RollOff:start(CommMessage)
             end
 
             -- Resolve the boosted-roll identifier/range map, fetching a fresh copy if ours is stale
-            local boostedRollIdentifier, boostedRollRangePerPlayer;
+            local boostedRollIdentifier, boostedRollRangePerPlayer, boostedRollPosition;
             if (type(content.b) == "table"
                 and not GL:empty(content.b.i)
             ) then
                 boostedRollIdentifier = content.b.i;
+                boostedRollPosition = content.b.p;
 
                 if (type(content.b.R) == "table") then
                     boostedRollRangePerPlayer = content.b.R;
@@ -466,7 +471,7 @@ function RollOff:start(CommMessage)
                 end
             end
 
-            appendBoostedRollBracket(SupportedRolls, boostedRollIdentifier, boostedRollRangePerPlayer);
+            addBoostedRollBracket(SupportedRolls, boostedRollIdentifier, boostedRollRangePerPlayer, boostedRollPosition);
 
             -- This is a new roll off so clean everything
             if (Details.link ~= self.CurrentRollOff.itemLink
@@ -757,7 +762,7 @@ function RollOff:requestBoostedRanges(CommMessage, hash)
                 return;
             end
 
-            if (appendBoostedRollBracket(self.CurrentRollOff.SupportedRolls, Response.identifier, Response.RangePerPlayer)) then
+            if (addBoostedRollBracket(self.CurrentRollOff.SupportedRolls, Response.identifier, Response.RangePerPlayer, CommMessage.content.b.p)) then
                 GL.RollerUI:hide();
                 GL.RollerUI:reopen();
             end

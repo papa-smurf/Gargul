@@ -498,7 +498,8 @@ function AutoRoll:getBracketForAction(SupportedRolls, action)
         local max = math.floor(tonumber(Bracket[3]) or 0);
         local concernsOS = Bracket[5];
 
-        if (min and max and max >= min) then
+        -- Boosted roll buttons only have a label and a range, and can arrive after the roll started
+        if (#Bracket >= 6 and max >= min) then
             if (wantOS and concernsOS) then
                 return min, max;
             end

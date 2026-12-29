@@ -189,7 +189,45 @@ function Brackets:entries()
         });
     end
 
+    -- Not a bracket, but it can be dragged between their buttons
+    if (GL.BoostedRolls:enabled()) then
+        local index = GL.BoostedRolls:buttonIndex(Settings:get("BoostedRolls.buttonPosition"), #Entries);
+
+        table.insert(Entries, index, {
+            locked = {
+                text = Settings:get("BoostedRolls.identifier", "BR"),
+                buttonText = ("%s  >"):format(L["Boosted rolls"]),
+                onClick = function ()
+                    SettingsWindow:showSetting("BoostedRolls.identifier");
+                end,
+            },
+        });
+    end
+
     return Entries;
+end
+
+--- Save the brackets and where the boosted roll button sits between them
+---
+---@param Entries table[]
+---@return nil
+function Brackets:save(Entries)
+    local Stored = {};
+    local position;
+
+    for _, Entry in ipairs(Entries) do
+        if (Entry.locked) then
+            position = #Stored + 1;
+        else
+            table.insert(Stored, { Entry.identifier, Entry.min, Entry.max, Entry.priority, Entry.os == true, Entry.plusOne == true, });
+        end
+    end
+
+    Settings:set("RollTracking.Brackets", Stored);
+
+    if (position) then
+        Settings:set("BoostedRolls.buttonPosition", position <= #Stored and position or 0);
+    end
 end
 
 ---@return nil
@@ -259,13 +297,7 @@ function Brackets:build(Parent)
         :addText(L["Add bracket"])
         :maxLines(10)
         :onChange(function (_, Entries)
-            local Stored = {};
-
-            for _, Entry in ipairs(Entries) do
-                table.insert(Stored, { Entry.identifier, Entry.min, Entry.max, Entry.priority, Entry.os == true, Entry.plusOne == true, });
-            end
-
-            Settings:set("RollTracking.Brackets", Stored);
+            self:save(Entries);
         end);
 
     return self.Table;
@@ -292,6 +324,7 @@ Pages.rollTracking = {
                     label = L["Roll brackets"],
                     description = L["A roll counts when it's in one of these ranges, like /roll 100 for MS and /roll 99 for OS"],
                     keywords = L["rnd range identifier priority plus one"],
+                    watch = { "BoostedRolls.enabled", "BoostedRolls.identifier", "BoostedRolls.buttonPosition", },
                     build = function (Parent, Row)
                         Row.fill = function ()
                             Brackets:refresh();
@@ -309,6 +342,7 @@ Pages.rollTracking = {
                     confirm = L["Replace your roll brackets with the default ones?"],
                     action = function ()
                         Settings:set("RollTracking.Brackets", GL:cloneTable(Settings.Defaults.RollTracking.Brackets));
+                        Settings:set("BoostedRolls.buttonPosition", Settings.Defaults.BoostedRolls.buttonPosition);
                         Brackets:refresh();
                     end,
                 },

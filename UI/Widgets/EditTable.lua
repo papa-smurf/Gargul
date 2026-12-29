@@ -25,6 +25,10 @@ local UI = GL.UI; ---@type UI
         options = { { value, text, }, },      -- select
         multiple = true, emptyText = L["..."], -- select, see UI.Select
     }
+
+    An entry that's edited somewhere else can only be dragged. It shows a text and a button instead of the columns
+    and doesn't count for maxLines:
+    { locked = { text = "BR", buttonText = L["..."], onClick = function () end, }, }
 ]]
 
 -- The game's own open hand
@@ -186,6 +190,12 @@ end
 
 --[[ VALIDATION ]]
 
+---@param Line table
+---@return boolean
+function EditTable:isLocked(Line)
+    return Line.Saved ~= nil and Line.Saved.locked ~= nil;
+end
+
 --- Whether another line was saved with this value
 ---
 ---@param Line table
@@ -207,6 +217,10 @@ end
 ---@param Line table
 ---@return table, boolean The valid values, and whether that's all of them
 function EditTable:validate(Line)
+    if (self:isLocked(Line)) then
+        return Line.Saved, true;
+    end
+
     local Values = {};
     local isComplete = true;
 
@@ -365,6 +379,37 @@ function EditTable:lineState(Line)
     return { Shown = Shown, Saved = Line.Saved, isLeft = Line.isLeft, };
 end
 
+--- Swap the columns of a line for the text and button of a locked entry, or back
+---
+---@param Line table
+---@return nil
+function EditTable:refreshLocked(Line)
+    local isLocked = self:isLocked(Line);
+
+    if (isLocked and not Line.LockedCell) then
+        Line.LockedCell = UI.Row(Line):padding(0, "md"):grow(true, 0);
+        Line.LockedText = UI.Text(Line.LockedCell):grow():tooltipWhenCut();
+        Line.LockedButton = UI.Button(Line);
+    end
+
+    for _, Control in pairs(Line.Controls) do
+        Control:shown(not isLocked);
+    end
+    Line.Remove:shown(not isLocked);
+
+    if (Line.LockedCell) then
+        Line.LockedCell:shown(isLocked);
+        Line.LockedButton:shown(isLocked);
+    end
+
+    if (isLocked) then
+        local Locked = Line.Saved.locked;
+
+        Line.LockedText:text(Locked.text);
+        Line.LockedButton:text(Locked.buttonText):onClick(Locked.onClick);
+    end
+end
+
 ---@param index number
 ---@param State table { Shown, Saved, isLeft, }
 ---@return table
@@ -375,6 +420,7 @@ function EditTable:fillLine(index, State)
     for _, Column in ipairs(self.Columns) do
         controlType(Column).set(Line.Controls[Column.key], State.Shown[Column.key]);
     end
+    self:refreshLocked(Line);
 
     self.Lines[index] = Line;
 
@@ -597,9 +643,14 @@ end
 ---@return table
 function EditTable:refreshAround()
     local First = self.Lines[1];
+    local count = 0;
+
+    for _, Line in ipairs(self.Lines) do
+        count = count + (self:isLocked(Line) and 0 or 1);
+    end
 
     self.Header:shown(First ~= nil);
-    self.AddButton:enabled(not self.maxLinesValue or #self.Lines < self.maxLinesValue);
+    self.AddButton:enabled(not self.maxLinesValue or count < self.maxLinesValue);
 
     if (self.sortTooltip) then
         local canSort = #self.Lines > 1;

@@ -319,6 +319,25 @@ test("The default brackets count in any order", function ()
     check(not AutoRoll:areBracketsDefault({ { "OS", 1, 100, 1, true, false, }, { "MS", 1, 99, 2, false, false, }, }), "swapped ranges");
 end);
 
+test("A boosted roll button that arrives late is never rolled on", function ()
+    local SupportedRolls = { { "MS", 1, 100, 1, false, true, }, { "OS", 1, 99, 2, true, false, }, };
+    local roll, low, high;
+
+    GL.after = function (_, _, _, callback) roll = callback; end;
+    GL.success = function () end;
+    _G.RandomRoll = function (min, max) low, high = min, max; end;
+
+    AutoRoll:setRule(1001, "need", GARGUL);
+    Stored["AutoRoll.enabled"] = true;
+    equals(select(2, AutoRoll:onRollStart("item:1001", 1001, SupportedRolls, details(1001))), "rolled", "rolls shortly after the start");
+
+    -- The master looter put it in front
+    table.insert(SupportedRolls, 1, { "BR", "41", "140", });
+    roll();
+    equals(low, 1, "minimum of MS");
+    equals(high, 100, "maximum of MS");
+end);
+
 test("Any rule counts as having rules", function ()
     check(not AutoRoll:hasRules({}), "empty");
     check(AutoRoll:hasRules({ [1001] = "need", }), "an item rule");
