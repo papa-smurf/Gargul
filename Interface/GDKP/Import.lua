@@ -31,7 +31,7 @@ function Import:window()
     self.Window = Window;
 
     Window:escape();
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self.isVisible = false;
     end);
 

@@ -159,24 +159,11 @@ function Pot:applyMutator(sessionID, name)
         return;
     end
 
-    local AutoGiveOnRoles = GL:explode(Mutator.autoApplyTo, ",");
-    if (GL:empty(AutoGiveOnRoles)) then
-        return;
-    end
-
     for playerName in pairs(Session.Pot.DistributionDetails or {}) do
-        local Player = GL.Player:fromName(playerName);
+        local Player = GL.Player:fromName(playerName) or { fqn = playerName, };
 
-        local PlayerRoles = { GL:disambiguateName(playerName) };
-        if (Player) then
-            PlayerRoles = self:getPlayerRoles(Player);
-        end
-
-        for _, role in pairs(PlayerRoles or {}) do
-            if (GL:inTable(AutoGiveOnRoles, role)) then
-                Session.Pot.DistributionDetails[playerName][name] = true;
-                break;
-            end
+        if (self:appliesToRoles(Mutator.autoApplyTo, self:getPlayerRoles(Player))) then
+            Session.Pot.DistributionDetails[playerName][name] = true;
         end
     end
 end
@@ -439,15 +426,34 @@ function Pot:calculateCuts(sessionID)
     return Session, totalToDistribute, totalDistributed;
 end
 
+--- Whether a mutator goes to someone automatically
+---
+---@param autoApplyTo string|nil Comma separated roles, classes and player names
+---@param PlayerRoles table Result of getPlayerRoles
+---@return boolean
+function Pot:appliesToRoles(autoApplyTo, PlayerRoles)
+    for _, word in ipairs(GL:explode(autoApplyTo or "", ",") or {}) do
+        if (word ~= "" and GL:inTable(PlayerRoles, word)) then
+            return true;
+        end
+    end
+
+    return false;
+end
+
+--- Everything "Auto apply to" can match for this player
+---
 ---@param Player Player
 ---@return table
 function Pot:getPlayerRoles(Player)
     local nameFormatted = GL:formatPlayerName(Player.fqn);
     local PlayerRoles = {};
-    local ClassRoleDictionary = {
-        TANK = "TANK",
-        DAMAGER = "DPS",
-        HEALER = "HEAL",
+
+    -- The game's name and the one we suggest, both are in use
+    local RoleNames = {
+        TANK = { "TANK", },
+        DAMAGER = { "DPS", "DAMAGER", },
+        HEALER = { "HEALER", "HEAL", },
     };
 
     if (Player.class) then
@@ -455,15 +461,29 @@ function Pot:getPlayerRoles(Player)
     end
 
     local classRole = UnitGroupRolesAssigned(nameFormatted);
-    if (classRole and ClassRoleDictionary[classRole]) then
-        tinsert(PlayerRoles, classRole);
+    for _, role in ipairs(RoleNames[classRole] or {}) do
+        tinsert(PlayerRoles, role);
     end
 
-    if (Player.isLeader) then
+    -- Only group members know their rank
+    local Member = Player.rank and Player or nil;
+    if (not Member) then
+        for _, GroupMember in pairs(GL.User:groupMembers() or {}) do
+            if (GL:playerNamesMatch(GroupMember.fqn, Player.fqn)) then
+                Member = GroupMember;
+                break;
+            end
+        end
+    end
+
+    if (Member and Member.isLeader) then
+        tinsert(PlayerRoles, "RL");
         tinsert(PlayerRoles, "LEAD");
+    elseif (Member and Member.hasAssist) then
+        tinsert(PlayerRoles, "ASSIST");
     end
 
-    if (Player.isML) then
+    if (Member and Member.isML) then
         tinsert(PlayerRoles, "ML");
     end
 
@@ -492,19 +512,7 @@ function Pot:determineDistributionDefaults(Player, Session, enforceLock)
     local PlayerRoles = self:getPlayerRoles(Player);
 
     for _, Mutator in pairs(GL:tableGet(Session, "Pot.Mutators", {})) do
-        local AutoGiveOnRoles = GL:explode(Mutator.autoApplyTo, ",");
-        local active = false;
-
-        if (type(AutoGiveOnRoles) == "table") then
-            for _, role in pairs(PlayerRoles or {}) do
-                if (GL:inTable(AutoGiveOnRoles, role)) then
-                    active = true;
-                    break;
-                end
-            end
-        end
-
-        DistributionDetails[Mutator.name] = active;
+        DistributionDetails[Mutator.name] = self:appliesToRoles(Mutator.autoApplyTo, PlayerRoles);
     end
 
     DistributionDetails[Constants.GDKP.baseMutatorIdentifier] = true;
@@ -563,6 +571,7 @@ function Pot:addPlayer(sessionID, player)
         Player = {
             name = player,
             realm = GL.User.realm,
+            fqn = GL:addRealm(player, GL.User.realm),
        };
     end
 

@@ -206,13 +206,8 @@ function Prices:fillRow(Row, Entry)
     Row.Name:text(Entry.name or ("#" .. Entry.itemID));
     Row.Name:color(UI:qualityColor(Entry.quality) or "text");
 
-    if (not Row.Minimum.hasFocus) then
-        Row.Minimum:text(tostring(Entry.minimum or ""));
-    end
-
-    if (not Row.Increment.hasFocus) then
-        Row.Increment:text(tostring(Entry.increment or ""));
-    end
+    GL.Interface.GDKP.Overview:fillRowInput(Row.Minimum, Entry.itemID, Entry.minimum);
+    GL.Interface.GDKP.Overview:fillRowInput(Row.Increment, Entry.itemID, Entry.increment);
 
     Row.Minimum:enabled(Entry.fixed);
     Row.Increment:enabled(Entry.fixed);

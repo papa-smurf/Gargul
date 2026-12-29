@@ -76,7 +76,6 @@ end
 function GearOverview:open()
     local Window = self:build();
 
-    self:registerListeners();
     Window:Show();
     Window:Raise();
     self:refresh();
@@ -634,6 +633,11 @@ function GearOverview:build()
     self.Window = Window;
 
     Window:escape();
+    -- Also when the whole interface comes back after Alt-Z
+    Window:HookScript("OnShow", function ()
+        self:registerListeners();
+        self:refresh();
+    end);
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -694,7 +698,10 @@ function GearOverview:handleHide()
     GL.Events:unregister(GEAR_LISTENER);
     GL.Events:unregister(ROSTER_LISTENER);
     GL:cancelTimer(AGE_TIMER);
-
-    self.GearPanel:Hide();
     UI:hideTooltip();
+
+    -- Still shown means the whole interface was hidden (Alt-Z)
+    if (not self.Window:IsShown()) then
+        self.GearPanel:Hide();
+    end
 end

@@ -5,7 +5,8 @@
     Loads the real Utils/Tables.lua, Data/DefaultSettings.lua, Classes/Settings.lua and Classes/SettingsShare.lua.
     The settings window is a stub with one page. Covers what a page and a whole profile send (personal settings
     stay out), the changes a receiver is shown (lists grouped as "(N entries)", other settings counted per module)
-    and applying them to the active profile.
+    and applying them to the active profile. Also what happens with values of the wrong type, several shares from one
+    player and shares during combat.
     Not part of the TOC.
 ]]
 
@@ -65,6 +66,9 @@ function GL:warning() end
 function GL:success() end
 function GL:notice() end
 function GL:uuid() return "shared"; end
+function GL:formatPlayerName(name) return name; end
+function GL:playerNamesMatch(a, b) return a:lower() == b:lower(); end
+function GL:afterCombatDo(func) func(); end
 function GL:stripRealm(name) return (name:gsub("%-.*$", "")); end
 
 GL.Events = {
@@ -112,6 +116,7 @@ local Page = {
                 { id = "test.button", type = "button", label = "Button", },
                 { id = "gdkp.itemPrices", type = "custom", stores = "GDKP.SettingsPerItem", label = "Prices per item", },
                 { id = "ShortcutKeys.award", type = "select", label = "Award hotkey", },
+                { id = "PlusOnes.automaticallyAcceptDataFrom", type = "text", label = "Accept data from", },
             },
         },
     },
@@ -240,6 +245,95 @@ test("Applying a page only changes that page", function ()
 
     equals(Settings:get("testNumber"), 11, "the page's settings");
     equals(#Settings:get("PackMule.Rules"), 0, "nothing outside the page");
+end);
+
+test("Who we accept data from and the PackMule backup never go along", function ()
+    local PRIVATE = { "BoostedRolls.automaticallyAcceptDataFrom", "PlusOnes.automaticallyAcceptDataFrom", "TMB.shareWhitelist", "PackMule.RulesBackup", };
+    for _, key in ipairs(PRIVATE) do
+        Settings:set(key, "Mine");
+    end
+
+    local Profile, OnPage = Share:collect(), Share:collect("test");
+    local Incoming = { testNumber = 13, };
+    for _, key in ipairs(PRIVATE) do
+        equals(GL:tableGet(Profile, key), nil, key .. " in a profile");
+        equals(GL:tableGet(OnPage, key), nil, key .. " on a page");
+        GL:tableSet(Incoming, key, "Theirs");
+    end
+
+    Share:apply(GL:cloneTable(Incoming), "test");
+    equals(Settings:get("PlusOnes.automaticallyAcceptDataFrom"), "Mine", "we keep ours when a page has it anyway");
+    Share:apply(Incoming, "all");
+    for _, key in ipairs(PRIVATE) do
+        equals(Settings:get(key), "Mine", key .. " stays");
+    end
+end);
+
+--- Receive settings, returns what we answered and the dialogs that opened
+local function receive(Data, sender, Dialogs, Answers)
+    GL.Interface.SettingsShare = { ask = function (_, Details) table.insert(Dialogs, Details); end, };
+    Share:receive({
+        content = { scope = "all", Data = Data, },
+        Sender = { fqn = sender, },
+        respond = function (_, Content) table.insert(Answers, Content.answer); end,
+    });
+end
+
+test("Received values of another type are left out", function ()
+    local Dialogs, Answers = {}, {};
+    Settings:set("RollTracking.sortByPlusOne", "ASC");
+
+    receive({
+        testNumber = "abc",
+        MasterLooting = "broken",
+        GDKP = { antiSnipe = {}, defaultIncrement = 7, },
+        RollTracking = { sortByPlusOne = 0, Brackets = { { "MS", 1, 50, 1, false, true, }, }, },
+        somethingNew = { "kept", },
+    }, "Friend-Realm", Dialogs, Answers);
+    equals(#Dialogs, 1, "asks");
+    Dialogs[1].apply();
+
+    equals(Settings:get("testNumber"), GL.Data.DefaultSettings.testNumber, "text for a number");
+    equals(type(Settings:get("MasterLooting")), "table", "text for a table");
+    equals(Settings:get("GDKP.antiSnipe"), GL.Data.DefaultSettings.GDKP.antiSnipe, "a table for a number");
+    equals(Settings:get("GDKP.defaultIncrement"), 7, "the right type");
+    equals(Settings:get("RollTracking.sortByPlusOne"), 0, "a setting with more than one type");
+    equals(Settings:get("RollTracking.Brackets")[1][3], 50, "lists");
+    equals(Settings:get("somethingNew")[1], "kept", "settings without a default");
+end);
+
+test("One question per player at a time", function ()
+    local Dialogs, Answers = {}, {};
+
+    receive({ testNumber = 41, }, "Friend-Realm", Dialogs, Answers);
+    receive({ testNumber = 42, }, "friend-realm", Dialogs, Answers);
+    equals(#Dialogs, 1, "one dialog");
+    equals(Answers[1], "declined", "the second is declined");
+
+    receive({ testNumber = 43, }, "Other-Realm", Dialogs, Answers);
+    equals(#Dialogs, 2, "someone else can still share");
+
+    Dialogs[1].decline();
+    Dialogs[2].decline();
+    receive({ testNumber = 44, }, "Friend-Realm", Dialogs, Answers);
+    equals(#Dialogs, 3, "again after an answer");
+    Dialogs[3].decline();
+end);
+
+test("The question waits for the end of combat", function ()
+    local Dialogs, Answers, afterCombat = {}, {}, nil;
+    local afterCombatDo = GL.afterCombatDo;
+    GL.afterCombatDo = function (_, func) afterCombat = func; end;
+
+    receive({ testNumber = 51, }, "Friend-Realm", Dialogs, Answers);
+    receive({ testNumber = 52, }, "Friend-Realm", Dialogs, Answers);
+    equals(#Dialogs, 0, "nothing in combat");
+    equals(Answers[1], "declined", "waiting counts as open");
+
+    afterCombat();
+    equals(#Dialogs, 1, "after combat");
+    Dialogs[1].decline();
+    GL.afterCombatDo = afterCombatDo;
 end);
 
 test("Saving as a new profile picks a free name and switches", function ()

@@ -35,22 +35,30 @@ function AddRaider:window()
     end):title(L["Add a raider to this session"]);
     self.Window = Window;
 
-    local Body = Window.Body;
+    self:buildFields(self, Window.Body);
+
+    return Window;
+end
+
+--- The name input with Cancel and Save, for this window and "Edit Raider"
+---
+---@param Panel table AddRaider or EditRaider
+---@param Body table
+---@return nil
+function AddRaider:buildFields(Panel, Body)
     local save = function ()
-        self:save();
+        Panel:save();
     end;
 
     local Fields = UI.Stack(Body):gap("xs");
     UI.FieldLabel(Fields, L["Name"]);
-    self.Name = UI.Input(Fields):onSubmit(save);
+    Panel.Name = UI.Input(Fields):onSubmit(save);
 
     local Footer = UI.Row(Body):gap("sm");
     UI.Button(Footer):text(L["Cancel"]):grow(true, 0):onClick(function ()
-        self:close();
+        Panel:close();
     end);
     UI.Button(Footer):text(L["Save"]):variant("primary"):grow(true, 0):onClick(save);
-
-    return Window;
 end
 
 ---@return nil

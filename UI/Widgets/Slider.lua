@@ -16,13 +16,18 @@ function Slider:range(minimum, maximum, step)
     return self:value(self.current or minimum);
 end
 
+--- Steps like .1 add up to values like 1.2000001
+---
+---@param value number
+---@return number
+function Slider:rounded(value)
+    return tonumber(("%.4f"):format(math.min(self.maximum, math.max(self.minimum, value))));
+end
+
 ---@param value number
 ---@return table
 function Slider:value(value)
-    value = math.min(self.maximum, math.max(self.minimum, tonumber(value) or self.minimum));
-
-    -- Steps like .1 add up to values like 1.2000001
-    value = tonumber(("%.4f"):format(value));
+    value = self:rounded(tonumber(value) or self.minimum);
     self.current = value;
     self.ValueText:SetText(self.formatter and self.formatter(value) or tostring(value));
 
@@ -105,7 +110,7 @@ function Slider:dragTo()
     local step = self.step;
     local value = self.minimum + math.floor((self.maximum - self.minimum) * fraction / step + .5) * step;
 
-    value = math.min(self.maximum, math.max(self.minimum, value));
+    value = self:rounded(value);
 
     if (value == self.current) then
         return;

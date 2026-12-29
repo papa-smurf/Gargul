@@ -99,6 +99,20 @@ local sanitizeBidsPerPlayer = function (BidsPerPlayer)
     return Sanitized;
 end;
 
+--- The default when it's 0 or lower, otherwise bidders could take over the top bid at the same price
+---
+---@param increment number|string|nil
+---@return number
+function Client:validIncrement(increment)
+    for _, value in ipairs({ tonumber(increment) or 0, tonumber(Settings:get("GDKP.defaultIncrement")) or 0, }) do
+        if (GL:gte(value, .0001)) then
+            return value;
+        end
+    end
+
+    return 1;
+end
+
 ---@param Auctions table Auction objects with link, auctionID, minimum, increment, endsAt and optionally CurrentBid and BidsPerPlayer
 ---@return table
 function Client:encodeAuctionsForComm(Auctions)
@@ -156,7 +170,7 @@ function Client:decodeAuctionsFromComm(CommItems, callback)
                     itemID = GL:itemIDFromDehydratedLink(dehydratedLink),
                     link = itemLink,
                     minimum = minimum,
-                    increment = increment,
+                    increment = self:validIncrement(increment), -- Older versions allow 0
                     endsAt = endsAt,
                     CurrentBid = type(CurrentBid) == "table" and {
                         player = CurrentBid[1],
@@ -231,7 +245,7 @@ function Client:addToCurrentSession(link, duration, minimum, increment)
 
     duration = link.duration;
     minimum = link.minimum;
-    increment = link.increment;
+    increment = self:validIncrement(GL:floor(link.increment, self.AuctionDetails.precision));
 
     link = link.link;
 
@@ -354,6 +368,7 @@ function Client:updateBids(Message)
 
             -- This is a new item, add it to the auction
             if (not Message.Sender.isSelf and NewItemDetails) then
+                NewItemDetails.increment = self:validIncrement(NewItemDetails.increment);
                 self.AuctionDetails.Auctions[auctionID] = NewItemDetails;
 
                 GL:after(.2, "GDKP.MultiAuction.refreshUI", function ()

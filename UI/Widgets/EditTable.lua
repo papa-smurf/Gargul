@@ -294,7 +294,10 @@ function EditTable:save(Edited)
     -- Refilling the lines while typing would move the cursor
     self.isSaving = true;
     if (self.onChangeHandler) then
-        self.onChangeHandler(self, Entries);
+        -- After an error items() still has to work
+        xpcall(function ()
+            self.onChangeHandler(self, Entries);
+        end, geterrorhandler());
     end
     self.isSaving = false;
 end

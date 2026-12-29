@@ -342,7 +342,7 @@ function GDKP:rememberPrice(itemID, minimum, increment)
     return true;
 end
 
---- Delete every session and its auctions but keep the item prices, which live in the same table. Reloads
+--- Delete every session and its auctions, then reload. Item prices are settings, so they stay
 ---
 ---@return nil
 function GDKP:deleteAllSessionData()

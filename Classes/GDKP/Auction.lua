@@ -974,16 +974,6 @@ function Auction:reorderQueueItem(checksum, toChecksum)
     return true;
 end
 
----@param position number
----@return table
-function Auction:QueuedItemByPosition(position)
-    for _, Entry in pairs(self.Queue or {}) do
-        if (Entry.order == position) then
-            return Entry;
-        end
-    end
-end
-
 ---@param checksum string
 ---@return boolean
 function Auction:removeFromQueue(checksum)

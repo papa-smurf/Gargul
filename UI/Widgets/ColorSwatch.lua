@@ -80,16 +80,28 @@ function ColorSwatch:openPicker()
         self:pick(hex == opened and original or hex);
     end;
 
-    Picker:SetupColorPickerAndShow({
-        r = r,
-        g = g,
-        b = b,
-        hasOpacity = false,
-        swatchFunc = self.pickerCallback,
-        cancelFunc = function ()
-            self:pick(original);
-        end,
-    });
+    local function cancel()
+        self:pick(original);
+    end
+
+    if (Picker.SetupColorPickerAndShow) then
+        Picker:SetupColorPickerAndShow({
+            r = r,
+            g = g,
+            b = b,
+            hasOpacity = false,
+            swatchFunc = self.pickerCallback,
+            cancelFunc = cancel,
+        });
+    else
+        -- The color picker from before 10.2.5
+        Picker:Hide();
+        Picker.func, Picker.cancelFunc, Picker.opacityFunc = self.pickerCallback, cancel, nil;
+        Picker.hasOpacity = false;
+        Picker.previousValues = { r = r, g = g, b = b, };
+        Picker:SetColorRGB(r, g, b);
+        Picker:Show();
+    end
     opened = pickedHex();
 
     -- Our windows would cover it
@@ -104,8 +116,10 @@ end
 
 ---@return nil
 function ColorSwatch:closePicker()
-    if (self.pickerCallback and ColorPickerFrame:IsShown() and ColorPickerFrame.swatchFunc == self.pickerCallback) then
-        ColorPickerFrame:Hide();
+    local Picker = ColorPickerFrame;
+
+    if (self.pickerCallback and Picker:IsShown() and (Picker.swatchFunc == self.pickerCallback or Picker.func == self.pickerCallback)) then
+        Picker:Hide();
     end
 
     self.pickerCallback = nil;

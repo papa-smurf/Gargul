@@ -219,13 +219,6 @@ function Widget:point(point, ...)
     return self;
 end
 
----@return table
-function Widget:clearPoints()
-    self:ClearAllPoints();
-
-    return self;
-end
-
 ---@param width number
 ---@param height number
 ---@return table

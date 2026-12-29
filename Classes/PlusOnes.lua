@@ -343,11 +343,12 @@ function PlusOnes:parseImport(data)
         --- This facilitates imports from CSV, TSV files or pasting from Google Docs
         local Segments = GL:separateImportValues(line);
 
-        local playerName = Segments[1] and self:playerGUID(Segments[1]);
+        local playerName = Segments[1];
         local plusOne = self:toPlusOne(Segments[2]);
 
-        if (not GL:empty(playerName) and not Totals[playerName] and plusOne) then
-            Totals[playerName] = plusOne;
+        -- The last line counts when a name is on there twice
+        if (not GL:empty(playerName) and plusOne) then
+            Totals[self:playerGUID(playerName)] = plusOne;
         else
             skippedLines = skippedLines + 1;
         end

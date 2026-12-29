@@ -2,10 +2,12 @@
     Offline tests for settings profiles, run outside the game with the bundled Lua 5.1:
         Scripts/bin/lua5.1 Tests/Offline/SettingsProfiles.lua
 
-    Loads the real Utils/Tables.lua, Data/DefaultSettings.lua, Classes/Settings.lua and Classes/Profiles.lua.
+    Loads the real Utils/Tables.lua, Data/DefaultSettings.lua, Classes/Settings.lua, Classes/SettingsMigrations.lua,
+    Classes/Profiles.lua and Classes/PackMule.lua.
     Covers moving old settings into the Default profile, what every profile shares, switching (change events),
     creating, copying, renaming, deleting, resetting, replacing a profile's data, GDKP item prices moving into the
-    Default profile and the Auto roll profile each settings profile remembers.
+    Default profile, the Auto roll profile each settings profile remembers, deleting the PackMule profile in use and
+    whether /gl resetui covers every window in the TOC.
     Not part of the TOC.
 ]]
 
@@ -111,13 +113,16 @@ GL.DB = {
 };
 function GL.DB:set(key, value) return GL:tableSet(self, key, value); end
 function GL.DB:get(key, default) return GL:tableGet(self, key, default); end
+function GL.DB:has(key) return GL:tableGet(self, key) ~= nil; end
 
 load("Classes/Settings.lua");
+load("Classes/SettingsMigrations.lua");
 load("Classes/Profiles.lua");
 load("Classes/PackMule.lua");
 
 local Settings = GL.Settings;
 local Profiles = GL.Profiles;
+local Migrations = GL.SettingsMigrations;
 
 Settings:prepareProfiles();
 Settings:overrideDefaultsWithUserSettings();
@@ -147,7 +152,7 @@ test("Space separated PackMule targets get commas, once", function ()
         GL.isForever = isForever;
         GL.DB.Settings._PackMuleCommaTargets = nil;
         Data.PackMule.Rules = { { item = "Bolt", target = target, }, };
-        Settings:migratePackMuleTargets();
+        Migrations:migratePackMuleTargets();
 
         return Data.PackMule.Rules[1].target;
     end
@@ -158,7 +163,7 @@ test("Space separated PackMule targets get commas, once", function ()
     equals(migrate("SELF !DE", true), "SELF,!DE", "Forever: placeholders");
 
     Data.PackMule.Rules[1].target = "Ann Bob";
-    Settings:migratePackMuleTargets();
+    Migrations:migratePackMuleTargets();
     equals(Data.PackMule.Rules[1].target, "Ann Bob", "only once");
 
     GL.isForever = nil;
@@ -193,7 +198,7 @@ test("PackMule rules split into master loot and Auto roll, once", function ()
         PackMule = { Rules = { { item = "25", target = "PASS", }, }, },
     }, };
 
-    Settings:splitPackMuleRules();
+    Migrations:splitPackMuleRules();
 
     local Rules = Data.PackMule.Rules;
     equals(Rules[1].target, "SELF", "players stay with master loot");
@@ -222,13 +227,67 @@ test("PackMule rules split into master loot and Auto roll, once", function ()
     equals(AutoRollProfiles[raidProfile].data.GroupLoot[26], nil, "and not those of the first");
 
     Data.PackMule.Rules = { { item = "25", target = "NEED", }, };
-    Settings:splitPackMuleRules();
+    Migrations:splitPackMuleRules();
     equals(Data.PackMule.Rules[1].target, "NEED", "only once");
 
     AutoRollProfiles[raidProfile] = nil;
     Store.raid, Store.alt = nil, nil;
     AutoRollProfiles.a.data = {};
     Data.AutoRoll.activeProfile, Data.AutoRoll.groupLoot = nil, nil;
+    Data.PackMule.Rules, Data.PackMule.RulesBackup = Original, nil;
+end);
+
+test("Characters keep their own Auto roll profile when group loot rules move there", function ()
+    local Store, AutoRollSettings = GL.DB.SettingsProfiles, GL.DB.Settings.AutoRoll;
+    local Data = Store.Profiles.default.data;
+    local Original, OriginalProfiles, OriginalByChar = Data.PackMule.Rules, AutoRollSettings.Profiles, AutoRollSettings.ActiveProfileByChar;
+
+    local function prepare(ByChar)
+        GL.DB.Settings._PackMuleSplit = nil;
+        Data.AutoRoll.activeProfile = nil;
+        Data.PackMule.Rules = { { item = "25", target = "NEED", }, };
+        AutoRollSettings.Profiles = {
+            a = { name = "Default", data = {}, },
+            b = { name = "Raid", data = { GroupLoot = { [25] = "pass", }, }, },
+            c = { name = "Alt", data = {}, },
+            unused = { name = "Unused", data = {}, },
+        };
+        AutoRollSettings.ActiveProfileByChar = ByChar;
+    end
+
+    prepare({ ["Me-Realm"] = "b", ["Alt-Realm"] = "c", ["Old-Realm"] = "deleted", });
+    Migrations:splitPackMuleRules();
+    local RollProfiles = AutoRollSettings.Profiles;
+
+    equals(Data.AutoRoll.activeProfile, nil, "no profile for every character");
+    equals(AutoRollSettings.ActiveProfileByChar["Me-Realm"], "b", "we keep ours");
+    equals(AutoRollSettings.ActiveProfileByChar["Alt-Realm"], "c", "the alt too");
+    equals(RollProfiles.c.data.GroupLoot[25], "need", "the rules are in the alt's profile");
+    equals(RollProfiles.b.data.GroupLoot[25], "pass", "in ours what was there wins");
+    equals(RollProfiles.a.data.GroupLoot[25], "need", "characters that never picked one use Default");
+    equals(RollProfiles.unused.data.GroupLoot, nil, "not in profiles nobody uses");
+
+    prepare({ ["Me-Realm"] = "b", ["Alt-Realm"] = "c", });
+    Store.Profiles.raid = { name = "Raid", data = { PackMule = { Rules = { { item = "25", target = "PASS", }, { item = "26", target = "PASS", }, }, }, }, };
+    Store.ActiveByCharacter["Alt-Realm"], Store.ActiveByCharacter["New-Realm"] = "raid", "raid";
+    Migrations:splitPackMuleRules();
+    RollProfiles = AutoRollSettings.Profiles;
+
+    local newID = AutoRollSettings.ActiveProfileByChar["New-Realm"];
+    equals(RollProfiles.c.data.GroupLoot[25], "pass", "another settings profile's rules go to its own characters");
+    equals(RollProfiles.a.data.GroupLoot[25], "need", "Default has the rules of the Default settings profile");
+    check(newID and newID ~= "a", "so a character on the other one gets a copy of it");
+    equals(newID and RollProfiles[newID].data.GroupLoot[25], "pass", "with the right rules");
+    equals(Store.Profiles.raid.data.AutoRoll, nil, "no active profile there either");
+
+    prepare({});
+    Store.Profiles.raid = nil;
+    Migrations:splitPackMuleRules();
+    equals(Data.AutoRoll.activeProfile, "a", "without a choice everyone gets the same one");
+
+    Store.ActiveByCharacter["Alt-Realm"], Store.ActiveByCharacter["New-Realm"] = nil, nil;
+    AutoRollSettings.Profiles, AutoRollSettings.ActiveProfileByChar = OriginalProfiles, OriginalByChar;
+    Data.AutoRoll.activeProfile = nil;
     Data.PackMule.Rules, Data.PackMule.RulesBackup = Original, nil;
 end);
 
@@ -243,7 +302,7 @@ test("PackMule rules move to shared profiles, once", function ()
     Store.alt = { name = "Alt", data = { PackMule = { Rules = { { target = "DE", item = "Cloth", }, }, }, }, };
     Store.empty = { name = "Empty", };
 
-    Settings:movePackMuleRulesToProfiles();
+    Migrations:movePackMuleRulesToProfiles();
 
     local MuleProfiles = GL.DB.Settings.PackMule.Profiles;
     local defaultID, raidID = Data.PackMule.activeProfile, Store.raid.data.PackMule.activeProfile;
@@ -260,12 +319,50 @@ test("PackMule rules move to shared profiles, once", function ()
     equals(Store.raid.data.PackMule.Rules, nil, "in every settings profile");
 
     Data.PackMule.Rules = { { item = "Bolt", target = "DE", }, };
-    Settings:movePackMuleRulesToProfiles();
+    Migrations:movePackMuleRulesToProfiles();
     equals(Data.PackMule.activeProfile, defaultID, "only once");
 
     Store.raid, Store.alt, Store.empty = nil, nil, nil;
     GL.DB.Settings.PackMule, GL.DB.Settings._PackMuleProfiles = nil, nil;
     Data.PackMule.Rules, Data.PackMule.activeProfile = Original, nil;
+end);
+
+test("Updating after a fresh install keeps the Auto roll rules", function ()
+    local SharedSettings = GL.DB.Settings;
+    local cleared = SharedSettings._AutoRollRulesCleared;
+
+    SharedSettings._AutoRollRulesCleared = nil;
+    SharedSettings.AutoRoll.Profiles.a.data = { [25] = "need", };
+    GL.firstBoot, GL.Version = false, { firstBoot = true, };
+    Settings:enforceTemporarySettings();
+    equals(SharedSettings.AutoRoll.Profiles.a.data[25], "need", "the rule");
+
+    SharedSettings.AutoRoll.Profiles.a.data = {};
+    SharedSettings._AutoRollRulesCleared = cleared;
+end);
+
+test("Deleting the PackMule profile in use switches to another and its rules", function ()
+    local PackMule = GL.PackMule;
+    local keepID = Profiles:createProfile("PackMule", "Default", { Rules = { { item = "Keep", target = "SELF", }, }, });
+    local deleteID = Profiles:createProfile("PackMule", "Delete me", { Rules = { { item = "Gone", target = "DE", }, }, });
+    equals(PackMule:getValidRules()[1].item, "Gone", "rules of the new profile");
+
+    Profiles:deleteProfile("PackMule", deleteID);
+    equals(Settings:get("PackMule.activeProfile"), keepID, "switched");
+    equals(PackMule:getValidRules()[1].item, "Keep", "the deleted rules are gone");
+
+    local Changed = PackMule:activeRules();
+    table.insert(Changed, { item = "New", target = "SELF", });
+    PackMule:saveRules(Changed);
+    local Rules = Profiles:getProfile("PackMule", keepID).data.Rules;
+    equals(#Rules, 2, "the next change adds to the remaining profile");
+    equals(Rules[1].item, "Keep", "without replacing its rules");
+
+    Settings:set(("PackMule.Profiles.%s.data"):format(keepID), { Rules = { { item = "Replaced", target = "SELF", }, }, });
+    equals(PackMule:getValidRules()[1].item, "Replaced", "other ways to change the profile count right away");
+
+    GL.DB.Settings.PackMule = nil;
+    Settings:set("PackMule.activeProfile", nil);
 end);
 
 test("Layout, theme, module profiles and per-character settings are shared", function ()
@@ -409,8 +506,51 @@ test("Resets only touch what they should", function ()
     check(GL.DB.Settings.AutoRoll.Profiles.a ~= nil, "Auto roll profiles stay");
 
     Settings:resetUI();
-    equals(GL.DB.Settings.UI, nil, "resetting the UI clears shared layout");
+    equals(GL.DB.Settings.UI.Award, nil, "resetting the UI clears shared layout");
+    equals(GL.DB.Settings.UI.theme, "Azeroth", "the theme stays");
     equals(GL.DB.SettingsProfiles.Profiles[altID].data.UI, nil, "and the UI settings in every profile");
+end);
+
+test("Resetting the UI covers the scale, rows and minimized state of every window", function ()
+    local Keys, count = {}, 0;
+
+    for path in readFile("Gargul.toc"):gmatch("[^\n]+") do
+        path = strtrim(path):gsub("\\", "/");
+
+        if (path:match("^Classes/.*%.lua$") or path:match("^Interface/.*%.lua$")) then
+            local source = readFile(path);
+
+            local function add(argument)
+                local key = argument:match("^\"([%w_.]+)\"$") or source:match("local " .. argument .. " = \"([%w_.]+)\"");
+
+                check(key, ("%s: can't tell which setting %s is"):format(path, argument));
+                if (key and not Keys[key]) then
+                    Keys[key], count = path, count + 1;
+                end
+            end
+
+            for argument in source:gmatch(":scaleSetting%(([%w_.\"]+)") do add(argument); end
+            for argument in source:gmatch(":resizeRows%([%w_.]+, ([%w_.\"]+)") do add(argument); end
+            for argument in source:gmatch(":rememberMinimized%(([%w_.\"]+)") do add(argument); end
+            for argument in source:gmatch(":SetScale%([%w_.]*Settings:get%(([%w_.\"]+)") do add(argument); end
+        end
+    end
+
+    check(count >= 25, "found the windows, only got " .. count);
+
+    local Data = GL.DB.SettingsProfiles.Profiles.default.data;
+    for key in pairs(Keys) do
+        GL:tableSet(GL.DB.Settings, key, 2);
+        GL:tableSet(Data, key, 2);
+    end
+    GL:tableSet(GL.DB.Settings, "GDKP.ledgerAuctionScale", 40);
+
+    Settings:resetUI();
+    for key, path in pairs(Keys) do
+        equals(GL:tableGet(GL.DB.Settings, key), nil, ("%s (%s) is missing from WINDOW_KEYS"):format(key, path));
+        equals(GL:tableGet(Data, key), nil, ("%s in a profile"):format(key));
+    end
+    equals(GL:tableGet(GL.DB.Settings, "GDKP.ledgerAuctionScale"), 40, "a setting that isn't about a window stays");
 end);
 
 if (failures > 0) then

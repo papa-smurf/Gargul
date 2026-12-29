@@ -531,14 +531,8 @@ function AuctioneerUI:fillRow(Row, Entry)
         Row.Name:SetPoint("LEFT", Entry.isBOE and Row.Boe or Row.Icon, "RIGHT", ROW_GAP, 0);
     end
 
-    -- Don't overwrite what the player is typing
-    if (not Row.MinInput.hasFocus) then
-        Row.MinInput:text(Entry.minimum);
-    end
-
-    if (not Row.IncInput.hasFocus) then
-        Row.IncInput:text(Entry.increment);
-    end
+    GL.Interface.GDKP.Overview:fillRowInput(Row.MinInput, Entry, Entry.minimum);
+    GL.Interface.GDKP.Overview:fillRowInput(Row.IncInput, Entry, Entry.increment);
 end
 
 --[[ CONSTRUCTION ]]
@@ -590,7 +584,7 @@ function AuctioneerUI:build()
     self.Window = Window;
 
     Window:escape();
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         if (MultiAuction.FillFromInventory) then
             MultiAuction.FillFromInventory:close();
         end

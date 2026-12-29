@@ -131,6 +131,7 @@ Classes/JSON.lua
 Classes/Base64.lua
 Classes/DB.lua
 Classes/Settings.lua
+Classes/SettingsMigrations.lua
 Classes/SettingsSearch.lua
 Classes/SettingsShare.lua
 Classes/Profiles.lua
@@ -138,6 +139,8 @@ Classes/Profiler.lua
 Classes/ItemTooltip.lua
 Classes/SoftRes.lua
 Classes/SoftResSession.lua
+Classes/SoftResSharing.lua
+Classes/SoftResAnnouncements.lua
 Classes/SoftResWhispers.lua
 Classes/GDKP/GDKP.lua
 Classes/GDKP/Session.lua

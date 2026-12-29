@@ -100,7 +100,8 @@ end
 ---@param onClose? function Runs once after the window closes, e.g. to reopen the window it was opened from
 ---@return nil
 function SettingsWindow:open(argument, onClose)
-    if (onClose) then
+    -- A closed window can't have a callback waiting, unless it closed while the interface was hidden
+    if (onClose or not self:isOpen()) then
         self.onClose = onClose;
     end
 
@@ -109,18 +110,6 @@ function SettingsWindow:open(argument, onClose)
     local Window = self:build();
     Window:Show();
     Window:Raise();
-
-    GL.Events:register(LISTENER, "GL.SETTING_CHANGED", function (_, key)
-        -- Switching profiles changes many settings at once, the view refreshes once afterwards
-        if (not GL.Settings.switchingProfile) then
-            self:refreshView(key);
-        end
-    end);
-    GL.Events:register(PROFILES_LISTENER, "GL.SETTINGS_PROFILES_CHANGED", function ()
-        self:refreshProfiles();
-        self:refreshView();
-    end);
-    self:refreshProfiles();
 
     argument = strtrim(argument or "");
     if (argument ~= "") then
@@ -170,10 +159,29 @@ function SettingsWindow:handOff(open)
     -- Hooks can't be removed, the hook stays and only acts while this window is the one to return from
     Window.returnsToSettings = true;
     Window:HookScript("OnHide", function (Hidden)
-        if (self.ReturnWindow == Hidden) then
+        if (self.ReturnWindow == Hidden and not Hidden:IsShown()) then
             self:open();
         end
     end);
+end
+
+--- Also runs when the whole interface comes back after Alt-Z
+---
+---@return nil
+function SettingsWindow:shown()
+    GL.Events:register(LISTENER, "GL.SETTING_CHANGED", function (_, key)
+        -- Switching profiles changes many settings at once, the view refreshes once afterwards
+        if (not GL.Settings.switchingProfile) then
+            self:refreshView(key);
+        end
+    end);
+    GL.Events:register(PROFILES_LISTENER, "GL.SETTINGS_PROFILES_CHANGED", function ()
+        self:refreshProfiles();
+        self:refreshView();
+    end);
+
+    self:refreshProfiles();
+    self:refreshView();
 end
 
 --- Runs however the window got hidden (close button, escape, the old settings opening)
@@ -182,6 +190,11 @@ end
 function SettingsWindow:closed()
     GL.Events:unregister(LISTENER);
     GL.Events:unregister(PROFILES_LISTENER);
+
+    -- Still shown means the whole interface was hidden (Alt-Z)
+    if (self.Window:IsShown()) then
+        return;
+    end
 
     for _, release in pairs(self.OnClosed) do
         release();
@@ -210,6 +223,9 @@ function SettingsWindow:build()
         :width(Style.width);
     self.Window = Window;
     Window:escape();
+    Window:HookScript("OnShow", function ()
+        self:shown();
+    end);
     Window:HookScript("OnHide", function ()
         self:closed();
     end);

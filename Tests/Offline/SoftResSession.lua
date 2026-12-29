@@ -2,7 +2,7 @@
     Offline tests for in-game soft-reserves, run outside the game with the bundled Lua 5.1:
         Scripts/bin/lua5.1 Tests/Offline/SoftResSession.lua
 
-    Loads the real SoftRes, SoftResSession and SoftResWhispers once per simulated player and passes their messages
+    Loads the real SoftRes and session files (Classes/SoftRes*.lua) once per simulated player and passes their messages
     around with a fake clock. Covers the rules, hidden sessions, imported lists, late joiners, players taking over,
     whispers, the CSV and what the windows show (with fake frames). Not part of the TOC.
 ]]
@@ -97,6 +97,7 @@ _G.strjoin = function (delimiter, ...) return table.concat({ ... }, delimiter); 
 _G.GetRealmName = function () return "Realm"; end;
 _G.UnitAffectingCombat = function () return false; end;
 _G.UnitClassBase = function () return "MAGE"; end;
+_G.UnitGUID = function () return nil; end;
 _G.INVTYPE_HEAD, _G.INVTYPE_WEAPON, _G.INVTYPE_CLOAK, _G.INVTYPE_FINGER = "Head", "One-Hand", "Back", "Finger";
 _G.Gargul_L = setmetatable({ CHAT = setmetatable({}, { __index = function (_, key) return key; end, }), }, { __index = function (_, key) return key; end, });
 
@@ -136,9 +137,10 @@ local function copy(value)
     return Copy;
 end
 
+--- Like the game: players from other realms are only found with their realm
 local function inGroup(name)
     for _, fqn in ipairs(Group) do
-        if (fqn:lower() == name:lower() or fqn:lower():match("^[^%-]+") == name:lower()) then
+        if (fqn:lower() == name:lower() or fqn:lower() == name:lower() .. "-realm") then
             return fqn;
         end
     end
@@ -196,7 +198,7 @@ end
 
 --- A player with their own copy of Gargul
 local function newClient(fqn, Saved)
-    local Client = { Alerts = {}, Messages = {}, Events = {}, Questions = {}, Points = {}, imports = 0, fqn = fqn, };
+    local Client = { Alerts = {}, Messages = {}, Events = {}, Questions = {}, Links = {}, Points = {}, imports = 0, fqn = fqn, };
     local GL;
 
     GL = {
@@ -232,7 +234,7 @@ local function newClient(fqn, Saved)
         Player = {
             isMasterLooter = function () return false; end,
             hasAssist = function (_, name) return Assists[inGroup(name) or ""] == true; end,
-            classByName = function (_, _, default) return default; end,
+            classByName = function (_, name, default) return name == "Zoe-Other" and "druid" or default; end,
         },
         Interface = {
             ItemPicker = {},
@@ -243,6 +245,7 @@ local function newClient(fqn, Saved)
                 Importer = { close = function () end, setStatus = function (_, text) Client.status = text; end, draw = function () end, },
                 Overview = { close = function () end, draw = function () end, openChanges = function () end, },
                 Reserve = { close = function () end, open = function () end, },
+                LinkAlert = { show = function (_, url) table.insert(Client.Links, url); end, },
             },
         },
         CommMessage = { new = function (Message)
@@ -298,10 +301,10 @@ local function newClient(fqn, Saved)
         fqn = fqn,
         isMasterLooter = false,
         unitInGroup = function (_, name) return not GL.User.isInGroup or inGroup(name) ~= nil; end,
-        groupMemberNames = function ()
+        groupMemberNames = function (_, withRealm)
             local Names = {};
             for _, member in ipairs(#Group > 0 and Group or { fqn, }) do
-                table.insert(Names, (member:match("^[^%-]+")));
+                table.insert(Names, withRealm and member or (member:match("^[^%-]+")));
             end
             return Names;
         end,
@@ -323,6 +326,7 @@ local function newClient(fqn, Saved)
         loadFunction("Utils/Misc.lua", "function GL:" .. method, GL);
     end
     loadFunction("Utils/Items.lua", "function GL:getLinkedItemsForID", GL);
+    loadFunction("Utils/Items.lua", "function GL:getItemIDFromLink", GL);
     for _, method in ipairs({ "isSearchable", "filterResults", }) do
         loadFunction("Interface/ItemPicker.lua", "function ItemPicker." .. method, GL, "local ItemPicker, MAX_RESULTS = GL.Interface.ItemPicker, 10; ");
     end
@@ -350,6 +354,8 @@ local function newClient(fqn, Saved)
 
     load("Classes/SoftRes.lua", GL);
     load("Classes/SoftResSession.lua", GL);
+    load("Classes/SoftResSharing.lua", GL);
+    load("Classes/SoftResAnnouncements.lua", GL);
     load("Classes/SoftResWhispers.lua", GL);
     GL.SoftRes.requestData = function () end; -- Tests ask for the list themselves
     GL.SoftRes.showImportedAlert = function () Client.sawImport = true; end;
@@ -357,6 +363,7 @@ local function newClient(fqn, Saved)
     local Handlers = {
         [CommActions.broadcastSoftRes] = function (Message) GL.SoftRes:receiveSoftRes(Message); end,
         [CommActions.requestSoftResData] = function (Message) GL.SoftRes:replyToDataRequest(Message); end,
+        [CommActions.shareSoftResURL] = function (Message) GL.SoftRes:receiveURL(Message); end,
         [CommActions.broadcastSoftResSession] = function (Message) GL.SoftResSession:receiveState(Message); end,
         [CommActions.submitSoftReserves] = function (Message) GL.SoftResSession:receiveSubmission(Message); end,
         [CommActions.broadcastSoftResChanges] = function (Message) GL.SoftResSession:receiveChanges(Message); end,
@@ -811,6 +818,347 @@ do
     now = now + 40000;
     Host = relog(Host);
     check(not Host.SoftRes:available(), "lists without a session are still cleared");
+end
+
+--[[ HIDDEN SESSIONS AND LISTS WE ALREADY HAVE ]]
+
+do
+    -- Someone without reserves can't tell that nobody has any
+    local Host, Bob, Eve = raid();
+    local Data = sheet();
+    table.remove(Data.softreserves, 2);
+    Host.SoftRes:import(encode(Host, Data), true);
+    advance(1);
+    Eve.DB.SoftRes, Bob.DB.SoftRes = {}, {};
+    Host.Session:start({ maxReserves = 2, maxPerItem = 1, hideReserves = true, });
+    advance(6);
+    check(Eve.DB.SoftRes.MetaData.partial, "Eve only has her own part");
+    Bob = newClient("Bob-Realm");
+    Bob.Session:requestList("Eve-Realm");
+    advance(12);
+    equals(items(Bob, "Bob"), "100,101", "a late joiner who asked Eve still gets their reserves");
+
+    -- On the list everyone already has
+    Host, Bob, Eve = raid();
+    Host.SoftRes:import(encode(Host, sheet()), true);
+    advance(1);
+    Host.Session:edit("Walk", { 105, });
+    advance(4);
+    Host.Session:start({ maxReserves = 2, maxPerItem = 1, hideReserves = true, });
+    advance(6);
+    check(Bob.Session:isOpen() and Bob.Session:isHidden(), "hidden session");
+    equals(items(Bob, "Bob") .. "/" .. items(Bob, "Eve"), "100,101/100", "Bob keeps the list he had");
+    equals(#Bob.Session:changes(), 1, "with its changes");
+    equals((reserve(Eve, { 104, })), true, "Eve reserves something else");
+    equals(items(Bob, "Eve"), "100", "which nobody gets to see");
+    Host.Session:edit("Bob", { 103, });
+    advance(5);
+    equals(items(Bob, "Bob"), "103", "his own are updated");
+    check(not Eve.Session:canTakeOver() and not Eve.Session:canEdit(), "an old list isn't enough to run it");
+    Traffic = {};
+    Eve.Session:sendState("Bob-Realm");
+    check(Traffic[1].content.Own == nil and Traffic[1].content.empty == false, "or to tell what someone reserved");
+    Eve.Session:handleWhisper("!sr", "Walk-Realm");
+    check(lastWhisper():find("Whisper Host to", 1, true), "whispers go to the host");
+    Host.Session:edit("Bob", {});
+    advance(5);
+    equals(items(Bob, "Bob"), "", "removed by the host");
+
+    Host.Session:lock();
+    advance(1);
+    equals(items(Bob, "Eve"), "104", "everything is there after the lock");
+
+    -- Closed without a lock
+    Host.Session:changeRules({ maxReserves = 2, maxPerItem = 1, hideReserves = true, });
+    advance(1);
+    reserve(Eve, { 101, });
+    Host.SoftRes:clear();
+    advance(1);
+    check(Bob.SoftRes:available() and not Bob.Session:current(), "the list stays without the session");
+    equals(items(Bob, "Eve"), "104", "with what he knew");
+
+    -- Another list than the one Eve imported
+    local function start()
+        Host, Bob, Eve = raid();
+        Eve.SoftRes:import(encode(Eve, sheet({ metadata = { id = "other", hidden = true, }, })), true);
+        advance(1);
+        Host.Session:start({ maxReserves = 2, maxPerItem = 1, hideReserves = true, });
+        advance(6);
+    end
+
+    start();
+    equals(#Eve.Questions, 1, "asks first");
+    check(Eve.Questions[1].question:find("the soft-reserves you imported", 1, true), "about her list");
+    equals(#Bob.Questions, 0, "Bob has nothing to lose");
+    equals(items(Eve, "Bob"), "100,101", "it's still there");
+    Eve.Questions[1].OnNo();
+    Eve.Questions[1].OnClose();
+    Host.Session:lock();
+    advance(1);
+    equals(Eve.DB.SoftRes.MetaData.id, "other", "no means no, also after the lock");
+    equals(#Eve.Questions, 1, "without asking again");
+
+    start();
+    Eve.Questions[1].OnYes();
+    Eve.Questions[1].OnClose();
+    check(Eve.Session:isOpen() and Eve.DB.SoftRes.MetaData.partial, "yes joins the session");
+
+    start();
+    reserve(Bob, { 100, });
+    Host.Session:lock();
+    advance(1);
+    equals(Eve.DB.SoftRes.MetaData.id, "other", "still waiting for an answer");
+    Eve.Questions[1].OnYes();
+    equals(items(Eve, "Bob"), "100", "which gives her the latest list");
+    check(not Eve.DB.SoftRes.MetaData.partial and #Eve.Questions == 1, "in full, with one question");
+end
+
+--[[ CLOSING THE QUESTION WITH ESCAPE ]]
+
+do
+    local Host, _, Eve = raid();
+    Host.Session:start({ maxReserves = 1, maxPerItem = 1, });
+    advance(1);
+    Eve.DB.SoftRes = {};
+    Eve.SoftRes:import(encode(Eve, sheet()), true);
+    advance(1);
+    equals(#Host.Questions, 1, "asked");
+    Host.Questions[1].OnClose();
+    equals(Host.Session.Offer, nil, "closing it isn't an answer");
+    Eve.SoftRes.broadcastInProgress = false;
+    Eve.SoftRes:broadcast();
+    advance(1);
+    equals(#Host.Questions, 2, "so it asks again");
+    Host.Questions[2].OnYes();
+    Host.Questions[2].OnClose();
+    equals(Host.DB.SoftRes.MetaData.id, "abc123", "yes still works");
+end
+
+--[[ LOOT AND ROLLS IN CHAT ]]
+
+do
+    local Host = raid();
+    local GL = Host.GL;
+    local Settings = { ["MasterLooting.announceRollStart"] = true, ["SoftRes.announceInfoWhenRolling"] = true, ["SoftRes.announceInfoInChat"] = true, };
+    GL.Settings.get = function (_, key, default)
+        if (Settings[key] ~= nil) then
+            return Settings[key];
+        end
+
+        return default;
+    end;
+    GL.TMB = { byItemLink = function () return {}; end, byItemID = function () return {}; end, announceDetailsOfItemInChat = function () end, };
+    GL.LOOT_SLOT_ITEM = 1;
+    GL.RollOff, GL.DroppedLoot = {}, { Announced = {}, };
+    loadFunction("Classes/RollOff.lua", "function RollOff:postStartMessage", GL, "local L, RollOff, TMB = Gargul_L, GL.RollOff, GL.TMB; ");
+    loadFunction("Classes/DroppedLoot.lua", "function DroppedLoot:announce", GL,
+        "local L, DroppedLoot, TMB, SoftRes, Constants = Gargul_L, GL.DroppedLoot, GL.TMB, GL.SoftRes, { ItemsThatShouldntBeAnnounced = {}, }; ");
+
+    local function announce(quality)
+        Chat = {};
+        GL.DroppedLoot.Announced = {};
+        GL.DroppedLoot:announce({ Functions = {
+            GetNumLootItems = function () return 1; end,
+            GetLootSlotInfo = function () return nil, nil, nil, nil, quality; end,
+            GetLootSlotLink = function () return itemLink(100); end,
+            GetLootSlotType = function () return 1; end,
+            GetLootSourceInfo = function () return "boss"; end,
+        }, });
+        GL.RollOff:postStartMessage(itemLink(100), 10);
+    end
+
+    Host.SoftRes:import(encode(Host, sheet({ metadata = { id = "hidden", hidden = true, }, })), true);
+    announce(4);
+    check(contains(Chat, "Reserved by: ") and contains(Chat, "This item was reserved by: "), "a hidden softres.it list is announced like before");
+
+    Host.Session:start({ maxReserves = 2, maxPerItem = 1, hideReserves = true, });
+    announce(4);
+    equals(#Chat, 2, "loot and the roll are announced during a hidden session");
+    check(not contains(Chat, "eserved by"), "but not who reserved it");
+    announce(2);
+    equals(#Chat, 1, "a low quality item isn't linked, that would give it away");
+
+    Host.Session:lock();
+    announce(2);
+    check(contains(Chat, "Reserved by: ") and contains(Chat, "This item was reserved by: "), "after the lock it's all announced");
+end
+
+--[[ A HOST WITHOUT ASSIST ]]
+
+do
+    local Host, Bob = raid();
+    local Rules = { maxReserves = 2, maxPerItem = 1, minutes = 1, };
+    Host.SoftRes:import(encode(Host, sheet()), true);
+    Host.Session:start(Rules);
+    advance(1);
+    Assists["Host-Realm"] = nil;
+    Chat, Host.Messages = {}, {};
+    Host.Session:lock();
+    check(Host.Session:isOpen() and Bob.Session:isOpen(), "it stays open for everyone");
+    check(contains(Host.Messages, "assist / lead role"), "with a warning");
+    check(not Host.Session:changeRules({ maxReserves = 5, maxPerItem = 1, }), "the rules can't change either");
+    equals(Host.Session:current().maxReserves, 2, "nothing did");
+    advance(60);
+    check(not Host.Session:isOpen() and not Bob.Session:isOpen(), "the timer still ends it");
+    equals(#Chat, 0, "nothing is announced that others didn't get");
+
+    Assists["Host-Realm"] = true;
+    Host.Session:edit("Bob", { 104, });
+    Host.Session:edit("Eve", { 101, });
+    Host.Session:edit("Walk", { 105, });
+    Host.Session:lock();
+    advance(1);
+    check(Bob.Session:current().locked, "with assist it locks");
+    check(contains(Chat, "Changed since the import: Bob, Eve, Walk"), "changed players are listed");
+    check(not contains(Chat, ",,"), "with one comma");
+
+    Assists["Host-Realm"] = nil;
+    Host.Session:unlock();
+    check(Host.Session:current().locked, "unlocking needs assist too");
+end
+
+--[[ OTHER REALMS ]]
+
+do
+    local Host, Bob = raid();
+    table.insert(Group, "Zoe-Other");
+    local Zoe = newClient("Zoe-Other");
+    check(not Host.GL.User:unitInGroup("Zoe") and Host.GL.User:unitInGroup("Zoe-Other"), "the game needs her realm");
+
+    Host.Session:start({ maxReserves = 2, maxPerItem = 1, hideReserves = true, });
+    advance(1);
+    equals((reserve(Zoe, { 100, })), true, "she can reserve");
+    equals(items(Host, "Zoe"), "100", "the host has it");
+    equals(Host.Session:entryFor("zoe").class, "druid", "with her class");
+    Host.Session:edit("Zoe", { 101, });
+    advance(5);
+    equals(items(Zoe, "Zoe"), "101", "she gets what the host changed");
+    Host.Session:handleWhisper("!sr " .. itemLink(104), "Zoe-Other");
+    advance(5);
+    equals(items(Host, "Zoe") .. "/" .. items(Zoe, "Zoe"), "101,104/101,104", "whispers work too");
+    equals(lastWhisper("Zoe"), "", "answered with her realm");
+
+    -- Same name, but not in the group
+    Host.Session:handleWhisper("!sr " .. itemLink(104), "Bob-Elsewhere");
+    check(lastWhisper("Bob-Elsewhere"):find("not in the host's group", 1, true), "Bob from another realm isn't ours");
+    equals(items(Host, "Bob"), "", "nothing reserved");
+
+    Host.Session:lock();
+    Host.Session:edit("Zoe", { 104, });
+    Host.GL.Settings.get = function (_, key, default) return key == "SoftRes.hideInfoOfPeopleNotInGroup" or default; end;
+    check(Host.SoftRes:idIsReserved(104), "her items are reserved");
+    equals(Host.SoftRes:byItemID(104)[1], "zoe", "by her");
+    equals(Host.SoftRes:playersWhoLostItem(101)[1], "zoe", "and removed ones are known");
+    Host.Session:edit("Stranger", { 103, });
+    check(not Host.SoftRes:idIsReserved(103), "those of strangers are left out");
+
+    -- Two players with the same name
+    table.insert(Group, "Bob-Other");
+    Host.Session:edit("Bob-Other", { 105, });
+    equals(Host.SoftRes:byItemID(105)[1], "bob-other", "the right one");
+    equals(Host.SoftRes:groupMembersByKey()["bob-other"], "Bob-Other", "found by name and realm");
+    equals(Host.SoftRes:groupMembersByKey()["bob"], "Bob-Realm", "the first one without");
+end
+
+--[[ OLDER VERSIONS ]]
+
+do
+    local Host, Bob, Eve = raid();
+    Host.SoftRes:import(encode(Host, sheet()), true);
+    advance(1);
+    Traffic = {};
+    Host.Session:edit("Bob", { 104, });
+    advance(10);
+    Host.Session:edit("Bob", { 105, });
+    advance(15);
+    equals(traffic(CommActions.broadcastSoftRes), 0, "not while edits keep coming");
+    Bob.Alerts = {};
+    advance(15);
+    equals(traffic(CommActions.broadcastSoftResChanges), 2, "changes go out right away");
+    equals(traffic(CommActions.broadcastSoftRes), 1, "the full list once");
+    equals(#Bob.Alerts + #Bob.Questions, 0, "which newer versions ignore");
+    equals(items(Bob, "Bob"), "105", "they already have it");
+    advance(60);
+    equals(traffic(CommActions.broadcastSoftRes), 1, "and not again");
+
+    -- Eve didn't share hers yet
+    Eve.Session:edit("Eve", { 101, });
+    Host.Session:edit("Walk", { 101, });
+    advance(60);
+    equals(items(Host, "Eve") .. "/" .. items(Eve, "Walk"), "101/101", "nobody's edits get lost");
+
+    -- Not needed: locking an open session sends everything
+    Host.Session:start({ maxReserves = 2, maxPerItem = 1, });
+    Traffic = {};
+    Host.Session:edit("Bob", { 100, });
+    advance(60);
+    equals(traffic(CommActions.broadcastSoftRes), 0, "not during a session");
+    Host.Session:changeRules({ maxReserves = 2, maxPerItem = 1, hideReserves = true, });
+    Host.Session:edit("Bob", { 101, });
+    advance(60);
+    equals(traffic(CommActions.broadcastSoftRes), 0, "certainly not a hidden one");
+
+    -- Hidden on softres.it, shared by hand
+    Host = raid();
+    Host.SoftRes:import(encode(Host, sheet({ metadata = { id = "hidden", hidden = true, }, })), true);
+    Host.SoftRes:broadcast();
+    Host.Session:edit("Bob", { 104, });
+    advance(60);
+    equals(traffic(CommActions.broadcastSoftResChanges), 1, "changes to a hidden list that was shared by hand");
+    equals(traffic(CommActions.broadcastSoftRes), 1, "without sending the list again");
+end
+
+--[[ LISTS WITHOUT AN ID ]]
+
+do
+    local Host, Bob, Eve = raid();
+    Host.SoftRes:import(encode(Host, sheet()), true);
+    advance(1);
+    for _, Client in ipairs({ Host, Bob, Eve, }) do
+        Client.DB.SoftRes.MetaData.id = nil;
+    end
+    Traffic = {};
+    Host.Session:edit("Bob", { 104, });
+    advance(12);
+    equals(traffic(CommActions.requestSoftResData), 0, "nobody has to ask for the list");
+    equals(traffic(CommActions.broadcastSoftRes), 1, "it's sent once");
+    equals(items(Bob, "Bob") .. "/" .. items(Eve, "Bob"), "104/104", "to everyone");
+    equals(Bob.DB.SoftRes.MetaData.id, Host.DB.SoftRes.MetaData.id, "with its new ID");
+    Host.Session:edit("Bob", { 105, });
+    advance(4);
+    equals(traffic(CommActions.broadcastSoftResChanges), 1, "after that only changes");
+    equals(items(Bob, "Bob"), "105", "which they can use");
+end
+
+--[[ SHARED LINKS ]]
+
+do
+    local _, Bob = raid();
+    local function share(sender)
+        Bob.receive({ action = CommActions.shareSoftResURL, content = "https://softres.it/raid/abc123", senderFqn = sender, Sender = { fqn = sender, }, });
+    end
+
+    share("Stranger-Realm");
+    equals(#Bob.Links, 0, "strangers can't send us links");
+    share("Host-Realm");
+    equals(#Bob.Links, 1, "group members can");
+    Group = {};
+    share("Stranger-Realm");
+    equals(#Bob.Links, 1, "without a group nobody can");
+end
+
+--[[ PLUS ONES ]]
+
+do
+    local GL = raid().GL;
+    for _, method in ipairs({ "playerGUID", "toPlusOne", "parseImport", }) do
+        loadFunction("Classes/PlusOnes.lua", "function PlusOnes:" .. method, GL, "local PlusOnes = GL.PlusOnes; ");
+    end
+
+    local Totals, skipped = GL.PlusOnes:parseImport("Foobar,1\nBob,4\nFoobar,2\n\nnonsense");
+    equals(Totals["foobar-realm"], 2, "the last line of a player counts");
+    equals(Totals["bob-realm"], 4, "others are read");
+    equals(skipped, 1, "lines without a number are skipped");
 end
 
 --[[ WHISPERS ]]

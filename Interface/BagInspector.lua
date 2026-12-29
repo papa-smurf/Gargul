@@ -43,7 +43,6 @@ GL.Interface.BagInspector = Overview; ---@type BagInspectorInterface
 function Overview:open()
     local Window = self:build();
 
-    self:registerListeners();
     Window:Show();
     Window:Raise();
     BagInspector:refresh();
@@ -538,6 +537,11 @@ function Overview:build()
     self.Window = Window;
 
     Window:escape();
+    -- Also when the whole interface comes back after Alt-Z
+    Window:HookScript("OnShow", function ()
+        self:registerListeners();
+        self:refresh();
+    end);
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);

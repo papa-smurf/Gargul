@@ -268,7 +268,7 @@ function Locale:build()
     self.Window = Window;
 
     -- Closing without saving undoes the theme preview
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         if (not self.saved and self.originalTheme and UI:theme().name ~= self.originalTheme) then
             UI:activateTheme(self.originalTheme);
         end

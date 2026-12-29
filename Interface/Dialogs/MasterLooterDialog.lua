@@ -115,7 +115,7 @@ function MasterLooterDialog:window()
         :width(UI:theme().Windows.masterLooterDialogWidth)
         :closeOnRightClick(true);
     Window:SetScript("OnHide", function ()
-        self.isVisible = false;
+        self.isVisible = Window:IsShown(); -- Alt-Z hides the interface, not the window
     end);
     Window:escape();
     self.Window = Window;

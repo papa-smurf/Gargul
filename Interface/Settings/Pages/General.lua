@@ -526,6 +526,7 @@ local function buildCommandFilter(Parent, Row)
 
     SettingsWindow.OnClosed.slashCommands = function ()
         commandFilter = "";
+        Input:text("");
     end;
 
     Row.fill = function ()

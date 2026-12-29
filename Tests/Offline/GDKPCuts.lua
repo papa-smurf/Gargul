@@ -34,7 +34,7 @@ _G.strfind, _G.strmatch, _G.strlower, _G.strupper = string.find, string.match, s
 _G.strsub, _G.strlen, _G.tinsert, _G.tremove = string.sub, string.len, table.insert, table.remove;
 _G.strtrim = function (value) return (value:gsub("^%s+", ""):gsub("%s+$", "")); end;
 _G.strjoin = function (separator, ...) return table.concat({ ... }, separator); end;
-local Roles = {};
+local Roles, Ranks, MasterLooters = {}, {}, {};
 _G.UnitGroupRolesAssigned = function (name) return Roles[name] or "NONE"; end;
 _G.Gargul_L = setmetatable({ CHAT = {}, }, { __index = function (_, key) return key; end, });
 
@@ -63,7 +63,17 @@ local GL = {
 function GL.User:groupMembers()
     local Members = {};
     for _, name in ipairs(Raid) do
-        table.insert(Members, { name = name, realm = "Realm", fqn = name .. "-Realm", class = "mage", });
+        local rank = Ranks[name] or 0;
+        table.insert(Members, {
+            name = name,
+            realm = "Realm",
+            fqn = name .. "-Realm",
+            class = "mage",
+            rank = rank,
+            isLeader = rank == 2,
+            hasAssist = rank > 0,
+            isML = MasterLooters[name],
+        });
     end
 
     return Members;
@@ -73,7 +83,7 @@ function GL:addRealm(name, realm) return name:find("-", 1, true) and name or ("%
 function GL:stripRealm(name) return name:match("^([^-]+)-?(.*)$"); end
 function GL:formatPlayerName(name) return name or ""; end
 function GL:disambiguateName(name) return name or ""; end
-function GL:playerNamesMatch(a, b) return a == b; end
+function GL:playerNamesMatch(a, b) return strlower(a or "") == strlower(b or ""); end
 function GL:warning() end
 function GL:error() end
 function GL.GDKP:playerGUID(player, realm) return strlower(GL:addRealm(player, realm)); end
@@ -103,7 +113,7 @@ end
 
 --- A session with a pot of 1200 gold
 local function start(...)
-    Roles = {};
+    Roles, Ranks, MasterLooters = {}, {}, {};
     Session = { ID = "1", Auctions = { { price = 1200, }, }, Pot = { Mutators = {}, }, };
     raidIs(...);
 end
@@ -238,6 +248,83 @@ test("A locked session doesn't change", function ()
     raidIs("Me");
 
     equals(cut("bob"), 600, "still has their cut");
+end);
+
+--[[ AUTO APPLY TO ]]
+
+--- Who gets a mutator, both when it's added and when a raider gets their cut afterwards
+local function appliedTo(autoApplyTo)
+    local Results = {};
+
+    for index, addFirst in ipairs({ true, false, }) do
+        start();
+        Raid = { "Leader", "Helper", "Damage", "Healer", "Looter", };
+        Ranks = { Leader = 2, Helper = 1, };
+        Roles = { ["Damage-Realm"] = "DAMAGER", ["Healer-Realm"] = "HEALER", ["damage-realm"] = "DAMAGER", ["healer-realm"] = "HEALER", };
+        MasterLooters = { Looter = true, };
+
+        if (not addFirst) then
+            Pot:calculateCuts("1");
+        end
+        Pot:addMutator("1", { name = "Bonus", flat = "1", autoApplyTo = autoApplyTo, });
+        Pot:calculateCuts("1");
+
+        local Names = {};
+        for player, Mutators in pairs(Session.Pot.DistributionDetails) do
+            if (Mutators.Bonus) then
+                table.insert(Names, (player:gsub("%-realm$", "")));
+            end
+        end
+        table.sort(Names);
+        Results[index] = table.concat(Names, ",");
+    end
+
+    equals(Results[1], Results[2], autoApplyTo .. ": the same for new and existing raiders");
+
+    return Results[1];
+end
+
+test("Every role works in both spellings", function ()
+    for autoApplyTo, expected in pairs({
+        RL = "leader",
+        LEAD = "leader",
+        ASSIST = "helper",
+        DPS = "damage",
+        DAMAGER = "damage",
+        HEALER = "healer",
+        HEAL = "healer",
+        ML = "looter",
+        ["RL, HEALER"] = "healer,leader",
+        [" dps ,assist"] = "damage,helper",
+        ["Looter-Realm, RL"] = "leader,looter",
+        [""] = "",
+        ["RL,"] = "leader",
+        TANK = "",
+    }) do
+        equals(appliedTo(autoApplyTo), expected, ("%q"):format(autoApplyTo));
+    end
+end);
+
+test("A player added by hand who isn't in the raid only gets what's meant for them", function ()
+    start("Me");
+    Pot:addMutator("1", { name = "Manual", flat = "1", autoApplyTo = "", });
+    Pot:addMutator("1", { name = "Leader", flat = "1", autoApplyTo = "RL", });
+    Pot:addMutator("1", { name = "Bank", flat = "1", autoApplyTo = "RL, Bankalt-Realm", });
+    Pot:addPlayer("1", "Bankalt");
+
+    local Mutators = Session.Pot.DistributionDetails["bankalt-realm"];
+    check(not Mutators.Manual, "not one without auto apply");
+    check(not Mutators.Leader, "not the leader's");
+    check(Mutators.Bank, "the one with their name");
+end);
+
+test("New mutators leave a locked session alone", function ()
+    start("Leader");
+    Ranks = { Leader = 2, };
+    Session.lockedAt = 1;
+    Pot:addMutator("1", { name = "Bonus", flat = "1", autoApplyTo = "RL", });
+
+    check(not Session.Pot.DistributionDetails["leader-realm"].Bonus, "not applied");
 end);
 
 --[[ THE "HOW ARE CUTS CALCULATED?" TOOLTIP ]]

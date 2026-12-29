@@ -341,6 +341,9 @@ function Overview:window()
     self.Window = Window;
 
     Window:escape();
+    Window:HookScript("OnShow", function ()
+        self:handleShow();
+    end);
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -749,6 +752,24 @@ end
 function Overview:draw()
     local Window = self:window();
 
+    if (Window:IsShown()) then
+        self:refresh();
+        return;
+    end
+
+    self.phrase = "";
+    self.filter = FILTER_ALL;
+    self.mode = MODE_ITEMS;
+    self:setMode(MODE_PLAYER);
+    self.Search:text("");
+    self.BroadcastProgress:text(""):shown(false);
+    Window:Show();
+end
+
+--- Also runs when the whole interface comes back after Alt-Z
+---
+---@return nil
+function Overview:handleShow()
     self.isVisible = true;
 
     GL.Events:register("TMBOverviewRosterUpdatedListener", "GROUP_ROSTER_UPDATE", function ()
@@ -768,16 +789,6 @@ function Overview:draw()
 
     GL.Events:register("TMBBroadcastStartedListener", "GL.TMB_BROADCAST_STARTED", function () self:updateShareButton(); end);
     GL.Events:register("TMBBroadcastEndedListener", "GL.TMB_BROADCAST_ENDED", function () self:updateShareButton(); end);
-
-    if (not Window:IsShown()) then
-        self.phrase = "";
-        self.filter = FILTER_ALL;
-        self.mode = MODE_ITEMS;
-        self:setMode(MODE_PLAYER);
-        self.Search:text("");
-        self.BroadcastProgress:text(""):shown(false);
-        Window:Show();
-    end
 
     self:refresh();
 end

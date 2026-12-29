@@ -310,6 +310,8 @@ function UI.Menu()
     end);
 
     Frame:SetScript("OnHide", function ()
+        -- Alt-Z only hides what's around us, without this the menu comes back without its catcher
+        Frame:Hide();
         Frame.Catcher:Hide();
         Frame.Anchor = nil;
     end);

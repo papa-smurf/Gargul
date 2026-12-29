@@ -448,7 +448,7 @@ function Onboarding:build()
     self.Window = Window;
     self.Slides = {};
 
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self.isVisible = false;
     end);
 

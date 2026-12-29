@@ -167,7 +167,10 @@ function MasterLooterUI:passItemLink(itemLink)
         and not self.awardedCurrentItem
         and Settings:get("UI.RollOff.warnWhenNotAwarded", true)
     ) then
-        self:showReminder(currentItemLink, function ()
+        -- The box can be empty or hold half an item by now
+        local unawarded = self.ItemBoxHoldsValidItem and currentItemLink or GL.RollOff.CurrentRollOff.itemLink or currentItemLink;
+
+        self:showReminder(unawarded, function ()
             GL.RollOff.CurrentRollOff.Rolls = {};
             self:reset();
             setItem();
@@ -189,8 +192,8 @@ function MasterLooterUI:update()
 
     local itemLink = self:itemLink();
 
-    -- The item's icon is in the 10th position
-    local icon = itemLink ~= "" and select(10, GL.GetItemInfo(itemLink));
+    -- The item's icon is in the 10th position. Item IDs still have to turn into their item, they can't be rolled off
+    local icon = itemLink ~= "" and not self.ItemBox:itemID() and select(10, GL.GetItemInfo(itemLink));
 
     if (icon) then
         self.selectedName = nil;
@@ -204,6 +207,18 @@ function MasterLooterUI:update()
 
     self:updateItemNote();
     self:updateWidgets();
+end
+
+--- The player changed the item box by hand
+---
+---@return nil
+function MasterLooterUI:itemBoxChanged()
+    self:update();
+
+    -- Emptying the box or picking the same item again doesn't mean there's something left to award
+    if (self.ItemBoxHoldsValidItem and GL.GetItemInfoInstant(self:itemLink()) ~= GL.RollOff.CurrentRollOff.itemID) then
+        self.awardedCurrentItem = false;
+    end
 end
 
 --- Fill the note with the item's loot priority, or the default note
@@ -732,7 +747,7 @@ function MasterLooterUI:window()
     self.Window = Window;
 
     Window:escape();
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self:handleHide();
     end);
 
@@ -759,11 +774,13 @@ function MasterLooterUI:window()
     self.ItemBox = UI.Input(ItemRow, "GargulUI_MasterLooterUI_Item"):placeholder(L["Item"]):grow();
     self.ItemBox.EditBox:SetMaxLetters(0); -- Item links are long
     self.ItemBox:onChange(function ()
-        self.awardedCurrentItem = false;
-        self:update();
+        self:itemBoxChanged();
     end);
     self.ItemBox:onSubmit(function ()
         self:update();
+    end);
+    self.ItemBox:resolveItemIDs(function (itemLink)
+        self:passItemLink(itemLink);
     end);
 
     -- Dragging an item onto the box or its icon fills in the link

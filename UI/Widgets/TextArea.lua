@@ -12,6 +12,7 @@ local TextArea = {};
 ---@return table
 function TextArea:text(value)
     self.value = value or "";
+    self.cursorX = nil; -- The cursor moves along with new text, don't scroll to it
     self.EditBox:SetText(self.value);
     self:refreshPlaceholder();
 
@@ -96,6 +97,33 @@ function TextArea:scrollBy(delta)
     Scroll:SetVerticalScroll(math.max(0, math.min(Scroll:GetVerticalScrollRange(), offset)));
 
     return self;
+end
+
+--- Keep the cursor in view while the player types or moves it
+---
+---@param x number
+---@param y number Below the top of the text, negative
+---@param height number
+---@return nil
+function TextArea:followCursor(x, y, height)
+    local moved = self.cursorX ~= nil and (x ~= self.cursorX or y ~= self.cursorY);
+    self.cursorX, self.cursorY = x, y;
+
+    -- Not after text(), and not when the player only scrolled
+    if (not moved or self.isReadOnly or not self.hasFocus) then
+        return;
+    end
+
+    local Scroll = self.Scroll;
+    local top, offset, visible = -y, Scroll:GetVerticalScroll(), Scroll:GetHeight();
+
+    if (top < offset) then
+        Scroll:SetVerticalScroll(math.max(0, top));
+    elseif (top + height > offset + visible) then
+        -- A new line isn't part of the scroll range yet
+        Scroll:UpdateScrollChildRect();
+        Scroll:SetVerticalScroll(top + height - visible);
+    end
 end
 
 ---@return nil
@@ -188,6 +216,10 @@ function UI.TextArea(Parent)
         end
 
         Scroll:UpdateScrollChildRect();
+    end);
+
+    EditBox:SetScript("OnCursorChanged", function (_, x, y, _, height)
+        Frame:followCursor(x, y, height);
     end);
 
     Scroll:EnableMouse(true);

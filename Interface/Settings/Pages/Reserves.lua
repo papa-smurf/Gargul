@@ -28,12 +28,18 @@ local function openAction(text, command)
     };
 end
 
---- A comma separated list of player names, spaces don't matter
+--- A comma separated list of player names. Spaces don't matter, except inside the names Forever has (Cline Gloomhaunt)
 ---
 ---@param text string
 ---@return string
 local function nameList(text)
-    return (strtrim(text or ""):gsub("%s", ""));
+    text = strtrim(text or "");
+
+    if (GL.isForever) then
+        return (text:gsub("%s*,%s*", ","));
+    end
+
+    return (text:gsub("%s", ""));
 end
 
 --[[ SOFTRES ]]

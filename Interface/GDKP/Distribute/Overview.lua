@@ -170,7 +170,7 @@ function Overview:window()
     self.Window = Window;
 
     Window:escape();
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self:handleHide();
     end);
 
@@ -890,13 +890,6 @@ function Overview:queueRefresh()
     GL:after(.1, "GDKPCutsRefresh", function ()
         self:refresh();
     end);
-end
-
---- Kept for older callers
----
----@return nil
-function Overview:throttledRefresh()
-    self:queueRefresh();
 end
 
 ---@return nil

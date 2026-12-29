@@ -297,29 +297,48 @@ function Auctioneer:clear()
     AuctioneerUI:refreshBids();
 end
 
---- Whether a queued auction follows once the current item is awarded or disenchanted
+--- Whether there's more to auction after the current item. A halted queue counts too, the player can resume it
 ---
 ---@return boolean
 function Auctioneer:queueContinues()
     return not Settings:get("GDKP.disableQueues")
-        and not Settings:get("GDKP.queueIsHalted")
         and GL:count(Auction.Queue or {}) > 0;
 end
 
---- The item is gone: show the next queued auction, or close the auctioneer when there's nothing left to auction
+--- The item is gone: close the auctioneer when there's nothing left to auction
 ---
----@param continues boolean Result of queueContinues, taken before the item was cleared
+---@param continues boolean Result of queueContinues, taken before the next item left the queue
+---@param keepSize? boolean Ignore the "Minimize on award" setting
 ---@return nil
-function Auctioneer:afterItemHandled(continues)
+function Auctioneer:afterItemHandled(continues, keepSize)
     AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
 
     if (not continues) then
         AuctioneerUI:close();
-        return;
-    end
-
-    if (Settings:get("GDKP.minimizeAuctioneerOnAward")) then
+    elseif (not keepSize and Settings:get("GDKP.minimizeAuctioneerOnAward")) then
         AuctioneerUI:minimize();
+    end
+end
+
+--- The timer ran out and the item is handled: start the next queued auction, after the delay the player set
+---
+---@return nil
+function Auctioneer:nextAfterTimeRanOut()
+    local delay = tonumber(Settings:get("GDKP.delayBetweenQueuedAuctions")) or 0;
+    local continues = self:queueContinues();
+
+    self:clear();
+    Auction:reset(); -- Reset the actual auction object
+    AuctioneerUI:closeAuctioneerShortcut();
+    self:afterItemHandled(continues, true);
+
+    GL:cancelTimer(self.PopTimer);
+    if (delay > 0) then
+        self.PopTimer = GL:after(delay, nil, function ()
+            self:start();
+        end);
+    else
+        self:start();
     end
 end
 
@@ -453,7 +472,6 @@ function Auctioneer:timeRanOut()
     end
 
     AuctioneerUI = AuctioneerUI or GL.Interface.GDKP.Auctioneer;
-    local delayBetweenQueuedAuctions = tonumber(Settings:get("GDKP.delayBetweenQueuedAuctions")) or 0;
 
     if (not GL:tableGet(Auction.Current, "TopBid.Bidder.name")) then
         local actionWhenNoBidsArePresent = Settings:get("GDKP.queuedAuctionNoBidsAction");
@@ -464,24 +482,7 @@ function Auctioneer:timeRanOut()
                     return;
                 end
 
-                local continues = self:queueContinues();
-
-                self:clear();
-                Auction:reset(); -- Reset the actual auction object
-                AuctioneerUI:closeAuctioneerShortcut();
-
-                if (not continues) then
-                    AuctioneerUI:close();
-                end
-
-                GL:cancelTimer(self.PopTimer);
-                if (delayBetweenQueuedAuctions > 0) then
-                    self.PopTimer = GL:after(delayBetweenQueuedAuctions, nil, function ()
-                        self:start();
-                    end);
-                else
-                    self:start();
-                end
+                self:nextAfterTimeRanOut();
             end;
 
             -- This is to make sure that we only start a new auction after
@@ -534,24 +535,7 @@ function Auctioneer:timeRanOut()
         return;
     end
 
-    local continues = self:queueContinues();
-
-    self:clear();
-    Auction:reset(); -- Reset the actual auction object
-    AuctioneerUI:closeAuctioneerShortcut();
-
-    if (not continues) then
-        AuctioneerUI:close();
-    end
-
-    GL:cancelTimer(self.PopTimer);
-    if (delayBetweenQueuedAuctions > 0) then
-        self.PopTimer = GL:after(delayBetweenQueuedAuctions, nil, function ()
-            self:start();
-        end);
-    else
-        self:start();
-    end
+    self:nextAfterTimeRanOut();
 end
 
 --- Store auction details for future use (time, increment, minimum bid etc)

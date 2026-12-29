@@ -7288,6 +7288,11 @@ do
             GL:after(1, FAKE_MAIL_TIMER, function ()
                 if (outcome == "sent" or outcome == "ambiguous") then
                     Self:mailEvent("MAIL_SUCCESS");
+
+                    -- The game answers the other mail too
+                    if (outcome == "ambiguous") then
+                        Self:mailEvent("MAIL_SUCCESS");
+                    end
                 elseif (outcome == "failed" or outcome == "cap") then
                     fakeMoney = moneyBefore;
 

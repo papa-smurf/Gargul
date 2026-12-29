@@ -1,11 +1,12 @@
 --[[
-    Offline tests for Auto roll rules, run outside the game with the bundled Lua 5.1:
+    Offline tests for Auto roll rules and PackMule's master loot rules, run outside the game with the bundled Lua 5.1:
         Scripts/bin/lua5.1 Tests/Offline/AutoRoll.lua
 
     Loads the real Utils/Tables.lua, Classes/ItemDataManager.lua, Classes/PackMule.lua and Classes/AutoRoll.lua.
     Covers which rule decides (item, name, quality), Do nothing, where a rule applies (Gargul rolls, group loot
     or both), rules shared by items with the same name, name rules with spaces or special characters, the group loot
-    safety checks and rolling on group loot. Not part of the TOC.
+    safety checks and rolling on group loot. For PackMule: overlapping name rules, items with the same name and rules
+    that share a round robin. Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -42,6 +43,8 @@ local Items = {
 };
 
 local Stored = {};
+local ProfileData = {};
+local MuleData = {};
 local Rolled = {};
 local lootMethod = "group";
 
@@ -69,6 +72,13 @@ local GL = {
 };
 function GL:iEquals(a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower(); end
 function GL:registerForInit() end
+function GL:explode(s, delimiter)
+    local Result = {};
+    for match in (s .. delimiter):gmatch("(.-)%" .. delimiter) do
+        table.insert(Result, match);
+    end
+    return Result;
+end
 function GL:higherThanZero(value) return type(value) == "number" and value > 0; end
 function GL:strStartsWith(value, part) return value:sub(1, #part) == part; end
 function GL:strEndsWith(value, part) return part == "" or value:sub(-#part) == part; end
@@ -92,13 +102,20 @@ GL.Settings = {
         if (Stored[key] ~= nil) then return Stored[key]; end
         return default;
     end,
-    set = function (_, key, value) Stored[key] = value; end,
+    set = function (_, key, value)
+        Stored[key] = value;
+
+        if (key == "PackMule.Profiles.p.data.Rules") then
+            MuleData.Rules = value;
+        end
+    end,
 };
 
-local ProfileData = {};
 GL.Profiles = {
     NAMESPACE_AUTOROLL = "AutoRoll",
-    getProfileData = function () return ProfileData; end,
+    NAMESPACE_PACKMULE = "PackMule",
+    getProfileData = function (_, namespace) return namespace == "PackMule" and MuleData or ProfileData; end,
+    getActiveProfileID = function () return "p"; end,
     setProfileData = function (_, _, Data) ProfileData = Data; end,
 };
 
@@ -121,6 +138,7 @@ end
 
 local function reset()
     ProfileData = {};
+    MuleData = { Rules = {}, };
     Stored = {};
     Rolled = {};
     lootMethod = "group";
@@ -235,19 +253,73 @@ test("Name rules that only differ in outer spaces are different rules", function
     equals(AutoRoll:nameRules()[1].name, "*Bolt", "the right one");
     check(not AutoRoll:setNameRule("* *", "need", BOTH), "only spaces is refused");
 
-    local PackMule, Rules, saveRules = GL.PackMule, GL.PackMule.Rules, GL.PackMule.saveRules;
-    PackMule.saveRules = function (_, New) PackMule.Rules = New; end;
-    PackMule.Rules = {};
+    local PackMule = GL.PackMule;
     PackMule:setNameTarget("Bolt*", "SELF");
     PackMule:setNameTarget(" Bolt*", "DE");
-    equals(#PackMule.Rules, 2, "PackMule keeps both");
+    equals(#MuleData.Rules, 2, "PackMule keeps both");
     PackMule:setNameTarget("bolt*", "RR");
-    equals(PackMule.Rules[1].target, "RR", "changes the right one");
+    equals(MuleData.Rules[1].target, "RR", "changes the right one");
     PackMule:removeNameRule(" bolt*");
-    equals(#PackMule.Rules, 1, "removes one");
-    equals(PackMule.Rules[1].item, "Bolt*", "the right one");
+    equals(#MuleData.Rules, 1, "removes one");
+    equals(MuleData.Rules[1].item, "Bolt*", "the right one");
     check(not PackMule:setNameTarget("* *", "SELF"), "only spaces is refused");
-    PackMule.Rules, PackMule.saveRules = Rules, saveRules;
+end);
+
+--- Who PackMule's rules give an item to when master looting
+local function muleTarget(itemID)
+    local Rule = GL.PackMule:ruleForItem(details(itemID), itemID);
+    return Rule and Rule.target;
+end
+
+test("The first of several matching PackMule name rules wins", function ()
+    -- Enough rules for table.sort to shuffle equal ones
+    for i = 1, 40 do
+        MuleData.Rules = {};
+        for position = 1, 40 do
+            local item = position >= i and "*Linen" or "*Wool";
+            table.insert(MuleData.Rules, { item = item, target = "Player" .. position, });
+        end
+
+        equals(muleTarget(1001), "Player" .. i, "the first match");
+    end
+end);
+
+test("PackMule's item rules cover items with the same name", function ()
+    MuleData.Rules = { { item = "*Linen", target = "Name", }, { item = "1002", target = "Item", }, { quality = 1, operator = "<=", target = "Quality", }, };
+    equals(muleTarget(1002), "Item", "its own rule");
+    equals(muleTarget(1001), "Item", "the same name, before name rules");
+
+    table.insert(MuleData.Rules, { item = "1001", target = "Own", });
+    equals(muleTarget(1001), "Own", "its own rule comes first");
+    equals(muleTarget(1002), "Item", "for the other one too");
+    equals(muleTarget(2001), nil, "not items with another name");
+end);
+
+test("PackMule quality rules made from one rule share its round robin", function ()
+    local PackMule = GL.PackMule;
+    GL.debug = function () end;
+    GL.User.groupMembers = function () return { { fqn = "Ann-Realm", online = true, }, { fqn = "Bob-Realm", online = true, }, }; end;
+
+    local function next(quality)
+        for _, Rule in ipairs(MuleData.Rules) do
+            if (Rule.quality == quality) then
+                return PackMule:roundRobinTargetForRule(Rule);
+            end
+        end
+    end
+
+    MuleData.Rules = PackMule:splitRules({ { quality = 3, operator = ">=", target = "RR", }, { quality = 2, operator = "=", target = "RR", }, });
+    for _ = 1, 10 do
+        PackMule.RoundRobinItems = {};
+        check(next(3) ~= next(4), "rare and epic take turns together");
+    end
+    equals(MuleData.Rules[1].rotation, nil, "a rule for one quality has its own turns");
+
+    PackMule:setQualityTarget(2, "SELF");
+    check(MuleData.Rules[2].rotation and MuleData.Rules[2].rotation == MuleData.Rules[3].rotation, "changing another quality keeps it");
+    PackMule:setQualityTarget(4, "SELF");
+    PackMule:setQualityTarget(4, "RR");
+    equals(MuleData.Rules[3].rotation, nil, "a quality that was changed has its own turns");
 end);
 
 test("Group loot quality rules keep the safety checks", function ()

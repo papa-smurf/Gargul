@@ -143,6 +143,20 @@ function Window:close()
     self:Hide();
 end
 
+--- Called with (Window) once the window is really hidden, not when the whole interface is (Alt-Z, cinematics)
+---
+---@param handler function
+---@return table
+function Window:onHidden(handler)
+    self:HookScript("OnHide", function ()
+        if (not self:IsShown()) then
+            handler(self);
+        end
+    end);
+
+    return self;
+end
+
 --- Called with (Window, delta, finished) while the bottom grip is dragged. delta is how far the cursor moved
 --- down since the drag started, in the window's scale. Resize the content, the window follows it
 ---

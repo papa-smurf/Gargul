@@ -568,10 +568,9 @@ function Auctioneer:announceStart(ItemDetails, duration, antiSnipe, precision)
 
     local endsAt = math.ceil(serverTime + duration);
     local defaultMinimumBid = Settings:get("GDKP.defaultMinimumBid");
-    local defaultIncrement = Settings:get("GDKP.defaultIncrement");
     for _, Details in pairs(ItemDetails or {}) do
         Details.minimum = GL:gte(Details.minimum, 0) and Details.minimum or defaultMinimumBid;
-        Details.increment = GL:gte(Details.increment, 0) and Details.increment or defaultIncrement;
+        Details.increment = Client:validIncrement(Details.increment);
         Details.endsAt = Details.endsAt and Details.endsAt <= 0 and Details.endsAt or endsAt;
     end
 

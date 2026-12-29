@@ -72,14 +72,6 @@ function ProgressBar:onTick(handler)
     return self;
 end
 
----@param handler function|nil
----@return table
-function ProgressBar:onFinish(handler)
-    self.onFinishHandler = handler;
-
-    return self;
-end
-
 ---@return nil
 function ProgressBar:tick()
     local remaining = self:remaining();
@@ -98,10 +90,6 @@ function ProgressBar:tick()
 
     if (remaining <= 0) then
         self:pause();
-
-        if (self.onFinishHandler) then
-            self.onFinishHandler(self);
-        end
     end
 end
 

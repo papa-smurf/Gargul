@@ -1041,6 +1041,15 @@ function ClientInterface:fillRow(Row, Auction)
     Row.Bar:SetShown(running);
     Row.Controls:SetShown(running);
 
+    -- Gold without decimals is a whole number
+    local numeric = not GL:higherThanZero((Client.AuctionDetails or {}).precision);
+    if (Row.isNumeric ~= numeric) then
+        Row.isNumeric = numeric;
+        Row.BidInput.EditBox:SetNumeric(numeric);
+    end
+
+    GL.Interface.GDKP.Overview:fillRowInput(Row.BidInput, Auction, self.Drafts[auctionID]);
+
     if (not running) then
         return;
     end
@@ -1063,19 +1072,6 @@ function ClientInterface:fillRow(Row, Auction)
     if (Row.minimumBid ~= minimumBid) then
         Row.minimumBid = minimumBid;
         Row.BidInput:placeholder(minimumBid);
-    end
-
-    -- Gold without decimals is a whole number
-    local numeric = not GL:higherThanZero((Client.AuctionDetails or {}).precision);
-    if (Row.isNumeric ~= numeric) then
-        Row.isNumeric = numeric;
-        Row.BidInput.EditBox:SetNumeric(numeric);
-    end
-
-    -- Don't overwrite what the player is typing
-    local draft = self.Drafts[auctionID] or "";
-    if (not Row.BidInput.hasFocus and Row.BidInput:getText() ~= draft) then
-        Row.BidInput:text(draft);
     end
 end
 
@@ -1453,7 +1449,7 @@ function ClientInterface:build()
     Window:scaleSetting("GDKP.MultiAuction.scale");
     self.Window = Window;
 
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self:handleHide();
     end);
 

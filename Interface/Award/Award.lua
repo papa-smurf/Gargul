@@ -94,7 +94,7 @@ function Award:window()
 
     -- Closes on escape, and whenever it's hidden the search starts over
     Window:escape();
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self.Search:text("");
     end);
 
@@ -127,6 +127,9 @@ function Award:window()
     end);
     self.ItemBox:onSubmit(function ()
         self:update();
+    end);
+    self.ItemBox:resolveItemIDs(function (itemLink)
+        self:passItemLink(itemLink);
     end);
 
     -- Dragging an item onto the box or its icon fills in the link
@@ -417,8 +420,8 @@ end
 function Award:update()
     local itemLink = self:itemLink();
 
-    -- The item's icon is in the 10th position
-    local icon = itemLink ~= "" and select(10, GL.GetItemInfo(itemLink));
+    -- The item's icon is in the 10th position. Item IDs still have to turn into their item, they can't be awarded
+    local icon = itemLink ~= "" and not self.ItemBox:itemID() and select(10, GL.GetItemInfo(itemLink));
 
     if (icon) then
         self.ItemIcon:item(itemLink);

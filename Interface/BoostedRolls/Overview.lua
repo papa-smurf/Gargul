@@ -427,6 +427,9 @@ function Overview:window()
     self.Window = Window;
 
     Window:escape();
+    Window:HookScript("OnShow", function ()
+        self:handleShow();
+    end);
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -1123,35 +1126,43 @@ end
 function Overview:draw()
     local Window = self:window();
 
-    if (not self.isVisible) then
-        self.isVisible = true;
-        self.mode = MODE_PLAYER;
-        self.filter = FILTER_ALL;
-        self.phrase = "";
-        self.Search:text("");
-        self.Search:placeholder(L["Type player name here"]);
-        self.BroadcastProgress:shown(false);
-
-        GL.Events:register("BoostedRollsOverviewImportedListener", "GL.BOOSTEDROLLS_IMPORTED", function ()
-            self:loadItems();
-            self:refresh();
-        end);
-        GL.Events:register("BoostedRollsOverviewSoftResListener", "GL.SOFTRES_IMPORTED", function () self:refresh(); end);
-        GL.Events:register("BoostedRollsOverviewSoftResChangedListener", "GL.SOFTRES_CHANGED", function () self:refresh(); end);
-        GL.Events:register("BoostedRollsOverviewRosterListener", "GROUP_ROSTER_UPDATE", function ()
-            GL:after(1.5, "BoostedRollsOverviewRosterRefresh", function ()
-                self:refresh();
-            end);
-        end);
-        GL.Events:register("BoostedRollsOverviewBroadcastStartedListener", "GL.BOOSTEDROLLS_BROADCAST_STARTED", function () self:refreshButtons(); end);
-        GL.Events:register("BoostedRollsOverviewBroadcastEndedListener", "GL.BOOSTEDROLLS_BROADCAST_ENDED", function () self:refreshButtons(); end);
-
-        Window:Show();
-        self:loadItems();
+    if (Window:IsShown()) then
+        self:refresh();
+        return;
     end
 
+    self.mode = MODE_PLAYER;
+    self.filter = FILTER_ALL;
+    self.phrase = "";
+    self.Search:text("");
+    self.Search:placeholder(L["Type player name here"]);
+    self.BroadcastProgress:shown(false);
+
+    Window:Show();
+    self:loadItems();
+end
+
+--- Also runs when the whole interface comes back after Alt-Z
+---
+---@return nil
+function Overview:handleShow()
+    self.isVisible = true;
+
+    GL.Events:register("BoostedRollsOverviewImportedListener", "GL.BOOSTEDROLLS_IMPORTED", function ()
+        self:loadItems();
+        self:refresh();
+    end);
+    GL.Events:register("BoostedRollsOverviewSoftResListener", "GL.SOFTRES_IMPORTED", function () self:refresh(); end);
+    GL.Events:register("BoostedRollsOverviewSoftResChangedListener", "GL.SOFTRES_CHANGED", function () self:refresh(); end);
+    GL.Events:register("BoostedRollsOverviewRosterListener", "GROUP_ROSTER_UPDATE", function ()
+        GL:after(1.5, "BoostedRollsOverviewRosterRefresh", function ()
+            self:refresh();
+        end);
+    end);
+    GL.Events:register("BoostedRollsOverviewBroadcastStartedListener", "GL.BOOSTEDROLLS_BROADCAST_STARTED", function () self:refreshButtons(); end);
+    GL.Events:register("BoostedRollsOverviewBroadcastEndedListener", "GL.BOOSTEDROLLS_BROADCAST_ENDED", function () self:refreshButtons(); end);
+
     self:refresh();
-    UI:flush();
 end
 
 ---@return nil

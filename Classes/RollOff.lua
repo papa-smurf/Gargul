@@ -266,7 +266,7 @@ function RollOff:postStartMessage(itemLink, time, note)
         itemLink
     );
     local eligiblePlayersMessage = false;
-    local Reserves = GL.SoftRes:playerReserveAmountsByItemLink(itemLink);
+    local Reserves = GL.SoftResSession:hidesReserves() and {} or GL.SoftRes:playerReserveAmountsByItemLink(itemLink);
     local TMBDetails = TMB:byItemLink(itemLink);
 
     if (type(note) == "string"

@@ -1599,9 +1599,30 @@ end);
 test("A client that resyncs picks up the current actions", function ()
     local cleanup = asOfflineClient({ rare = "assign", });
     Client:requestSync();
-    sentOf("gmlSyncRequest")[1].onResponse({ content = { sessionID = "s1", active = true, actions = { rare = "random", }, }, });
+    sentOf("gmlSyncRequest")[1].onResponse({ content = { sessionID = "s1", active = true, coverage = Mode:coverageFingerprint(), actions = { rare = "random", }, }, });
     equals(Mode.Session.Actions.rare, "random", "rare");
     cleanup();
+end);
+
+test("A client that comes back covering other items than the master looter leaves", function ()
+    for _, coverage in ipairs({ "other", false, }) do
+        local cleanup = asOfflineClient({ rare = "assign", });
+        Client:requestSync();
+        local Sent = sentOf("gmlSyncRequest");
+        Sent[#Sent].onResponse({ content = { sessionID = "s1", active = true, coverage = coverage or nil, actions = { rare = "random", }, }, });
+        equals(Mode.Session, nil, "session with coverage " .. tostring(coverage));
+        cleanup();
+    end
+end);
+
+test("The master looter's sync response says what's covered", function ()
+    activeMasterLooterSession({ "A", });
+    local Responded;
+    local Request = response("A-Realm", { sessionID = "s1", });
+    Request.respond = function (_, content) Responded = content; end;
+    Mode:onSyncRequest(Request);
+    equals(Responded.coverage, Mode:coverageFingerprint(), "coverage");
+    Monitor:stop();
 end);
 
 --[[ ITEM RULES ]]
@@ -1822,7 +1843,7 @@ test("A client that resyncs picks up the current item rules", function ()
     local cleanup = asOfflineClient({ rare = "assign", });
     Mode.Session.ItemRules = { [25] = "assign", };
     Client:requestSync();
-    sentOf("gmlSyncRequest")[1].onResponse({ content = { sessionID = "s1", active = true, actions = { rare = "assign", }, itemRules = { [25] = "random", [26] = "self", }, }, });
+    sentOf("gmlSyncRequest")[1].onResponse({ content = { sessionID = "s1", active = true, coverage = Mode:coverageFingerprint(), actions = { rare = "assign", }, itemRules = { [25] = "random", [26] = "self", }, }, });
     equals(Mode.Session.ItemRules[25], "random", "changed rule");
     equals(Mode.Session.ItemRules[26], "self", "new rule");
     cleanup();

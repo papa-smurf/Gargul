@@ -194,12 +194,15 @@ local function buildStatus(Parent, Row)
         end);
     end
 
-    GL:interval(2, STATUS_TIMER_ID, refresh);
     SettingsWindow.OnClosed.gmlSettings = function ()
         GL:cancelTimer(STATUS_TIMER_ID);
     end;
 
-    Row.fill = refresh;
+    -- Also runs when the settings open again, closing them stopped the timer
+    function Row.fill()
+        GL:interval(2, STATUS_TIMER_ID, refresh);
+        refresh();
+    end
 
     return Box;
 end

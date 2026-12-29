@@ -99,7 +99,7 @@ function RuleList:itemEntries(Rules, valuesOf)
             if (not Entry) then
                 Entry = {
                     key = key,
-                    selectKey = name or ("#" .. itemID),
+                    selectKey = "#" .. itemID, -- Not the name, items sharing one can have different values
                     itemID = tonumber(itemID),
                     itemIDs = {},
                     name = name,
@@ -333,6 +333,7 @@ end
 ---@return nil
 function RuleList:select(Entry)
     self.selectedKey = Entry and (Entry.selectKey or Entry.key);
+    self.selectedItemID = Entry and Entry.itemID;
 
     if (self.List) then
         self.List:refresh();
@@ -348,8 +349,18 @@ function RuleList:selected()
         return nil;
     end
 
-    for _, Entry in ipairs(self.Config.entries(self)) do
+    local Entries = self.Config.entries(self);
+
+    for _, Entry in ipairs(Entries) do
         if ((Entry.selectKey or Entry.key) == self.selectedKey) then
+            return Entry;
+        end
+    end
+
+    -- It got the same values as another item with its name, they're one entry now
+    for _, Entry in ipairs(Entries) do
+        if (self.selectedItemID and GL:inTable(Entry.itemIDs or {}, self.selectedItemID)) then
+            self.selectedKey = Entry.selectKey;
             return Entry;
         end
     end
@@ -450,23 +461,22 @@ function RuleList:build(Parent, SettingRow)
         self.Config.afterList(Box, self);
     end
 
-    local releaseDrops = not self.Config.names and GL.Interface.ItemPicker.acceptDrops(Box, function (itemID)
-        self:addItem(itemID);
-    end);
+    if (not self.Config.names) then
+        GL.Interface.ItemPicker.acceptDrops(Box, function (itemID)
+            self:addItem(itemID);
+        end);
+    end
 
     SettingsWindow.OnClosed[self.Config.id] = function ()
         if (self.Picker) then
             self.Picker:release();
             GL.Interface.ItemPicker:hideSuggestions();
         end
-
-        if (releaseDrops) then
-            releaseDrops();
-        end
     end;
 
     function Box.refresh()
         local Entries, total = self:entries();
+        local Selected = self:selected();
 
         Count:text(L["Your rules (%d)"]:format(total));
         ClearAll:enabled(total > 0);
@@ -482,7 +492,7 @@ function RuleList:build(Parent, SettingRow)
         end
 
         if (self.Config.onSelect) then
-            self.Config.onSelect(self:selected());
+            self.Config.onSelect(Selected);
         end
     end
 
@@ -537,12 +547,11 @@ function RuleList.checker(Parent, SettingRow, Config)
         onSelect = check,
     });
 
-    local releaseDrops = GL.Interface.ItemPicker.acceptDrops(Box, check);
+    GL.Interface.ItemPicker.acceptDrops(Box, check);
 
     SettingsWindow.OnClosed[Config.id] = function ()
         Picker:release();
         GL.Interface.ItemPicker:hideSuggestions();
-        releaseDrops();
     end;
 
     SettingRow.fill = show;

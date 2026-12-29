@@ -516,6 +516,9 @@ function Client:requestSync()
 
             if (content.active == false) then
                 Mode:finish(L["The master looter ended Gargul Master Loot while you were away"]);
+            elseif (content.active == true and content.coverage ~= Mode:coverageFingerprint()) then
+                -- One of us updated Gargul in the meantime, the opt-in checks the same
+                Mode:finish(("%s %s"):format(tostring(Mode.Session.masterLooter), Mode.StatusLabels.mismatch));
             elseif (content.active == true and content.actions ~= nil) then
                 Mode.Session.Actions = Mode.sanitizeActions(content.actions);
                 Mode.Session.ItemRules = Mode.sanitizeItemRules(content.itemRules);

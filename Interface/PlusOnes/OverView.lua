@@ -228,6 +228,9 @@ function Overview:window()
     self.Window = Window;
 
     Window:escape();
+    Window:HookScript("OnShow", function ()
+        self:handleShow();
+    end);
     Window:HookScript("OnHide", function ()
         self:handleHide();
     end);
@@ -453,29 +456,37 @@ end
 function Overview:draw()
     local Window = self:window();
 
-    if (not self.isVisible) then
-        self.isVisible = true;
-        self.phrase = "";
-        self.filter = nil;
-        self.Search:text("");
-        self.BroadcastProgress:shown(false);
-
-        GL.Events:register("PlusOnesOverviewChangedListener", "GL.PLUSONES_CHANGED", function () self:refreshValues(); end);
-
-        for identifier, event in pairs(AWARD_LISTENERS) do
-            GL.Events:register(identifier, event, function () self.AwardsByPlayer = nil; end);
-        end
-
-        GL.Events:register("PlusOnesOverviewRosterListener", "GROUP_ROSTER_UPDATE", function ()
-            GL:after(1.5, "PlusOnesOverviewRosterRefresh", function ()
-                self:refresh();
-            end);
-        end);
-        GL.Events:register("PlusOnesOverviewBroadcastStartedListener", "GL.PLUSONES_BROADCAST_STARTED", function () self:refreshBroadcastButton(); end);
-        GL.Events:register("PlusOnesOverviewBroadcastEndedListener", "GL.PLUSONES_BROADCAST_ENDED", function () self:refreshBroadcastButton(); end);
-
-        Window:Show();
+    if (Window:IsShown()) then
+        self:refresh();
+        return;
     end
+
+    self.phrase = "";
+    self.filter = nil;
+    self.Search:text("");
+    self.BroadcastProgress:shown(false);
+    Window:Show();
+end
+
+--- Also runs when the whole interface comes back after Alt-Z
+---
+---@return nil
+function Overview:handleShow()
+    self.isVisible = true;
+
+    GL.Events:register("PlusOnesOverviewChangedListener", "GL.PLUSONES_CHANGED", function () self:refreshValues(); end);
+
+    for identifier, event in pairs(AWARD_LISTENERS) do
+        GL.Events:register(identifier, event, function () self.AwardsByPlayer = nil; end);
+    end
+
+    GL.Events:register("PlusOnesOverviewRosterListener", "GROUP_ROSTER_UPDATE", function ()
+        GL:after(1.5, "PlusOnesOverviewRosterRefresh", function ()
+            self:refresh();
+        end);
+    end);
+    GL.Events:register("PlusOnesOverviewBroadcastStartedListener", "GL.PLUSONES_BROADCAST_STARTED", function () self:refreshBroadcastButton(); end);
+    GL.Events:register("PlusOnesOverviewBroadcastEndedListener", "GL.PLUSONES_BROADCAST_ENDED", function () self:refreshBroadcastButton(); end);
 
     self:refresh();
 end

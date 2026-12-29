@@ -195,6 +195,11 @@ function PlayerSelector:window()
     end);
 
     Window:HookScript("OnHide", function ()
+        -- Still shown means the whole interface was hidden (Alt-Z)
+        if (Window:IsShown()) then
+            return;
+        end
+
         self.isVisible = false;
         self.Details = nil;
         self.Search:text("");

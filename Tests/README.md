@@ -45,6 +45,9 @@ Tests/
     ItemTooltip.lua -- Item tooltip sections and every provider, outside the game (not in the TOC)
     GDKPPrices.lua -- GDKP item prices: the price order, all versions, split/merge and remembering, outside the game (not in the TOC)
     GDKPCuts.lua -- Who keeps their GDKP cut when the raid changes, outside the game (not in the TOC)
+    GDKPAuctions.lua -- When the auctioneer window closes and multi-auction increments, outside the game (not in the TOC)
+    GDKPRowInputs.lua -- Typing in GDKP lists while their rows change, outside the game (not in the TOC)
+    GDKPMailCuts.lua -- Which mail the game's answers belong to, outside the game (not in the TOC)
     SettingsSearch.lua -- /gl settings definitions, search and case folding, outside the game (not in the TOC)
     SettingsPlayers.lua -- Settings that give items to specific players, outside the game (not in the TOC)
     AutoRoll.lua -- Auto roll rules: which rule decides, where it applies and group loot, outside the game (not in the TOC)
@@ -59,18 +62,22 @@ Tests/
 - **Tests/E2E/Base.lua** – Base for E2E scenarios: step runner, Runner UI integration, `startWith`, `next`, `retry`, `success`, `error`. Scenarios set metatable to `GL.Tests.E2E.Base`.
 - **Tests/E2E/PackMuleBase.lua** – Builds Setup, one Runner step per case, and Cleanup from a `CASES` table. Saves and restores every touched setting, the PackMule rules and the active Auto roll profile's rules, resets PackMule and harness state between cases, and asserts both what should happen and what shouldn't (no extra handouts, errors, messages or rolls).
 - **Tests/E2E/PackMule*.lua** and **Tests/E2E/AutoRollGroupLoot.lua** – The PackMule scenarios, see [PackMule scenarios](#packmule-scenarios).
-- **Tests/Offline/AutoRoll.lua** – Loads the real Auto roll, PackMule and ItemDataManager code. Covers which rule decides (item, name, quality), Do nothing, Gargul rolls versus group loot, items sharing a name, name rules with spaces or special characters, the group loot safety checks and the roll values sent to the game.
+- **Tests/Offline/AutoRoll.lua** – Loads the real Auto roll, PackMule and ItemDataManager code. Covers which rule decides (item, name, quality), Do nothing, Gargul rolls versus group loot, items sharing a name, name rules with spaces or special characters, the group loot safety checks and the roll values sent to the game. For PackMule: overlapping name rules, items sharing a name and rules sharing a round robin.
 - **Tests/E2E/GDKPAuction.lua** – GDKP single-item auction E2E (create session, open Auctioneer via item, start auction, bid minimum, assert award, cleanup).
 - **Tests/E2E/GDKPMultiAuction.lua** – GDKP MultiAuction E2E (create session, open MultiAuction, fill items, version check, expired countdown bar, terminate, cleanup).
 - **Tests/Offline/GargulMasterLoot.lua** – Loads the real Gargul Master Loot, GroupLoot, Shims, Timers and version comparison code with stubbed WoW APIs and a fake clock. Covers what the E2E suite stubs out: hiding roll frames, the loot method switch and its timeouts, guild checks, the opt-in dialog's guild checkbox and `GL.SetLootMethod` in combat. Also covers one session per group, coverage fingerprints, cross-realm names, missing pass grouping, auto roll reminders, bag space, cleaned up text, removing players, status lines, the violation popup, item rules (precedence, the cap and how they reach everyone in the session), qualities and items that go to specific players and what decides an item's action.
 - **Tests/Offline/BagInspector.lua** – Loads the real bag check, ItemDataManager and Gargul_ItemData with a simulated raid and a fake clock. Covers answering older versions, asking only about new items, late and missing answers, players who join, items sharing a name, lists, needed amounts, splitting the chat report, the one-time scan for consumables and item scans after a game update (new, slow, renamed and changed items, logging out early or halfway).
 - **Tests/Offline/SettingsPlayers.lua** – Loads PackMule and the real Gargul Master Loot and PackMule quality rows and item rule lists with fake frames. Covers picking Specific players, typing and saving names, switching back, resetting, picking or removing a rule while typing, how shared settings describe them and what "Check an item" says for Gargul Master Loot.
 - **Tests/Offline/BoostedRollButton.lua** – Loads the real boosted roll and roll bracket settings with fake frames, and the part of RollOff that adds the button. Covers dragging the boosted roll button between the roll brackets, what gets saved, broken positions, older versions and the extra Softres buttons.
-- **Tests/Offline/GDKPMutators.lua** – Loads the real default mutators editor with fake frames. Covers that a mutator is never lost while its name or numbers are invalid.
-- **Tests/Offline/GDKPCuts.lua** – Loads the real GDKP pot code with a fake raid. Covers players added by hand, raiders who leave and return, raiders without a base cut, renaming, deleting, clearing and importing.
-- **Tests/Offline/SoftResSession.lua** – Gives every simulated player their own copy of the real SoftRes and session code, and passes their messages around with a fake clock. Covers the rules, hidden sessions, changes to imported lists, late joiners, two people editing at once, taking over, forged senders, whispers, the CSV, what older versions read and the real windows on fake frames.
+- **Tests/Offline/GDKPMutators.lua** – Loads the real default mutators editor with fake frames. Covers that a mutator is never lost while its name or numbers are invalid, and that player names in "Apply to" survive.
+- **Tests/Offline/GDKPCuts.lua** – Loads the real GDKP pot code with a fake raid. Covers players added by hand, raiders who leave and return, raiders without a base cut, renaming, deleting, clearing, importing and who "Auto apply to" matches.
+- **Tests/Offline/GDKPAuctions.lua** – Loads the real auctioneer and multi-auction classes with a fake client. Covers when the auctioneer window closes after an item and multi-auctions without an increment, also from older versions.
+- **Tests/Offline/GDKPRowInputs.lua** – Loads the real multi-auction, setup and queue rows with fake frames. Covers that what's typed for one item never ends up on another when the rows shift.
+- **Tests/Offline/GDKPMailCuts.lua** – Loads the real mail cuts window with a fake mailbox and clock. Covers collecting or sending other mail in between, late answers, "Mail All" and unlocking the session halfway.
+- **Tests/Offline/SoftResSession.lua** – Gives every simulated player their own copy of the real SoftRes and session code, and passes their messages around with a fake clock. Covers the rules, hidden sessions, changes to imported lists, late joiners, two people editing at once, taking over, a host who lost assist, players from other realms, forged senders, whispers, loot and roll messages, the CSV, what older versions read and the real windows on fake frames.
 - **Tests/Offline/TradeReceived.lua** – Loads the real event, trade window, award and player name code with a fake trade window. Covers partner names the game drops or shortens, trades wiped right before they complete, swapped items, trades that fell through and the disenchanter.
-- **Tests/Offline/UIWidgets.lua** – Loads the real UI library with fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long lists and picking several options), color swatches, the editable table, what windows share (Escape, saved scale, menu button) and the error on a settings page. The fake frames are in `Tests/Offline/Fakes/Frames.lua`, use those for other tests that need real widgets.
+- **Tests/Offline/UIWidgets.lua** – Loads the real UI library with fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long lists and picking several options), color swatches, the editable table, what windows share (Escape, saved scale, menu button) and the error on a settings page. The fake frames are in `Tests/Offline/Fakes/Frames.lua`, use those for other tests that need real widgets (`Frames.hideUI()` and `showUI()` are Alt-Z, set `Frames.onError` to expect an error).
+- **Tests/Offline/Windows.lua** – Draws the real windows with fake frames. Covers hiding the whole interface (Alt-Z, cinematics) and bringing it back, the item boxes of the roll off and award windows, what closing the settings does and player lists on Forever.
 
 ## Quick start
 
@@ -88,6 +95,9 @@ Scripts\bin\lua5.1.exe Tests\Offline\VirtualGroup.lua      # Windows, virtual gr
 Scripts\bin\lua5.1.exe Tests\Offline\ItemTooltip.lua       # Windows, item tooltips
 Scripts\bin\lua5.1.exe Tests\Offline\GDKPPrices.lua        # Windows, GDKP item prices
 Scripts\bin\lua5.1.exe Tests\Offline\GDKPCuts.lua          # Windows, GDKP cuts when the raid changes
+Scripts\bin\lua5.1.exe Tests\Offline\GDKPAuctions.lua      # Windows, GDKP auctioneer and increments
+Scripts\bin\lua5.1.exe Tests\Offline\GDKPRowInputs.lua     # Windows, typing in GDKP lists
+Scripts\bin\lua5.1.exe Tests\Offline\GDKPMailCuts.lua      # Windows, mailing GDKP cuts
 Scripts\bin\lua5.1.exe Tests\Offline\SettingsSearch.lua    # Windows, settings window search
 Scripts\bin\lua5.1.exe Tests\Offline\SettingsPlayers.lua   # Windows, settings with specific players
 Scripts\bin\lua5.1.exe Tests\Offline\BoostedRollButton.lua # Windows, spot of the boosted roll button

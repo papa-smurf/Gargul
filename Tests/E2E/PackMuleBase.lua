@@ -330,7 +330,6 @@ function Base:restoreState()
         GL.DroppedLoot.lootWindowIsOpened = Saved.lootWindowIsOpened;
     end
 
-    GL.PackMule.Rules = GL.PackMule:activeRules();
     self.SavedSettings = nil;
     self.SavedRules = nil;
     self.SavedAutoRoll = nil;

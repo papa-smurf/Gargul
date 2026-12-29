@@ -397,7 +397,7 @@ function Overview:window()
     self.Window = Window;
 
     Window:escape();
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self:handleHide();
     end);
 

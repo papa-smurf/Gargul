@@ -5,7 +5,8 @@ local L = Gargul_L;
     The pack mules (player) will automatically receive all items
     that they're eligible for according to the rules as set up by the ML
 
-    Rules: { item = "itemID, link or name pattern", target = "...", } or { quality, operator, target, }.
+    Rules: { item = "itemID, link or name pattern", target = "...", } or { quality, operator, target, rotation, }.
+    Quality rules with the same rotation share one round robin, they used to be one "and higher"/"and lower" rule.
     Targets are comma separated player names and the fixed words below, a leading ! means "first one available".
     Group loot rolls are Auto roll's job (see AutoRoll.lua)
 ]]
@@ -21,7 +22,6 @@ local _, GL = ...;
 ---@field itemClassIDsToIgnore table
 ---@field playerIsInHeroicInstance boolean
 ---@field LootChangedTimer number|nil
----@field Rules table
 ---@field RoundRobinItems table
 ---@field LootErrors table
 ---@field PendingHandouts table
@@ -47,7 +47,6 @@ local PackMule = {
     LootChangedTimer = nil,
     LootErrors = {},
     PendingHandouts = {},
-    Rules = {},
     RoundRobinItems = {},
 
     SELF = "SELF",
@@ -97,13 +96,15 @@ function PackMule:_init()
         Profiles:setActiveProfile(namespace, next(Profiles:getProfiles(namespace)));
     end
 
-    self.Rules = self:activeRules();
+    -- Item rules also match items with the same name, that needs their names
+    for _, Profile in pairs(Profiles:getProfiles(namespace)) do
+        for _, Rule in ipairs(Profile.data and Profile.data.Rules or {}) do
+            local itemID = self:ruleItemID(Rule);
 
-    -- Another rules profile, or another settings profile that uses one
-    for _, key in ipairs({ "PackMule.Profiles", "PackMule.activeProfile", }) do
-        Settings:onChange(key, function ()
-            self.Rules = self:activeRules();
-        end);
+            if (itemID) then
+                GL.GetItemInfo(itemID);
+            end
+        end
     end
 
     GL.Events:register("PackMuleZoneChangeListener", "ZONE_CHANGED_NEW_AREA", function ()
@@ -559,9 +560,7 @@ function PackMule:lootReady()
         self.processing = false;
     end);
 
-    if (not self.Rules
-        or not GL.User.isMasterLooter
-    ) then
+    if (not GL.User.isMasterLooter) then
         self.processing = false;
         return;
     end
@@ -613,14 +612,15 @@ end
 ---@return table
 ---@test /dump _G.Gargul.PackMule:getValidRules();
 function PackMule:getValidRules()
-    local ValidRules = {};
-    for _, Rule in pairs(self.Rules) do
+    local ValidRules, Positions = {}, {};
+    for _, Rule in ipairs(self:activeRules()) do
         if (self:ruleIsValid(Rule)) then
             tinsert(ValidRules, Rule);
+            Positions[Rule] = #ValidRules;
         end
     end
 
-    -- Sort the rules, item ID specific rules first
+    -- Sort the rules, item ID specific rules first. The others keep their order
     table.sort(ValidRules, function (a, b)
         local aItem = a and a.item or false;
         local bItem = b and b.item or false;
@@ -643,7 +643,11 @@ function PackMule:getValidRules()
         local aNum = ruleAConcernsItemID and ruleAItemID or 999999999999;
         local bNum = ruleBConcernsItemID and ruleBItemID or 999999999999;
 
-        return aNum < bNum;
+        if (aNum ~= bNum) then
+            return aNum < bNum;
+        end
+
+        return Positions[a] < Positions[b];
     end);
 
     return ValidRules;
@@ -772,20 +776,50 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
     end);
 end
 
---- The rule that decides what happens to an item when master looting, and why.
---- An item or name rule always beats a quality rule, quality rules skip what isItemPassable rejects
+--- The item rule for an item: its own, or else the one of an item with the same name (the lowest ID)
+---
+---@param Rules table As returned by getValidRules
+---@param itemID number
+---@param name string|nil
+---@return table|nil
+function PackMule:itemRuleFor(Rules, itemID, name)
+    local SameName;
+
+    for _, Rule in ipairs(Rules) do
+        local ruleItemID = self:ruleItemID(Rule);
+
+        if (ruleItemID and ruleItemID == itemID) then
+            return Rule;
+        end
+
+        if (ruleItemID and name and not SameName and GL.GetItemInfo(ruleItemID) == name) then
+            SameName = Rule;
+        end
+    end
+
+    return SameName;
+end
+
+--- The rule that decides what happens to an item when master looting, and why. An item rule beats a name rule,
+--- which beats a quality rule. The first matching name rule wins, quality rules skip what isItemPassable rejects
 ---
 ---@param Details table Item details as returned by GL:onItemLoadDo
 ---@param itemID number
 ---@return table|nil Rule
 ---@return string|nil reason
 function PackMule:ruleForItem(Details, itemID)
+    local Rules = self:getValidRules();
+    local ItemRule = self:itemRuleFor(Rules, itemID, Details.name);
+
+    if (ItemRule) then
+        return ItemRule, L["Item rule"];
+    end
+
     local QualityRule, qualityReason, skipped;
 
-    for _, Rule in ipairs(self:getValidRules()) do
+    for _, Rule in ipairs(Rules) do
         local quality = tonumber(Rule.quality or "");
         local operator = tostring(Rule.operator or "");
-        local ruleItemID = self:ruleItemID(Rule);
 
         -- Check if this is a non item-specific rule (aka quality based rule)
         if (Rule.operator and Details.quality and quality and (
@@ -803,12 +837,11 @@ function PackMule:ruleForItem(Details, itemID)
             else
                 QualityRule, qualityReason = Rule, label;
             end
-        elseif (not Rule.operator and Rule.item) then
-            if (ruleItemID and ruleItemID == itemID) then
-                return Rule, L["Item rule"];
-            elseif (not ruleItemID and self:lootMatchesSpecificRule(Details.name, Rule.item)) then
-                return Rule, L["Name rule: %s"]:format(self:describeNamePattern(Rule.item));
-            end
+        elseif (not Rule.operator
+            and not self:ruleItemID(Rule)
+            and self:lootMatchesSpecificRule(Details.name, Rule.item)
+        ) then
+            return Rule, L["Name rule: %s"]:format(self:describeNamePattern(Rule.item));
         end
     end
 
@@ -869,6 +902,23 @@ function PackMule:splitTarget(target)
     return #Master > 0 and table.concat(Master, ",") or nil, roll, false;
 end
 
+--- Rows that come from one "and higher"/"and lower" rule keep sharing its round robin
+---
+---@param Rule table
+---@param target string|nil
+---@return string|nil
+function PackMule:rotationFor(Rule, target)
+    if (Rule.operator == "=") then
+        return nil;
+    end
+
+    for _, part in ipairs(GL:explode(target or "", ",")) do
+        if (self:placeholder((part:gsub("!", ""))) == self.RR) then
+            return ("quality%d"):format(Rule.quality);
+        end
+    end
+end
+
 --- Split rules from when PackMule also handled group loot: master loot keeps its targets (one quality rule
 --- per row), group loot rolls become Auto roll rules. "And higher" quality rules beat other overlapping ones
 ---
@@ -876,7 +926,7 @@ end
 ---@return table MasterRules
 ---@return table Group { Items = { [itemID] = action, }, Names = { { name, action, }, }, Qualities = { [key] = action, }, }
 function PackMule:splitRules(Rules)
-    local MasterRules, MasterTargets = {}, {};
+    local MasterRules, MasterTargets, Rotations = {}, {}, {};
     local Group = { Items = {}, Names = {}, Qualities = {}, };
     local QualityKeys = { [0] = "poor", "common", "uncommon", "rare", "epic", };
 
@@ -924,11 +974,12 @@ function PackMule:splitRules(Rules)
             local masterTarget, roll = self:splitTarget(Rule.target);
 
             MasterTargets[quality] = masterTarget;
+            Rotations[quality] = self:rotationFor(Rule, masterTarget);
             Group.Qualities[QualityKeys[quality]] = roll;
         end
     end
 
-    return self:withQualityTargets(MasterTargets, MasterRules), Group;
+    return self:withQualityTargets(MasterTargets, MasterRules, Rotations), Group;
 end
 
 --- The item ID of an item rule (IDs and links), nil for name rules and quality rules
@@ -1185,7 +1236,7 @@ function PackMule:lootMatchesSpecificRule(lootName, ruleItemName)
     return strfind(lootName, ruleItemName, 1, true) ~= nil;
 end
 
---- The rules of the active PackMule profile
+--- The rules of the active PackMule profile. Always read them here, a copy goes stale when the profile changes
 ---
 ---@return table
 function PackMule:activeRules()
@@ -1194,28 +1245,9 @@ function PackMule:activeRules()
     return type(Data.Rules) == "table" and Data.Rules or {};
 end
 
---- Empty the ruleset
----@return nil
-function PackMule:resetRules()
-    self:saveRules({});
-end
-
---- Add a rule to the ruleset
----
----@param Rule table
----@return nil
-function PackMule:addRule(Rule)
-    if (self:ruleIsValid(Rule)) then
-        tinsert(self.Rules, Rule);
-        self:saveRules(self.Rules);
-    end
-end
-
 ---@param Rules table
 ---@return nil
 function PackMule:saveRules(Rules)
-    self.Rules = Rules;
-
     local profileID = GL.Profiles:getActiveProfileID(GL.Profiles.NAMESPACE_PACKMULE);
     if (profileID) then
         Settings:set(("PackMule.Profiles.%s.data.Rules"):format(profileID), Rules);
@@ -1232,11 +1264,12 @@ end
 ---
 ---@param quality number
 ---@param Rules? table
----@return string|nil
+---@return string|nil target
+---@return string|nil rotation
 function PackMule:qualityTarget(quality, Rules)
-    local target;
+    local target, rotation;
 
-    for _, Rule in ipairs(Rules or self.Rules or {}) do
+    for _, Rule in ipairs(Rules or self:activeRules()) do
         local ruleQuality, operator = tonumber(Rule.quality), Rule.operator;
 
         if (operator and ruleQuality and self:ruleIsValid(Rule) and (
@@ -1246,11 +1279,11 @@ function PackMule:qualityTarget(quality, Rules)
             or (operator == "<" and quality < ruleQuality)
             or (operator == "<=" and quality <= ruleQuality)
         )) then
-            target = Rule.target;
+            target, rotation = Rule.target, Rule.rotation;
         end
     end
 
-    return target;
+    return target, rotation;
 end
 
 --- Quality rules as the settings window shows them: one per quality, the lowest row also covers the qualities
@@ -1258,8 +1291,9 @@ end
 ---
 ---@param Targets table [quality] = target
 ---@param Rules table The other rules stay as they are
+---@param Rotations? table [quality] = rotation
 ---@return table
-function PackMule:withQualityTargets(Targets, Rules)
+function PackMule:withQualityTargets(Targets, Rules, Rotations)
     local Result = {};
 
     for _, Rule in ipairs(Rules) do
@@ -1277,6 +1311,7 @@ function PackMule:withQualityTargets(Targets, Rules)
                 quality = quality,
                 operator = (quality == lowest and "<=") or (quality == 4 and ">=") or "=",
                 target = target,
+                rotation = Rotations and Rotations[quality],
             });
         end
     end
@@ -1288,14 +1323,17 @@ end
 ---@param target? string Nothing to leave items of this quality alone
 ---@return nil
 function PackMule:setQualityTarget(quality, target)
-    local Targets = {};
+    local Targets, Rotations = {}, {};
 
     for row = self:lowestQuality(), 4 do
-        Targets[row] = self:qualityTarget(row);
+        Targets[row], Rotations[row] = self:qualityTarget(row);
     end
 
-    Targets[quality] = target;
-    self:saveRules(self:withQualityTargets(Targets, self.Rules or {}));
+    if (Targets[quality] ~= target) then
+        Targets[quality], Rotations[quality] = target, nil;
+    end
+
+    self:saveRules(self:withQualityTargets(Targets, self:activeRules(), Rotations));
 end
 
 --- Item rules (IDs and links) and name rules, the order they're stored in
@@ -1305,7 +1343,7 @@ end
 function PackMule:itemAndNameRules()
     local ItemRules, NameRules = {}, {};
 
-    for _, Rule in ipairs(self.Rules or {}) do
+    for _, Rule in ipairs(self:activeRules()) do
         if (not Rule.operator and not GL:empty(Rule.item)) then
             local itemID = self:ruleItemID(Rule);
 
@@ -1349,7 +1387,7 @@ function PackMule:withoutItemRules(itemIDs)
         Remove[tonumber(itemID) or 0] = true;
     end
 
-    for _, Rule in ipairs(self.Rules or {}) do
+    for _, Rule in ipairs(self:activeRules()) do
         local itemID = self:ruleItemID(Rule);
 
         if (not itemID or not Remove[itemID]) then
@@ -1373,7 +1411,7 @@ end
 function PackMule:clearRules(isName)
     local Rules = {};
 
-    for _, Rule in ipairs(self.Rules or {}) do
+    for _, Rule in ipairs(self:activeRules()) do
         local isItemRule = not Rule.operator and not GL:empty(Rule.item);
         local isNameRule = isItemRule and not self:ruleItemID(Rule);
 
@@ -1395,16 +1433,17 @@ function PackMule:setNameTarget(pattern, target)
         return false;
     end
 
-    for _, Rule in ipairs(self.Rules or {}) do
+    local Rules = self:activeRules();
+
+    for _, Rule in ipairs(Rules) do
         if (not Rule.operator and not self:ruleItemID(Rule) and self:isSamePattern(Rule.item, pattern)) then
             Rule.target = target;
-            self:saveRules(self.Rules);
+            self:saveRules(Rules);
 
             return true;
         end
     end
 
-    local Rules = self.Rules or {};
     table.insert(Rules, { item = pattern, target = target, });
     self:saveRules(Rules);
 
@@ -1416,7 +1455,7 @@ end
 function PackMule:removeNameRule(pattern)
     local Rules = {};
 
-    for _, Rule in ipairs(self.Rules or {}) do
+    for _, Rule in ipairs(self:activeRules()) do
         if (Rule.operator or self:ruleItemID(Rule) or not self:isSamePattern(Rule.item, pattern)) then
             table.insert(Rules, Rule);
         end
@@ -1599,7 +1638,7 @@ end
 ---@param Rule string
 ---@return string?
 function PackMule:roundRobinTargetForRule(Rule)
-    local ruleID = Rule.quality;
+    local ruleID = Rule.rotation or Rule.quality;
     if (not GL:empty(Rule.item)) then
         ruleID = Rule.item;
     end

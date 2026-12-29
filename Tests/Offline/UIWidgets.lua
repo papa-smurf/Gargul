@@ -1028,6 +1028,205 @@ test("A settings page shows an error while the boosted roll button and a roll br
     GL.Settings = OriginalSettings;
 end);
 
+--[[ ALT-Z AND ERRORS ]]
+
+test("Dialogs still work after the interface was hidden", function ()
+    local answers, closed = 0, 0;
+    local Dialog = UI.Dialog("AltZ");
+    Dialog:handlers({ OnYes = function () answers = answers + 1; end, OnClose = function () closed = closed + 1; end, });
+    Dialog:open();
+
+    Frames.hideUI();
+    equals(closed, 0, "hiding the interface doesn't close it");
+    Frames.showUI();
+
+    Dialog.Yes:Click();
+    equals(answers, 1, "the answer still counts");
+    equals(closed, 1, "closed once");
+end);
+
+test("Menus close along with the interface", function ()
+    local Menu = UI.Menu();
+    Menu:item("Item", function () end);
+    Menu:open(UI.Button(Window));
+    check(Menu:IsShown() and Menu.Catcher:IsShown(), "open");
+
+    Frames.hideUI();
+    Frames.showUI();
+    check(not Menu:IsShown() and not Menu.Catcher:IsShown(), "both are gone");
+end);
+
+test("An error in one window doesn't stop the others from being drawn", function ()
+    local errors, drawn = 0, 0;
+    Frames.onError = function () errors = errors + 1; end;
+
+    for index = 1, 6 do
+        local Root = UI.Stack(Window);
+        local layout = Root.layout;
+        Root.layout = function ()
+            Root.layout = layout;
+            if (index % 2 == 0) then error("broken"); end
+            drawn = drawn + 1;
+        end;
+        Root:invalidate();
+    end
+    UI:flush();
+    Frames.onError = nil;
+
+    equals(drawn, 3, "every other window");
+    equals(errors, 3, "and every error is reported");
+end);
+
+test("An editable table still refreshes after an error while saving", function ()
+    local errors = 0;
+    Frames.onError = function () errors = errors + 1; end;
+
+    local Table = levelTable({ { level = 1, price = 10, }, });
+    Table:onChange(function () error("broken"); end);
+    Frames.type(Table.Lines[1].Controls.price, "20");
+    Frames.onError = nil;
+    equals(errors, 1, "reported");
+
+    Table:items({ { level = 5, price = 50, }, });
+    equals(Table.Lines[1].Controls.level:getText(), "5", "refreshed");
+end);
+
+--[[ SMALL WIDGET BUGS ]]
+
+test("Sliders only report values that changed", function ()
+    local changes = 0;
+    local Slider = UI.Slider(Window):range(.8, 1.8, .1):onChange(function () changes = changes + 1; end);
+    local x = 0;
+    local getCursor = _G.GetCursorPosition;
+    _G.GetCursorPosition = function () return x, 0; end;
+    Slider.Rail.w = 100;
+
+    for step = 1, 10 do
+        changes, x = 0, step * 10;
+        for _ = 1, 5 do Slider:dragTo(); end
+        equals(changes, 1, ("holding still at %s"):format(Slider.current));
+    end
+
+    _G.GetCursorPosition = getCursor;
+end);
+
+test("Lists without items can be scrolled", function ()
+    local List = UI.List(Window):rowBuilder(function () end):rowFiller(function () end);
+    equals(List:maxOffset(), 0, "nowhere to go");
+end);
+
+test("An item icon that was cleared stays empty", function ()
+    local finish;
+    GL.onItemLoadDo = function (_, _, callback) finish = callback; end;
+    GL.GetItemInfoInstant = GL.GetItemInfoInstant or function () end;
+    Frames.load(ROOT, "UI/Widgets/ItemIcon.lua", GL);
+
+    local Icon = UI.ItemIcon(Window):item("item:1");
+    local restyled = 0;
+    Icon:item(nil);
+    Icon.restyle = function () restyled = restyled + 1; end;
+    finish({ quality = 5, icon = 1, link = "item:1", });
+    equals(restyled, 0, "the old item doesn't come back");
+end);
+
+test("Color swatches work with the old color picker", function ()
+    local Picker = fakePicker();
+    local Picked = {};
+    Picker.SetupColorPickerAndShow = false;
+    Picker.SetColorRGB = function (_, r, g, b)
+        Picker.Color = { r, g, b, };
+        if (Picker.func) then Picker.func(); end
+    end;
+
+    local Swatch = UI.ColorSwatch(Window):value("F48CBA"):onChange(function (_, hex) table.insert(Picked, hex); end);
+    Swatch:Click();
+    check(Picker:IsShown(), "open");
+    equals(#Picked, 0, "opening changes nothing");
+
+    Picker:SetColorRGB(0, 1, 0);
+    equals(Picked[1], "00FF00", "while picking");
+    Picker.cancelFunc();
+    equals(Picked[2], "F48CBA", "cancel");
+
+    Swatch:Hide();
+    check(not Picker:IsShown(), "closes along with the swatch");
+end);
+
+test("Editable text areas follow the cursor", function ()
+    local Area = UI.TextArea(Window):readOnly(false):stickToEnd(false);
+    local Scroll, EditBox = Area.Scroll, Area.EditBox;
+    Scroll.h, Scroll.range = 100, 900;
+
+    local function cursor(y) run(EditBox, "OnCursorChanged", 0, -y, 1, 10); end
+
+    Area:text("a lot of text");
+    EditBox:SetFocus();
+    cursor(500);
+    equals(Scroll.scroll, 0, "new text doesn't scroll");
+
+    cursor(510);
+    equals(Scroll.scroll, 420, "down to the cursor");
+    cursor(450);
+    equals(Scroll.scroll, 420, "nothing to do while it's in view");
+    cursor(300);
+    equals(Scroll.scroll, 300, "up to the cursor");
+
+    Scroll:SetVerticalScroll(800);
+    cursor(300);
+    equals(Scroll.scroll, 800, "the player's own scrolling stays");
+
+    EditBox:ClearFocus();
+    cursor(0);
+    equals(Scroll.scroll, 800, "only while typing");
+
+    Area:readOnly(true);
+    EditBox:SetFocus();
+    cursor(600);
+    equals(Scroll.scroll, 800, "never in read only text");
+end);
+
+test("A typed item ID becomes the item after a pause or on enter", function ()
+    local Timers, Links = {}, {};
+    GL.after = function (_, _, id, fn) Timers[id] = fn; end;
+    GL.cancelTimer = function (_, id) Timers[id] = nil; end;
+    GL.onItemLoadDo = function (_, itemID, callback) callback({ link = "link:" .. itemID, }); end;
+
+    local function pause()
+        local Due = Timers;
+        Timers = {};
+        for _, fn in pairs(Due) do fn(); end
+    end
+
+    local Input = UI.Input(Window):resolveItemIDs(function (link) table.insert(Links, link); end);
+    equals(Input.EditBox.maxLetters, 0, "links fit");
+
+    Frames.type(Input, "190");
+    Frames.type(Input, "19019");
+    equals(#Links, 0, "not while typing");
+    pause();
+    equals(table.concat(Links, ","), "link:19019", "only the finished number");
+
+    Frames.type(Input, " 18832 ");
+    run(Input.EditBox, "OnEnterPressed");
+    equals(Links[2], "link:18832", "enter doesn't wait");
+    pause();
+    equals(#Links, 2, "and only counts once");
+
+    Frames.type(Input, "19019 or so");
+    pause();
+    run(Input.EditBox, "OnEnterPressed");
+    equals(#Links, 2, "other text is left alone");
+
+    -- The item loads after the player went on typing
+    local finish;
+    GL.onItemLoadDo = function (_, _, callback) finish = callback; end;
+    Frames.type(Input, "190");
+    run(Input.EditBox, "OnEnterPressed");
+    Frames.type(Input, "1901");
+    finish({ link = "link:190", });
+    equals(#Links, 2, "never replaces newer text");
+end);
+
 test("Both themes can style everything", function ()
     UI:activateTheme("Azeroth");
     UI:activateTheme("Obsidian");

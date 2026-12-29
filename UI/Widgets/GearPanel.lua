@@ -216,7 +216,10 @@ function UI.GearPanel()
 
     UI:adopt(Frame, nil, GearPanel);
     Frame:SetScript("OnHide", function ()
-        Frame.playerKey = nil;
+        -- Still shown means the whole interface was hidden (Alt-Z)
+        if (not Frame:IsShown()) then
+            Frame.playerKey = nil;
+        end
     end);
     Frame:restyle();
 

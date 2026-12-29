@@ -3,7 +3,7 @@
         Scripts/bin/lua5.1 Tests/Offline/GDKPMutators.lua
 
     Loads the real Interface/Settings/Pages/GDKPMutators.lua against fake frames. Covers that a mutator is
-    never lost while a line is invalid. Not part of the TOC.
+    never lost while a line is invalid and that player names in 'Apply to' survive. Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -44,6 +44,7 @@ local GL = Frames.start(ROOT, {
     },
     warning = function () end,
 });
+Frames.load(ROOT, "Utils/Tables.lua", GL);
 Frames.load(ROOT, "Interface/Settings/Pages/GDKPMutators.lua", GL);
 
 local Mutators = GL.Interface.SettingsWindow.Mutators;
@@ -192,6 +193,47 @@ test("Names lose their dots and roles are stored in a fixed order", function ()
 
     control(1, "Roles"):choose("HEALER");
     equals(Stored.Maintanks.autoApplyTo, "TANK,HEALER", "both roles");
+end);
+
+--- Start with one mutator that applies to more than the dropdown knows
+local function startWith(autoApplyTo)
+    start({ "Tanks", "Other", });
+    Stored.Tanks.autoApplyTo = autoApplyTo;
+    Mutators:refresh();
+end
+
+test("Editing a mutator keeps the names and words the dropdown doesn't know", function ()
+    startWith("tank, Cline Gloomhaunt,LEAD , DAMAGER");
+    typeInto(1, "flat", "20"); -- Line 1 is "Other"
+
+    equals(Stored.Tanks.autoApplyTo, "TANK,Cline Gloomhaunt,DAMAGER,LEAD", "all there, names keep their space");
+    equals(Stored.Other.autoApplyTo, "TANK", "the other one didn't get them");
+end);
+
+test("Names and unknown words can be seen, kept and unticked", function ()
+    startWith("TANK,Cline Gloomhaunt,LEAD");
+    local Roles = control(2, "Roles");
+
+    local Shown = {};
+    for _, Option in ipairs(Roles.Options) do
+        Shown[Option.value] = Option.text;
+    end
+    equals(Shown["Cline Gloomhaunt"], "Cline Gloomhaunt", "the name is an option");
+    equals(Shown.LEAD, "LEAD", "so is the word");
+
+    Roles:choose("HEALER");
+    equals(Stored.Tanks.autoApplyTo, "TANK,HEALER,Cline Gloomhaunt,LEAD", "kept when another option is picked");
+
+    Roles:choose("Cline Gloomhaunt");
+    equals(Stored.Tanks.autoApplyTo, "TANK,HEALER,LEAD", "gone once unticked");
+
+    Mutators:refresh();
+    Mutators:refresh();
+    local seen = 0;
+    for _, Option in ipairs(control(2, "Roles").Options) do
+        seen = seen + (Option.value == "LEAD" and 1 or 0);
+    end
+    equals(seen, 1, "options don't pile up");
 end);
 
 if (failures > 0) then

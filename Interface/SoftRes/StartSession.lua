@@ -40,7 +40,7 @@ function StartSession:window()
     self.Window = Window;
 
     Window:escape();
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self.isVisible = false;
     end);
 
@@ -64,6 +64,7 @@ function StartSession:window()
     self.Note = UI.Input(Fields):onSubmit(function ()
         self:save();
     end);
+    self.Note.EditBox:SetMaxLetters(64); -- The whole group receives it
 
     self.Hide = UI.Checkbox(Body):text(L["Hide reserves until the session is locked"]):tooltip(L["Players only see their own reserves until then"]);
 

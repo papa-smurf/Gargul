@@ -113,7 +113,7 @@ function Session:handleWhisper(message, sender)
     local wantsChange = arguments ~= "";
 
     -- Only the host has everyone's reserves or can change them
-    if (DB:get("SoftRes.MetaData.partial") or (wantsChange and self:isOpen() and not self:isHost())) then
+    if (not self:knowsAllReserves() or (wantsChange and self:isOpen() and not self:isHost())) then
         whisper((L.CHAT["Whisper %s to see or change your soft-reserves"]):format(GL:formatPlayerName(State and State.host or "", { colorize = false, })), sender);
         return;
     end
@@ -296,7 +296,7 @@ function Session:reserveByWhisper(name, sender, Wanted, Dropped)
         end
     end
 
-    local success, Reason = self:submit(name, Items);
+    local success, Reason = self:submit(name, Items, nil, sender);
     if (success) then
         self.Searches[GL:playerNameKey(name)] = nil;
         self:whisperReserves(name, sender);

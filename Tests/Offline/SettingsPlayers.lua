@@ -35,6 +35,7 @@ local ID = "GargulMasterLoot.QualityActions.epic";
 local Stored = {};
 local Built = {};
 local autoLootTarget;
+local muleProfileID = "p";
 local pickItem;
 local Items = { [100] = "Sword", [101] = "Sword", [200] = "Ring", };
 
@@ -75,6 +76,7 @@ local GL = Frames.start(ROOT, {
     GetItemInfoInstant = function (itemID) return tonumber(itemID); end,
     onItemLoadDo = function () end,
     GargulMasterLoot = {},
+    Profiles = { NAMESPACE_PACKMULE = "PackMule", getActiveProfileID = function () return muleProfileID; end, },
     isEra = true,
     registerForInit = function () end,
     iEquals = function (_, a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower(); end,
@@ -314,6 +316,20 @@ test("PackMule still saves its players", function ()
     equals(Again.Mode:getValue(), "random", "mode when it's opened again");
 end);
 
+test("A refresh of the PackMule page doesn't touch what's being typed", function ()
+    autoLootTarget = "!Bob";
+    local Parts = build("autoLoot.quality.4");
+
+    typeNames(Parts, "Bob, Ali");
+    Parts.Row:refresh();
+    equals(Parts.Names:getText(), "Bob, Ali", "text");
+
+    muleProfileID, autoLootTarget = "other", "!Carl";
+    Parts.Row:refresh();
+    equals(Parts.Names:getText(), "Carl", "another PackMule profile shows its own names");
+    muleProfileID = "p";
+end);
+
 --[[ ITEM RULES ]]
 
 local RULES = "GargulMasterLoot.ItemRules";
@@ -414,6 +430,31 @@ test("Picking another rule while typing saves the names for the rule they belong
     equals(Stored[RULES][100], "players:!Bob,!Carl", "sword");
     equals(Stored[RULES][200], "players:!Alice", "ring");
     equals(Parts.Names:getText(), "Alice", "names of the ring");
+end);
+
+test("Items with the same name but other values are edited one by one", function ()
+    Stored = { [RULES] = { [100] = "players:!Bob", [101] = "players:!Alice", }, };
+    local Parts = buildRules(RULES);
+    local Rows = {};
+    for _, Made in ipairs(Widgets) do
+        local Row = Made.Widget:GetParent();
+        if (Row and Row.Remove and Row.Item and Row.Item.name == "Sword") then Rows[Row.Item.itemID] = Row; end
+    end
+
+    check(Rows[100] and Rows[101], "a row for each");
+    Rows[101]:Click();
+    equals(Parts.Names:getText(), "Alice", "the names of the one that was clicked");
+    Parts.Row:refresh();
+    equals(Parts.Names:getText(), "Alice", "still after a refresh");
+    Rows[100]:Click();
+    equals(Parts.Names:getText(), "Bob", "and of the other");
+
+    Rows[101]:Click();
+    typeNames(Parts, "Bob");
+    submit(Parts);
+    equals(Stored[RULES][101], "players:!Bob", "saved for that one");
+    check(Parts.Names:IsVisible(), "still selected now they're one entry");
+    equals(Parts.Names:getText(), "Bob", "with its names");
 end);
 
 test("Removing a rule while typing its names doesn't bring it back", function ()

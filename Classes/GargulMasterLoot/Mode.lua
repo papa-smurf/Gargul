@@ -2035,6 +2035,7 @@ function Mode:onSyncRequest(Message)
     Message:respond({
         sessionID = content.sessionID,
         active = active,
+        coverage = self:coverageFingerprint(),
         actions = active and self:qualityActions() or nil,
         itemRules = active and self:itemRules() or nil,
     });

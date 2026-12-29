@@ -15,7 +15,8 @@ local SettingsWindow = GL.Interface.SettingsWindow;
 --[[ DEFAULT MUTATORS
 
     GDKP.Mutators holds { [name] = { name, percentage, flat, autoApplyTo, }, } with percentage and flat as
-    strings and autoApplyTo as comma separated keywords from GL.GDKP.Pot.ValidAutoApplyPlaceholders.
+    strings and autoApplyTo as comma separated keywords from GL.GDKP.Pot.ValidAutoApplyPlaceholders. It can hold
+    player names and other words too: those are kept as they are and become options in the dropdown.
 ]]
 
 ---@class SettingsWindowMutators
@@ -29,21 +30,30 @@ local function optionalNumber(text)
 end
 
 ---@param autoApplyTo string|nil
----@return table Set of keywords
+---@return table Set of keywords and player names
 function Mutators:roles(autoApplyTo)
     local Roles = {};
 
-    for role in tostring(autoApplyTo or ""):gmatch("[^,%s]+") do
-        Roles[string.upper(role)] = true;
+    -- Only commas separate them, names on Forever contain a space
+    for word in tostring(autoApplyTo or ""):gmatch("[^,]+") do
+        word = strtrim(word);
+
+        if (GL:inTable(GL.GDKP.Pot.ValidAutoApplyPlaceholders, word)) then
+            word = string.upper(word);
+        end
+
+        if (word ~= "") then
+            Roles[word] = true;
+        end
     end
 
     return Roles;
 end
 
----@param Roles table Set of keywords
----@return string In the order of ValidAutoApplyPlaceholders
+---@param Roles table Set of keywords and player names
+---@return string In the order of ValidAutoApplyPlaceholders, then everything else
 function Mutators:joinRoles(Roles)
-    local List = {};
+    local List, Others = {}, {};
 
     for _, role in ipairs(GL.GDKP.Pot.ValidAutoApplyPlaceholders) do
         if (Roles[role]) then
@@ -51,7 +61,40 @@ function Mutators:joinRoles(Roles)
         end
     end
 
+    for word, picked in pairs(Roles) do
+        if (picked and not GL:inTable(GL.GDKP.Pot.ValidAutoApplyPlaceholders, word)) then
+            table.insert(Others, word);
+        end
+    end
+
+    table.sort(Others);
+    for _, word in ipairs(Others) do
+        table.insert(List, word);
+    end
+
     return table.concat(List, ",");
+end
+
+--- Player names and other words the dropdown doesn't know become options too, so they show and can be unticked
+---
+---@param Entries table[]
+---@return nil
+function Mutators:addRoleOptions(Entries)
+    local Known, New = GL:tableFlip(GL:tableColumn(self.RoleOptions, "value")), {};
+
+    for _, Entry in ipairs(Entries) do
+        for word in pairs(Entry.Roles) do
+            if (not Known[word]) then
+                Known[word] = true;
+                table.insert(New, word);
+            end
+        end
+    end
+
+    table.sort(New);
+    for _, word in ipairs(New) do
+        table.insert(self.RoleOptions, { value = word, text = word, });
+    end
 end
 
 ---@return table[] Sorted by name
@@ -96,7 +139,10 @@ end
 ---@return nil
 function Mutators:refresh()
     if (self.Table) then
-        self.Table:items(self:entries());
+        local Entries = self:entries();
+
+        self:addRoleOptions(Entries);
+        self.Table:items(Entries);
     end
 end
 
@@ -104,10 +150,10 @@ end
 ---@return table
 function Mutators:build(Parent)
     local width = UI:theme().Settings.numberWidth;
-    local Roles = {};
+    self.RoleOptions = {};
 
     for _, role in ipairs(GL.GDKP.Pot.ValidAutoApplyPlaceholders) do
-        table.insert(Roles, { value = role, text = role, });
+        table.insert(self.RoleOptions, { value = role, text = role, });
     end
 
     self.Table = UI.EditTable(Parent)
@@ -139,7 +185,7 @@ function Mutators:build(Parent)
                 grow = true,
                 multiple = true,
                 emptyText = L["Nobody"],
-                options = Roles,
+                options = self.RoleOptions,
             },
         })
         :addText(L["Add mutator"])

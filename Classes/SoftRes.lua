@@ -507,6 +507,23 @@ function SoftRes:getPlayerClass(name, defaultClass)
     return GL.Player:classByName(name, defaultClass);
 end
 
+--- Group members by the names their reserves can be stored under. Those usually don't have a realm,
+--- and without one the game doesn't recognize players from other realms
+---
+---@return table<string, string> Full names by key, see GL:playerNameKey
+function SoftRes:groupMembersByKey()
+    local Members = {};
+
+    for _, fqn in pairs(GL.User:groupMemberNames(true)) do
+        local key = GL:playerNameKey(GL:stripRealm(fqn));
+
+        Members[key] = Members[key] or fqn;
+        Members[GL:playerNameKey(fqn)] = fqn;
+    end
+
+    return Members;
+end
+
 --- Check whether a given item id is reserved (either soft or hard)
 ---
 ---@param itemID number|string
@@ -523,6 +540,7 @@ function SoftRes:idIsReserved(itemID, inRaidOnly)
     end
 
     local Reserves = self.MaterializedData.PlayerNamesByItemID;
+    local Members = inRaidOnly and self:groupMembersByKey() or {};
 
     for _, key in ipairs(self:sameItemKeys(Reserves, itemID)) do
         if (not inRaidOnly) then
@@ -530,7 +548,7 @@ function SoftRes:idIsReserved(itemID, inRaidOnly)
         end
 
         for _, name in pairs(Reserves[key]) do
-            if (GL.User:unitInGroup(name)) then
+            if (Members[GL:playerNameKey(name)]) then
                 return true;
             end
         end
@@ -623,17 +641,14 @@ function SoftRes:byItemID(itemID, inRaidOnly)
         inRaidOnly = GL.User.isInGroup and Settings:get("SoftRes.hideInfoOfPeopleNotInGroup");
     end
 
-    local GroupMemberNames = {};
-    if (inRaidOnly) then
-        GroupMemberNames = GL.User:groupMemberNames();
-    end
+    local Members = inRaidOnly and self:groupMembersByKey() or {};
 
     local Reserves = self.MaterializedData.PlayerNamesByItemID;
     local ActiveReservations = {};
     for _, key in ipairs(self:sameItemKeys(Reserves, itemID)) do
         -- If inRaidOnly is true we need to make sure we only return details of people who are actually in the raid
         for _, playerName in pairs(Reserves[key]) do
-            if (not inRaidOnly or GL:inTable(GroupMemberNames, playerName)) then
+            if (not inRaidOnly or Members[GL:playerNameKey(playerName)]) then
                 tinsert(ActiveReservations, playerName);
             end
         end
@@ -820,11 +835,12 @@ function SoftRes:playersWhoLostItem(itemID)
     end
 
     local inGroupOnly = GL.User.isInGroup and Settings:get("SoftRes.hideInfoOfPeopleNotInGroup");
+    local Members = inGroupOnly and self:groupMembersByKey() or {};
 
     for _, Change in ipairs(GL.SoftResSession:changes()) do
         if (self:sameItemKeys(GL:tableFlip(Change.Removed), itemID)[1] ~= nil
             and self:playerReservesOnItem(itemID, Change.key) < 1
-            and (not inGroupOnly or GL.User:unitInGroup(Change.key))
+            and (not inGroupOnly or Members[Change.key])
         ) then
             table.insert(Names, Change.key);
         end
@@ -1892,7 +1908,10 @@ end
 ---@param CommMessage CommMessage
 ---@return nil
 function SoftRes:receiveURL(CommMessage)
+    -- Solo everyone counts as a group member
     if (CommMessage.Sender.isSelf
+        or not GL.User.isInGroup
+        or not GL.User:unitInGroup(CommMessage.senderFqn)
         or not isSoftResURL(CommMessage.content)
     ) then
         return;

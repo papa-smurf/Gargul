@@ -38,20 +38,7 @@ function EditRaider:window()
     end):title(L["Edit Raider"]);
     self.Window = Window;
 
-    local Body = Window.Body;
-    local save = function ()
-        self:save();
-    end;
-
-    local Fields = UI.Stack(Body):gap("xs");
-    UI.FieldLabel(Fields, L["Name"]);
-    self.Name = UI.Input(Fields):onSubmit(save);
-
-    local Footer = UI.Row(Body):gap("sm");
-    UI.Button(Footer):text(L["Cancel"]):grow(true, 0):onClick(function ()
-        self:close();
-    end);
-    UI.Button(Footer):text(L["Save"]):variant("primary"):grow(true, 0):onClick(save);
+    GL.Interface.GDKP.Distribute.AddRaider:buildFields(self, Window.Body);
 
     return Window;
 end

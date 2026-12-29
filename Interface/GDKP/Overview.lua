@@ -193,7 +193,7 @@ function Overview:window()
     self.Window = Window;
 
     Window:escape();
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self:handleHide();
     end);
 
@@ -905,10 +905,31 @@ function Overview:panel(identifier, globalName, onHide, Host)
         end);
 
     if (onHide) then
-        Panel:HookScript("OnHide", onHide);
+        Panel:onHidden(onHide);
     end
 
     return Panel;
+end
+
+--- Fill an input in a pooled row without interrupting whoever is typing in it. Once the row shows another entry the
+--- input lets go of the focus first, so what's typed next can't end up on the wrong entry
+---
+---@param Input table
+---@param entry any What the row shows: a table or identifier that's different for every entry
+---@param value string|number|nil
+---@return nil
+function Overview:fillRowInput(Input, entry, value)
+    if (Input.entry ~= entry) then
+        Input.entry = entry;
+        Input:clearFocus();
+    elseif (Input.hasFocus) then
+        return;
+    end
+
+    value = tostring(value == nil and "" or value);
+    if (Input:getText() ~= value) then
+        Input:text(value);
+    end
 end
 
 ---@return nil
@@ -934,13 +955,6 @@ function Overview:sessionChanged()
     self:refreshFooter();
     self:refreshLedger();
     UI:flush();
-end
-
----@return nil
-function Overview:updatePot()
-    if (self.isVisible) then
-        self:refreshHeader();
-    end
 end
 
 ---@return nil

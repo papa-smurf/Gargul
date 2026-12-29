@@ -49,7 +49,7 @@ function Overview:window()
     self.Window = Window;
 
     Window:escape();
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self.isVisible = false;
 
         for _, Event in ipairs(REFRESH_EVENTS) do

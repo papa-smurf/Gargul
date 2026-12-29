@@ -24,18 +24,30 @@ local PERSONAL = {
     "profilerEnabled",
 };
 
---- Never shared: which module profile (Auto roll) someone uses and whether they block shares
+--- Never shared, also not with a page: whether someone blocks shares, who they accept data from and the PackMule
+--- rules from before the update (which module profile someone uses isn't either, see isNeverShared)
 local NEVER = {
     "SettingsShare.blockIncoming",
+    "BoostedRolls.automaticallyAcceptDataFrom",
+    "PlusOnes.automaticallyAcceptDataFrom",
+    "TMB.shareWhitelist",
+    "PackMule.RulesBackup",
+};
+
+--- Settings that can hold more than the type of their default
+local OTHER_TYPES = {
+    ["RollTracking.sortByPlusOne"] = { number = true, boolean = true, }, -- 0 and false don't sort
 };
 
 --- Share the settings of a page or the whole active profile with one player
 ---@class SettingsShare
 ---@field sending boolean
 ---@field Attempt table|nil The version check that's waiting for an answer
+---@field Asking table [sender] = true while we still have to answer them
 GL.SettingsShare = {
     sending = false,
     Attempt = nil,
+    Asking = {},
 };
 
 ---@type SettingsShare
@@ -113,6 +125,32 @@ end
 local function withoutPersonal(Data)
     for _, path in ipairs(ownPaths(Data)) do
         removeKey(Data, path);
+    end
+
+    return Data;
+end
+
+--- Drop received values that would break Gargul because they're of another type than the default
+---
+---@param Data table Changed in place
+---@param Defaults? table
+---@param prefix? string
+---@return table
+local function withValidTypes(Data, Defaults, prefix)
+    for key, value in pairs(Data) do
+        local path = prefix and ("%s.%s"):format(prefix, tostring(key)) or tostring(key);
+        local default = (Defaults or Settings.Defaults)[key];
+        local expected, received = type(default), type(value);
+
+        if (expected == "table" and received == "table") then
+            -- Lists (roll brackets) are kept as a whole
+            if (default[1] == nil) then
+                withValidTypes(value, default, path);
+            end
+        elseif (default ~= nil and received ~= expected and not (OTHER_TYPES[path] and OTHER_TYPES[path][received])) then
+            -- Some old settings hold their number as text
+            Data[key] = expected == "number" and received == "string" and tonumber(value) or nil;
+        end
     end
 
     return Data;
@@ -359,8 +397,36 @@ function SettingsShare:receive(Message)
         return;
     end
 
-    local Changes, count = self:changes(Content.Data, Content.scope);
     local sender = Message.Sender and Message.Sender.fqn or Message.senderFqn or "";
+
+    -- One question per sender at a time
+    for name in pairs(self.Asking) do
+        if (GL:playerNamesMatch(name, sender)) then
+            respond("declined");
+            return;
+        end
+    end
+
+    self.Asking[sender] = true;
+    withValidTypes(Content.Data);
+
+    GL:afterCombatDo(function ()
+        self:ask(Content, Page or nil, sender, function (answer)
+            self.Asking[sender] = nil;
+            respond(answer);
+        end);
+    end);
+end
+
+--- Ask whether to use the settings someone shared
+---
+---@param Content table { scope, Data, }
+---@param Page table|nil Nil for the whole profile
+---@param sender string
+---@param respond function (answer) Called once
+---@return nil
+function SettingsShare:ask(Content, Page, sender, respond)
+    local Changes, count = self:changes(Content.Data, Content.scope);
 
     if (count == 0) then
         GL:notice(L["%s shared settings with you, you already have the same settings"]:format(GL:formatPlayerName(sender, { colorize = true, })));
@@ -370,7 +436,7 @@ function SettingsShare:receive(Message)
 
     GL.Interface.SettingsShare:ask({
         sender = sender,
-        Page = Page or nil,
+        Page = Page,
         Changes = Changes,
         count = count,
         apply = function ()

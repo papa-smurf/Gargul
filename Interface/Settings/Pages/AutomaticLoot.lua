@@ -56,11 +56,11 @@ end
 ---@param Parent table
 ---@param Line table
 ---@param Binding table { get = function () return target end, set = function (target) end, leave = target for Leave it, }
----@return table { Players, refresh, force, }
+---@return table { Players, refresh = function (isNew), force, save, }
 local function targetEditor(Parent, Line, Binding)
     local Style = UI:theme().Settings;
     local Editor = {};
-    local Players, PlayersInput, CustomInput;
+    local Players, PlayersInput, CustomInput, profileID;
 
     local Select = UI.Select(Line):width(Style.controlWidth):options(giveToOptions(true)):onChange(function (_, value)
         if (value == PLAYERS or value == CUSTOM) then
@@ -100,9 +100,15 @@ local function targetEditor(Parent, Line, Binding)
         Editor.refresh();
     end
 
-    function Editor.refresh()
+    ---@param isNew? boolean True when it's about another rule than before
+    function Editor.refresh(isNew)
         local target = Binding.get();
         local kind = PackMule():parseTarget(target);
+        local activeID = GL.Profiles:getActiveProfileID(GL.Profiles.NAMESPACE_PACKMULE);
+
+        -- What's being typed stays, unless it was meant for another rule or profile
+        local replace = isNew or profileID ~= activeID;
+        profileID = activeID;
 
         if (Editor.forced == kind) then
             Editor.forced = nil;
@@ -114,11 +120,11 @@ local function targetEditor(Parent, Line, Binding)
         PlayersInput.Row:shown(Editor.shown == PLAYERS);
         CustomInput:shown(Editor.shown == CUSTOM);
 
-        if (Editor.shown == PLAYERS) then
+        if (Editor.shown == PLAYERS and (replace or not PlayersInput.isTyping())) then
             PlayersInput.setTarget(kind == PLAYERS and target or nil);
         end
 
-        if (kind == CUSTOM) then
+        if (kind == CUSTOM and (replace or not CustomInput.hasFocus)) then
             CustomInput:text(target);
         end
     end
@@ -153,7 +159,9 @@ local function qualityRow(quality)
                 end,
             });
 
-            Row.fill = Editor.refresh;
+            Row.fill = function ()
+                Editor.refresh();
+            end;
 
             return Editor.Players;
         end,
@@ -203,7 +211,7 @@ local function selectedRuleEditor(setTarget)
                     Editor.forced = PLAYERS;
                 end
 
-                Editor.refresh();
+                Editor.refresh(isNew);
 
                 return Editor.shown == PLAYERS or Editor.shown == CUSTOM;
             end,

@@ -47,7 +47,10 @@ function UI:flush()
         for Root in pairs(Roots) do
             -- Added to a container in the meantime, that one lays it out. On its own it would ignore the room it has
             if (not Root.LayoutParent) then
-                Root:layout();
+                -- An error in one window can't leave the others half drawn
+                xpcall(function ()
+                    Root:layout();
+                end, geterrorhandler());
             end
         end
     end

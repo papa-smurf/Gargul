@@ -96,7 +96,7 @@ function Export:window()
     Window:dock(function ()
         return History().Window;
     end);
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self.isVisible = false;
         GL:cancelTimer(REFRESH_TIMER);
     end);

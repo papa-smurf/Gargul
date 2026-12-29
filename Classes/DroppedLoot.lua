@@ -325,7 +325,9 @@ function DroppedLoot:announce(Modifiers)
             end
 
             local TMBInfo;
-            local IDIsReserved = SoftRes:idIsReserved(itemID);
+            -- In a hidden session only the host knows about soft-reserves, linking the item would give it away
+            local IDIsReserved = SoftRes:IDIsHardReserved(itemID)
+                or (not GL.SoftResSession:hidesReserves() and SoftRes:idIsReserved(itemID));
             local quality = select(5, Functions.GetLootSlotInfo(lootIndex)) or 0;
             if (quality < GL.Settings:get("DroppedLoot.minimumQualityOfAnnouncedLoot", 4) -- Quality is lower than our set minimum
                 or GL:inTable(Constants.ItemsThatShouldntBeAnnounced, itemID) -- We don't want to announce this item

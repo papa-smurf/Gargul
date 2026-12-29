@@ -61,12 +61,13 @@ function ItemIcon:item(itemLinkOrID)
     self.Icon:SetTexture(UI:itemIcon(itemLinkOrID));
     self:restyle();
 
+    -- Also without an item, the previous one can still be loading
+    local token = (self.itemToken or 0) + 1;
+    self.itemToken = token;
+
     if (not itemLinkOrID) then
         return self;
     end
-
-    local token = (self.itemToken or 0) + 1;
-    self.itemToken = token;
 
     GL:onItemLoadDo(itemLinkOrID, function (Details)
         if (self.itemToken ~= token or not Details) then

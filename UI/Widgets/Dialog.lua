@@ -55,6 +55,11 @@ end
 
 ---@return nil
 function Dialog:handleHide()
+    -- Still shown means the whole interface was hidden (Alt-Z), the question comes back with it
+    if (self:IsShown()) then
+        return;
+    end
+
     PlaySound(SOUND_CLOSE);
 
     -- Take them first, the handler may open a new dialog in this very window

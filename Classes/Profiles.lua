@@ -145,19 +145,14 @@ function Profiles:deleteProfile(namespace, profileID)
         return;
     end
 
-    local key = namespace;
-    local path = ("%s.%s.%s"):format(key, PROFILES, profileID);
-    GL.Settings:set(path, nil);
+    -- Checked before deleting, a deleted profile is never the active one. Characters that only fell back to it
+    -- (see getActiveProfileID) find another by themselves, switching here would switch every character
+    local wasPicked = GL.Settings:get(namespace .. "." .. ACTIVE_PROFILE) == profileID;
 
-    -- If we deleted the active profile, switch to another
-    if (self:getActiveProfileID(namespace) == profileID) then
-        local remaining = self:getProfiles(namespace);
-        local nextID = nil;
-        for id, _ in pairs(remaining) do
-            nextID = id;
-            break;
-        end
-        self:setActiveProfile(namespace, nextID);
+    GL.Settings:set(("%s.%s.%s"):format(namespace, PROFILES, profileID), nil);
+
+    if (wasPicked) then
+        self:setActiveProfile(namespace, self:getActiveProfileID(namespace));
     end
 end
 

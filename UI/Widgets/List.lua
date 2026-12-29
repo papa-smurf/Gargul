@@ -253,11 +253,6 @@ function List:collapsed(collapsed)
     return self:refresh();
 end
 
----@return boolean
-function List:isExpanded()
-    return not self.isCollapsed;
-end
-
 ---@param Items table
 ---@return table
 function List:items(Items)
@@ -312,7 +307,7 @@ end
 
 ---@return number
 function List:maxOffset()
-    if (self.isCollapsed) then
+    if (self.isCollapsed or not self.Items) then
         return 0;
     end
 

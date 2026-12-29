@@ -19,8 +19,13 @@ function FrameMeta.__index(_, key)
     end
 end
 
+local All = {};
+
 local function newFrame(kind, parent)
-    return setmetatable({ kind = kind, parent = parent, scripts = {}, shownFlag = true, w = 0, h = 0, content = "", scroll = 0, range = 0, level = 1, }, FrameMeta);
+    local Frame = setmetatable({ kind = kind, parent = parent, scripts = {}, shownFlag = true, w = 0, h = 0, content = "", scroll = 0, range = 0, level = 1, }, FrameMeta);
+    table.insert(All, Frame);
+
+    return Frame;
 end
 
 local function run(Frame, script, ...)
@@ -39,11 +44,18 @@ function Methods:HookScript(name, fn)
         fn(...);
     end;
 end
+-- Like in the game, frames that aren't visible anyway don't run these scripts
 function Methods:Show()
-    if (not self.shownFlag) then self.shownFlag = true; run(self, "OnShow"); end
+    if (not self.shownFlag) then
+        self.shownFlag = true;
+        if (UIParent.shownFlag) then run(self, "OnShow"); end
+    end
 end
 function Methods:Hide()
-    if (self.shownFlag) then self.shownFlag = false; run(self, "OnHide"); end
+    if (self.shownFlag) then
+        self.shownFlag = false;
+        if (UIParent.shownFlag) then run(self, "OnHide"); end
+    end
 end
 function Methods:SetShown(shown) if (shown) then self:Show(); else self:Hide(); end end
 function Methods:IsShown() return self.shownFlag; end
@@ -86,6 +98,7 @@ function Methods:Click() run(self, "OnClick", "LeftButton"); end
 function Methods:SetVerticalScroll(value) self.scroll = value; run(self, "OnVerticalScroll", value); end
 function Methods:GetVerticalScroll() return self.scroll; end
 function Methods:GetVerticalScrollRange() return self.range; end
+function Methods:SetMaxLetters(letters) self.maxLetters = letters; end
 function Methods:IsOwned() return false; end
 function Methods:SetFocus()
     if (not self.focused) then self.focused = true; run(self, "OnEditFocusGained"); end
@@ -107,10 +120,22 @@ _G.UIParent = newFrame("Frame");
 _G.GameTooltip = newFrame("GameTooltip");
 _G.STANDARD_TEXT_FONT = "font";
 _G.GetLocale = function () return "enUS"; end;
+_G.PlaySound = function () end;
 _G.GetTime = function () return 0; end;
 _G.GetCursorPosition = function () return 0, Frames.cursorY; end;
 _G.SetCursor = function (cursor) Frames.cursor = cursor; end;
 _G.ResetCursor = function () Frames.cursor = nil; end;
+-- Errors the add-on reports instead of raising still fail the test, set Frames.onError to expect one
+_G.geterrorhandler = function ()
+    return function (message)
+        if (Frames.onError) then
+            return Frames.onError(message);
+        end
+
+        print("FAIL: " .. debug.traceback(tostring(message), 2));
+        os.exit(1);
+    end;
+end;
 _G.C_Timer = { After = function (_, fn) fn(); end, };
 _G.strsub, _G.strlower, _G.gsub, _G.strmatch, _G.strfind = string.sub, string.lower, string.gsub, string.match, string.find;
 _G.strtrim = function (value) return (value:gsub("^%s+", ""):gsub("%s+$", "")); end;
@@ -119,6 +144,31 @@ _G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, })
 
 Frames.new = newFrame;
 Frames.run = run;
+
+--- Alt-Z: everything runs its OnHide but stays IsShown()
+---
+---@return nil
+function Frames.hideUI()
+    local Visible = {};
+    for _, Frame in ipairs(All) do
+        if (Frame ~= UIParent and Frame:IsVisible()) then table.insert(Visible, Frame); end
+    end
+
+    UIParent.shownFlag = false;
+    for _, Frame in ipairs(Visible) do run(Frame, "OnHide"); end
+end
+
+--- Alt-Z again
+---
+---@return nil
+function Frames.showUI()
+    UIParent.shownFlag = true;
+
+    local Count = #All;
+    for index = 1, Count do
+        if (All[index] ~= UIParent and All[index]:IsVisible()) then run(All[index], "OnShow"); end
+    end
+end
 
 --- Like a player typing in a UI.Input
 ---

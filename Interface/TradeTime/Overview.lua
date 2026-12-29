@@ -701,19 +701,6 @@ end
 
 --[[ CONSTRUCTION ]]
 
---- The old window kept its scale with its dimensions
----
----@return nil
-function Overview:migrateScale()
-    local key = ("UI.%s.Dimensions"):format(IDENTIFIER);
-    local scale = tonumber(Settings:get(key .. ".scale"));
-
-    if (scale) then
-        Settings:set("LootTradeTimers.scale", scale);
-        Settings:set(key, nil);
-    end
-end
-
 --- The window is built once and reused
 ---
 ---@return table
@@ -721,8 +708,6 @@ function Overview:build()
     if (self.Frame) then
         return self.Frame;
     end
-
-    self:migrateScale();
 
     local Window = UI.Window(IDENTIFIER, "GargulUI_TradeTimers_Window", "dense")
         :title(L["Loot trade timers"])

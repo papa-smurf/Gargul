@@ -54,11 +54,6 @@ function PlayerGrid:columnTotal()
     return self.columnCount or UI:theme().PlayerGrid.columns;
 end
 
----@return number
-function PlayerGrid:rowCount()
-    return self.rows;
-end
-
 ---@param Tile Button
 ---@return nil
 local function styleTile(Tile)

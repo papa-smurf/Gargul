@@ -15,11 +15,15 @@ local GDKPSession = GL.GDKP.Session;
 ---@class MailCuts
 ---@field Current table|nil The mail on its way: player, copper, sessionID, moneyBefore, callback
 ---@field MailAll table|nil The running "Mail All": Queue, index, Skipped, failures
+---@field foreignMails number Other mails and inbox actions the game still has to answer, until foreignMailUntil
+---@field foreignInbox boolean One of those was an inbox action, which can get several answers
 local MailCuts = {
     _initialized = false,
     isVisible = false,
     sendingMail = false,
     dispatching = false,
+    foreignMails = 0,
+    foreignInbox = false,
     foreignMailUntil = nil,
     Current = nil,
     MailAll = nil,
@@ -31,6 +35,7 @@ GL.Interface.GDKP.Distribute.MailCuts = MailCuts; ---@type MailCuts
 --[[ CONSTANTS ]]
 local GLOBAL_NAME = "GargulUI_GDKPMailCuts_Window";
 local MAIL_SEND_WAIT_TIMEOUT = 15;
+local INBOX_ANSWER_WAIT = 2; -- Seconds without a new answer before an inbox action counts as done
 local MAIL_COST = 30; -- Sending a mail costs 30 copper
 local MAIL_ALL_INTERVAL = 1.5; -- Pause between mails, sending too fast gets mails rejected
 local MAIL_ALL_MAX_FAILURES = 3; -- Failed mails in a row before "Mail All" gives up
@@ -77,8 +82,8 @@ function MailCuts:_init()
     Events:register({
         { "MailCutsMailSentListener", "MAIL_SUCCESS", },
         { "MailCutsMailFailedListener", "MAIL_FAILED", },
-    }, function (event)
-        self:mailEvent(event);
+    }, function (event, itemID)
+        self:mailEvent(event, itemID);
     end);
 
     -- These events don't say which mail they're about, so we need to know about every other mail
@@ -86,6 +91,15 @@ function MailCuts:_init()
         hooksecurefunc("SendMail", function ()
             self:otherMailSent();
         end);
+    end
+
+    -- Taking gold or items from the inbox gets the same answers
+    for _, name in ipairs({ "TakeInboxItem", "TakeInboxMoney", "AutoLootMailItem", }) do
+        if (type(_G[name]) == "function") then
+            hooksecurefunc(name, function ()
+                self:otherMailSent(true);
+            end);
+        end
     end
 end
 
@@ -183,7 +197,7 @@ function MailCuts:window()
     Window:dock(function ()
         return self:host();
     end, true);
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self.isVisible = false;
         self:stopMailAll();
         UI:hideTooltip();
@@ -476,7 +490,12 @@ function MailCuts:refreshAfterChange()
         return true;
     end
 
-    GL:success(L["All cuts were mailed!"]);
+    -- Unlocking the session empties the list too, that doesn't mean everyone is paid
+    local Session = GDKPSession:getActive();
+    if (Session and Session.lockedAt) then
+        GL:success(L["All cuts were mailed!"]);
+    end
+
     self:close();
 
     return false;
@@ -484,20 +503,28 @@ end
 
 --[[ SENDING ]]
 
---- Another addon or the player sent a mail. Until it's answered we can't tell its answer apart from ours
+--- Another addon or the player sent a mail or emptied one. Until it's answered we can't tell its answer apart from ours
 ---
+---@param fromInbox? boolean
 ---@return nil
-function MailCuts:otherMailSent()
+function MailCuts:otherMailSent(fromInbox)
     if (self.dispatching) then
         return;
     end
 
-    if (self.Current) then
-        self.Current.ambiguous = true;
-        return;
+    if (not self:otherMailInFlight()) then
+        self.foreignMails = 0;
+        self.foreignInbox = false;
     end
 
+    self.foreignMails = self.foreignMails + 1;
+    self.foreignInbox = self.foreignInbox or fromInbox == true;
     self.foreignMailUntil = GetTime() + MAIL_SEND_WAIT_TIMEOUT;
+
+    if (self.Current) then
+        self.Current.ambiguous = true;
+        self.Current.inboxUsed = self.Current.inboxUsed or fromInbox == true;
+    end
 end
 
 ---@return boolean
@@ -506,14 +533,27 @@ function MailCuts:otherMailInFlight()
 end
 
 ---@param event string MAIL_SUCCESS or MAIL_FAILED
+---@param itemID? number The item that was taken from the inbox, our mails never hold one
 ---@return nil
-function MailCuts:mailEvent(event)
-    if (not self.Current) then
-        self.foreignMailUntil = nil;
+function MailCuts:mailEvent(event, itemID)
+    if (self.Current and not itemID) then
+        -- When this was the answer to another mail, ours is still to come
+        if (self.Current.ambiguous and self.foreignMails > 0) then
+            self.foreignMailUntil = GetTime() + MAIL_SEND_WAIT_TIMEOUT;
+        end
+
+        self:resolve(event == "MAIL_SUCCESS" and "sent" or "failed");
         return;
     end
 
-    self:resolve(event == "MAIL_SUCCESS" and "sent" or "failed");
+    if (not self:otherMailInFlight()) then
+        return;
+    end
+
+    self.foreignMails = math.max(self.foreignMails - 1, 0);
+    if (self.foreignMails == 0) then
+        self.foreignMailUntil = self.foreignInbox and GetTime() + INBOX_ANSWER_WAIT or nil;
+    end
 end
 
 ---@param message string
@@ -652,7 +692,8 @@ function MailCuts:resolve(outcome)
     local name = GL:formatPlayerName(Mail.player);
 
     -- Gold that left and came back looks the same as a sent mail plus gold from elsewhere (loot, trades)
-    local goldNeverLeft = Mail.lowestMoney >= Mail.moneyBefore;
+    -- and gold taken from the inbox can hide that ours left
+    local goldNeverLeft = not Mail.inboxUsed and Mail.lowestMoney >= Mail.moneyBefore;
     local status;
 
     if (outcome == "timeout") then
@@ -660,7 +701,7 @@ function MailCuts:resolve(outcome)
         outcome = goldNeverLeft and "failed" or "unconfirmed";
     end
 
-    -- Another mail went out at the same time, its answer could have been this one
+    -- Another mail went out or was emptied at the same time, its answer could have been this one
     if (Mail.ambiguous and not (outcome == "failed" and goldNeverLeft)) then
         outcome = "unconfirmed";
     end
@@ -710,6 +751,10 @@ end
 ---@param name string
 ---@return string
 function MailCuts:unconfirmedReason(Mail, name)
+    if (Mail.inboxUsed) then
+        return (L["You collected mail while Gargul mailed %s, so Gargul can't tell which one the game answered"]):format(name);
+    end
+
     if (Mail.ambiguous) then
         return (L["Another mail was sent while Gargul mailed %s, so Gargul can't tell which one the game answered"]):format(name);
     end
@@ -775,6 +820,14 @@ function MailCuts:mailNext()
     local Run = self.MailAll;
 
     if (not Run) then
+        return;
+    end
+
+    -- The player sent or emptied a mail in between, wait for its answer
+    if (self:otherMailInFlight()) then
+        GL:after(MAIL_ALL_INTERVAL, MAIL_ALL_TIMER, function ()
+            self:mailNext();
+        end);
         return;
     end
 

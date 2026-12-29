@@ -3,6 +3,8 @@ local _, GL = ...;
 
 local UI = GL.UI; ---@type UI
 
+local ITEM_ID_DELAY = .8; -- Seconds without typing before an item ID counts as finished
+
 ---@class UIInput
 local Input = {};
 
@@ -58,6 +60,49 @@ end
 ---@return table
 function Input:onBlur(handler)
     self.onBlurHandler = handler;
+
+    return self;
+end
+
+--- The item ID, when a number is all that's typed
+---
+---@return number|nil
+function Input:itemID()
+    return tonumber(strmatch(self:getText(), "^%s*(%d+)%s*$"));
+end
+
+--- Turn a typed item ID into its item, on enter or after a pause: the player can be halfway a longer number
+---
+---@param handler function Gets the item link
+---@return table
+function Input:resolveItemIDs(handler)
+    local timerID = "UI.Input.itemID." .. tostring(self);
+
+    local function resolve()
+        local text, itemID = self:getText(), self:itemID();
+
+        if (not itemID) then
+            return;
+        end
+
+        GL:onItemLoadDo(itemID, function (Details)
+            if (Details and Details.link and self:getText() == text) then
+                handler(Details.link);
+            end
+        end);
+    end
+
+    self.EditBox:HookScript("OnTextChanged", function (_, userInput)
+        GL:cancelTimer(timerID);
+
+        if (userInput and self:itemID()) then
+            GL:after(ITEM_ID_DELAY, timerID, resolve);
+        end
+    end);
+    self.EditBox:HookScript("OnEnterPressed", function ()
+        GL:cancelTimer(timerID);
+        resolve();
+    end);
 
     return self;
 end
@@ -185,7 +230,7 @@ function UI.Input(Parent, globalName)
     local EditBox = CreateFrame("EditBox", globalName, Frame);
     EditBox:SetAllPoints();
     EditBox:SetAutoFocus(false);
-    EditBox:SetMaxLetters(64);
+    EditBox:SetMaxLetters(0); -- No limit
     Frame.EditBox = EditBox;
 
     Frame.Placeholder = Frame:CreateFontString(nil, "OVERLAY");

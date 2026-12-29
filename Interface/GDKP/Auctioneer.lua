@@ -655,7 +655,7 @@ function AuctioneerUI:build()
     Window:HookScript("OnShow", function ()
         self:handleShow();
     end);
-    Window:HookScript("OnHide", function ()
+    Window:onHidden(function ()
         self:handleHide();
     end);
 
@@ -1117,14 +1117,8 @@ function AuctioneerUI:fillQueueRow(Row, Entry, index)
     Row.Name:SetPoint("RIGHT", Row.MinInput, "LEFT", -QUEUE_GAP, 0);
     Row.Name:text(Entry.itemLink);
 
-    -- Don't overwrite what the player is typing
-    if (not Row.MinInput.hasFocus) then
-        Row.MinInput:text(Entry.minimumBid);
-    end
-
-    if (not Row.IncInput.hasFocus) then
-        Row.IncInput:text(Entry.increment);
-    end
+    GL.Interface.GDKP.Overview:fillRowInput(Row.MinInput, Entry.identifier, Entry.minimumBid);
+    GL.Interface.GDKP.Overview:fillRowInput(Row.IncInput, Entry.identifier, Entry.increment);
 
     GL:stopHighlight(Row.Icon);
     GL:highlightItem(Row.Icon, Entry.itemLink, { dots = 7, speed = .2, width = 1, length = 5, });
