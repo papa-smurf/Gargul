@@ -351,6 +351,26 @@ function AwardedLoot:appendPlusOnes(message, winner, displayName)
     return message .. (L.CHAT[" %s now has +%s"]):format(displayName, plusOnes);
 end
 
+--- Add the winning roll's type, amount and range to an award message
+---
+---@param message string
+---@param Rolls table
+---@param rollType string|nil
+---@param winner string
+---@return string
+function AwardedLoot:appendWinningRoll(message, Rolls, rollType, winner)
+    if (not rollType or not GL.Settings:get("AwardingLoot.includeRollDetails")) then
+        return message;
+    end
+
+    local Roll = GL.RollOff:winningRoll(Rolls, rollType, winner);
+    if (not Roll) then
+        return message;
+    end
+
+    return message .. (L.CHAT[" (%s: %s, %s-%s)"]):format(Roll.classification, Roll.amount, Roll.min, Roll.max);
+end
+
 --- Edit the winner of an item
 ---
 ---@param checksum string
@@ -713,6 +733,8 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
         if (AwardEntry.LC and GL.Settings:get("LootCouncil.showVotesOnAward", true)) then
             awardMessage = awardMessage .. (L.CHAT[" (LC votes: %s)"]):format(AwardEntry.LCVotes or 0);
         end
+
+        awardMessage = self:appendWinningRoll(awardMessage, Rolls, AwardEntry.winningRollType, winner);
 
         -- Announce awarded item on RAID or RAID_WARNING
         GL:sendChatMessage(

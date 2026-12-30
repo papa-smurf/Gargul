@@ -44,7 +44,7 @@ GL.Interface.TradeTime.Overview = Overview; ---@type TradeTimeOverviewInterface
 
 -- Same identifier as the old window, so players keep its position
 local IDENTIFIER = "Gargul.Interface.TradeTime.Overview.Window";
-local TRADE_DURATION = 7200;
+local TRADE_DURATION = GL.isForever and 14400 or 7200; -- Loot can be traded for up to 4 hours on Forever
 local HINT_INTERVAL = 10;
 local TROPHY_ICON = "Interface/AddOns/Gargul/Assets/Icons/trophy";
 local DISENCHANT_ICON = "Interface/AddOns/Gargul/Assets/Icons/disenchant";

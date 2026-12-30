@@ -214,7 +214,7 @@ function Broadcast:build()
     end);
 
     UI.Slider(field(Body, L["Max trade time left (in minutes)"]))
-        :range(0, 120, 1)
+        :range(0, GL.isForever and 240 or 120, 1)
         :value(Settings:get("LootTradeTimers.Broadcast.maximumTradeTimeLeft"))
         :onChange(function (_, value)
             Settings:set("LootTradeTimers.Broadcast.maximumTradeTimeLeft", value);

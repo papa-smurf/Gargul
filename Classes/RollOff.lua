@@ -870,6 +870,27 @@ function RollOff:stop(CommMessage)
     return true;
 end
 
+--- A player's highest roll of the winning roll type (the earliest on a tie)
+---
+---@param Rolls table
+---@param classification string
+---@param player string
+---@return table|nil
+function RollOff:winningRoll(Rolls, classification, player)
+    local Winning;
+
+    for _, Roll in ipairs(type(Rolls) == "table" and Rolls or {}) do
+        if (GL:iEquals(Roll.classification, classification)
+            and GL:playerNamesMatch(Roll.player, player)
+            and (not Winning or (tonumber(Roll.amount) or 0) > (tonumber(Winning.amount) or 0))
+        ) then
+            Winning = Roll;
+        end
+    end
+
+    return Winning;
+end
+
 --- Award the item to one of the rollers
 ---
 ---@param roller string Name of the player
@@ -1135,6 +1156,28 @@ function RollOff:processRoll(message)
 
             return false;
         end)();
+
+        --- A plain 1-100 roll uses the item's Softres bonus, offspec and +1 brackets are left alone
+        if (low == 1 and high == 100
+            and (not RollType or (not RollType[5] and not RollType[6]))
+            and GL.Settings:get("SoftRes.BadLuckProtection.applyToNormalRoll", false)
+            and GL.BoostedRolls:enabled()
+            and GL.BoostedRolls:available()
+            and GL.BoostedRolls:importedFromSoftres()
+        ) then
+            for _, Option in ipairs(GL.BoostedRolls:softresRollOptions(rollerName, self.CurrentRollOff.itemID)) do
+                if (Option.kind == "item") then
+                    roll, low, high = GL.BoostedRolls:projectRoll(roll, Option.points);
+                    RollType = {
+                        [1] = GL.Settings:get("BoostedRolls.identifier", "BR"),
+                        [4] = GL.Settings:get("BoostedRolls.priority", 1),
+                    };
+
+                    GL:debug(("Applied Softres item bonus to %s's roll: %s (%s-%s)"):format(rollerName, roll, low, high));
+                    break;
+                end
+            end
+        end
 
         --- Check for boosted rolls
         if (not RollType

@@ -122,6 +122,13 @@ Pages.softRes = {
                     description = L["When the softres.it raid allows it, players can use their shared pool on items they didn't reserve"],
                     parent = "SoftRes.BadLuckProtection.importBonusRolls",
                 },
+                {
+                    id = "SoftRes.BadLuckProtection.applyToNormalRoll",
+                    type = "checkbox",
+                    label = L["Apply to normal /roll"],
+                    description = L["Automatically apply a player's item bad luck protection bonus to standard 1-100 rolls, which then count as boosted rolls"],
+                    parent = "SoftRes.BadLuckProtection.importBonusRolls",
+                },
             },
         },
     },

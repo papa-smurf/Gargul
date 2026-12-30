@@ -95,6 +95,7 @@ GL.Data.DefaultSettings = {
         awardBonusLoot = true,
         awardOnReceive = false,
         awardOnReceiveMinimumQuality = 4,
+        includeRollDetails = false,
         notifyOfFailedTradeStart = true,
         skipAwardConfirmationDialog = false,
     },
@@ -129,7 +130,7 @@ GL.Data.DefaultSettings = {
         hideDisenchanted = false,
         includeRaidBoEs = true,
         maximumNumberOfBars = 5,
-        maximumTradeTimeLeft = 120,
+        maximumTradeTimeLeft = GL.isForever and 240 or 120,
         raidBoEDuration = 180,
         raidBoEMinimumQuality = 4,
         scale = 1,
@@ -141,7 +142,7 @@ GL.Data.DefaultSettings = {
             includeDisenchantedItems = false,
             includeHiddenItems = false,
             includeTimeLeft = true,
-            maximumTradeTimeLeft = 120,
+            maximumTradeTimeLeft = GL.isForever and 240 or 120,
             minimumQuality = 4,
             numberOfItems = 20,
             target = nil,
@@ -216,6 +217,7 @@ GL.Data.DefaultSettings = {
         BadLuckProtection = {
             allowCombined = true,
             allowUnreserved = true,
+            applyToNormalRoll = false,
             importBonusRolls = true,
         },
 
