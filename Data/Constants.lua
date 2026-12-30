@@ -247,6 +247,7 @@ GL.Data.Constants = {
         TMBWithRealm = 5,
         JSON = 6,
         RRobin = 7,
+        Softres = 8,
     },
 
     BoostedRollSystems = {

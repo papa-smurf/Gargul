@@ -5084,6 +5084,7 @@ do
             sizeIndex = 2,
             startedSimulation = not groupMembersOverridden,
             OriginalSoftRes = GL.DB:get("SoftRes"),
+            OriginalPlayerMaps = GL.DB:get("Utility.SoftResPlayerMaps"),
             OriginalMaterializedData = SoftRes.MaterializedData,
             OriginalIsInGroup = GL.User.isInGroup,
             OriginalOptions = GL:cloneTable(GL.Settings:get("SoftRes.Session")),
@@ -5094,6 +5095,7 @@ do
             if (State) then
                 GL.DB.SoftRes = State.OriginalSoftRes;
                 GargulDB.SoftRes = State.OriginalSoftRes;
+                GL.DB.Utility.SoftResPlayerMaps = State.OriginalPlayerMaps;
                 GL.Settings:set("SoftRes.Session", State.OriginalOptions);
             end
         end);
@@ -5147,6 +5149,7 @@ do
         end
 
         GL.DB:set("SoftRes", Saved.OriginalSoftRes);
+        GL.DB.Utility.SoftResPlayerMaps = Saved.OriginalPlayerMaps;
         GL.Settings:set("SoftRes.Session", Saved.OriginalOptions);
         SoftRes.MaterializedData = Saved.OriginalMaterializedData;
         GL.SoftResSession.ShareCache = nil;

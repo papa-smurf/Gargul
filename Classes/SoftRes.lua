@@ -15,6 +15,9 @@ local CommActions = Constants.Comm.Actions;
 ---@type Settings
 local Settings = GL.Settings; ---@type Settings
 
+-- Name fixes per softres.it raid, still needed for the export once the soft-reserves are cleared
+local PLAYER_MAPS_KEY = "Utility.SoftResPlayerMaps";
+
 ---@class SoftRes
 local SoftRes = {
     _initialized = false,
@@ -84,6 +87,8 @@ function SoftRes:_init()
     GL.Events:register("AlertsSoftresImported", "GL.SOFTRES_IMPORTED", function ()
         self:showImportedAlert();
     end);
+
+    self:rememberPlayerMap();
 
     -- Remove SoftRes data that wasn't imported or changed in the last 10h, unless it's our own session
     if (self:available()
@@ -948,6 +953,7 @@ function SoftRes:import(data, openOverview, isConfirmed)
         end
 
         DB:set("SoftRes.MetaData.playerMap", RewiredNames);
+        self:rememberPlayerMap();
 
         -- Convert any Softres.it bad luck protection into Boosted Roll points
         if (Settings:get("SoftRes.BadLuckProtection.importBonusRolls", true)) then
@@ -2099,6 +2105,77 @@ function SoftRes:postMissingSoftReserves()
     return true;
 end
 
+--- Only lists made on softres.it have an ID their site knows
+---
+---@param softresID any
+---@return boolean
+function SoftRes:isSoftresRaid(softresID)
+    return not GL:empty(softresID) and not GL.SoftResSession:isGeneratedID(softresID);
+end
+
+--- Keep the name fixes of the current list for when it's cleared or replaced
+---
+---@return nil
+function SoftRes:rememberPlayerMap()
+    local softresID = DB:get("SoftRes.MetaData.id");
+
+    if (not self:isSoftresRaid(softresID) or GL:empty(DB:get("SoftRes.MetaData.playerMap"))) then
+        return;
+    end
+
+    -- Raids without awards have nothing to export
+    local Known = DB:get(PLAYER_MAPS_KEY) or {};
+    local PlayerMaps = {};
+    for _, AwardEntry in pairs(DB:get("AwardHistory") or {}) do
+        local awardID = type(AwardEntry) == "table" and AwardEntry.softresID;
+
+        if (awardID) then
+            PlayerMaps[tostring(awardID)] = Known[tostring(awardID)];
+        end
+    end
+
+    PlayerMaps[tostring(softresID)] = self:playerMapFor(softresID);
+    DB:set(PLAYER_MAPS_KEY, PlayerMaps);
+end
+
+--- The name fixes of a softres.it raid, also when its soft-reserves are gone
+---
+---@param softresID string
+---@return table Softres name -> in-game name
+function SoftRes:playerMapFor(softresID)
+    softresID = tostring(softresID);
+    local PlayerMap = {};
+
+    for name, fixedName in pairs((DB:get(PLAYER_MAPS_KEY) or {})[softresID] or {}) do
+        PlayerMap[name] = fixedName;
+    end
+
+    -- Importing a raid again only fixes the names of who's in the group now, so add to what we had
+    if (tostring(DB:get("SoftRes.MetaData.id")) == softresID) then
+        for name, fixedName in pairs(DB:get("SoftRes.MetaData.playerMap") or {}) do
+            PlayerMap[name] = fixedName;
+        end
+    end
+
+    return PlayerMap;
+end
+
+--- Everything awarded while the given softres.it raid was loaded
+---
+---@param softresID string
+---@return table
+function SoftRes:awardsForRaid(softresID)
+    local AwardRows = {};
+
+    for _, AwardEntry in pairs(DB:get("AwardHistory") or {}) do
+        if (type(AwardEntry) == "table" and tostring(AwardEntry.softresID) == tostring(softresID)) then
+            table.insert(AwardRows, AwardEntry);
+        end
+    end
+
+    return AwardRows;
+end
+
 --- Build and show an export string of everything awarded during this soft-reserve session
 ---
 ---@return nil
@@ -2115,30 +2192,44 @@ function SoftRes:exportSession()
     end
 
     local softresID = DB:get("SoftRes.MetaData.id", "");
-    local importedAt = DB:get("SoftRes.MetaData.importedAt", 0);
+    local AwardRows, PlayerMap = {}, nil;
 
-    -- We made this ID up ourselves, these lists go by date like they always did
-    if (DB:get("SoftRes.MetaData.generatedID")) then
+    -- softres.it awards know their raid ID, anything else (also with an ID of our own) only has the import time to go by
+    if (self:isSoftresRaid(softresID) and not DB:get("SoftRes.MetaData.generatedID")) then
+        AwardRows = self:awardsForRaid(softresID);
+        PlayerMap = self:playerMapFor(softresID);
+    else
+        local importedAt = DB:get("SoftRes.MetaData.importedAt", 0);
+
         softresID = "";
-    end
+        PlayerMap = DB:get("SoftRes.MetaData.playerMap", {});
 
-    local hasSoftResID = not GL:empty(softresID);
-
-    -- softres.it awards know their raid ID, anything imported elsewhere only has the import time to go by
-    local AwardRows = {};
-    for _, AwardEntry in pairs(DB:get("AwardHistory") or {}) do
-        local belongsToSession;
-        if (hasSoftResID) then
-            belongsToSession = AwardEntry.softresID == softresID;
-        else
-            belongsToSession = (AwardEntry.timestamp or 0) >= importedAt;
-        end
-
-        if (belongsToSession) then
-            table.insert(AwardRows, AwardEntry);
+        for _, AwardEntry in pairs(DB:get("AwardHistory") or {}) do
+            if ((AwardEntry.timestamp or 0) >= importedAt) then
+                table.insert(AwardRows, AwardEntry);
+            end
         end
     end
 
+    local encoded, errorMessage = self:encodeAwards(softresID, AwardRows, PlayerMap);
+    if (not encoded) then
+        GL:error(errorMessage);
+        return;
+    end
+
+    GL.Interface.Dialogs.HyperlinkDialog:open({
+        description = L["Copy this export as-is and upload it in Softres by clicking the |c00A79EFFImport Result|r button!"],
+        hyperlink = encoded,
+    });
+end
+
+--- Turn awards into the string softres.it imports
+---
+---@param softresID string Empty when it's not a softres.it raid
+---@param AwardRows table
+---@param PlayerMap table Softres name -> in-game name
+---@return string|nil, string|nil The export, or nil and the reason it failed
+function SoftRes:encodeAwards(softresID, AwardRows, PlayerMap)
     table.sort(AwardRows, function (a, b)
         local timestampA = a.timestamp or 0;
         local timestampB = b.timestamp or 0;
@@ -2209,7 +2300,6 @@ function SoftRes:exportSession()
     -- Checksum our own rows instead of the JSON, we don't control its key order or number formatting
     local LibDeflate = LibStub:GetLibrary("LibDeflate");
     local checksum = ("%08x"):format(LibDeflate:Adler32(table.concat(CanonicalRows, "\n")));
-    local PlayerMap = DB:get("SoftRes.MetaData.playerMap", {});
 
     local serializeSucceeded, json = pcall(function ()
         return C_EncodingUtil.SerializeJSON({
@@ -2221,28 +2311,22 @@ function SoftRes:exportSession()
     end);
 
     if (not serializeSucceeded or GL:empty(json)) then
-        GL:error(L["Something went wrong!"]);
-        return;
+        return nil, L["Something went wrong!"];
     end
 
     json = json:gsub(('"%s"'):format(emptyArray), "[]"):gsub(('"%s"'):format(emptyObject), "{}");
 
     local compressed = C_EncodingUtil.CompressString(json, Enum.CompressionMethod.Zlib);
     if (not compressed) then
-        GL:error(L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"]);
-        return;
+        return nil, L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"];
     end
 
     local encoded = C_EncodingUtil.EncodeBase64(compressed, Enum.Base64Variant.Standard);
     if (not encoded) then
-        GL:error(L["Something went wrong!"]);
-        return;
+        return nil, L["Something went wrong!"];
     end
 
-    GL.Interface.Dialogs.HyperlinkDialog:open({
-        description = L["Copy this export as-is and upload it in Softres by clicking the |c00A79EFFImport Result|r button!"],
-        hyperlink = encoded,
-    });
+    return encoded;
 end
 
 --- Check whether the current user is allowed to broadcast SoftRes data

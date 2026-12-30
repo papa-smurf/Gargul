@@ -626,6 +626,7 @@ function Session:applyList(Data, importString, sender)
         Session = State,
         Changes = toChanges(Shared.Changes),
     });
+    SoftRes:rememberPlayerMap();
     self.ShareCache = nil;
 
     -- Points and bonuses only come from a list we didn't have yet, players may have used some since

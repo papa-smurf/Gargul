@@ -386,7 +386,7 @@ function Overview:buildActionsMenu()
         local Entry = self.ActionsEntry;
 
         Disenchant:shown(Entry ~= nil and not Entry.isDisenchanted);
-        SoftRes:shown(Entry ~= nil and not GL:empty(Entry.Award.softresID) and not GL.SoftResSession:isGeneratedID(Entry.Award.softresID));
+        SoftRes:shown(Entry ~= nil and GL.SoftRes:isSoftresRaid(Entry.Award.softresID));
     end);
 end
 
@@ -757,7 +757,7 @@ function Overview:refreshFooter()
     end
 
     local selected = self:selectedCount();
-    local exportCount = selected > 0 and #GL.Exporter:getLootEntries(false, self.Selected) or 0;
+    local exportCount = selected > 0 and GL.Exporter:exportCount(self.Selected) or 0;
 
     if (selected == 0) then
         self.DeleteButton:text(L["Delete"]);
