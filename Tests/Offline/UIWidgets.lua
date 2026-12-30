@@ -1362,6 +1362,11 @@ test("The Blizzard theme uses the older window frame on clients without the meta
 
         local Panel = UI.SidePanel(UIParent):title("Hi");
         equals(spy(Panel.Surface.Ring)[2].file, "UI-Frame-TopLeftCornerNoPortrait", "side panels never have buttons");
+
+        local Dense = UI.Window("DenseClassicArtWindow", nil, "dense"):title("Hi"):width(300);
+        Dense.Close:shown(false);
+        UI:flush();
+        equals(Dense.Surface.Ring.textureSet, "Diamond", "dense windows keep their thin border without buttons");
     end);
 
     withAtlases("UI-Frame-TitleTileBg", function ()

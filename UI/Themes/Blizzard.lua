@@ -476,8 +476,8 @@ UI:registerTheme("Blizzard", {
         dense = {
             components = function ()
                 return {
-                    -- The thin border of the game's popups, with the title bar below it
-                    Window = { texture = "Diamond", titleTop = 5, titleHeight = 26, iconSize = 14, actionSize = 18, actionsRight = 0, },
+                    -- The thin border of the game's popups (also without title buttons), with the title bar below it
+                    Window = { texture = "Diamond", buttonlessTexture = "Diamond", titleTop = 5, titleHeight = 26, iconSize = 14, actionSize = 18, actionsRight = 0, },
                     Bar = { height = 6, },
                 };
             end,
