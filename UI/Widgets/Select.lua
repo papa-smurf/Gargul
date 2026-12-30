@@ -323,6 +323,32 @@ function Select:state()
     return self.isHovered and "hover" or "normal";
 end
 
+--- The game's own arrow button instead of the drawn arrow, when the theme and the client have it
+---
+---@param Style table
+---@return boolean
+function Select:applyArrowArt(Style)
+    local Art = Style.arrowArt;
+    local isShown = Art ~= nil and UI:atlasInfo(Art.normal) ~= nil;
+
+    if (isShown and not self.ArrowArt) then
+        self.ArrowArt = self:CreateTexture(nil, "OVERLAY");
+    end
+
+    if (self.ArrowArt) then
+        self.ArrowArt:SetShown(isShown);
+    end
+
+    if (isShown) then
+        UI:setAtlas(self.ArrowArt, Art[self:state()] or Art.normal);
+        self.ArrowArt:SetSize(Art.size, Art.size);
+        self.ArrowArt:ClearAllPoints();
+        self.ArrowArt:SetPoint("RIGHT", self, "RIGHT", Art.x, Art.y);
+    end
+
+    return isShown;
+end
+
 ---@param Theme table
 ---@return nil
 function Select:applyStyle(Theme)
@@ -357,7 +383,10 @@ function Select:applyStyle(Theme)
     self.Surface:colors(State.fill, State.ring);
     self.Label:SetTextColor(unpack(self:IsEnabled() and Style.text or Style.disabledText));
 
+    local hasArrowArt = self:applyArrowArt(Style);
+
     for _, Row in ipairs(self.Arrow.Rows) do
+        Row:SetShown(not hasArrowArt);
         Row:SetColorTexture(unpack(self:IsEnabled() and Style.arrow or Style.disabledText));
     end
 end

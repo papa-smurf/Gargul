@@ -423,7 +423,7 @@ function RuleList:build(Parent, SettingRow)
 
     local Top = UI.Row(Box):gap("sm");
     local Count = UI.Text(Top):font("bold"):grow();
-    self.Filter = UI.Input(Top):width(Style.controlWidth):placeholder(self.Config.names and L["Filter by name"] or L["Filter by name or ID"]):onChange(function (_, text)
+    self.Filter = UI.Input(Top):search():width(Style.controlWidth):placeholder(self.Config.names and L["Filter by name"] or L["Filter by name or ID"]):onChange(function (_, text)
         self.filter = text;
         Box.refresh();
     end);

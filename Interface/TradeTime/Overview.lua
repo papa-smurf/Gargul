@@ -48,6 +48,7 @@ local TRADE_DURATION = 7200;
 local HINT_INTERVAL = 10;
 local TROPHY_ICON = "Interface/AddOns/Gargul/Assets/Icons/trophy";
 local DISENCHANT_ICON = "Interface/AddOns/Gargul/Assets/Icons/disenchant";
+local BADGE_CROP = .17; -- Both have this much empty room on every side
 local LONGEST_TIME = "0:00:00";
 
 ---@return table<string, string>
@@ -436,7 +437,7 @@ function TimerRow:applyStyle(Theme)
     self.Icon:SetPoint("LEFT", self, "LEFT", padding, 0);
     self.Badge:SetSize(Style.badgeSize, Style.badgeSize);
     self.Badge:ClearAllPoints();
-    self.Badge:SetPoint("CENTER", self.Icon, "BOTTOMRIGHT", -Style.badgeSize / 4, Style.badgeSize / 4);
+    self.Badge:SetPoint("BOTTOMRIGHT", self.Icon.Icon, "BOTTOMRIGHT");
 
     self.Name:size(Style.nameSize);
     self.Time:size(Style.timeSize);
@@ -521,6 +522,7 @@ function Overview:buildRow(Row)
 
     Row.Icon = UI.ItemIcon(Row);
     Row.Badge = Row.Icon:CreateTexture(nil, "OVERLAY");
+    Row.Badge:SetTexCoord(BADGE_CROP, 1 - BADGE_CROP, BADGE_CROP, 1 - BADGE_CROP);
     Row.Name = UI.Text(Row);
     Row.Time = UI.Text(Row):justify("RIGHT");
     Row.Chips = UI.Row(Row):gap("xxs");

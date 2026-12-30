@@ -622,7 +622,7 @@ function AuctioneerUI:build()
         self:refreshSelection();
     end);
 
-    self.Search = UI.Input(Toolbar):placeholder(L["Search name or iLVL"]):grow()
+    self.Search = UI.Input(Toolbar):search():placeholder(L["Search name or iLVL"]):grow()
         :tooltip(L["Supports item names and iLVL e.g. '252', '<252' etc"]);
     self.Search:onChange(function ()
         self:queueFilter(.3);

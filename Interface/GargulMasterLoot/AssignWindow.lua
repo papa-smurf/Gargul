@@ -177,7 +177,7 @@ function Assign:window()
             end
         end);
 
-    local Search = UI.Input(Actions, "GargulUI_GargulMasterLootAssign_Search")
+    local Search = UI.Input(Actions, "GargulUI_GargulMasterLootAssign_Search"):search()
         :placeholder(L["Type a name, press Enter to assign"])
         :grow();
 

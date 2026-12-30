@@ -1599,8 +1599,8 @@ do
     function Test:themeRestore()
         local TestsWindow = GL.Interface.Tests.Window;
 
-        -- A theme picked in the /gl t window stays until that window closes
-        if (not originalTheme or (TestsWindow.Frame and TestsWindow.Frame:IsShown())) then
+        -- A theme picked in the /gl t window or the theme overview stays until that closes
+        if (not originalTheme or self.overviewIsOpen or (TestsWindow.Frame and TestsWindow.Frame:IsShown())) then
             return;
         end
 
@@ -1618,6 +1618,20 @@ do
     ---@param Target Frame
     ---@return nil
     function Test:linkHarness(Harness, Target)
+        -- The theme overview only shows the real windows
+        if (not Harness.hidesInOverview) then
+            Harness.hidesInOverview = true;
+            Harness:HookScript("OnShow", function ()
+                if (Test.overviewIsOpen) then
+                    Harness:Hide();
+                end
+            end);
+        end
+
+        if (self.overviewIsOpen) then
+            Harness:Hide();
+        end
+
         local function follow()
             if (Harness.LinkedTarget == Target and Harness:IsShown()) then
                 -- UI:pinTopLeft re-anchors the harness to UIParent whenever its height changes
@@ -1822,7 +1836,7 @@ do
         local Current = GL.RollOff.CurrentRollOff;
 
         if (not seconds) then
-            seconds = RollerUI.Window and not RollerUI.rollOffEnded and RollerUI.Bar:remaining() or DURATION;
+            seconds = RollerUI.Window and not RollerUI.rollOffEnded and RollerUI.Bar:remaining() or State.duration;
         end
 
         Current.SupportedRolls = ROLL_SETS[State.rollSet];
@@ -1842,7 +1856,7 @@ do
             addRoll(FAKE_PLAYERS[i], Details[1], math.random(Details[2], Details[3]));
         end
 
-        drawRoller(DURATION);
+        drawRoller(State.duration);
     end
 
     --[[ CONTROLS ]]
@@ -1919,10 +1933,11 @@ do
     --- Open the real roll window with fake data (re-run to start over)
     ---
     ---@test /run Gargul.Test:themeRoller()
+    ---@param seconds? number
     ---@return nil
-    function Test:themeRoller()
+    function Test:themeRoller(seconds)
         self:themeRollerClose();
-        State = { GearKeys = {}, };
+        State = { GearKeys = {}, duration = seconds or DURATION, };
         fakeLootCouncil();
 
         local itemID = Test:realItemIDs(1, { ITEM_ID, })[1];
@@ -1934,7 +1949,7 @@ do
             State.CurrentRollOff = GL.RollOff.CurrentRollOff;
             GL.RollOff.CurrentRollOff = {
                 initiator = GL.User.id,
-                time = DURATION,
+                time = State.duration,
                 itemID = itemID,
                 itemName = Details.name,
                 itemLink = Details.link,
@@ -2067,7 +2082,7 @@ do
             itemID = State.itemID,
             itemLink = State.itemLink,
             itemIcon = State.itemIcon,
-            duration = DURATION,
+            duration = State.duration,
             minimumBid = MINIMUM_BID,
             minimumIncrement = INCREMENT,
             precision = 0,
@@ -2078,7 +2093,7 @@ do
             Settings = {},
         };
 
-        GL.Interface.GDKP.Bidder:draw(DURATION, State.itemLink);
+        GL.Interface.GDKP.Bidder:draw(State.duration, State.itemLink);
         GL.Interface.GDKP.Bidder.Window:SetScale(State.scale);
     end
 
@@ -2130,19 +2145,21 @@ do
     --- Open the real bid window with a fake auction (re-run to start over)
     ---
     ---@test /run Gargul.Test:themeBidder()
+    ---@param seconds? number
+    ---@param itemID? number
     ---@return nil
-    function Test:themeBidder()
+    function Test:themeBidder(seconds, itemID)
         self:themeBidderClose();
 
         local Auction = GL.GDKP.Auction;
-        State = { scale = 1, Auction = {}, };
+        State = { scale = 1, Auction = {}, duration = seconds or DURATION, };
 
         for _, field in ipairs(AUCTION_FIELDS) do
             State.Auction[field] = Auction[field];
         end
         State.bid = rawget(Auction, "bid");
 
-        State.itemID = Test:realItemIDs(1, { ITEM_ID, })[1];
+        State.itemID = itemID or Test:realItemIDs(1, { ITEM_ID, })[1];
         GL:onItemLoadDo(State.itemID, function (Details)
             if (not State or not Details) then
                 return;
@@ -2958,7 +2975,8 @@ do
         };
 
         for index = 1, count do
-            local Auction = addAuction(State.Links[(index - 1) % #State.Links + 1], math.random(45, 400));
+            local duration = State.minimumSeconds and State.minimumSeconds + math.random(0, 120) or math.random(45, 400);
+            local Auction = addAuction(State.Links[(index - 1) % #State.Links + 1], duration);
 
             if (math.random() < .4) then
                 setBid(Auction, raider(), Auction.minimum + 100 * math.random(0, 5));
@@ -3168,8 +3186,9 @@ do
     --- Open the real bid window with items from your bags (re-run to start over)
     ---
     ---@test /run Gargul.Test:themeMultiAuction()
+    ---@param minimumSeconds? number No auction ends sooner than this
     ---@return nil
-    function Test:themeMultiAuction()
+    function Test:themeMultiAuction(minimumSeconds)
         self:themeMultiAuctionClose();
 
         local Client = GL.GDKP.MultiAuction.Client;
@@ -3184,6 +3203,7 @@ do
         State = {
             Links = {},
             liveBids = false,
+            minimumSeconds = minimumSeconds,
             AuctionDetails = Client.AuctionDetails,
             IDsToAnnounce = Auctioneer.IDsToAnnounce,
             IDsChangedSinceLastSync = Auctioneer.IDsChangedSinceLastSync,
@@ -9198,12 +9218,286 @@ do
     end
 end
 
+--[[ THEME OVERVIEW
+
+Opens the settings and a set of windows from the harnesses above at once, spread out over the screen without their
+controls, to see what a theme looks like or to take screenshots. The roll and the auctions run for 5 minutes.
+Your own data, window positions and scales come back on close.
+
+/run Gargul.Test:themeOverview()
+/run Gargul.Test:themeOverviewClose()
+]]
+do
+    local UI = GL.UI; ---@type UI
+
+    local SECONDS = 300;
+    local GAP = 24; -- At least this much between windows, they get smaller when it doesn't fit
+    local TIMER = "ThemeOverviewArrange";
+    local MAX_ATTEMPTS = 25;
+
+    local Panel, LinkAlert;
+    local trackerWasExpanded;
+
+    -- Left to right, top to bottom
+    local COLUMNS = {
+        {
+            function () return GL.Interface.SettingsWindow.Window; end,
+            function () return GL.Interface.RaidGroups.Window; end,
+        },
+        {
+            function () return GL.Interface.GDKP.MultiAuction.Client.Window; end,
+            function () return GL.Interface.Award.Overview.Window; end,
+        },
+        {
+            function () return GL.RollerUI.Frame; end,
+            function () return GL.Interface.GDKP.Bidder.Frame; end,
+            function () return GL.Interface.TradeTime.Overview.Frame; end,
+            function () return LinkAlert; end,
+            function () return Panel; end,
+        },
+    };
+
+    ---@param callback function
+    ---@return nil
+    local function forEachWindow(callback)
+        for _, Column in ipairs(COLUMNS) do
+            for _, getWindow in ipairs(Column) do
+                local Window = getWindow();
+
+                if (Window) then
+                    callback(Window);
+                end
+            end
+        end
+    end
+
+    --- Spread the windows that are open over the screen
+    ---
+    ---@return string layout Changes when a window opened or got another size
+    local function arrange()
+        local screenWidth, screenHeight = UIParent:GetWidth(), UIParent:GetHeight();
+        local Columns, Sizes = {}, {};
+        local totalWidth, scale = 0, 1;
+
+        for _, Windows in ipairs(COLUMNS) do
+            local Column = { width = 0, height = 0, };
+
+            for _, getWindow in ipairs(Windows) do
+                local Window = getWindow();
+
+                if (Window and Window:IsShown()) then
+                    table.insert(Column, Window);
+                    Column.width = math.max(Column.width, Window:GetWidth());
+                    Column.height = Column.height + Window:GetHeight();
+                end
+            end
+
+            if (Column[1]) then
+                table.insert(Columns, Column);
+                table.insert(Sizes, ("%d:%d:%d"):format(#Column, Column.width, Column.height));
+                totalWidth = totalWidth + Column.width;
+                scale = math.min(scale, (screenHeight - GAP * (#Column + 1)) / Column.height);
+            end
+        end
+
+        if (not Columns[1]) then
+            return "";
+        end
+
+        scale = math.min(scale, (screenWidth - GAP * (#Columns + 1)) / totalWidth);
+
+        local columnGap = (screenWidth - totalWidth * scale) / (#Columns + 1);
+        local left = columnGap;
+
+        for _, Column in ipairs(Columns) do
+            local gap = (screenHeight - Column.height * scale) / (#Column + 1);
+            local top = screenHeight - gap;
+
+            for _, Window in ipairs(Column) do
+                local x = left + (Column.width - Window:GetWidth()) * scale / 2;
+
+                Window:SetScale(scale);
+                Window:ClearAllPoints();
+                Window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, top / scale);
+                top = top - Window:GetHeight() * scale - gap;
+            end
+
+            left = left + Column.width * scale + columnGap;
+        end
+
+        -- Drawn glyphs are sized in screen pixels
+        for Widget in pairs(UI.Widgets) do
+            if (Widget.GlyphBars and Widget:IsVisible()) then
+                Widget:restyle();
+            end
+        end
+
+        return table.concat(Sizes, " ");
+    end
+
+    --- Items load one by one and texts get their height a frame later, so keep going until every window is there
+    --- and nothing changes anymore
+    ---
+    ---@return nil
+    local function arrangeWhenReady()
+        local attempts = 0;
+        local previous;
+
+        GL:interval(.2, TIMER, function ()
+            local allShown = true;
+            attempts = attempts + 1;
+
+            forEachWindow(function (Window)
+                if (Window.isCompact) then
+                    Window:compact(false);
+                end
+            end);
+
+            local layout = arrange();
+
+            for _, Column in ipairs(COLUMNS) do
+                for _, getWindow in ipairs(Column) do
+                    local Window = getWindow();
+                    allShown = allShown and Window ~= nil and Window:IsShown();
+                end
+            end
+
+            if (attempts >= MAX_ATTEMPTS or (allShown and layout == previous)) then
+                GL:cancelTimer(TIMER);
+            end
+
+            previous = layout;
+        end);
+    end
+
+    --- The real softres link alert, in a frame of our own: the game fades and places its own alerts
+    ---
+    ---@return nil
+    local function showLinkAlert()
+        local Alerts = GL.Interface.Alerts;
+        local fire = Alerts.fire;
+        local Details;
+
+        Alerts.fire = function (_, _, Captured)
+            Details = Captured;
+        end;
+        GL.Interface.SoftRes.LinkAlert:show("https://softres.it/raid/abc123", GL.User.fqn);
+        Alerts.fire = fire;
+
+        if (not LinkAlert) then
+            LinkAlert = CreateFrame("Button", nil, UIParent);
+            LinkAlert:Hide();
+            LinkAlert:SetFrameStrata("FULLSCREEN_DIALOG");
+            LinkAlert:SetMovable(true);
+            LinkAlert:RegisterForDrag("LeftButton");
+            LinkAlert:SetScript("OnDragStart", LinkAlert.StartMoving);
+            LinkAlert:SetScript("OnDragStop", LinkAlert.StopMovingOrSizing);
+            LinkAlert.Content = UI.Alert(LinkAlert);
+            LinkAlert:SetScript("OnEnter", function () LinkAlert.Content:highlight(true); end);
+            LinkAlert:SetScript("OnLeave", function () LinkAlert.Content:highlight(false); end);
+        end
+
+        LinkAlert:SetScript("OnClick", Details.onClick);
+        LinkAlert.Content:icon(Details.icon):title(Details.title):message(Details.message):hint(Details.hint);
+        LinkAlert:Show();
+    end
+
+    ---@return table
+    local function buildPanel()
+        local Window = UI.Window("ThemeOverviewTestHarness"):title("Theme overview"):width(300);
+        Test:themeSelector(Window.Body);
+        Window:onClose(function ()
+            Test:themeOverviewClose();
+        end);
+
+        -- Windows don't have the same size in every theme
+        Window:onThemeChange(arrangeWhenReady);
+
+        UI.Button(Window.Body):text("Start over"):tooltip("New rolls, bids and 5 minutes on the clock"):onClick(function ()
+            Test:themeOverview();
+        end);
+        UI.Button(Window.Body):text("Hide this panel")
+            :tooltip("For screenshots. Open or close the theme overview in /gl t to get it back or to stop")
+            :onClick(function ()
+                Window:Hide();
+                arrange();
+            end);
+
+        return Window;
+    end
+
+    --- Open every window with fake data (re-run to start over)
+    ---
+    ---@test /run Gargul.Test:themeOverview()
+    ---@return nil
+    function Test:themeOverview()
+        if (not self.overviewIsOpen) then
+            self.overviewIsOpen = true;
+            trackerWasExpanded = GL.RollerUI.rollTrackerExpanded;
+        end
+
+        GL.Interface.Tests.Window:hide();
+        GL.RollerUI.rollTrackerExpanded = true;
+
+        GL.Interface.SettingsWindow:open("rollWindow");
+        self:themeRaidGroups();
+        self:themeMultiAuction(SECONDS);
+        self:themeAwardHistory();
+        self:themeRoller(SECONDS);
+        self:themeBidder(SECONDS, self:realItemIDs(2, { 19364, 19019, })[2]); -- Not the item that's rolled for
+        self:themeTradeTimers();
+        showLinkAlert();
+
+        Panel = Panel or buildPanel();
+        Panel:Show();
+        UI:flush();
+        arrangeWhenReady();
+    end
+
+    ---@test /run Gargul.Test:themeOverviewClose()
+    ---@return nil
+    function Test:themeOverviewClose()
+        if (not self.overviewIsOpen) then
+            return;
+        end
+
+        self.overviewIsOpen = false;
+        GL:cancelTimer(TIMER);
+
+        GL.Interface.SettingsWindow:close();
+        self:themeRaidGroupsClose();
+        self:themeMultiAuctionClose();
+        self:themeAwardHistoryClose();
+        self:themeRollerClose();
+        self:themeBidderClose();
+        self:themeTradeTimersClose();
+        GL.RollerUI.rollTrackerExpanded = trackerWasExpanded;
+
+        forEachWindow(function (Window)
+            if (Window == LinkAlert or Window == Panel) then
+                Window:Hide();
+                return;
+            end
+
+            Window:SetScale(Window:savedScale());
+            UI:restorePosition(Window, Window.identifier);
+
+            if (Window.minimizedKey) then
+                Window:compact(GL.Settings:get(Window.minimizedKey));
+            end
+        end);
+
+        self:themeRestore();
+    end
+end
+
 --[[ TEST WINDOW ENTRIES
 
 Everything the /gl t window lists below the E2E scenarios. Every UI test harness and every test or tool that
 runs without arguments gets an entry here: label, description, open and (if it has one) close.
 ]]
 Test.Harnesses = {
+    { label = "Theme overview", description = "Settings, raid groups, multi-auction, award history, roll, bid and trade timer windows and an alert, spread out for screenshots. Fake data only, but settings you change are saved and roll buttons do a real /roll", open = function () Test:themeOverview(); end, close = function () Test:themeOverviewClose(); end, },
     { label = "Dialogs", description = "Every popup dialog with fake data, nothing is applied when you answer", open = function () Test:themeDialogs(); end, close = function () Test:themeDialogsClose(); end, },
     { label = "Alerts", description = "Every Gargul alert with fake data, nothing is sent or saved. Clicking an alert opens the real window or link", open = function () Test:themeAlerts(); end, close = function () Test:themeAlertsClose(); end, },
     { label = "Roll window", description = "The roll window with fake rolls, loot council votes and roll buttons", open = function () Test:themeRoller(); end, close = function () Test:themeRollerClose(); end, },

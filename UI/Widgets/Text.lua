@@ -124,8 +124,15 @@ function Text:tooltipWhenCut()
     local Host = self:mouseHost();
     Host.tooltipWraps = true;
 
-    -- Only hovering, so clicks and dragging still reach the window underneath (from memory, unverified)
-    if (Host.SetMouseClickEnabled) then
+    local Window = Host:GetParent();
+    while (Window and not Window.dragHandle) do
+        Window = Window:GetParent();
+    end
+
+    -- Dragging doesn't reach the window through a frame that reacts to hovering, not even with its clicks turned off (verified)
+    if (Window) then
+        Window:dragHandle(Host);
+    elseif (Host.SetMouseClickEnabled) then
         Host:SetMouseClickEnabled(false);
     end
 

@@ -173,7 +173,7 @@ end
 function GearPanel:applyStyle(Theme)
     local Style, Window = Theme.GearPanel, Theme.Window;
 
-    self.Surface:shape(Window.radius, Window.texture);
+    self.Surface:shape(Window.radius, Window.plainTexture or Window.texture);
     self.Surface:colors(Window.fill, Window.ring);
     self.Warning.Icon:SetVertexColor(unpack(Style.warning));
     self.Header:height(Style.titleHeight - Style.padding);

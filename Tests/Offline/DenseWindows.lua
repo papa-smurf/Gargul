@@ -103,6 +103,7 @@ local Windows = {
         name = "Bid window",
         Obsidian = 172,
         Azeroth = 184,
+        Retail = 184,
         open = function ()
             Bidder:hide();
             Bidder:show(30, ITEM);
@@ -110,11 +111,12 @@ local Windows = {
             return Bidder.Window;
         end,
     },
-    { name = "Raider queue", Obsidian = 148, Azeroth = 156, open = function () return BidderQueue:open(); end, },
+    { name = "Raider queue", Obsidian = 148, Azeroth = 156, Retail = 156, open = function () return BidderQueue:open(); end, },
     {
         name = "Trade timers",
         Obsidian = 188,
         Azeroth = 196,
+        Retail = 196,
         open = function ()
             TradeTimers:refreshNow();
 
@@ -124,7 +126,7 @@ local Windows = {
 };
 
 test("They stay small in every theme, full and minimized", function ()
-    for _, theme in ipairs({ "Azeroth", "Obsidian", }) do
+    for _, theme in ipairs({ "Azeroth", "Retail", "Obsidian", }) do
         UI:activateTheme(theme);
 
         for _, Entry in ipairs(Windows) do

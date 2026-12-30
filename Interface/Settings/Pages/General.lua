@@ -507,7 +507,7 @@ end
 local function buildCommandFilter(Parent, Row)
     local UI = GL.UI;
     local Box = UI.Stack(Parent):gap("xs");
-    local Input = UI.Input(Box):placeholder(L["Search by command or description"]):text(commandFilter);
+    local Input = UI.Input(Box):search():placeholder(L["Search by command or description"]):text(commandFilter);
     local Empty = UI.Text(Box):size("sm"):color("muted"):text(L["No commands match your search"]):fitHeight();
 
     Input:onChange(function (_, text)

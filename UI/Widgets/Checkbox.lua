@@ -82,7 +82,12 @@ function Checkbox:applyStyle(Theme)
         self.styledTheme = Theme;
         self.Box:SetSize(Style.size, Style.size);
         self.Box.Surface:shape(Style.radius, Style.texture);
-        self.Check:SetTexture(Style.checkTexture);
+
+        if (not UI:setAtlas(self.Check, Style.checkAtlas)) then
+            self.Check:SetTexture(Style.checkTexture);
+            self.Check:SetTexCoord(0, 1, 0, 1);
+        end
+
         self.Check:SetDesaturated(Style.desaturate);
         self.Check:SetSize(Style.checkSize, Style.checkSize);
         UI:applyFont(self.Label, "regular", Style.textSize);

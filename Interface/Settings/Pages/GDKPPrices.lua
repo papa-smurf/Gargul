@@ -295,7 +295,7 @@ function Prices:buildItemPrices(Parent, SettingRow)
         Box.refresh();
     end);
     UI.Spacer(Top);
-    local Filter = UI.Input(Top):width(Style.controlWidth):placeholder(L["Filter"]);
+    local Filter = UI.Input(Top):search():width(Style.controlWidth):placeholder(L["Filter"]);
     Filter:onChange(function (_, text)
         self.filter = text;
         Box.refresh();

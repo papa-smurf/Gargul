@@ -698,7 +698,7 @@ function Row:applyStyle(Theme)
     -- Sizes only change with the theme, hovering only recolors
     if (self.styledTheme ~= Theme) then
         self.styledTheme = Theme;
-        self.Label:size(Style.labelSize);
+        self.Label:size(Style.labelSize):color(Style.labelColor);
         self.Description:size(Style.descriptionSize):color(Style.descriptionColor);
         self.Highlight:apply();
 

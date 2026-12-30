@@ -20,6 +20,9 @@ Examples:
     python Scripts/generate_theme_textures.py Azeroth 2 3 8 --mask-radius 4
     python Scripts/generate_theme_textures.py Azeroth 2 3 8 --set Bevel --mask-radius 4
     python Scripts/generate_theme_textures.py Azeroth 8 --set Frame --corner 3 --mask-radius 4
+    python Scripts/generate_theme_textures.py Retail 2 3 8 --mask-radius 4
+    python Scripts/generate_theme_textures.py Retail 2 3 8 --set Bevel --mask-radius 4
+    python Scripts/generate_theme_textures.py Retail 8 --set Frame --corner 3 --mask-radius 4
 
 The radii must match the radius tokens of the theme in UI/Themes/<Theme>.lua.
 WoW only picks up new texture files after a full client restart.

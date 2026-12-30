@@ -99,11 +99,18 @@ end
 
 ---@return table
 function Tabs:refresh()
+    local Style = self:theme().Tabs;
+
     for index, Option in ipairs(self.Options) do
-        self.Buttons[index]:variant(Option.value == self.selected and "primary" or "default");
+        self.Buttons[index]:variant(Option.value == self.selected and Style.selected or Style.default);
     end
 
     return self;
+end
+
+---@return nil
+function Tabs:applyStyle()
+    self:refresh();
 end
 
 --- Buttons to switch between views or filters: UI.Tabs(Parent):options({ { value = 1, text = "All", }, }):value(1):onChange(fn)

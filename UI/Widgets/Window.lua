@@ -14,6 +14,7 @@ local DockedWindows = {};
 ---@return table
 function Window:title(text)
     self.Title:text(text);
+    self:refreshTitle();
 
     return self;
 end
@@ -39,9 +40,8 @@ end
 ---@return table
 function Window:icon(texture)
     self.iconTexture = texture;
-    self.Icon.Logo:SetTexture(texture or self:theme().Window.icon);
 
-    return self;
+    return self:restyle();
 end
 
 --- Width of the regular and the compact (minimized) view
@@ -254,11 +254,19 @@ function Window:dragHandle(Handle)
     Handle:EnableMouse(true);
     Handle:RegisterForDrag("LeftButton");
     Handle:SetScript("OnDragStart", function ()
-        Owner:StartMoving();
+        local Target = Owner:dragTarget();
+
+        if (Target) then
+            Target:StartMoving();
+        end
     end);
     Handle:SetScript("OnDragStop", function ()
-        Owner:StopMovingOrSizing();
-        UI:savePosition(Owner, Owner.identifier);
+        local Target = Owner:dragTarget();
+
+        if (Target) then
+            Target:StopMovingOrSizing();
+            UI:savePosition(Target, Target.identifier);
+        end
     end);
     Handle:HookScript("OnMouseUp", function (_, mouseButton)
         if (mouseButton == "RightButton" and Owner.closesOnRightClick) then
@@ -330,6 +338,17 @@ function Window:dock(Host, fixed)
     end or nil);
 
     return self;
+end
+
+--- What moves when this window is dragged: itself, or the window it's docked to
+---
+---@return Frame|nil
+function Window:dragTarget()
+    if (not self.DockedTo) then
+        return self;
+    end
+
+    return not self.dockFixed and self:dockHost() or nil;
 end
 
 ---@return Frame|nil
@@ -479,6 +498,7 @@ function Window:applyWidth()
         self.fixedWidth = width;
         self:SetWidth(width);
         self.Body:width(width - self:theme().Window.inset * 2);
+        self:refreshTitle();
     end
 end
 
@@ -502,11 +522,16 @@ function Window:placeTitle(Style)
 
     self.Icon:SetSize(Style.iconSize, Style.iconSize);
     self.Icon:ClearAllPoints();
-    self.Icon:SetPoint("LEFT", self.TitleBar, "LEFT", UI:space("lg"), 0);
     self.Actions:ClearAllPoints();
-    self.Actions:SetPoint("RIGHT", self.TitleBar, "RIGHT", -gap, 0);
+    self.Actions:SetPoint("RIGHT", self.TitleBar, "RIGHT", -UI:space(Style.actionsRight), 0);
 
     self.Title:ClearAllPoints();
+
+    if (Style.titleAlign == "center" and self:centerTitle(Style)) then
+        return;
+    end
+
+    self.Icon:SetPoint("LEFT", self.TitleBar, "LEFT", UI:space("lg"), 0);
     self.Title:SetPoint("LEFT", self.Icon, "RIGHT", gap, 0);
 
     if (self.Subtitle) then
@@ -515,6 +540,37 @@ function Window:placeTitle(Style)
     end
 
     (self.Subtitle or self.Title):SetPoint("RIGHT", self.Actions, "LEFT", -gap, 0);
+end
+
+--- Center the icon and the title together on the window, false when they don't fit next to the buttons that way
+---
+---@param Style table
+---@return boolean
+function Window:centerTitle(Style)
+    local gap = UI:space("sm");
+    local buttons = UI:space(Style.actionsRight) + self.Actions:GetWidth() + UI:space("md");
+    local room = (self.normalWidth or Style.width) - Style.inset * 2 - math.max(UI:space("lg"), buttons) * 2;
+    local width = Style.iconSize + gap + self.Title:naturalSize();
+
+    if (self.Subtitle or width > room) then
+        return false;
+    end
+
+    self.Icon:SetPoint("LEFT", self.TitleBar, "CENTER", -math.floor(width / 2), 0);
+    self.Title:SetPoint("LEFT", self.Icon, "RIGHT", gap, 0);
+
+    return true;
+end
+
+--- A centered title depends on its text, the buttons and the width of the window
+---
+---@return nil
+function Window:refreshTitle()
+    local Theme = self:theme();
+
+    if (Theme.Window.titleAlign == "center") then
+        UI:withTheme(Theme, self.placeTitle, self, Theme.Window);
+    end
 end
 
 ---@param Theme table
@@ -537,13 +593,14 @@ function Window:applyStyle(Theme)
         end
     end
 
-    self.Surface:shape(Style.radius, Style.texture);
+    self.Surface:shape(Style.radius, self.isCompact and Style.plainTexture or Style.texture);
     self.Surface:colors(Style.fill, Style.ring);
 
+    local titleTop = Style.titleTop or inset;
     self.TitleBar:ClearAllPoints();
-    self.TitleBar:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -inset);
-    self.TitleBar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -inset, -inset);
-    self.TitleBar:SetHeight(titleHeight - inset);
+    self.TitleBar:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -titleTop);
+    self.TitleBar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -inset, -titleTop);
+    self.TitleBar:SetHeight(titleHeight - titleTop);
     self.TitleBar.Divider:SetColorTexture(unpack(Style.divider));
     self:placeTitle(Style);
 
@@ -561,7 +618,7 @@ function Window:applyStyle(Theme)
     self.Icon.Logo:ClearAllPoints();
     self.Icon.Logo:SetPoint("TOPLEFT", self.Icon, "TOPLEFT", Style.iconInset, -Style.iconInset);
     self.Icon.Logo:SetPoint("BOTTOMRIGHT", self.Icon, "BOTTOMRIGHT", -Style.iconInset, Style.iconInset);
-    UI:maskIcon(self.Icon, self.Icon.Logo);
+    UI:maskIcon(self.Icon, self.Icon.Logo, not self.iconTexture and Style.iconMask or nil);
     self.Title:size(Style.titleSize):color(Style.titleColor);
     self.Grip:place();
 
@@ -592,10 +649,12 @@ end
 ---@return nil
 local function handleShow(self)
     self:handleThemeChange();
+    self:refreshTitle();
     self.Body:invalidate();
 
     C_Timer.After(0, function ()
         if (self:IsShown()) then
+            self:refreshTitle();
             self.Body:invalidate();
         end
     end);
@@ -792,6 +851,9 @@ function UI.Window(identifier, globalName, density)
 
     Frame.Body:onLayout(function (_, _, height)
         Frame:fitToBody(height);
+    end);
+    Frame.Actions:onLayout(function ()
+        Frame:refreshTitle();
     end);
     Frame.Minimize:onClick(function ()
         Frame:minimizedByPlayer(true);

@@ -232,7 +232,7 @@ function SettingsWindow:build()
 
     -- Search and the reload notice
     local Top = UI.Row(Window.Body):gap("sm");
-    self.Search = UI.Input(Top):width(Style.searchWidth):placeholder(L["Search settings"]);
+    self.Search = UI.Input(Top):search():width(Style.searchWidth):placeholder(L["Search settings"]);
     self.Search:onChange(function (_, text)
         self:search(text);
     end);

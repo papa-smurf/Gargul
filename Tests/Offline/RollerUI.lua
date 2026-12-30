@@ -91,7 +91,7 @@ local function rollFor(count)
 end
 
 test("It stays small in every theme", function ()
-    for theme, height in pairs({ Obsidian = 120, Azeroth = 135, }) do
+    for theme, height in pairs({ Obsidian = 120, Azeroth = 135, Retail = 135, }) do
         UI:activateTheme(theme);
 
         local Window = open();

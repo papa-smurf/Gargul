@@ -34,6 +34,16 @@ function Input:placeholder(value)
     return self;
 end
 
+--- This box searches or filters something, themes with a search icon show it in front of the text
+---
+---@return table
+function Input:search()
+    self.isSearch = true;
+    self.styledTheme = nil;
+
+    return self:restyle();
+end
+
 --- Called with (Input, text) when the player presses enter
 ---
 ---@param handler function|nil
@@ -166,7 +176,41 @@ end
 
 ---@return nil
 function Input:refreshPlaceholder()
-    self.Placeholder:SetShown(not self.hasFocus and self:getText() == "");
+    local isIdle = not self.hasFocus and self:getText() == "";
+    self.Placeholder:SetShown(isIdle);
+
+    if (self.Magnifier) then
+        local Style = self:theme().Input;
+        self.Magnifier:SetVertexColor(unpack(isIdle and Style.placeholder or Style.text));
+    end
+end
+
+--- Show the search icon, when the theme and the client have it
+---
+---@param Style table
+---@return number Where the text starts
+function Input:applySearchIcon(Style)
+    local isShown = self.isSearch and UI:atlasInfo(Style.searchIcon) ~= nil;
+
+    if (isShown and not self.Magnifier) then
+        self.Magnifier = self:CreateTexture(nil, "OVERLAY");
+    end
+
+    if (self.Magnifier) then
+        self.Magnifier:SetShown(isShown);
+    end
+
+    if (not isShown) then
+        return Style.paddingX;
+    end
+
+    UI:setAtlas(self.Magnifier, Style.searchIcon);
+    self.Magnifier:SetSize(Style.searchIconSize, Style.searchIconSize);
+    self.Magnifier:ClearAllPoints();
+    self.Magnifier:SetPoint("LEFT", self, "LEFT", Style.searchIconX, 0);
+    self:refreshPlaceholder();
+
+    return Style.searchIconX + Style.searchIconSize + Style.searchIconGap;
 end
 
 ---@return string
@@ -196,11 +240,13 @@ function Input:applyStyle(Theme)
     if (self.styledTheme ~= Theme) then
         self.styledTheme = Theme;
         self.Surface:shape(Style.radius, Style.texture);
-        self.EditBox:SetTextInsets(Style.paddingX, Style.paddingX, 0, 0);
+
+        local left = self:applySearchIcon(Style);
+        self.EditBox:SetTextInsets(left, Style.paddingX, 0, 0);
         UI:applyFont(self.EditBox, "regular", Style.size);
         UI:applyFont(self.Placeholder, "regular", Style.size);
         self.Placeholder:ClearAllPoints();
-        self.Placeholder:SetPoint("LEFT", self, "LEFT", Style.paddingX, 0);
+        self.Placeholder:SetPoint("LEFT", self, "LEFT", left, 0);
         self.Placeholder:SetPoint("RIGHT", self, "RIGHT", -Style.paddingX, 0);
     end
 

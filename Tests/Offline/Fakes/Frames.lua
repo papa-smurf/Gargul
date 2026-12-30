@@ -204,7 +204,8 @@ function Frames.start(root, GL)
     GL.empty = function (_, value) return value == nil or value == "" or (type(value) == "table" and not next(value)); end;
 
     for _, path in ipairs({
-        "UI/UI.lua", "UI/Theme.lua", "UI/Themes/Obsidian.lua", "UI/Themes/Azeroth.lua", "UI/Layout.lua",
+        "UI/UI.lua", "UI/Theme.lua", "UI/Themes/Obsidian.lua", "UI/Themes/Azeroth.lua", "UI/Themes/Retail.lua",
+        "UI/Layout.lua",
         "UI/Widgets/Text.lua", "UI/Widgets/Button.lua", "UI/Widgets/Checkbox.lua", "UI/Widgets/Input.lua",
         "UI/Widgets/Select.lua", "UI/Widgets/Tabs.lua", "UI/Widgets/Slider.lua",
         "UI/Widgets/ColorSwatch.lua", "UI/Widgets/Help.lua",

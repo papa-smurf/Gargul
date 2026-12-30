@@ -124,8 +124,6 @@ function Button:glyph(name)
         self.GlyphTexture = self:CreateTexture(nil, "OVERLAY");
     end
 
-    self:SetText(GLYPHS[name] or "");
-
     return self:restyle();
 end
 
@@ -240,6 +238,62 @@ function Button:applyArt(Art, State)
     end
 end
 
+--- Draw the glyph with the game's own button (e.g. the red X), which replaces the label, the surface and the bars
+---
+---@param Variant table
+---@return boolean False when the theme or the client doesn't have it
+function Button:applyGlyphArt(Variant)
+    local Art = Variant.glyphArt and Variant.glyphArt[self.glyphName];
+    local state = self:state();
+    local isShown = Art ~= nil and UI:atlasInfo(Art.normal) ~= nil;
+
+    if (isShown and not self.GlyphArt) then
+        self.GlyphArt = self:CreateTexture(nil, "ARTWORK", nil, 2);
+        self.GlyphGlow = self:CreateTexture(nil, "ARTWORK", nil, 3);
+        self.GlyphGlow:SetAllPoints(self.GlyphArt);
+        self.GlyphGlow:SetBlendMode("ADD");
+    end
+
+    if (self.GlyphArt) then
+        self.GlyphArt:SetShown(isShown);
+        self.GlyphGlow:SetShown(isShown and state == "hover" and UI:setAtlas(self.GlyphGlow, Art.glow or Variant.glyphArt.glow));
+    end
+
+    if (isShown) then
+        if (not UI:setAtlas(self.GlyphArt, Art[state])) then
+            UI:setAtlas(self.GlyphArt, Art.normal);
+        end
+
+        self:placeGlyphArt(Art);
+    end
+
+    -- Emptied instead of made see-through: coloring a text also sets its alpha, which brings it back
+    if (self.glyphName) then
+        self:SetText(not isShown and GLYPHS[self.glyphName] or "");
+    end
+
+    return isShown;
+end
+
+--- Art with a size is an icon in the middle of the button, without one it's the whole button
+---
+---@param Art table
+---@return nil
+function Button:placeGlyphArt(Art)
+    self.GlyphArt:ClearAllPoints();
+    self.GlyphArt:SetDesaturated(not self:IsEnabled() and Art.disabled == nil);
+    self.GlyphGlow:SetAlpha(Art.glowAlpha or 1);
+
+    if (not Art.size) then
+        self.GlyphArt:SetAllPoints();
+        return;
+    end
+
+    local offset = self.isPressed and 1 or 0;
+    self.GlyphArt:SetSize(unpack(Art.size));
+    self.GlyphArt:SetPoint("CENTER", self, "CENTER", offset, -offset);
+end
+
 ---@param Theme table
 ---@return nil
 function Button:applyStyle(Theme)
@@ -269,9 +323,13 @@ function Button:applyStyle(Theme)
         end
     end
 
+    local clear = Theme.color.clear;
+    local hasGlyphArt = self:applyGlyphArt(Variant);
+    local GlyphColor = hasGlyphArt and clear or State.text;
+
     self:applyArt(Variant.art and Style.art, State);
-    self.Surface:colors(State.fill or Theme.color.clear, State.ring);
-    self.Sheen:SetColorTexture(unpack(State.sheen or Theme.color.clear));
+    self.Surface:colors(not hasGlyphArt and State.fill or clear, not hasGlyphArt and State.ring or nil);
+    self.Sheen:SetColorTexture(unpack(not hasGlyphArt and State.sheen or clear));
     self.Label:SetTextColor(unpack(State.text));
     self.Label:ClearAllPoints();
 
@@ -285,7 +343,7 @@ function Button:applyStyle(Theme)
     end
 
     if (self.GlyphBox) then
-        self.GlyphBox:color(State.text);
+        self.GlyphBox:color(GlyphColor);
     end
 
     if (self.GlyphTexture) then
@@ -294,7 +352,7 @@ function Button:applyStyle(Theme)
         self.GlyphTexture:SetShown(texture ~= nil);
         self.GlyphTexture:SetTexture(texture);
         self.GlyphTexture:SetSize(Style.glyphTextureSize, Style.glyphTextureSize);
-        self.GlyphTexture:SetVertexColor(unpack(State.text));
+        self.GlyphTexture:SetVertexColor(unpack(GlyphColor));
         self.GlyphTexture:ClearAllPoints();
         self.GlyphTexture:SetPoint("CENTER", self, "CENTER", 0, yOffset);
     end
@@ -303,7 +361,7 @@ function Button:applyStyle(Theme)
         self:placeBars(Variant, Style, yOffset);
 
         for _, Bar in ipairs(self.GlyphBars) do
-            Bar:SetVertexColor(unpack(State.text));
+            Bar:SetVertexColor(unpack(GlyphColor));
         end
     end
 end

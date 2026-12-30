@@ -395,6 +395,21 @@ test("Text that's cut off shows in full on hover", function ()
     UI.showTooltip = original;
 end);
 
+test("A window can be dragged by its subtitle", function ()
+    local Host, Docked = UI.Window("SubtitleHost"):subtitle("Started by Bob"), UI.Window("SubtitleDocked"):subtitle("More");
+    local moved = {};
+    Host.StartMoving = function () table.insert(moved, "host"); end;
+    Docked.StartMoving = function () table.insert(moved, "docked"); end;
+
+    run(Host.Subtitle:GetParent(), "OnDragStart");
+    run(Docked.Subtitle:GetParent(), "OnDragStart");
+    Docked:dock(Host);
+    run(Docked.Subtitle:GetParent(), "OnDragStart");
+    Docked:dock(Host, true);
+    run(Docked.Subtitle:GetParent(), "OnDragStart");
+    equals(table.concat(moved, " "), "host docked host", "docked windows move their host, fixed ones nothing");
+end);
+
 test("Item links in dialogs show a tooltip without comparison", function ()
     local Host = UI.Dialog("PopupDialog"):question("Send |Hitem:19019|h[Thunderfury]|h to Bob?").Question:GetParent();
     local plain, hide, shown, hidden = UI.plainItemTooltip, UI.hideTooltip, nil, nil;
@@ -1227,9 +1242,192 @@ test("A typed item ID becomes the item after a pause or on enter", function ()
     equals(#Links, 2, "never replaces newer text");
 end);
 
-test("Both themes can style everything", function ()
-    UI:activateTheme("Azeroth");
+test("Every theme can style everything", function ()
+    for _, name in ipairs(UI:themes()) do
+        UI:activateTheme(name);
+    end
+
     UI:activateTheme("Obsidian");
+end);
+
+--- Run with the game's atlases, or only the ones that don't match missing
+---
+---@param missing string|nil
+---@param fn function
+---@return nil
+local function withAtlases(missing, fn)
+    _G.C_Texture = { GetAtlasInfo = function (name)
+        if (missing and name:find(missing, 1, true)) then return nil; end
+
+        return { width = 64, height = 64, file = name, leftTexCoord = 0, rightTexCoord = .5, topTexCoord = 0, bottomTexCoord = .5, };
+    end, };
+
+    -- Which atlases there are is remembered per theme
+    local Definition = { extends = "Retail", };
+    UI:registerTheme("Atlases", Definition);
+    UI:activateTheme("Atlases");
+
+    local ok, message = pcall(fn);
+    _G.C_Texture = nil;
+    UI:activateTheme("Obsidian");
+    UI:registerTheme("Atlases", nil);
+    assert(ok, message);
+end
+
+--- Remember what a surface draws, the fakes ignore textures
+---
+---@param Box table
+---@return table
+local function spy(Box)
+    for _, Slice in ipairs(Box.Slices) do
+        Slice.SetTexture = function (Self, file) Self.file = file; end;
+        Slice.SetAtlas = Slice.SetTexture;
+        Slice.SetTexCoord = function (Self, ...) Self.coords = table.concat({ ..., }, " "); end;
+        Slice.SetVertexColor = function (Self, r, g, b, a) Self.tint = table.concat({ r, g, b, a, }, " "); end;
+    end
+
+    Box:apply();
+
+    return Box.Slices;
+end
+
+test("The Retail theme draws windows with the game's own frame", function ()
+    local Window = UI.Window("ArtWindow"):title("Hi"):width(400);
+    local Ring, Fill = spy(Window.Surface.Ring), spy(Window.Surface.Fill);
+    local own = Ring[1].file;
+    Window:Show();
+
+    withAtlases(nil, function ()
+        equals(Ring[1].file, "UI-Frame-Metal-CornerTopLeft", "a metal corner");
+        equals(Ring[5].file, "_UI-Frame-Metal-EdgeTop", "a metal edge");
+        equals(Ring[5].coords, "0 1 0 1", "all of it, the game keeps the coords of our own border");
+        equals(Ring[1].tint, "1 1 1 1", "in its own colors");
+        check(Fill[1].file:find("Retail\\RoundedFill8", 1, true), "around our own background");
+
+        Window:compact(true);
+        equals(Ring[1].file, "UI-Frame-DiamondMetal-CornerTopLeft", "no title bar while minimized");
+        equals(Ring[1]:GetWidth(), 16, "only the outer part of the corner");
+        Window:compact(false);
+    end);
+
+    equals(Ring[1].file, own, "our own border again");
+    equals(Ring[1]:GetWidth(), UI:theme().radius.window, "at its own size");
+
+    withAtlases("UI-Frame-Metal", function ()
+        check(Ring[1].file:find("Retail\\FrameRing8", 1, true), "clients without the frame get ours");
+    end);
+end);
+
+test("Game art hides the parts it doesn't use, and they come back", function ()
+    local Select = UI.Select(Window):options({ { value = 1, text = "One", }, }):value(1);
+    local Fill, Ring = Select.Surface.Fill.Slices, Select.Surface.Ring.Slices;
+
+    withAtlases(nil, function ()
+        check(not Fill[1]:IsShown() and Fill[7]:IsShown() and Fill[9]:IsShown(), "a left, a middle and a right");
+        check(not Ring[1]:IsShown(), "the border is part of the art");
+        check(Select.ArrowArt:IsShown() and not Select.Arrow.Rows[1]:IsShown(), "the game's arrow");
+        Select.isHovered = true;
+        Select:restyle();
+        check(not Ring[1]:IsShown(), "also while hovered");
+        Select.isHovered = false;
+    end);
+
+    check(Fill[1]:IsShown() and Ring[1]:IsShown(), "everything is back");
+    check(not Select.ArrowArt:IsShown() and Select.Arrow.Rows[1]:IsShown(), "our own arrow too");
+end);
+
+test("Title bar buttons, tabs and rows use the game's art", function ()
+    local Close = UI.Button(Window):variant("ghost"):glyph("close");
+    local Undo = UI.Button(Window):variant("ghost"):glyph("undo");
+    local Tabs = UI.Tabs(Window):options({ { value = 1, text = "One", }, { value = 2, text = "Two", }, }):value(1);
+    local Row = CreateFrame("Frame", nil, UIParent);
+    UI:rowBackground(Row, 2);
+
+    withAtlases(nil, function ()
+        check(Close.GlyphArt:IsShown(), "the red X");
+        equals(Close:getText(), "", "without our own X on top");
+        equals(Undo.GlyphArt, nil, "the game has no undo button");
+        equals(Tabs:tab(1).variantName .. " " .. Tabs:tab(2).variantName, "activeTab tab", "real tabs");
+
+        UI:styleRow(Row, true);
+        check(Row.BackgroundArt:IsShown(), "a picked row");
+        UI:styleRow(Row, false);
+        check(not Row.BackgroundArt:IsShown(), "nothing while it isn't picked or hovered");
+    end);
+
+    check(not Close.GlyphArt:IsShown() and Close:getText() == "×", "our own X again");
+    equals(Tabs:tab(1).variantName .. " " .. Tabs:tab(2).variantName, "primary default", "buttons again");
+end);
+
+test("The menu button is a cog and search fields get a magnifying glass", function ()
+    local Menu = UI.Button(Window):variant("ghost"):glyph("menu"):size(20, 20);
+    local Search, Plain = UI.Input(Window):search(), UI.Input(Window);
+    local left;
+    Search.EditBox.SetTextInsets = function (_, value) left = value; end;
+
+    withAtlases(nil, function ()
+        local Style = UI:theme().Input;
+        check(Menu.GlyphArt:IsShown(), "the cog");
+        equals(Menu.GlyphArt:GetWidth(), 15, "at its own size, not stretched over the button");
+        check(Search.Magnifier:IsShown(), "the magnifying glass");
+        equals(left, Style.searchIconX + Style.searchIconSize + Style.searchIconGap, "the text starts after it");
+        equals(Plain.Magnifier, nil, "not in other fields");
+    end);
+
+    check(not Menu.GlyphArt:IsShown() and not Search.Magnifier:IsShown(), "gone in other themes");
+    equals(left, UI:theme().Input.paddingX, "the text starts where it did");
+end);
+
+test("The arrows of a scrollbar scroll a step", function ()
+    local Bar = UI.ScrollBar(Window);
+    local position;
+    Bar:SetHeight(200);
+    Bar:onScroll(function (_, value) position = value; end);
+    Bar:update(10, 20, .5);
+
+    withAtlases(nil, function ()
+        local room = UI:theme().ScrollBar.art.arrowRoom;
+        equals(select(3, Bar:thumb()), 200 - room * 2, "the track makes room for the arrows");
+
+        -- The fakes put the top of everything at 1000
+        Frames.cursorY = 998;
+        run(Bar, "OnMouseDown", "LeftButton");
+        equals(position, .3, "up");
+        Frames.cursorY = 802;
+        run(Bar, "OnMouseDown", "LeftButton");
+        equals(position, .7, "down");
+        equals(Bar.dragPosition, nil, "without dragging");
+
+        Bar:SetHeight(40);
+        equals(Bar:arrowRoom(), 0, "no arrows on a short bar");
+        Bar:SetHeight(200);
+    end);
+
+    equals(Bar:arrowRoom(), 0, "no arrows in other themes");
+    Frames.cursorY = 0;
+end);
+
+test("The icon and title are centered together, or on the left when they don't fit", function ()
+    local Owner = UI.Window("CenteredWindow"):width(300);
+    local Points = {};
+    Owner.Icon.SetPoint = function (_, point, _, relativePoint, x) Points = { point, relativePoint, x, }; end;
+
+    local function place() return table.concat(Points, " ", 1, 2); end
+
+    UI:activateTheme("Retail");
+    Owner:title("Short");
+    equals(place(), "LEFT CENTER", "in the middle of the window");
+    local short = Points[3];
+    equals(short, -math.floor((UI:theme().Window.iconSize + UI:space("sm") + Owner.Title:naturalSize()) / 2), "half of both to the left");
+    Owner:title("Longer title");
+    check(Points[3] < short, "a longer title moves the icon");
+    Owner:title(("Long "):rep(12));
+    equals(place(), "LEFT LEFT", "too long");
+    Owner:title("Short"):subtitle("With more text");
+    equals(place(), "LEFT LEFT", "or with a subtitle");
+
+    UI:activateTheme("Obsidian");
+    equals(place(), "LEFT LEFT", "Obsidian never centers it");
 end);
 
 if (failures > 0) then

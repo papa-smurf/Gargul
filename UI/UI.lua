@@ -438,15 +438,332 @@ end
 
 local Box = {};
 
---- Point the slices at the textures for the current theme radius
+--- What the game says about one of its atlases (named pieces of its own art), nil when this client doesn't have it
+---
+---@param name string|nil
+---@return table|nil
+function UI:atlasInfo(name)
+    if (not name or not C_Texture or not C_Texture.GetAtlasInfo) then
+        return nil;
+    end
+
+    return C_Texture.GetAtlasInfo(name);
+end
+
+--- Show an atlas on a texture, false when this client doesn't have it
+---
+---@param Texture Texture
+---@param name string|nil
+---@return boolean
+function UI:setAtlas(Texture, name)
+    if (not self:atlasInfo(name)) then
+        return false;
+    end
+
+    -- The game keeps the old coords and applies them inside the atlas
+    Texture:SetTexCoord(0, 1, 0, 1);
+    Texture:SetAtlas(name);
+
+    return true;
+end
+
+--- Whether the client has every atlas of an art set, by set. Weak keys, a theme can be registered again
+local AvailableArt = setmetatable({}, { __mode = "k", });
+
+---@param Art table
+---@return boolean
+local function hasArt(Art)
+    if (AvailableArt[Art] ~= nil) then
+        return AvailableArt[Art];
+    end
+
+    local available = true;
+    for _, kind in ipairs({ "Fill", "Ring", }) do
+        local Part = Art[kind] or {};
+
+        for _, name in ipairs(Part.pieces or Part.parts or { Part.atlas, }) do
+            available = available and UI:atlasInfo(name) ~= nil;
+        end
+    end
+
+    AvailableArt[Art] = available;
+
+    return available;
+end
+
+--- The game art behind a texture set (see `art` in the theme), or the set to use when there is none
+---
+---@param Theme table
+---@param textureSet string|nil
+---@return table|nil
+---@return string
+local function resolveArt(Theme, textureSet)
+    local Sets = Theme.art or {};
+    local name = textureSet or "Rounded";
+
+    for _ = 1, 5 do
+        local Art = Sets[name];
+
+        if (not Art) then
+            return nil, name;
+        end
+
+        if (hasArt(Art)) then
+            return Art, Art.fillSet or "Rounded";
+        end
+
+        name = Art.fallback or "Rounded";
+    end
+
+    return nil, "Rounded";
+end
+
+--- Show a part of an atlas, in pixels from its left and top edge. bottom above top draws it upside down
+---
+---@param Slice Texture
+---@param Info table
+---@param left number
+---@param right number
+---@param top number
+---@param bottom number
+---@return nil
+local function cutAtlas(Slice, Info, left, right, top, bottom)
+    local u = (Info.rightTexCoord - Info.leftTexCoord) / Info.width;
+    local v = (Info.bottomTexCoord - Info.topTexCoord) / Info.height;
+
+    Slice:SetTexture(Info.file or Info.filename);
+    Slice:SetTexCoord(
+        Info.leftTexCoord + left * u, Info.leftTexCoord + right * u,
+        Info.topTexCoord + top * v, Info.topTexCoord + bottom * v
+    );
+end
+
+--- Every slice between its neighbours, the corners get their size and place in Box:apply
+---
+---@param Slices table
+---@return nil
+local function connectSlices(Slices)
+    Slices[5]:SetPoint("TOPLEFT", Slices[1], "TOPRIGHT");
+    Slices[5]:SetPoint("BOTTOMRIGHT", Slices[2], "BOTTOMLEFT");
+    Slices[6]:SetPoint("TOPLEFT", Slices[3], "TOPRIGHT");
+    Slices[6]:SetPoint("BOTTOMRIGHT", Slices[4], "BOTTOMLEFT");
+    Slices[7]:SetPoint("TOPLEFT", Slices[1], "BOTTOMLEFT");
+    Slices[7]:SetPoint("BOTTOMRIGHT", Slices[3], "TOPRIGHT");
+    Slices[8]:SetPoint("TOPLEFT", Slices[2], "BOTTOMLEFT");
+    Slices[8]:SetPoint("BOTTOMRIGHT", Slices[4], "TOPRIGHT");
+
+    if (Slices[9]) then
+        Slices[9]:SetPoint("TOPLEFT", Slices[1], "BOTTOMRIGHT");
+        Slices[9]:SetPoint("BOTTOMRIGHT", Slices[4], "TOPLEFT");
+    end
+end
+
+---@param Part? table Has the extra insets of the art
+---@return number left
+---@return number right
+---@return number top
+---@return number bottom
+function Box:edges(Part)
+    local Insets, Extra = self.Insets, Part and Part.insets or {};
+
+    return (Insets.left or 0) + (Extra.left or 0), (Insets.right or 0) + (Extra.right or 0),
+        (Insets.top or 0) + (Extra.top or 0), (Insets.bottom or 0) + (Extra.bottom or 0);
+end
+
+---@param Part? table
+---@return nil
+function Box:placeCorners(Part)
+    local Slices, Anchor = self.Slices, self.Anchor;
+    local left, right, top, bottom = self:edges(Part);
+
+    Slices[1]:SetPoint("TOPLEFT", Anchor, "TOPLEFT", left, -top);
+    Slices[2]:SetPoint("TOPRIGHT", Anchor, "TOPRIGHT", -right, -top);
+    Slices[3]:SetPoint("BOTTOMLEFT", Anchor, "BOTTOMLEFT", left, bottom);
+    Slices[4]:SetPoint("BOTTOMRIGHT", Anchor, "BOTTOMRIGHT", -right, bottom);
+end
+
+--- A border made of eight atlases: four corners and four repeating edges
+---
+---@param Part table pieces (same order as the slices), size (draw the corners this big), crop (only their outer part), insets
+---@return nil
+function Box:applyPieces(Part)
+    local Slices = self.Slices;
+    local scale = Part.size and Part.size / UI:atlasInfo(Part.pieces[1]).width or 1;
+
+    for i = 1, 4 do
+        local Info = UI:atlasInfo(Part.pieces[i]);
+        local width = math.min(Info.width, (Part.crop or Info.width) / scale);
+        local height = math.min(Info.height, (Part.crop or Info.height) / scale);
+        local left = i % 2 == 0 and Info.width - width or 0;
+        local top = i > 2 and Info.height - height or 0;
+
+        cutAtlas(Slices[i], Info, left, left + width, top, top + height);
+        Slices[i]:SetSize(width * scale, height * scale);
+    end
+
+    for i = 5, 8 do
+        local Info = UI:atlasInfo(Part.pieces[i]);
+
+        Slices[i]:SetHorizTile(Info.tilesHorizontally or false);
+        Slices[i]:SetVertTile(Info.tilesVertically or false);
+        UI:setAtlas(Slices[i], Part.pieces[i]);
+        Slices[i]:SetSize(Info.width * scale, Info.height * scale);
+    end
+
+    -- The edges can be thicker than the corners, so only their outer sides line up
+    Slices[5]:SetPoint("TOPLEFT", Slices[1], "TOPRIGHT");
+    Slices[5]:SetPoint("TOPRIGHT", Slices[2], "TOPLEFT");
+    Slices[6]:SetPoint("BOTTOMLEFT", Slices[3], "BOTTOMRIGHT");
+    Slices[6]:SetPoint("BOTTOMRIGHT", Slices[4], "BOTTOMLEFT");
+    Slices[7]:SetPoint("TOPLEFT", Slices[1], "BOTTOMLEFT");
+    Slices[7]:SetPoint("BOTTOMLEFT", Slices[3], "TOPLEFT");
+    Slices[8]:SetPoint("TOPRIGHT", Slices[2], "BOTTOMRIGHT");
+    Slices[8]:SetPoint("BOTTOMRIGHT", Slices[4], "TOPRIGHT");
+    self:placeCorners(Part);
+end
+
+--- A left cap, a stretched middle and a right cap: three atlases, or one that's cut up
+---
+---@param Part table parts or atlas, caps ({ left, right, } in pixels), flip (upside down), insets
+---@return nil
+function Box:applyBar(Part)
+    local Left, Right, Middle = self.Slices[7], self.Slices[8], self.Slices[9];
+    local Parts = Part.parts or { Part.atlas, Part.atlas, Part.atlas, };
+    local LeftInfo, MiddleInfo, RightInfo = UI:atlasInfo(Parts[1]), UI:atlasInfo(Parts[2]), UI:atlasInfo(Parts[3]);
+    local leftCap, rightCap = unpack(Part.caps or { LeftInfo.width, RightInfo.width, });
+
+    local function cut(Slice, Info, from, to)
+        cutAtlas(Slice, Info, from, to, Part.flip and Info.height or 0, Part.flip and 0 or Info.height);
+    end
+
+    cut(Left, LeftInfo, 0, leftCap);
+    cut(Right, RightInfo, RightInfo.width - rightCap, RightInfo.width);
+    cut(Middle, MiddleInfo, Part.parts and 0 or leftCap, Part.parts and MiddleInfo.width or MiddleInfo.width - rightCap);
+
+    local Anchor = self.Anchor;
+    local left, right, top, bottom = self:edges(Part);
+
+    Left:SetWidth(leftCap);
+    Left:SetPoint("TOPLEFT", Anchor, "TOPLEFT", left, -top);
+    Left:SetPoint("BOTTOMLEFT", Anchor, "BOTTOMLEFT", left, bottom);
+    Right:SetWidth(rightCap);
+    Right:SetPoint("TOPRIGHT", Anchor, "TOPRIGHT", -right, -top);
+    Right:SetPoint("BOTTOMRIGHT", Anchor, "BOTTOMRIGHT", -right, bottom);
+    Middle:SetPoint("TOPLEFT", Left, "TOPRIGHT");
+    Middle:SetPoint("BOTTOMRIGHT", Right, "BOTTOMLEFT");
+end
+
+--- One atlas: stretched as a whole, or with corners that keep their size
+---
+---@param Part table atlas, margins ({ left, top, right, bottom, } in pixels), insets
+---@return nil
+function Box:applyAtlas(Part)
+    local Slices, Info = self.Slices, UI:atlasInfo(Part.atlas);
+
+    if (not Part.margins) then
+        local left, right, top, bottom = self:edges(Part);
+
+        cutAtlas(Slices[9], Info, 0, Info.width, 0, Info.height);
+        Slices[9]:SetPoint("TOPLEFT", self.Anchor, "TOPLEFT", left, -top);
+        Slices[9]:SetPoint("BOTTOMRIGHT", self.Anchor, "BOTTOMRIGHT", -right, bottom);
+        return;
+    end
+
+    local left, top, right, bottom = unpack(Part.margins);
+    local X = { 0, left, Info.width - right, Info.width, };
+    local Y = { 0, top, Info.height - bottom, Info.height, };
+    local Columns, Rows = { 1, 3, 1, 3, 2, 2, 1, 3, 2, }, { 1, 1, 3, 3, 1, 3, 2, 2, 2, };
+
+    for i, Slice in ipairs(Slices) do
+        local column, row = Columns[i], Rows[i];
+
+        cutAtlas(Slice, Info, X[column], X[column + 1], Y[row], Y[row + 1]);
+
+        if (i <= 4) then
+            Slice:SetSize(X[column + 1] - X[column], Y[row + 1] - Y[row]);
+        end
+    end
+
+    connectSlices(Slices);
+    self:placeCorners(Part);
+end
+
+--- The slices that aren't used by a kind of art
+local UNUSED_BY_BAR = { true, true, true, true, true, true, };
+local UNUSED_BY_ATLAS = { true, true, true, true, true, true, true, true, };
+
+---@param Art table
+---@return nil
+function Box:applyArt(Art)
+    local Part = Art[self.kind];
+    self.Art = Part or Art;
+
+    for _, Slice in ipairs(self.Slices) do
+        Slice:ClearAllPoints();
+    end
+
+    if (not Part) then
+        self.Unused = UNUSED_BY_ATLAS; -- Drawn by the fill already
+    elseif (Part.pieces) then
+        self.Unused = nil;
+        self:applyPieces(Part);
+    elseif (Part.parts or Part.caps) then
+        self.Unused = UNUSED_BY_BAR;
+        self:applyBar(Part);
+    else
+        self.Unused = not Part.margins and UNUSED_BY_ATLAS or nil;
+        self:applyAtlas(Part);
+    end
+end
+
+--- Point the slices at the textures for the current theme: its generated ones, or the game's own art
 ---
 ---@return nil
 function Box:apply()
     local Theme = UI:theme();
+    local Art, textureSet = resolveArt(Theme, self.textureSet);
+    local Part = Art and Art[self.kind];
+    local hadArt = self.Art ~= nil;
+
+    -- A fill can be generated inside a border of the game
+    local isGenerated = not Art or (Part and not (Part.pieces or Part.parts or Part.atlas));
+
+    if (isGenerated) then
+        self:applyGenerated(Theme, textureSet, Part);
+    else
+        self:applyArt(Art);
+    end
+
+    if (hadArt or not isGenerated) then
+        self:shown(not self.isHidden);
+
+        if (self.Color) then
+            self:color(self.Color);
+        end
+    end
+end
+
+---@param Theme table
+---@param textureSet string
+---@param Part? table
+---@return nil
+function Box:applyGenerated(Theme, textureSet, Part)
     local radius = type(self.radiusKey) == "number" and self.radiusKey or Theme.radius[self.radiusKey] or 4;
-    local path = ("%s%s%s%d"):format(Theme.textures, self.textureSet or "Rounded", self.kind, radius);
+    local path = ("%s%s%s%d"):format(Theme.textures, textureSet, self.kind, radius);
     local edge = radius / SLICE_SIZE;
-    local Slices, Insets = self.Slices, self.Insets;
+    local Slices = self.Slices;
+
+    if (self.Art) then
+        self.Art, self.Unused = nil, nil;
+
+        for _, Slice in ipairs(Slices) do
+            Slice:ClearAllPoints();
+            Slice:SetHorizTile(false);
+            Slice:SetVertTile(false);
+        end
+
+        connectSlices(Slices);
+    end
 
     for _, Slice in ipairs(Slices) do
         Slice:SetTexture(path);
@@ -469,17 +786,19 @@ function Box:apply()
         Slices[i]:SetSize(radius, radius);
     end
 
-    local Anchor = self.Anchor;
-    Slices[1]:SetPoint("TOPLEFT", Anchor, "TOPLEFT", Insets.left or 0, -(Insets.top or 0));
-    Slices[2]:SetPoint("TOPRIGHT", Anchor, "TOPRIGHT", -(Insets.right or 0), -(Insets.top or 0));
-    Slices[3]:SetPoint("BOTTOMLEFT", Anchor, "BOTTOMLEFT", Insets.left or 0, Insets.bottom or 0);
-    Slices[4]:SetPoint("BOTTOMRIGHT", Anchor, "BOTTOMRIGHT", -(Insets.right or 0), Insets.bottom or 0);
+    self:placeCorners(Part);
 end
 
 ---@param Color table
 ---@return nil
 function Box:color(Color)
     local r, g, b, a = unpack(Color);
+    self.Color = Color;
+
+    -- The game's art has its own colors
+    if (self.Art and not self.Art.tint) then
+        r, g, b, a = 1, 1, 1, (a or 1) * (self.Art.alpha or 1);
+    end
 
     for _, Slice in ipairs(self.Slices) do
         Slice:SetVertexColor(r, g, b, a);
@@ -489,8 +808,10 @@ end
 ---@param shown boolean
 ---@return nil
 function Box:shown(shown)
-    for _, Slice in ipairs(self.Slices) do
-        Slice:SetShown(shown);
+    self.isHidden = not shown;
+
+    for i, Slice in ipairs(self.Slices) do
+        Slice:SetShown(shown and not (self.Unused and self.Unused[i]));
     end
 end
 
@@ -517,21 +838,7 @@ function UI:rounded(Parent, kind, radiusKey, layer, subLevel, Insets, Anchor)
         Rounded.Slices[i] = Parent:CreateTexture(nil, layer, nil, subLevel or 0);
     end
 
-    local Slices = Rounded.Slices;
-    Slices[5]:SetPoint("TOPLEFT", Slices[1], "TOPRIGHT");
-    Slices[5]:SetPoint("BOTTOMRIGHT", Slices[2], "BOTTOMLEFT");
-    Slices[6]:SetPoint("TOPLEFT", Slices[3], "TOPRIGHT");
-    Slices[6]:SetPoint("BOTTOMRIGHT", Slices[4], "BOTTOMLEFT");
-    Slices[7]:SetPoint("TOPLEFT", Slices[1], "BOTTOMLEFT");
-    Slices[7]:SetPoint("BOTTOMRIGHT", Slices[3], "TOPRIGHT");
-    Slices[8]:SetPoint("TOPLEFT", Slices[2], "BOTTOMLEFT");
-    Slices[8]:SetPoint("BOTTOMRIGHT", Slices[4], "TOPRIGHT");
-
-    if (Slices[9]) then
-        Slices[9]:SetPoint("TOPLEFT", Slices[1], "BOTTOMRIGHT");
-        Slices[9]:SetPoint("BOTTOMRIGHT", Slices[4], "TOPLEFT");
-    end
-
+    connectSlices(Rounded.Slices);
     Rounded:apply();
 
     return Rounded;
@@ -621,8 +928,9 @@ end
 ---
 ---@param Owner Frame
 ---@param Texture Texture
+---@param mask? string Another shape than the theme's rounded square
 ---@return nil
-function UI:maskIcon(Owner, Texture)
+function UI:maskIcon(Owner, Texture, mask)
     if (not Owner.CreateMaskTexture) then
         return;
     end
@@ -633,7 +941,7 @@ function UI:maskIcon(Owner, Texture)
         Texture:AddMaskTexture(Owner.IconMask);
     end
 
-    Owner.IconMask:SetTexture(self:theme().textures .. "IconMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE");
+    Owner.IconMask:SetTexture(mask or self:theme().textures .. "IconMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE");
 end
 
 --[[ TOOLTIPS ]]

@@ -229,7 +229,7 @@ function Overview:window()
         self:selectAll(checked);
     end);
 
-    self.Search = UI.Input(Toolbar, "GargulUI_AwardHistory_Search"):placeholder(L["Search by item name or player name"]):grow();
+    self.Search = UI.Input(Toolbar, "GargulUI_AwardHistory_Search"):search():placeholder(L["Search by item name or player name"]):grow();
     self.Search.EditBox:HookScript("OnTextChanged", function ()
         local phrase = strlower(strtrim(self.Search:getText()));
 
