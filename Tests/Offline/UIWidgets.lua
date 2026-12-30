@@ -1125,6 +1125,22 @@ test("Sliders only report values that changed", function ()
     _G.GetCursorPosition = getCursor;
 end);
 
+test("Sliders make room for their longest value", function ()
+    local Slider = UI.Slider(Window):range(1, 240):value(5);
+    local short = Slider.ValueText.w;
+    equals(short, UI:theme().Slider.valueWidth, "short values keep the theme's width");
+
+    Slider:format(function (value) return value .. " Min."; end);
+    equals(Slider.ValueText:GetText(), "5 Min.", "still shows the current value");
+    check(Slider.ValueText.w > short, "wider before it gets there");
+
+    Slider:value(240);
+    check(not Slider.ValueText:IsTruncated(), "the longest value fits");
+
+    Slider:range(1, 5, .5):value(4.5);
+    check(not Slider.ValueText:IsTruncated(), "decimals fit too");
+end);
+
 test("Lists without items can be scrolled", function ()
     local List = UI.List(Window):rowBuilder(function () end):rowFiller(function () end);
     equals(List:maxOffset(), 0, "nowhere to go");

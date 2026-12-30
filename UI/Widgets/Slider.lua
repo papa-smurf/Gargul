@@ -12,8 +12,33 @@ local Slider = {};
 ---@return table
 function Slider:range(minimum, maximum, step)
     self.minimum, self.maximum, self.step = minimum, maximum, step or 1;
+    self:fitValue();
 
     return self:value(self.current or minimum);
+end
+
+---@param value number
+---@return string
+function Slider:valueText(value)
+    return self.formatter and self.formatter(value) or tostring(value);
+end
+
+--- Make room for the longest value up front, so the track doesn't change size while dragging
+---@return nil
+function Slider:fitValue()
+    local Style = UI:theme().Slider;
+    local current = self.ValueText:GetText();
+    local width = Style.valueWidth;
+
+    -- One step below the maximum has the decimals that the ends can lack, e.g. 4.5 on a range of 1 to 5
+    for _, value in ipairs({ self.minimum, self:rounded(self.maximum - self.step), self.maximum, }) do
+        self.ValueText:SetText(self:valueText(value));
+        width = math.max(width, UI:textWidth(self.ValueText));
+    end
+
+    self.ValueText:SetText(current or "");
+    self.ValueText:SetWidth(width);
+    self.Rail:SetPoint("RIGHT", self, "RIGHT", -(width + UI:space("sm") + Style.thumbSize / 2), 0);
 end
 
 --- Steps like .1 add up to values like 1.2000001
@@ -29,7 +54,7 @@ end
 function Slider:value(value)
     value = self:rounded(tonumber(value) or self.minimum);
     self.current = value;
-    self.ValueText:SetText(self.formatter and self.formatter(value) or tostring(value));
+    self.ValueText:SetText(self:valueText(value));
 
     return self:place();
 end
@@ -40,6 +65,7 @@ end
 ---@return table
 function Slider:format(formatter)
     self.formatter = formatter;
+    self:fitValue();
 
     return self:value(self.current);
 end
@@ -156,9 +182,8 @@ function Slider:applyStyle(Theme)
         self.Rail:SetHeight(Style.trackHeight);
         self.Rail:ClearAllPoints();
         self.Rail:SetPoint("LEFT", self, "LEFT", Style.thumbSize / 2, 0);
-        self.Rail:SetPoint("RIGHT", self, "RIGHT", -(Style.valueWidth + UI:space("sm") + Style.thumbSize / 2), 0);
-        self.ValueText:SetWidth(Style.valueWidth);
         UI:applyFont(self.ValueText, "regular", Style.size);
+        self:fitValue();
     end
 
     self.FillBox:color(self.isDisabled and Style.disabledFill or Style.fill);
