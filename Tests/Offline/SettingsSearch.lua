@@ -39,7 +39,7 @@ local Stored = {};
 local GL = {
     Data = {},
     Interface = {},
-    UI = {},
+    UI = { defaultTheme = "Blizzard", },
 };
 function GL:tableGet(Table, key)
     local value = Table;

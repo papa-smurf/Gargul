@@ -341,7 +341,8 @@ function Overview:draw()
     local compact = self.Frame.isCompact;
     local maximumNumberOfRows = math.max(1, tonumber(Settings:get("LootTradeTimers.maximumNumberOfBars")) or 5);
 
-    self.List:maxRows(compact and 1 or maximumNumberOfRows):items(self.Items);
+    -- Minimized the list only gets the first item, with more of them it would show a scrollbar
+    self.List:maxRows(compact and 1 or maximumNumberOfRows):items(compact and { self.Items[1], } or self.Items);
     self.MoreCount:text(("+%d"):format(#self.Items - 1)):shown(#self.Items > 1);
 end
 

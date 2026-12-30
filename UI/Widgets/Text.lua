@@ -197,9 +197,7 @@ function Text:naturalSize(maxWidth)
         return limit, self.fixedHeight or self:wrappedHeight();
     end
 
-    local width = self.fixedWidth or math.ceil((self.GetUnboundedStringWidth or self.GetStringWidth)(self));
-
-    return width, self.fixedHeight or self.lineHeight;
+    return self.fixedWidth or UI:textWidth(self), self.fixedHeight or self.lineHeight;
 end
 
 --- A themed font string: UI.Text(Parent):text("Hi"):size("sm"):color("muted")

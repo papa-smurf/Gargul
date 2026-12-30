@@ -434,6 +434,17 @@ function UI:applyFont(FontString, fontKey, sizeKey)
     return size;
 end
 
+--- The room a font string needs to show its text on one line
+---
+---@param FontString FontString
+---@return number
+function UI:textWidth(FontString)
+    local width = math.ceil((FontString.GetUnboundedStringWidth or FontString.GetStringWidth)(FontString));
+
+    -- Some room for rounding, a hair too narrow already cuts the text off
+    return width > 0 and width + 1 or 0;
+end
+
 --[[ ROUNDED SURFACES ]]
 
 local Box = {};
@@ -484,6 +495,10 @@ local function hasArt(Art)
         for _, name in ipairs(Part.pieces or Part.parts or { Part.atlas, }) do
             available = available and UI:atlasInfo(name) ~= nil;
         end
+
+        if (Part.header) then
+            available = available and UI:atlasInfo(Part.header.atlas) ~= nil;
+        end
     end
 
     AvailableArt[Art] = available;
@@ -518,7 +533,8 @@ local function resolveArt(Theme, textureSet)
     return nil, "Rounded";
 end
 
---- Show a part of an atlas, in pixels from its left and top edge. bottom above top draws it upside down
+--- Show a part of an atlas, in pixels from its left and top edge. bottom above top draws it upside down, right before left
+--- mirrors it
 ---
 ---@param Slice Texture
 ---@param Info table
@@ -584,7 +600,9 @@ end
 
 --- A border made of eight atlases: four corners and four repeating edges
 ---
----@param Part table pieces (same order as the slices), size (draw the corners this big), crop (only their outer part), insets
+---@param Part table pieces (same order as the slices), size (draw the corners this big), crop (only their outer part), insets,
+--- rightEdge (pixels the right edge sticks out past its corners), header (see Box:applyHeader), mirrored (the top right corner is
+--- the top left one mirrored, without this many pixels of its outer side)
 ---@return nil
 function Box:applyPieces(Part)
     local Slices = self.Slices;
@@ -617,9 +635,43 @@ function Box:applyPieces(Part)
     Slices[6]:SetPoint("BOTTOMRIGHT", Slices[4], "BOTTOMLEFT");
     Slices[7]:SetPoint("TOPLEFT", Slices[1], "BOTTOMLEFT");
     Slices[7]:SetPoint("BOTTOMLEFT", Slices[3], "TOPLEFT");
-    Slices[8]:SetPoint("TOPRIGHT", Slices[2], "BOTTOMRIGHT");
-    Slices[8]:SetPoint("BOTTOMRIGHT", Slices[4], "TOPRIGHT");
+    Slices[8]:SetPoint("TOPRIGHT", Slices[2], "BOTTOMRIGHT", Part.rightEdge or 0, 0);
+    Slices[8]:SetPoint("BOTTOMRIGHT", Slices[4], "TOPRIGHT", Part.rightEdge or 0, 0);
+
+    if (Part.mirrored) then
+        local Info = UI:atlasInfo(Part.pieces[1]);
+
+        cutAtlas(Slices[2], Info, Info.width, Part.mirrored, 0, Info.height);
+        Slices[2]:SetSize(Info.width - Part.mirrored, Info.height);
+    end
+
     self:placeCorners(Part);
+    self:applyHeader(Part.header);
+end
+
+--- The background of the title bar, for borders that don't have it in their top edge
+---
+---@param Header? table atlas, left, right and top (from the sides of the window)
+---@return nil
+function Box:applyHeader(Header)
+    self.hasHeader = Header ~= nil;
+
+    if (not Header) then
+        return;
+    end
+
+    if (not self.Header) then
+        self.Header = self.Parent:CreateTexture(nil, self.layer, nil, self.subLevel - 1);
+    end
+
+    local Texture, Info = self.Header, UI:atlasInfo(Header.atlas);
+
+    Texture:SetHorizTile(Info.tilesHorizontally or false);
+    UI:setAtlas(Texture, Header.atlas);
+    Texture:SetHeight(Info.height);
+    Texture:ClearAllPoints();
+    Texture:SetPoint("TOPLEFT", self.Anchor, "TOPLEFT", Header.left, -Header.top);
+    Texture:SetPoint("TOPRIGHT", self.Anchor, "TOPRIGHT", -Header.right, -Header.top);
 end
 
 --- A left cap, a stretched middle and a right cap: three atlases, or one that's cut up
@@ -727,6 +779,7 @@ function Box:apply()
 
     -- A fill can be generated inside a border of the game
     local isGenerated = not Art or (Part and not (Part.pieces or Part.parts or Part.atlas));
+    self.hasHeader = false; -- Only borders made of pieces can have one
 
     if (isGenerated) then
         self:applyGenerated(Theme, textureSet, Part);
@@ -803,6 +856,10 @@ function Box:color(Color)
     for _, Slice in ipairs(self.Slices) do
         Slice:SetVertexColor(r, g, b, a);
     end
+
+    if (self.Header) then
+        self.Header:SetVertexColor(r, g, b, a);
+    end
 end
 
 ---@param shown boolean
@@ -812,6 +869,10 @@ function Box:shown(shown)
 
     for i, Slice in ipairs(self.Slices) do
         Slice:SetShown(shown and not (self.Unused and self.Unused[i]));
+    end
+
+    if (self.Header) then
+        self.Header:SetShown(shown and self.hasHeader);
     end
 end
 
@@ -829,7 +890,10 @@ function UI:rounded(Parent, kind, radiusKey, layer, subLevel, Insets, Anchor)
     local Rounded = self:mix({
         kind = kind,
         radiusKey = radiusKey,
+        layer = layer,
+        subLevel = subLevel or 0,
         Insets = Insets or {},
+        Parent = Parent,
         Anchor = Anchor or Parent,
         Slices = {},
     }, Box);

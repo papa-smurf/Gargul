@@ -56,6 +56,41 @@ function UI:flush()
     end
 end
 
+---@param Child Frame|nil
+---@param Parent Frame
+---@return boolean
+local function isInside(Child, Parent)
+    while (Child) do
+        if (Child == Parent) then
+            return true;
+        end
+
+        Child = Child:GetParent();
+    end
+
+    return false;
+end
+
+--- Lay out everything in a frame again (or everything there is). Needed when its scale changes: the game rounds letters to
+--- whole screen pixels, so the same text gets relatively wider or narrower
+---
+---@param Frame? Frame
+---@return nil
+function UI:remeasure(Frame)
+    for Widget in pairs(self.Widgets) do
+        if (Widget.isContainer and not Widget.LayoutParent and (not Frame or isInside(Widget, Frame))) then
+            self:invalidate(Widget);
+        end
+    end
+end
+
+local ScaleWatcher = CreateFrame("Frame");
+ScaleWatcher:RegisterEvent("UI_SCALE_CHANGED");
+ScaleWatcher:RegisterEvent("DISPLAY_SIZE_CHANGED");
+ScaleWatcher:SetScript("OnEvent", function ()
+    UI:remeasure();
+end);
+
 ---@class UIContainer
 local Container = {
     isContainer = true,

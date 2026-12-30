@@ -18,6 +18,28 @@ local function framePieces(prefix)
     };
 end
 
+--- The window frame of clients without the metal one (PortraitFrameTemplate, same offsets). Its title bar has a separate
+--- background
+---
+---@param mirrored? number Draw the top right corner like the top left one, see Box:applyPieces
+---@return table
+local function classicFrame(mirrored)
+    return {
+        fallback = "Frame",
+        Fill = { insets = { left = 1, right = 2, top = 2, bottom = 2, }, },
+        Ring = {
+            pieces = {
+                "UI-Frame-TopLeftCornerNoPortrait", "UI-Frame-TopCornerRight", "UI-Frame-BotCornerLeft", "UI-Frame-BotCornerRight",
+                "_UI-Frame-TitleTile", "_UI-Frame-Bot", "!UI-Frame-LeftTile", "!UI-Frame-RightTile",
+            },
+            insets = { left = -6, right = 0, top = -1, bottom = -5, },
+            rightEdge = 1,
+            mirrored = mirrored,
+            header = { atlas = "_UI-Frame-TitleTileBg", left = 2, right = 2, top = 3, },
+        },
+    };
+end
+
 ---@param part string
 ---@param state? string
 ---@return table Top, middle and bottom
@@ -28,11 +50,11 @@ local function scrollPieces(part, state)
     return { prefix .. "top" .. suffix, (part == "track" and "!" or "") .. prefix .. "middle" .. suffix, prefix .. "bottom" .. suffix, };
 end
 
---- The game's own Retail panels: grey metal frames, black boxes, gold labels and red buttons. Drawn with the game's own
---- art, clients without a piece of it (Classic has no metal window frame) get our generated version
-UI:registerTheme("Retail", {
+--- The default theme, looks like the game's own Retail panels: grey metal frames, black boxes, gold labels and red
+--- buttons. Drawn with the game's own art, clients without a piece of it get our generated version
+UI:registerTheme("Blizzard", {
     extends = "Obsidian",
-    textures = "Interface\\AddOns\\Gargul\\Assets\\Textures\\Themes\\Retail\\",
+    textures = "Interface\\AddOns\\Gargul\\Assets\\Textures\\Themes\\Blizzard\\",
 
     font = {
         regular = STANDARD_TEXT_FONT,
@@ -52,7 +74,7 @@ UI:registerTheme("Retail", {
     art = {
         -- Large windows. The offsets are the game's own (NineSliceLayouts), Forever's frame has thicker corners
         Metal = {
-            fallback = "Frame",
+            fallback = "ClassicMetal",
             Fill = { insets = { left = 2, right = 2, top = 2, bottom = 3, }, },
             Ring = {
                 pieces = framePieces("UI-Frame-Metal-"),
@@ -60,6 +82,11 @@ UI:registerTheme("Retail", {
                     or { left = -8, right = -4, top = -16, bottom = -3, },
             },
         },
+
+        -- Large windows on clients without that frame. The corner has a slot for the close button, windows without buttons
+        -- get the other corner mirrored: its border is 4 pixels further in than the one it takes the place of
+        ClassicMetal = classicFrame(),
+        ClassicMetalNoSlot = classicFrame(4),
 
         -- Small and minimized windows, the border of the game's own popups
         Diamond = {
@@ -157,6 +184,7 @@ UI:registerTheme("Retail", {
         local C = T.color;
         local white = UI:rgba("FFFFFF");
         local black = UI:rgba("000000");
+        local hasMetal = UI:atlasInfo("UI-Frame-Metal-CornerTopRight") ~= nil;
 
         --- A red button like the title bar ones, for glyphs the game has no button for
         local function ghostState(fill, ring, text)
@@ -168,13 +196,23 @@ UI:registerTheme("Retail", {
             return { fill = fill, ring = C.boxRing, text = text, sheen = C.clear, };
         end
 
-        -- The cog of the game's own menu buttons (e.g. in the spellbook)
+        -- The cog of the game's own menu buttons (e.g. in the spellbook). Older clients know the atlas but don't have its
+        -- file, which draws a green square: they get our own cog in the same grey
         local Cog = { normal = "questlog-icon-setting", glow = "questlog-icon-setting", glowAlpha = .4, size = { 15, 16, }, };
+        if (not GL.isForever and GL.tocVersion < 50000) then
+            Cog = {
+                file = "Interface\\AddOns\\Gargul\\Assets\\Icons\\cogwheel-white",
+                color = UI:rgba("8F8680"),
+                glowAlpha = .4,
+                size = { 16, 16, },
+            };
+        end
 
         return {
             Window = {
                 texture = "Metal",
                 plainTexture = "Diamond",
+                buttonlessTexture = not hasMetal and "ClassicMetalNoSlot" or nil,
                 inset = 6,
 
                 -- The title bar sits in the metal at the top
@@ -185,7 +223,7 @@ UI:registerTheme("Retail", {
                 titleColor = C.accent,
                 iconSize = 16,
                 actionSize = 20,
-                actionsRight = 0,
+                actionsRight = hasMetal and 0 or -3, -- ClassicMetal has a slot for the close button
                 divider = C.clear,
                 iconFill = C.clear,
                 iconRing = C.clear,
@@ -310,10 +348,6 @@ UI:registerTheme("Retail", {
 
             Input = {
                 height = 24,
-                searchIcon = "common-search-magnifyingglass",
-                searchIconSize = 12,
-                searchIconX = 8,
-                searchIconGap = 5,
                 normal = { fill = C.box, ring = C.boxRing, },
                 hover = { fill = C.box, ring = C.boxRingHover, },
                 focus = { fill = C.box, ring = C.accent, },
@@ -353,6 +387,13 @@ UI:registerTheme("Retail", {
                 thumbHover = { fill = UI:rgba("C4C4C4"), ring = C.boxRingHover, },
                 thumbDrag = { fill = UI:rgba("C4C4C4"), ring = C.accent, },
                 thumbDisabled = { fill = UI:fade(UI:rgba("9A9A9A"), .4), ring = UI:rgba("3C3C3C"), },
+            },
+
+            -- The gold "i" of the game's own settings, every client has it. The coords cut off its empty sides
+            Help = {
+                size = 18,
+                icon = "Interface\\common\\help-i",
+                iconCoords = { .21875, .78125, .21875, .78125, },
             },
 
             Card = {
@@ -436,7 +477,7 @@ UI:registerTheme("Retail", {
             components = function ()
                 return {
                     -- The thin border of the game's popups, with the title bar below it
-                    Window = { texture = "Diamond", titleTop = 5, titleHeight = 26, iconSize = 14, actionSize = 18, },
+                    Window = { texture = "Diamond", titleTop = 5, titleHeight = 26, iconSize = 14, actionSize = 18, actionsRight = 0, },
                     Bar = { height = 6, },
                 };
             end,

@@ -800,7 +800,7 @@ end);
 
 test("Windows hear about theme switches, hidden ones once they're shown", function ()
     local original = UI.themeName or UI:theme().name;
-    local other = original == "Azeroth" and "Obsidian" or "Azeroth";
+    local other = original == "Blizzard" and "Obsidian" or "Blizzard";
     local calls = 0;
     local Themed = UI.Window("K"):onThemeChange(function () calls = calls + 1; end);
 
@@ -899,10 +899,10 @@ test("Dense windows follow theme switches", function ()
     local Owner = UI.Window("N", nil, "dense");
     local Button = UI.Button(Owner.Body):text("Button");
 
-    UI:activateTheme("Azeroth");
+    UI:activateTheme("Blizzard");
     UI:flush();
-    equals(Button:GetHeight(), UI:resolvedTheme("Azeroth", "dense").Button.height, "the other theme's dense");
-    equals(Owner.TitleBar:GetHeight(), UI:resolvedTheme("Azeroth", "dense").Window.titleHeight - UI:theme().Window.inset, "with its own title bar");
+    equals(Button:GetHeight(), UI:resolvedTheme("Blizzard", "dense").Button.height, "the other theme's dense");
+    equals(Owner.TitleBar:GetHeight(), UI:resolvedTheme("Blizzard", "dense").Window.titleHeight - UI:resolvedTheme("Blizzard", "dense").Window.titleTop, "with its own title bar");
     UI:activateTheme(original);
 end);
 
@@ -1242,6 +1242,15 @@ test("A typed item ID becomes the item after a pause or on enter", function ()
     equals(#Links, 2, "never replaces newer text");
 end);
 
+test("Players who never picked a theme get Blizzard, every theme builds on Obsidian", function ()
+    equals(UI:resolvedTheme().name, "Blizzard", "without a name");
+    equals(UI:resolvedTheme("Azeroth").name, "Blizzard", "a theme that's gone");
+
+    UI:registerTheme("Child", {});
+    equals(UI:resolvedTheme("Child").color.background[1], UI:resolvedTheme("Obsidian").color.background[1], "what a theme leaves out");
+    UI:registerTheme("Child", nil);
+end);
+
 test("Every theme can style everything", function ()
     for _, name in ipairs(UI:themes()) do
         UI:activateTheme(name);
@@ -1263,7 +1272,7 @@ local function withAtlases(missing, fn)
     end, };
 
     -- Which atlases there are is remembered per theme
-    local Definition = { extends = "Retail", };
+    local Definition = { extends = "Blizzard", };
     UI:registerTheme("Atlases", Definition);
     UI:activateTheme("Atlases");
 
@@ -1291,7 +1300,7 @@ local function spy(Box)
     return Box.Slices;
 end
 
-test("The Retail theme draws windows with the game's own frame", function ()
+test("The Blizzard theme draws windows with the game's own frame", function ()
     local Window = UI.Window("ArtWindow"):title("Hi"):width(400);
     local Ring, Fill = spy(Window.Surface.Ring), spy(Window.Surface.Fill);
     local own = Ring[1].file;
@@ -1302,7 +1311,7 @@ test("The Retail theme draws windows with the game's own frame", function ()
         equals(Ring[5].file, "_UI-Frame-Metal-EdgeTop", "a metal edge");
         equals(Ring[5].coords, "0 1 0 1", "all of it, the game keeps the coords of our own border");
         equals(Ring[1].tint, "1 1 1 1", "in its own colors");
-        check(Fill[1].file:find("Retail\\RoundedFill8", 1, true), "around our own background");
+        check(Fill[1].file:find("Blizzard\\RoundedFill8", 1, true), "around our own background");
 
         Window:compact(true);
         equals(Ring[1].file, "UI-Frame-DiamondMetal-CornerTopLeft", "no title bar while minimized");
@@ -1313,9 +1322,105 @@ test("The Retail theme draws windows with the game's own frame", function ()
     equals(Ring[1].file, own, "our own border again");
     equals(Ring[1]:GetWidth(), UI:theme().radius.window, "at its own size");
 
-    withAtlases("UI-Frame-Metal", function ()
-        check(Ring[1].file:find("Retail\\FrameRing8", 1, true), "clients without the frame get ours");
+    withAtlases("UI-Frame-", function ()
+        check(Ring[1].file:find("Blizzard\\FrameRing8", 1, true), "clients without a frame get ours");
     end);
+end);
+
+test("The Blizzard theme uses the older window frame on clients without the metal one", function ()
+    Frames.load(ROOT, "UI/Widgets/SidePanel.lua", GL);
+
+    local Window = UI.Window("ClassicArtWindow"):title("Hi"):width(400);
+    local Border = Window.Surface.Ring;
+    local Ring = spy(Border);
+    Window:Show();
+
+    withAtlases("UI-Frame-Metal", function ()
+        equals(Ring[1].file, "UI-Frame-TopLeftCornerNoPortrait", "the corner of the game's own windows");
+        equals(Ring[5].file, "_UI-Frame-TitleTile", "with a title bar");
+        check(Border.Header:IsShown(), "and its background");
+
+        Window:compact(true);
+        check(not Border.Header:IsShown(), "no title bar while minimized");
+        Window:compact(false);
+        check(Border.Header:IsShown(), "it comes back");
+    end);
+
+    check(not Border.Header:IsShown(), "gone in other themes");
+
+    withAtlases("UI-Frame-Metal", function ()
+        equals(Ring[2].file, "UI-Frame-TopCornerRight", "a slot for the close button");
+        Window.Close:shown(false);
+        UI:flush();
+        equals(Ring[2].file, "UI-Frame-TopLeftCornerNoPortrait", "no slot without buttons");
+        equals(Ring[2].coords, "0.5 0.03125 0 0.5", "the other corner mirrored, without its outer 4 pixels");
+        equals(Ring[2]:GetWidth(), 60, "so it's narrower");
+
+        Window:minimizable(true);
+        UI:flush();
+        equals(Ring[2].file, "UI-Frame-TopCornerRight", "back for any other button");
+
+        local Panel = UI.SidePanel(UIParent):title("Hi");
+        equals(spy(Panel.Surface.Ring)[2].file, "UI-Frame-TopLeftCornerNoPortrait", "side panels never have buttons");
+    end);
+
+    withAtlases("UI-Frame-TitleTileBg", function ()
+        equals(Ring[1].file, "UI-Frame-Metal-CornerTopLeft", "clients with the metal frame don't need it");
+        check(not Border.Header:IsShown(), "that has the background in its border");
+    end);
+end);
+
+test("The Blizzard theme explains things with the game's info icon", function ()
+    local Help = UI.Help(UI.Window("HelpWindow").Body):tooltip("Why");
+    local Fill, Ring = Help.Surface.Fill.Slices, Help.Surface.Ring.Slices;
+    check(Help.Label:IsShown() and not Help.Icon, "our own badge");
+
+    UI:activateTheme("Blizzard");
+    check(Help.Icon:IsShown(), "the icon");
+    check(not Help.Label:IsShown() and not Fill[1]:IsShown() and not Ring[1]:IsShown(), "instead of the badge");
+    check(not Help.Glow:IsShown(), "not lit");
+    Help.isHovered = true;
+    Help:restyle();
+    check(Help.Glow:IsShown() and not Ring[1]:IsShown(), "lit while hovered");
+    Help.isHovered = false;
+
+    UI:activateTheme("Obsidian");
+    check(not Help.Icon:IsShown() and not Help.Glow:IsShown(), "no icon in other themes");
+    check(Help.Label:IsShown() and Fill[1]:IsShown() and Ring[1]:IsShown(), "the badge is back");
+end);
+
+test("Labels get a pixel more than they measure, or the game can cut them off", function ()
+    local Label, Box = UI.Text(Window):text("Profile:"), UI.Checkbox(Window):text("All dates");
+    local Style = UI:theme().Checkbox;
+
+    equals((Label:naturalSize()), Label:GetStringWidth() + 1, "text");
+    equals((Box:naturalSize()), Style.size + UI:space(Style.gap) + Box.Label:GetStringWidth() + 1, "checkbox");
+    equals((UI.Text(Window):text(""):naturalSize()), 0, "nothing for no text");
+end);
+
+test("Changing the scale of a window measures its texts again", function ()
+    local Scaled, Other = UI.Window("ScaledWindow"):width(400), UI.Window("UnscaledWindow"):width(400);
+    local Label = UI.Text(UI.Row(Scaled.Body)):text("Profile:");
+    -- Like the content of a scroll area: in the window, but not part of its layout
+    local Nested = UI.Text(UI.Row(CreateFrame("Frame", nil, Scaled))):text("Nested");
+    local Elsewhere = UI.Text(UI.Row(Other.Body)):text("Other");
+    UI:flush();
+
+    local width, otherWidth = Label:GetWidth(), Elsewhere:GetWidth();
+    for _, Text in ipairs({ Label, Nested, Elsewhere, }) do
+        Text.GetStringWidth = function () return 90; end;
+    end
+
+    Scaled:SetScale(1);
+    UI:flush();
+    equals(Label:GetWidth(), width, "nothing to do at the same scale");
+
+    Scaled:SetScale(.8);
+    UI:flush();
+    equals(Scaled:GetScale(), .8, "the scale");
+    equals(Label:GetWidth(), 91, "wide enough for the text at the new scale");
+    equals(Nested:GetWidth(), 91, "also what the window doesn't lay out itself");
+    equals(Elsewhere:GetWidth(), otherWidth, "other windows are left alone");
 end);
 
 test("Game art hides the parts it doesn't use, and they come back", function ()
@@ -1374,8 +1479,38 @@ test("The menu button is a cog and search fields get a magnifying glass", functi
         equals(Plain.Magnifier, nil, "not in other fields");
     end);
 
-    check(not Menu.GlyphArt:IsShown() and not Search.Magnifier:IsShown(), "gone in other themes");
+    check(not Menu.GlyphArt:IsShown() and not Search.Magnifier:IsShown(), "clients without the art get neither");
     equals(left, UI:theme().Input.paddingX, "the text starts where it did");
+
+    -- Obsidian has the magnifying glass too, but not the cog
+    _G.C_Texture = { GetAtlasInfo = function (name) return { width = 64, height = 64, file = name, }; end, };
+    for _, Widget in ipairs({ Menu, Search, }) do Widget.styledTheme = nil; Widget:restyle(); end
+    check(Search.Magnifier:IsShown() and not Menu.GlyphArt:IsShown(), "Obsidian");
+    _G.C_Texture = nil;
+end);
+
+test("Older clients know the game's cog but don't have its file, they get ours", function ()
+    local Menu = UI.Button(Window):variant("ghost"):glyph("menu"):size(20, 20);
+    local client, file = GL.tocVersion, nil;
+
+    local function cog(tocVersion, isForever)
+        GL.tocVersion, GL.isForever, file = tocVersion, isForever, nil;
+        withAtlases(nil, function ()
+            Menu.GlyphArt.SetTexture = function (_, value) file = value; end;
+            Menu:restyle();
+            check(Menu.GlyphArt:IsShown(), "there is a cog");
+        end);
+
+        return file and file:match("[%w%-]+$") or "game";
+    end
+
+    equals(cog(11509), "cogwheel-white", "Era");
+    equals(cog(20506), "cogwheel-white", "Anniversary");
+    equals(cog(38002), "cogwheel-white", "Titan");
+    equals(cog(50504), "game", "MoP");
+    equals(cog(16001, true), "game", "Forever");
+    equals(cog(120107), "game", "Blizzard");
+    GL.tocVersion, GL.isForever = client, nil;
 end);
 
 test("The arrows of a scrollbar scroll a step", function ()
@@ -1414,7 +1549,7 @@ test("The icon and title are centered together, or on the left when they don't f
 
     local function place() return table.concat(Points, " ", 1, 2); end
 
-    UI:activateTheme("Retail");
+    UI:activateTheme("Blizzard");
     Owner:title("Short");
     equals(place(), "LEFT CENTER", "in the middle of the window");
     local short = Points[3];

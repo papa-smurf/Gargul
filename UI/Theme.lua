@@ -3,7 +3,11 @@ local _, GL = ...;
 
 local UI = GL.UI; ---@type UI
 
-local DEFAULT_THEME = "Obsidian";
+--- What every theme builds on, it defines every style
+local BASE_THEME = "Obsidian";
+
+--- What players get until they pick one
+UI.defaultTheme = "Blizzard";
 
 --- Token groups that hold colors, these get parsed from hex when a theme is activated
 local COLOR_GROUPS = { "color", "class", "quality", "roll", };
@@ -92,7 +96,7 @@ local function merge(Target, Source)
     return Target;
 end
 
---- Register a theme. It only has to define what differs from its parent: `extends = "Name"` or the default theme.
+--- Register a theme. It only has to define what differs from its parent: `extends = "Name"` or Obsidian.
 --- `components` is a function that receives the resolved tokens and returns the component styles.
 --- `densities = { dense = { ... }, }` holds partial themes for windows that ask for one (see UI.Window).
 --- Registering a name again replaces it, nil removes it.
@@ -127,11 +131,11 @@ local function resolve(name, density)
     local Chain = {};
     local Seen = {};
 
-    -- Every chain ends with the default theme, so a theme that misses a newer style falls back instead of erroring
+    -- Every chain ends with the base theme, so a theme that misses a newer style falls back instead of erroring
     while (name and Themes[name] and not Seen[name]) do
         Seen[name] = true;
         table.insert(Chain, 1, Themes[name]);
-        name = Themes[name].extends or (name ~= DEFAULT_THEME and DEFAULT_THEME or nil);
+        name = Themes[name].extends or (name ~= BASE_THEME and BASE_THEME or nil);
     end
 
     for i = 1, density and #Chain or 0 do
@@ -173,7 +177,7 @@ end
 ---@return table
 function UI:resolvedTheme(name, density)
     if (not name or not Themes[name]) then
-        name = DEFAULT_THEME;
+        name = self.defaultTheme;
     end
 
     density = density or "";
@@ -218,7 +222,7 @@ end
 ---@return nil
 function UI:activateTheme(name, persist)
     if (not name or not Themes[name]) then
-        name = DEFAULT_THEME;
+        name = self.defaultTheme;
     end
 
     self.Theme = self:resolvedTheme(name);
@@ -259,7 +263,7 @@ end
 ---@return table
 function UI:theme()
     if (not self.Theme) then
-        self:activateTheme(GL.Settings and GL.Settings:get("UI.theme") or DEFAULT_THEME);
+        self:activateTheme(GL.Settings and GL.Settings:get("UI.theme") or self.defaultTheme);
     end
 
     return self.Theme;

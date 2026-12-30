@@ -43,7 +43,7 @@ function SidePanel:applyStyle(Theme)
     local Style, Window = Theme.SidePanel, Theme.Window;
     local inset, top = Window.inset, Window.titleTop or Window.inset;
 
-    self.Surface:shape(Window.radius, Window.texture);
+    self.Surface:shape(Window.radius, Window.buttonlessTexture or Window.texture);
     self.Surface:colors(Window.fill, Window.ring);
 
     self:SetWidth(Style.width);

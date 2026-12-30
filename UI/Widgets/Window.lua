@@ -277,6 +277,19 @@ function Window:dragHandle(Handle)
     return self;
 end
 
+--- Texts don't have the same width at every scale, so what's in the window is laid out again
+---
+---@param scale number
+---@return nil
+function Window:SetScale(scale)
+    self:setFrameScale(scale);
+
+    if (scale ~= self.appliedScale) then
+        self.appliedScale = scale;
+        UI:remeasure(self);
+    end
+end
+
 --- Change the scale without moving the top right corner, e.g. a scale button stays under the mouse. Docked windows scale along
 ---
 ---@param scale number
@@ -573,6 +586,25 @@ function Window:refreshTitle()
     end
 end
 
+--- The frame around the window: minimized ones have no title bar, and it may need room for the title buttons
+---
+---@param Style table
+---@return nil
+function Window:shapeSurface(Style)
+    local texture = self.isCompact and Style.plainTexture;
+
+    if (not self.isCompact and Style.buttonlessTexture) then
+        local hasButtons = false;
+        for _, Button in ipairs(self.TitleButtons) do
+            hasButtons = hasButtons or Button:IsShown();
+        end
+
+        texture = not hasButtons and Style.buttonlessTexture;
+    end
+
+    self.Surface:shape(Style.radius, texture or Style.texture);
+end
+
 ---@param Theme table
 ---@return nil
 function Window:applyStyle(Theme)
@@ -593,7 +625,7 @@ function Window:applyStyle(Theme)
         end
     end
 
-    self.Surface:shape(Style.radius, self.isCompact and Style.plainTexture or Style.texture);
+    self:shapeSurface(Style);
     self.Surface:colors(Style.fill, Style.ring);
 
     local titleTop = Style.titleTop or inset;
@@ -801,6 +833,7 @@ function UI.Window(identifier, globalName, density)
     Frame:Hide();
     Frame.identifier = identifier;
     Frame.isCompact = false;
+    Frame.setFrameScale, Frame.appliedScale = Frame.SetScale, 1; -- The game's own, Window:SetScale goes on top
     Frame:SetFrameStrata("FULLSCREEN_DIALOG");
     Frame:SetToplevel(true);
     Frame:SetClampedToScreen(true);
@@ -853,6 +886,9 @@ function UI.Window(identifier, globalName, density)
         Frame:fitToBody(height);
     end);
     Frame.Actions:onLayout(function ()
+        local Theme = Frame:theme();
+
+        UI:withTheme(Theme, Frame.shapeSurface, Frame, Theme.Window);
         Frame:refreshTitle();
     end);
     Frame.Minimize:onClick(function ()

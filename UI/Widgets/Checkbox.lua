@@ -108,8 +108,7 @@ function Checkbox:naturalSize()
     local width = Style.size;
 
     if (not GL:empty(self.Label:GetText())) then
-        local textWidth = (self.Label.GetUnboundedStringWidth or self.Label.GetStringWidth)(self.Label);
-        width = width + UI:space(Style.gap) + math.ceil(textWidth);
+        width = width + UI:space(Style.gap) + UI:textWidth(self.Label);
     end
 
     return self.fixedWidth or width, self.fixedHeight or math.max(Style.size, Style.height);

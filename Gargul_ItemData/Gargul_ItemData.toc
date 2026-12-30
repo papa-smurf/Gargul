@@ -1,4 +1,4 @@
-## Interface: 120107, 120200, 16001
+## Interface: 120107, 120200, 16001, 11509, 20506, 30405, 38002, 40402, 50504, 50505
 ## Interface-Classic: 11509
 ## Interface-Camelot: 16001
 ## Interface-BCC: 20506

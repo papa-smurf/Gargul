@@ -124,8 +124,8 @@ UI:registerTheme("Obsidian", {
 
                 awardWidth = 480,
                 importWidth = 380,
-                localeWidth = 760, -- Fits a preview per theme
-                onboardingWidth = 760,
+                localeWidth = 580, -- Fits a preview per theme
+                onboardingWidth = 580,
                 onboardingSlideHeight = 450,
                 playerSelectorWidth = 480,
                 progressWidth = 300, -- UI.ProgressWindow, e.g. broadcasting a multi-auction or shared settings
@@ -267,6 +267,10 @@ UI:registerTheme("Obsidian", {
                 text = C.text,
                 disabledText = C.disabled,
                 placeholder = C.dim,
+                searchIcon = "common-search-magnifyingglass", -- For fields with :search()
+                searchIconSize = 12,
+                searchIconX = 8,
+                searchIconGap = 5,
                 normal = { fill = C.well, ring = UI:fade(white, .10), },
                 hover = { fill = C.well, ring = UI:fade(white, .20), },
                 focus = { fill = C.well, ring = C.accent, },

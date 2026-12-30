@@ -51,22 +51,16 @@ function WelcomeMessage:tips()
         table.insert(Tips, text:format(unpack(Highlights)));
     end
 
+    add(L["Prefer another look? Change Gargul's theme with %s"], "/gl locale");
     add(L["Using Raid-Helper? Paste your signup into %s to invite everyone and sort the groups"], "/gl groups");
     add(L["%s shows who brought consumables, or any other item"], "/gl inspect");
-    add(L["Closed the roll window by accident? %s brings it back"], "/gl rolls");
     add(L["%s shows what everyone in your group is wearing"], "/gl gear");
     add(L["%s rolls need, greed or pass for you, on Gargul rolls and group loot"], "/gl ar");
-    add(L["Double-click an item on the trade timers to trade it to your target"]);
 
     -- The page's ID, so it opens in every language
     add(L["Let a loot council vote on who gets the loot, set it up with %s"], "/gl settings lootcouncil");
-    add(L["Raiders without Gargul can whisper you %s to check their soft-reserves, or %s for their plus ones"], "!sr", "!+1");
     add(L["Running a GDKP? %s auctions many items at once"], "/gl ma");
     add(L["%s rewards your regulars with points that boost their rolls"], "/gl br");
-
-    -- The setting's own label, so the search finds it in every language
-    add(L["Search the settings straight from chat: %s"], "/gl settings " .. L["Outbid sound"]);
-    add(L["Track +1 with %s and see who already won something"], "/gl po");
     add(L["%s shows who still needs to install or update Gargul"], "/gl version");
 
     -- Retail has no master loot

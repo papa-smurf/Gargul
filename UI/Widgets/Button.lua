@@ -245,7 +245,7 @@ end
 function Button:applyGlyphArt(Variant)
     local Art = Variant.glyphArt and Variant.glyphArt[self.glyphName];
     local state = self:state();
-    local isShown = Art ~= nil and UI:atlasInfo(Art.normal) ~= nil;
+    local isShown = Art ~= nil and (Art.file or UI:atlasInfo(Art.normal)) ~= nil;
 
     if (isShown and not self.GlyphArt) then
         self.GlyphArt = self:CreateTexture(nil, "ARTWORK", nil, 2);
@@ -256,14 +256,23 @@ function Button:applyGlyphArt(Variant)
 
     if (self.GlyphArt) then
         self.GlyphArt:SetShown(isShown);
-        self.GlyphGlow:SetShown(isShown and state == "hover" and UI:setAtlas(self.GlyphGlow, Art.glow or Variant.glyphArt.glow));
+        self.GlyphGlow:SetShown(isShown and state == "hover"
+            and (Art.file ~= nil or UI:setAtlas(self.GlyphGlow, Art.glow or Variant.glyphArt.glow)));
     end
 
     if (isShown) then
-        if (not UI:setAtlas(self.GlyphArt, Art[state])) then
+        if (Art.file) then
+            for _, Texture in ipairs({ self.GlyphArt, self.GlyphGlow, }) do
+                Texture:SetTexture(Art.file);
+                Texture:SetTexCoord(0, 1, 0, 1);
+            end
+        elseif (not UI:setAtlas(self.GlyphArt, Art[state])) then
             UI:setAtlas(self.GlyphArt, Art.normal);
         end
 
+        local Color = Art.color or { 1, 1, 1, 1, };
+        self.GlyphArt:SetVertexColor(unpack(Color));
+        self.GlyphGlow:SetVertexColor(unpack(Color));
         self:placeGlyphArt(Art);
     end
 

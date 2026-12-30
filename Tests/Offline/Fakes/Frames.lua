@@ -200,11 +200,12 @@ end
 ---@return table GL
 function Frames.start(root, GL)
     GL = GL or {};
+    GL.tocVersion = GL.tocVersion or 120107;
     GL.Settings = GL.Settings or { get = function (_, _, default) return default; end, set = function () end, };
     GL.empty = function (_, value) return value == nil or value == "" or (type(value) == "table" and not next(value)); end;
 
     for _, path in ipairs({
-        "UI/UI.lua", "UI/Theme.lua", "UI/Themes/Obsidian.lua", "UI/Themes/Azeroth.lua", "UI/Themes/Retail.lua",
+        "UI/UI.lua", "UI/Theme.lua", "UI/Themes/Obsidian.lua", "UI/Themes/Blizzard.lua",
         "UI/Layout.lua",
         "UI/Widgets/Text.lua", "UI/Widgets/Button.lua", "UI/Widgets/Checkbox.lua", "UI/Widgets/Input.lua",
         "UI/Widgets/Select.lua", "UI/Widgets/Tabs.lua", "UI/Widgets/Slider.lua",
@@ -214,6 +215,9 @@ function Frames.start(root, GL)
     }) do
         Frames.load(root, path, GL);
     end
+
+    -- The tests expect the sizes of the theme that the others build on
+    GL.UI:activateTheme("Obsidian");
 
     return GL;
 end

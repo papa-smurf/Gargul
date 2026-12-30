@@ -9237,6 +9237,7 @@ do
 
     local Panel, LinkAlert;
     local trackerWasExpanded;
+    local fittedScale = 1;
 
     -- Left to right, top to bottom
     local COLUMNS = {
@@ -9306,6 +9307,11 @@ do
 
         scale = math.min(scale, (screenWidth - GAP * (#Columns + 1)) / totalWidth);
 
+        -- Texts are measured again at the new scale, which can change the sizes it was based on: only ever go down, in steps,
+        -- or the windows keep resizing back and forth
+        fittedScale = math.min(fittedScale, math.floor(scale * 50) / 50);
+        scale = fittedScale;
+
         local columnGap = (screenWidth - totalWidth * scale) / (#Columns + 1);
         local left = columnGap;
 
@@ -9315,6 +9321,11 @@ do
 
             for _, Window in ipairs(Column) do
                 local x = left + (Column.width - Window:GetWidth()) * scale / 2;
+
+                -- Our windows do this themselves, the alert is a plain frame
+                if (Window == LinkAlert and math.abs(Window:GetScale() - scale) > .001) then
+                    UI:remeasure(Window);
+                end
 
                 Window:SetScale(scale);
                 Window:ClearAllPoints();
@@ -9342,6 +9353,7 @@ do
     local function arrangeWhenReady()
         local attempts = 0;
         local previous;
+        fittedScale = 1;
 
         GL:interval(.2, TIMER, function ()
             local allShown = true;

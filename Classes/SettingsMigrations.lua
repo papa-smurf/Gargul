@@ -30,6 +30,7 @@ function SettingsMigrations:run()
     self:migratePackMuleTargets();
     self:splitPackMuleRules();
     self:movePackMuleRulesToProfiles();
+    self:forgetRemovedThemes();
 end
 
 --- PackMule targets used to be space separated too, rewrite those rules once with commas
@@ -366,4 +367,24 @@ function SettingsMigrations:movePackMuleRulesToProfiles()
     end
 
     DB.Settings._PackMuleProfiles = true;
+end
+
+--[[ THEMES ]]
+
+--- Azeroth is gone and Retail became Blizzard, the default. Without a saved theme players get that one. The
+--- login tips start over, the first one tells where to pick another theme
+---@return nil
+function SettingsMigrations:forgetRemovedThemes()
+    if (DB.Settings._RemovedThemesForgotten) then
+        return;
+    end
+
+    local theme = GL:tableGet(DB.Settings, "UI.theme");
+    if (theme == "Azeroth" or theme == "Retail") then
+        GL:tableSet(DB.Settings, "UI.theme", nil);
+    end
+
+    GL:tableSet(DB, "Utility.lastWelcomeTip", nil);
+
+    DB.Settings._RemovedThemesForgotten = true;
 end

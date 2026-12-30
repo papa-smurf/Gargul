@@ -169,6 +169,28 @@ for _, Screen in ipairs({ { 3440, 1440, }, { 2867, 1200, }, { 1835, 768, }, { 13
     end);
 end
 
+test("Windows that change size with their scale don't keep resizing", function ()
+    local height, changes, last = Settings.h, 0, nil;
+    local setScale = Settings.SetScale;
+    UIParent.w, UIParent.h = 1835, 768;
+
+    -- Smaller letters are relatively wider: another line at one scale, gone again at the next
+    Settings.SetScale = function (Self, scale)
+        setScale(Self, scale);
+        if (scale ~= last) then
+            last, changes = scale, changes + 1;
+            Self.h = height + (changes % 2) * 30;
+        end
+    end;
+
+    History:Show();
+    Test:themeOverview();
+    settle();
+    check(changes <= 2, ("settles right away, not after %d sizes"):format(changes));
+    Test:themeOverviewClose();
+    Settings.SetScale, Settings.h = nil, height;
+end);
+
 test("Timers run for 5 minutes and the rolls are open", function ()
     Test:themeOverview();
     equals(Durations.Roller, 300, "roll window");
@@ -200,7 +222,7 @@ test("A picked theme stays until the overview closes", function ()
     local Select = Test:themeSelector(Parent.Body);
 
     Test:themeOverview();
-    Select.onChangeHandler(Select, before == "Retail" and "Azeroth" or "Retail");
+    Select.onChangeHandler(Select, before == "Blizzard" and "Obsidian" or "Blizzard");
     local picked = UI.themeName;
     check(picked ~= before, "the theme changed");
     Test:themeRestore();

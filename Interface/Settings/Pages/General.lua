@@ -148,7 +148,7 @@ Pages.language = {
                     label = L["Window theme"],
                     description = L["The look of Gargul's windows"],
                     keywords = L["style skin color"],
-                    default = "Obsidian",
+                    default = GL.UI.defaultTheme,
                     get = function ()
                         return GL.UI:theme().name;
                     end,
