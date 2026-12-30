@@ -54,7 +54,7 @@ local GL = Frames.start(ROOT, {
         end,
         set = function (_, key, value) Stored[key] = value; end,
     },
-    Data = { Constants = {}, },
+    Data = { Constants = { tradeTimeInMinutes = 240, }, }, -- Forever
     DB = { get = nothing, },
     Events = { register = nothing, unregister = nothing, },
     Exporter = {},
@@ -228,6 +228,20 @@ test("Minimized trade timers only show the item that expires first, without a sc
     Window:compact(false);
     check(List.ScrollBar:IsShown(), "back in full");
     Stored["LootTradeTimers.maximumNumberOfBars"] = maximum;
+    TradeTimers:refreshNow();
+end);
+
+test("Fresh loot on Forever shows its 4 hours", function ()
+    local Original = TradeState;
+    TradeState = { fresh = { itemGUID = "fresh", itemLink = ITEM, secondsRemaining = 14280, measuredAt = 0, }, };
+    TradeTimers:refreshNow();
+
+    local Row = TradeTimers.List.Rows[1];
+    equals(Row.Item and Row.Item.Details.itemGUID, "fresh", "not hidden for having too much time left");
+    equals(Row.Time:getText(), "3:58:00", "the time left");
+    equals(Row.Item and Row.Item.duration, 14400, "the bar counts down from 4 hours");
+
+    TradeState = Original;
     TradeTimers:refreshNow();
 end);
 

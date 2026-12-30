@@ -44,7 +44,7 @@ GL.Interface.TradeTime.Overview = Overview; ---@type TradeTimeOverviewInterface
 
 -- Same identifier as the old window, so players keep its position
 local IDENTIFIER = "Gargul.Interface.TradeTime.Overview.Window";
-local TRADE_DURATION = 7200;
+local TRADE_DURATION = Constants.tradeTimeInMinutes * 60;
 local HINT_INTERVAL = 10;
 local TROPHY_ICON = "Interface/AddOns/Gargul/Assets/Icons/trophy";
 local DISENCHANT_ICON = "Interface/AddOns/Gargul/Assets/Icons/disenchant";
@@ -282,7 +282,7 @@ end
 function Overview:describe(Details)
     local Flags = self:itemFlags(Details);
     local secondsRemaining = self:secondsRemaining(Details);
-    local maximumTradeTimeLeft = (tonumber(Settings:get("LootTradeTimers.maximumTradeTimeLeft")) or 120) * 60;
+    local maximumTradeTimeLeft = (tonumber(Settings:get("LootTradeTimers.maximumTradeTimeLeft")) or Constants.tradeTimeInMinutes) * 60;
 
     if (secondsRemaining <= 0
         or (not Details.isBoE and secondsRemaining > maximumTradeTimeLeft)

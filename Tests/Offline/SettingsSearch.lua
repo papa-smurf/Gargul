@@ -37,7 +37,7 @@ _G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, })
 
 local Stored = {};
 local GL = {
-    Data = {},
+    Data = { Constants = { tradeTimeInMinutes = 120, }, },
     Interface = {},
     UI = { defaultTheme = "Blizzard", },
 };

@@ -51,7 +51,7 @@ _G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, })
 
 local Fired = {};
 local GL = {
-    Data = { Constants = {}, },
+    Data = { Constants = { tradeTimeInMinutes = 120, }, },
     Interface = {},
     User = { fqn = "Me-Realm", },
 };
@@ -168,6 +168,36 @@ test("Players of a removed theme get the default one, once", function ()
     equals(SharedSettings.UI.theme, "Azeroth", "only once");
 
     SharedSettings.UI.theme = original;
+end);
+
+test("Forever's trade timers go from 2 to 4 hours, once", function ()
+    local SharedSettings, Constants = GL.DB.Settings, GL.Data.Constants;
+    local Data = Settings:activeProfile().data;
+    local Original = GL:cloneTable(Data.LootTradeTimers);
+    local function migrate(minutes)
+        Data.LootTradeTimers.maximumTradeTimeLeft = minutes;
+        Migrations:extendForeverTradeTimes();
+
+        return Data.LootTradeTimers.maximumTradeTimeLeft;
+    end
+
+    equals(migrate(120), 120, "other clients keep 2 hours");
+    equals(Data.LootTradeTimers.raidBoEDuration, 180, "and 3 for raid BoEs");
+
+    GL.isForever, Constants.tradeTimeInMinutes = true, 240;
+    equals(migrate(120), 240, "the old maximum");
+    equals(Data.LootTradeTimers.Broadcast.maximumTradeTimeLeft, 240, "broadcasting too");
+    equals(Data.LootTradeTimers.raidBoEDuration, 240, "raid BoEs too");
+    equals(migrate(120), 120, "only once");
+
+    SharedSettings._ForeverTradeTimersExtended = nil;
+    Data.LootTradeTimers.raidBoEDuration = 90;
+    equals(migrate(60), 60, "a lower choice stays");
+    equals(Data.LootTradeTimers.raidBoEDuration, 90, "for raid BoEs too");
+
+    GL.isForever, Constants.tradeTimeInMinutes = nil, 120;
+    SharedSettings._ForeverTradeTimersExtended = nil;
+    Data.LootTradeTimers = Original;
 end);
 
 test("Space separated PackMule targets get commas, once", function ()

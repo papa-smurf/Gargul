@@ -44,6 +44,9 @@ local MUTATION_FLUSH_DEBOUNCE_SECONDS = 1.5;
 local MUTATION_FLUSH_MAX_DELAY_SECONDS = 4;
 local MUTATIONS_PER_MESSAGE = 25;
 
+-- Older awards can't be traded anymore, with an hour to spare
+local MAXIMUM_AWARD_AGE_FOR_TRADES = (Constants.tradeTimeInMinutes + 60) * 60;
+
 ---@return nil
 function AwardedLoot:_init()
     if (self._initialized) then
@@ -598,7 +601,7 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
     --[[ DETERMINE THE ITEM'S GUID ]]
     local awardedItemGUID;
     if (not automaticallyAwarded) then
-        local lowestTradeTimeRemaining = 14400; -- 4 hours in seconds
+        local lowestTradeTimeRemaining = math.huge;
         for itemGUID, timeRemaining in pairs(GL:itemTradeTimeRemaining(itemLink or itemID) or {}) do
             -- Check if the given item is soulbound
             local itemIsBound = timeRemaining ~= Constants.itemIsNotBound;
@@ -818,7 +821,7 @@ function AwardedLoot:addItemGUIDtoItemsAwardedToSelf()
 
             --[[ DETERMINE THE ITEM'S GUID ]]
             local awardedItemGUID = nil;
-            local lowestTradeTimeRemaining = 14400; -- 4 hours in seconds
+            local lowestTradeTimeRemaining = math.huge;
             for itemGUID, timeRemaining in pairs(GL:itemTradeTimeRemaining(Details.itemLink or Details.itemID) or {}) do
                 -- Check if the given item is soulbound
                 local itemIsBound = timeRemaining ~= Constants.itemIsNotBound;
@@ -944,7 +947,7 @@ function AwardedLoot:tradeInitiated()
     local tradedPlayerIsDisenchanter = GL:playerNamesMatch(GL:addRealm(tradingPartner), GL.PackMule.disenchanter);
 
     -- Check whether there are any awarded items that need to be traded to your trading partner
-    local threeHoursAgo = GetServerTime() - 10800;
+    local oldestTimestamp = GetServerTime() - MAXIMUM_AWARD_AGE_FOR_TRADES;
 
     -- Loop through our awarded loot table in reverse
     for _, Loot in pairs(DB:get("AwardHistory")) do
@@ -954,7 +957,7 @@ function AwardedLoot:tradeInitiated()
         end
 
         (function ()
-            if (Loot.timestamp < threeHoursAgo) then
+            if (Loot.timestamp < oldestTimestamp) then
                 return;
             end
 
@@ -998,13 +1001,13 @@ function AwardedLoot:tradeCompleted(Details)
         return;
     end
 
-    local threeHoursAgo = GetServerTime() - 10800;
+    local oldestTimestamp = GetServerTime() - MAXIMUM_AWARD_AGE_FOR_TRADES;
 
     -- Loop through our awarded loot table in reverse
     for checksum, Loot in pairs(DB:get("AwardHistory")) do
         (function ()
             -- The item was already marked as received, skip it
-            if (Loot.received or Loot.timestamp < threeHoursAgo) then
+            if (Loot.received or Loot.timestamp < oldestTimestamp) then
                 return;
             end
 

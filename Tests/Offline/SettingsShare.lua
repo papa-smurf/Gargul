@@ -49,7 +49,7 @@ _G.GetRealmName = function () return "Realm"; end;
 _G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, });
 
 local GL = {
-    Data = { Constants = {}, },
+    Data = { Constants = { tradeTimeInMinutes = 120, }, },
     Interface = {},
     User = { fqn = "Me-Realm", },
 };

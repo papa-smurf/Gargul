@@ -31,6 +31,7 @@ function SettingsMigrations:run()
     self:splitPackMuleRules();
     self:movePackMuleRulesToProfiles();
     self:forgetRemovedThemes();
+    self:extendForeverTradeTimes();
 end
 
 --- PackMule targets used to be space separated too, rewrite those rules once with commas
@@ -387,4 +388,31 @@ function SettingsMigrations:forgetRemovedThemes()
     GL:tableSet(DB, "Utility.lastWelcomeTip", nil);
 
     DB.Settings._RemovedThemesForgotten = true;
+end
+
+--[[ TRADE TIMERS ]]
+
+--- Forever items can be traded for 4 hours. The old maximum of 2 would hide them for the first half, and raid BoEs
+--- would disappear before the rest
+---@return nil
+function SettingsMigrations:extendForeverTradeTimes()
+    if (not GL.isForever or DB.Settings._ForeverTradeTimersExtended) then
+        return;
+    end
+
+    local OldDefaults = {
+        ["LootTradeTimers.maximumTradeTimeLeft"] = 120,
+        ["LootTradeTimers.Broadcast.maximumTradeTimeLeft"] = 120,
+        ["LootTradeTimers.raidBoEDuration"] = 180,
+    };
+
+    for _, Profile in pairs(DB.SettingsProfiles.Profiles) do
+        for key, oldDefault in pairs(OldDefaults) do
+            if (GL:tableGet(Profile.data or {}, key) == oldDefault) then
+                GL:tableSet(Profile.data, key, GL.Data.Constants.tradeTimeInMinutes);
+            end
+        end
+    end
+
+    DB.Settings._ForeverTradeTimersExtended = true;
 end
