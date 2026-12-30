@@ -74,6 +74,55 @@ function Input:onBlur(handler)
     return self;
 end
 
+--- Lose focus when the player clicks anywhere else, the game only does that for another text box
+---
+---@param ... table Widgets that belong to the text, clicking those keeps the focus (e.g. a UI.Select, or a list that saves by itself)
+---@return table
+function Input:blurOnClickAway(...)
+    local EditBox = self.EditBox;
+    local Keep = { ..., };
+    local wasDown, isAway;
+
+    ---@return boolean
+    local function isMouseAway()
+        if (self:IsMouseOver()) then
+            return false;
+        end
+
+        for _, Widget in ipairs(Keep) do
+            if (Widget.isOpen or (Widget:IsVisible() and Widget:IsMouseOver())) then
+                return false;
+            end
+        end
+
+        return true;
+    end
+
+    -- Not GLOBAL_MOUSE_DOWN, not every client may have it. Waits for the release: saving can move things around,
+    -- whatever was clicked has to get its click first
+    local function checkMouse()
+        local isDown = IsMouseButtonDown("LeftButton");
+        local isPressed, isReleased = isDown and not wasDown, wasDown and not isDown;
+        wasDown = isDown;
+
+        if (isPressed) then
+            isAway = isMouseAway();
+        elseif (isReleased and isAway) then
+            self:clearFocus();
+        end
+    end
+
+    EditBox:HookScript("OnEditFocusGained", function ()
+        wasDown, isAway = IsMouseButtonDown("LeftButton"), false;
+        EditBox:SetScript("OnUpdate", checkMouse);
+    end);
+    EditBox:HookScript("OnEditFocusLost", function ()
+        EditBox:SetScript("OnUpdate", nil);
+    end);
+
+    return self;
+end
+
 --- The item ID, when a number is all that's typed
 ---
 ---@return number|nil

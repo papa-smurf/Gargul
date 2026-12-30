@@ -1200,6 +1200,43 @@ test("Editable text areas follow the cursor", function ()
     equals(Scroll.scroll, 800, "never in read only text");
 end);
 
+test("Clicking away takes the focus of an input that asks for it", function ()
+    local blurs = 0;
+    local Select = UI.Select(Window):options({ { value = 1, text = "One", }, });
+    local Input = UI.Input(Window):blurOnClickAway(Select):onBlur(function () blurs = blurs + 1; end);
+
+    -- The click that puts the cursor in it
+    Frames.isMouseDown, Frames.isMouseAway = true, true;
+    Input:focus();
+    run(Input.EditBox, "OnUpdate", 0);
+    Frames.isMouseDown = false;
+    run(Input.EditBox, "OnUpdate", 0);
+    check(Input.hasFocus, "a button that was already down doesn't count");
+
+    Frames.clickAway(Input, Input);
+    check(Input.hasFocus, "clicking in the text keeps it");
+    Frames.clickAway(Input, Select);
+    Select.isOpen = true;
+    Frames.clickAway(Input);
+    check(Input.hasFocus, "so does its select and that one's menu");
+    Select.isOpen = false;
+
+    Frames.clickAway(Input, nil, function ()
+        check(Input.hasFocus, "whatever is clicked goes first");
+    end);
+    check(not Input.hasFocus, "anywhere else takes it");
+    equals(blurs, 1, "once");
+
+    Input:focus();
+    Frames.clickAway(Input, nil, function ()
+        Input:clearFocus();
+        Input:focus();
+    end);
+    check(Input.hasFocus, "a click that puts the cursor back in it keeps it there");
+    Input:clearFocus();
+    check(not Input.EditBox:GetScript("OnUpdate"), "nothing left running");
+end);
+
 test("A typed item ID becomes the item after a pause or on enter", function ()
     local Timers, Links = {}, {};
     GL.after = function (_, _, id, fn) Timers[id] = fn; end;

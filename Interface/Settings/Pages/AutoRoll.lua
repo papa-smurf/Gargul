@@ -203,6 +203,9 @@ local NameRules = RuleList.new({
 
         AutoRoll():setNameRule(Entry.name, action, appliesTo);
     end,
+    rename = function (Entry, pattern)
+        return AutoRoll():renameNameRule(Entry.name, pattern);
+    end,
     remove = function (Entry)
         AutoRoll():removeNameRule(Entry.name);
     end,
@@ -212,7 +215,6 @@ local NameRules = RuleList.new({
     clearQuestion = function ()
         return RuleList.sharedWarning(L["Remove all name rules?"]);
     end,
-    emptyText = L["No name rules yet. Add one above."],
     noMatchText = L["No name rules match your filter"],
 });
 

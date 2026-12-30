@@ -59,8 +59,9 @@ end
 ---@param Parent table
 ---@param get function () Returns the stored action
 ---@param set function (action)
----@return table { refresh = function (isNew), save = function (), }
-local function playersEditor(Parent, get, set)
+---@param List? table The UI.List with the rule they're for
+---@return table { refresh = function (isNew), save = function (), typed = function (), }
+local function playersEditor(Parent, get, set, List)
     local Editor = {};
     local wasPlayers = true;
 
@@ -82,7 +83,7 @@ local function playersEditor(Parent, get, set)
         else
             Editor.refresh();
         end
-    end);
+    end, List);
 
     ---@param isNew? boolean True when it's about another rule than before
     function Editor.refresh(isNew)
@@ -102,6 +103,7 @@ local function playersEditor(Parent, get, set)
     end
 
     Editor.save = PlayersInput.save;
+    Editor.typed = PlayersInput.typed;
 
     return Editor;
 end
@@ -278,7 +280,7 @@ end
 
 --[[ ITEM RULES ]]
 
-local ItemEditor = SettingsWindow.RuleList.selectedRule(function (Panel, Line, selected)
+local ItemEditor = SettingsWindow.RuleList.selectedRule(function (Panel, Line, selected, List)
     local function get()
         return selected() and Mode():ownItemRules()[selected().itemID];
     end
@@ -292,10 +294,11 @@ local ItemEditor = SettingsWindow.RuleList.selectedRule(function (Panel, Line, s
     local Select = UI.Select(Line):width(UI:theme().Settings.controlWidth):options(ruleOptions()):onChange(function (_, option)
         set(actionFor(option, get()));
     end);
-    local Editor = playersEditor(Panel, get, set);
+    local Editor = playersEditor(Panel, get, set, List);
 
     return {
         save = Editor.save,
+        typed = Editor.typed,
         refresh = function (_, isNew)
             Select:value(optionFor(get()));
             Editor.refresh(isNew);
@@ -344,6 +347,7 @@ local ItemRules = SettingsWindow.RuleList.new({
     end,
     afterList = ItemEditor.afterList,
     onSelect = ItemEditor.onSelect,
+    typed = ItemEditor.typed,
     clearQuestion = L["Remove all item rules?"],
 });
 

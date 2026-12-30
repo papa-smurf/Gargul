@@ -4,7 +4,8 @@
 
     Loads the real quality rows and item rules of the Gargul Master Loot and PackMule pages, PackMule itself and the
     UI library with fake frames. Covers picking Specific players, typing names, how one of them is picked, switching
-    back, refreshing while typing, resetting, how the setting is described, picking another rule while typing and
+    back, refreshing while typing, resetting, how the setting is described, picking another rule while typing, new
+    PackMule item and name rules for specific players, renaming name rules (Auto roll's too), lists without rules and
     what "Check an item" says about Gargul Master Loot. Not part of the TOC.
 ]]
 
@@ -35,6 +36,7 @@ local ID = "GargulMasterLoot.QualityActions.epic";
 local Stored = {};
 local Built = {};
 local autoLootTarget;
+local warned;
 local muleProfileID = "p";
 local pickItem;
 local Items = { [100] = "Sword", [101] = "Sword", [200] = "Ring", };
@@ -73,12 +75,14 @@ local GL = Frames.start(ROOT, {
     },
     SettingsSearch = { normalize = function (_, text) return text:lower(); end, },
     GetItemInfo = function (itemID) return Items[tonumber(itemID)], nil, 4; end,
-    GetItemInfoInstant = function (itemID) return tonumber(itemID); end,
+    GetItemInfoInstant = function (itemID) return tonumber(itemID), Items[tonumber(itemID)] and "Armor" or nil; end,
     onItemLoadDo = function () end,
     GargulMasterLoot = {},
     Profiles = { NAMESPACE_PACKMULE = "PackMule", getActiveProfileID = function () return muleProfileID; end, },
     isEra = true,
     registerForInit = function () end,
+    warning = function (_, message) warned = message; end,
+    addRealm = function (_, name) return name:find("-", 1, true) and name or name .. "-Realm"; end,
     iEquals = function (_, a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower(); end,
 });
 
@@ -95,6 +99,8 @@ loadFunction("Utils/Strings.lua", "function GL:explode");
 loadFunction("Utils/Tables.lua", "function GL:inTable");
 loadFunction("Utils/Tables.lua", "function GL:tableGet");
 loadFunction("Utils/Tables.lua", "function GL:count");
+loadFunction("Utils/Items.lua", "function GL:getItemIDFromLink");
+loadFunction("Utils/Misc.lua", "function GL:higherThanZero");
 
 for _, path in ipairs({
     "UI/Widgets/ItemIcon.lua",
@@ -105,10 +111,12 @@ for _, path in ipairs({
     "Interface/Settings/RuleList.lua",
     "Interface/Settings/Pages/GargulMasterLoot.lua",
     "Interface/Settings/Pages/AutomaticLoot.lua",
+    "Interface/Settings/Pages/AutoRoll.lua",
 }) do
     Frames.load(ROOT, path, GL);
 end
 
+local itemAndNameRules, setItemTarget = GL.PackMule.itemAndNameRules, GL.PackMule.setItemTarget;
 GL.PackMule.qualityTarget = function () return autoLootTarget; end;
 GL.PackMule.setQualityTarget = function (_, _, target) autoLootTarget = target; end;
 
@@ -151,7 +159,7 @@ end
 
 --- Every widget below a frame that has the given method, the fake frames only know their parent
 local Widgets = {};
-for _, kind in ipairs({ "Input", "Select", }) do
+for _, kind in ipairs({ "Input", "Select", "Text", }) do
     local create = UI[kind];
     UI[kind] = function (...)
         local Widget = create(...);
@@ -169,9 +177,18 @@ local function build(id)
     local Row = SettingsWindow.Rows:build(UI.Stack(Frames.new("Frame", UIParent)), Setting);
     table.insert(Built, Row);
 
-    local Parts = { Setting = Setting, Row = Row, Selects = {}, Inputs = {}, };
+    local Parts = { Setting = Setting, Row = Row, Selects = {}, Inputs = {}, Texts = {}, };
     for _, Made in ipairs(Widgets) do
-        table.insert(Made.kind == "Input" and Parts.Inputs or Parts.Selects, Made.Widget);
+        table.insert(Parts[Made.kind .. "s"], Made.Widget);
+    end
+
+    --- Whether a text can be seen
+    function Parts.says(text)
+        for _, Text in ipairs(Parts.Texts) do
+            if (Text:getText() == text and Text:IsVisible()) then return true; end
+        end
+
+        return false;
     end
 
     Parts.Action, Parts.Mode, Parts.Names = Parts.Selects[1], Parts.Selects[2], Parts.Inputs[1];
@@ -207,22 +224,66 @@ test("Names are saved with how one of them is picked", function ()
     local Parts = build(ID);
     check(not Parts.Names.hasFocus, "opening the page doesn't take the keyboard");
 
-    typeNames(Parts, "Bob,  me, Alice-Other,disenchanter, ");
+    typeNames(Parts, "Bob,  ME, Alice-Other,DISENCHANTER , ");
     submit(Parts);
     equals(Stored[ID], "players:!Bob,!SELF,!Alice-Other,!DE", "first one available");
 
-    equals(Parts.Names:getText(), "Bob, Me, Alice-Other, Disenchanter", "tidied up after typing");
+    equals(Parts.Names:getText(), "Bob, ME, Alice-Other, DISENCHANTER", "tidied up after typing");
 
-    typeNames(Parts, "Bob,me,Alice-Other,DE");
+    typeNames(Parts, "Bob,SELF,Alice-Other,DE");
     submit(Parts);
-    equals(Parts.Names:getText(), "Bob, Me, Alice-Other, Disenchanter", "tidied up when nothing changed");
+    equals(Parts.Names:getText(), "Bob, ME, Alice-Other, DISENCHANTER", "tidied up when nothing changed");
 
     Parts.Mode:choose("random");
     equals(Stored[ID], "players:Bob,SELF,Alice-Other,DE", "random one");
 
     local Again = build(ID);
     equals(Again.Mode:getValue(), "random", "mode when it's opened again");
-    equals(Again.Names:getText(), "Bob, Me, Alice-Other, Disenchanter", "names when it's opened again");
+    equals(Again.Names:getText(), "Bob, ME, Alice-Other, DISENCHANTER", "names when it's opened again");
+end);
+
+test("Players can be called Me, Disenchanter or De", function ()
+    Stored = { [ID] = "players:", };
+    local Parts = build(ID);
+
+    typeNames(Parts, "Me, disenchanter, De, Random");
+    submit(Parts);
+    equals(Stored[ID], "players:!Me,!disenchanter,!De-Realm,!Random-Realm", "saved as players");
+    equals(Parts.Names:getText(), "Me, disenchanter, De-Realm, Random-Realm", "shown as players");
+
+    local Names = GL.PackMule:targetPlayers("!Me,!disenchanter,!De-Realm,!Random-Realm");
+    equals(table.concat(Names, " "), "Me disenchanter De-Realm Random-Realm", "and used as players");
+end);
+
+test("Rules saved by older versions keep working", function ()
+    local function read(target)
+        local kind, Names = GL.PackMule:parseTarget(target);
+
+        return kind .. " " .. table.concat(Names, " ");
+    end
+
+    equals(read("self"), "SELF ", "any case");
+    equals(read("!Bob,!self,!De"), "players Bob SELF DE", "in a list too");
+    equals(read("!Bob,!SELF,!DE"), "players Bob SELF DE", "and the way they're stored now");
+
+    Stored = { [ID] = "players:!Bob,!self", };
+    local Parts = build(ID);
+    equals(Parts.Names:getText(), "Bob, ME", "shown the way it's typed now");
+    Parts.Names:focus();
+    Parts.Names:clearFocus();
+    equals(Stored[ID], "players:!Bob,!SELF", "still you after leaving the names");
+end);
+
+test("Custom targets use the same words", function ()
+    autoLootTarget = "!Bob,SELF,RR";
+    local Parts = build("autoLoot.quality.4");
+    local Custom = Parts.Inputs[2];
+    equals(Custom:getText(), "!Bob,ME,RR", "shown");
+
+    Custom:focus();
+    Frames.type(Custom, "!Bob, !DISENCHANTER, Me, RR");
+    Custom:clearFocus();
+    equals(autoLootTarget, "!Bob, !DE, Me, RR", "saved, Me is a player");
 end);
 
 test("Leaving the names saves them, removing them all keeps Specific players", function ()
@@ -274,7 +335,7 @@ test("Shared settings say who gets the items", function ()
     local Setting = findDefinition(ID);
     local Rows = SettingsWindow.Rows;
 
-    equals(Rows:describeValue(Setting, Mode.playersAction("!Bob,!SELF")), "First one available: Bob, Me", "first one");
+    equals(Rows:describeValue(Setting, Mode.playersAction("!Bob,!SELF")), "First one available: Bob, ME", "first one");
     equals(Rows:describeValue(Setting, Mode.playersAction("Bob,Alice")), "Random one: Bob, Alice", "random one");
     equals(Rows:describeValue(Setting, Mode.playersAction()), "Specific players", "nobody yet");
     equals(Rows:describeValue(Setting, "bogus"), "bogus", "something else");
@@ -314,6 +375,26 @@ test("PackMule still saves its players", function ()
     local Again = build("autoLoot.quality.4");
     equals(Again.Names:getText(), "Bob, Alice", "names when it's opened again");
     equals(Again.Mode:getValue(), "random", "mode when it's opened again");
+end);
+
+test("How to separate names stays visible while typing", function ()
+    local accent = "|c" .. UI:hex(UI:color("accent"));
+    local hint = ("Player names, separated by commas. %sME|r is you, %sDISENCHANTER|r is your disenchanter"):format(accent, accent);
+    local customHint = "Player names and placeholders, separated by commas";
+
+    autoLootTarget = "!Bob";
+    local Parts = build("autoLoot.quality.4");
+    typeNames(Parts, "Bob, Ali");
+    check(Parts.says(hint) and not Parts.says(customHint), "specific players");
+
+    Parts.Names:clearFocus();
+    autoLootTarget = "!Bob,RR";
+    Parts.Row:refresh();
+    check(Parts.says(customHint) and not Parts.says(hint), "custom");
+
+    autoLootTarget = "SELF";
+    Parts.Row:refresh();
+    check(not Parts.says(hint) and not Parts.says(customHint), "neither for Me");
 end);
 
 test("A refresh of the PackMule page doesn't touch what's being typed", function ()
@@ -373,13 +454,13 @@ test("An item rule can go to specific players, every item with that name include
     equals(Stored[RULES][100], "players:", "nobody yet");
     check(Parts.Names:IsVisible() and Parts.Names.hasFocus, "names shown with the cursor in them");
 
-    typeNames(Parts, "Bob, me");
+    typeNames(Parts, "Bob, ME");
     submit(Parts);
     equals(Stored[RULES][100], "players:!Bob,!SELF", "saved");
     equals(Stored[RULES][101], "players:!Bob,!SELF", "the other sword too");
     equals(Stored[RULES][200], "random", "another item");
     equals(Parts.row("Sword").Selects[1]:getValue(), "players", "the dropdown");
-    equals(Parts.row("Sword").Count:getText(), "First one available: Bob, Me", "who gets it");
+    equals(Parts.row("Sword").Count:getText(), "First one available: Bob, ME", "who gets it");
 
     Parts.row("Sword").Selects[1]:choose("self");
     equals(Stored[RULES][100], "self", "back to another action");
@@ -495,6 +576,415 @@ test("PackMule's item rules still take players, also when another rule is picked
     equals(Targets[100], "!Bob,!Carl", "sword");
     equals(Targets[200], "!Alice", "ring");
     equals(Parts.Names:getText(), "Alice", "names of the ring");
+end);
+
+--- PackMule's own rules, saved in a table. Returns the target of a rule
+local function useMuleRules(Rules)
+    local Mule = GL.PackMule;
+    Mule.itemAndNameRules, Mule.setItemTarget = itemAndNameRules, setItemTarget;
+    Mule.activeRules = function () return Rules; end;
+    Mule.saveRules = function (_, New)
+        Rules = New;
+        for _, Row in ipairs(Built) do Row:refresh(); end
+    end;
+
+    return function (item)
+        for _, Rule in ipairs(Rules) do
+            if (Rule.item == item) then return Rule.target; end
+        end
+    end;
+end
+
+test("A new PackMule item rule can go to specific players right away", function ()
+    local target = useMuleRules({ { item = "200", target = "!Alice", }, });
+    local Parts = buildRules("autoLoot.itemRules");
+    local onItemLoadDo, itemIDsNamed = GL.onItemLoadDo, GL.ItemDataManager.itemIDsNamed;
+    GL.onItemLoadDo = function (_, IDs, callback) if (type(IDs) == "table") then callback({ { name = Items[IDs[1]], }, }); end end;
+    GL.ItemDataManager.itemIDsNamed = function (_, name) return name == "Sword" and { 100, 101, } or { 200, }; end;
+
+    Parts.Selects[1]:choose("players");
+    pickItem(101);
+    equals(target("100"), "IGNORE", "nobody gets it without names");
+    check(Parts.Names:IsVisible() and Parts.Names.hasFocus, "names shown with the cursor in them");
+
+    typeNames(Parts, "Bob, ME");
+    submit(Parts);
+    equals(target("100"), "!Bob,!SELF", "saved");
+    equals(target("101"), "!Bob,!SELF", "the other sword too");
+
+    pickItem(200);
+    equals(target("200"), "!Alice", "adding an item again keeps its players");
+    equals(Parts.Names:getText(), "Alice", "and shows them");
+    GL.onItemLoadDo, GL.ItemDataManager.itemIDsNamed = onItemLoadDo, itemIDsNamed;
+end);
+
+test("A new PackMule name rule can go to specific players right away", function ()
+    local target = useMuleRules({ { item = "*Plans*", target = "!Alice", }, });
+    local Parts = build("autoLoot.nameRules");
+    local NameInput, Names = Parts.Inputs[1], Parts.Inputs[4];
+    Parts.Names = Names;
+
+    Parts.Selects[1]:choose("players");
+    NameInput:focus();
+    Frames.type(NameInput, "Formula");
+    Frames.run(NameInput.EditBox, "OnEnterPressed");
+    equals(target("*Formula*"), "IGNORE", "nobody gets it without names");
+    check(Names:IsVisible() and Names.hasFocus, "names shown with the cursor in them");
+
+    typeNames(Parts, "Bob");
+    submit(Parts);
+    equals(target("*Formula*"), "!Bob", "saved");
+
+    Frames.type(NameInput, "plans");
+    Frames.run(NameInput.EditBox, "OnEnterPressed");
+    equals(target("*Plans*"), "!Alice", "adding a name again keeps its players");
+    equals(Names:getText(), "Alice", "and shows them");
+end);
+
+test("The dropdown of a PackMule rule stays on Specific players while it has no names", function ()
+    local target = useMuleRules({ { item = "100", target = "SELF", }, { item = "200", target = "DE", }, });
+    local Parts = buildRules("autoLoot.itemRules");
+    local function shown(name) return Parts.row(name).Selects[1]:getValue(); end
+
+    Parts.row("Sword").Selects[1]:choose("players");
+    equals(shown("Sword"), "players", "the picked rule");
+    equals(shown("Ring"), "DE", "another rule");
+    check(Parts.Names.hasFocus, "the cursor is in the names");
+    equals(target("100"), "SELF", "nothing saved without names");
+
+    Parts.row("Sword").Selects[1]:choose("SELF");
+    equals(shown("Sword"), "SELF", "changed your mind");
+    check(not Parts.Names:IsVisible(), "names hidden");
+
+    Parts.row("Sword").Selects[1]:choose("players");
+    Parts.row("Ring"):Click();
+    equals(shown("Sword"), "SELF", "another rule was picked instead");
+end);
+
+--- A list of name rules: its rows, and the name of the selected rule below it
+local function buildNameRules(id)
+    local Parts = build(id);
+    Parts.Name, Parts.Names = Parts.Inputs[3], Parts.Inputs[4];
+
+    for _, Select in ipairs(Parts.Selects) do
+        if (Select:GetParent() == Parts.Name:GetParent()) then Parts.Match = Select; end
+    end
+
+    function Parts.row(name)
+        for _, Made in ipairs(Widgets) do
+            local Row = Made.Widget:GetParent();
+            if (Row and Row.Remove and Row.Item and Row.Item.name == name) then return Row; end
+        end
+    end
+
+    function Parts.rename(text)
+        Parts.Name:focus();
+        Frames.type(Parts.Name, text);
+        Frames.run(Parts.Name.EditBox, "OnEnterPressed");
+    end
+
+    return Parts;
+end
+
+test("The name of a PackMule name rule can be changed", function ()
+    local target = useMuleRules({ { item = "* zandalarian *", target = "!Bob", }, { item = "Plans*", target = "DE", }, });
+    local Parts = buildNameRules("autoLoot.nameRules");
+    check(not Parts.Name:IsVisible(), "nothing to edit before a rule is picked");
+
+    Parts.row("* zandalarian *"):Click();
+    check(Parts.Name:IsVisible() and not Parts.Name.hasFocus, "shown after a click, without taking the keyboard");
+    equals(Parts.Name:getText(), " zandalarian ", "the text");
+    equals(Parts.Match:getValue(), "contains", "and how it matches");
+
+    Parts.rename("Zandalarian ");
+    equals(target("*Zandalarian *"), "!Bob", "renamed, with its players");
+    equals(target("* zandalarian *"), nil, "the old name is gone");
+    check(Parts.Name:IsVisible() and Parts.Names:IsVisible(), "still selected");
+    equals(Parts.Names:getText(), "Bob", "with its players");
+
+    Parts.Match:choose("starts");
+    equals(target("Zandalarian *"), "!Bob", "another match");
+
+    Parts.rename("  ");
+    equals(Parts.Name:getText(), "Zandalarian ", "an empty name puts the old one back");
+    equals(target("Zandalarian *"), "!Bob", "and changes nothing");
+end);
+
+test("A name that's taken is refused and stays marked until it's fixed", function ()
+    local target = useMuleRules({ { item = "*Bolt*", target = "SELF", }, { item = "*Plans*", target = "DE", }, });
+    local Parts = buildNameRules("autoLoot.nameRules");
+    warned = nil;
+
+    Parts.row("*Bolt*"):Click();
+    Parts.rename("plans");
+    equals(warned, "There's already a rule for this name", "warning");
+    check(Parts.Name.isInvalid, "marked");
+    equals(target("*Bolt*") .. target("*Plans*"), "SELFDE", "nothing changed");
+    Parts.Row:refresh();
+    equals(Parts.Name:getText(), "plans", "still there to fix");
+
+    Parts.rename("Cloth");
+    check(not Parts.Name.isInvalid, "fixed");
+    equals(target("*Cloth*"), "SELF", "saved");
+end);
+
+test("A name that's being typed goes to its own rule, or nowhere when that's removed", function ()
+    local target = useMuleRules({ { item = "*Bolt*", target = "SELF", }, { item = "*Plans*", target = "DE", }, });
+    local Parts = buildNameRules("autoLoot.nameRules");
+
+    Parts.row("*Bolt*"):Click();
+    Parts.Name:focus();
+    Frames.type(Parts.Name, "Cloth");
+    Parts.Row:refresh();
+    equals(Parts.Name:getText(), "Cloth", "a refresh doesn't touch it");
+    Parts.row("*Plans*"):Click();
+    equals(target("*Cloth*"), "SELF", "saved when another rule is picked");
+    equals(target("*Plans*"), "DE", "the other rule keeps its name");
+    equals(Parts.Name:getText(), "Plans", "and shows it");
+
+    Parts.Name:focus();
+    Frames.type(Parts.Name, "Recipe");
+    Parts.row("*Plans*").Remove:Click();
+    Parts.Name:clearFocus();
+    equals(target("*Plans*"), nil, "removed");
+    equals(target("*Recipe*"), nil, "and not back under another name");
+end);
+
+test("The list shows a name while it's typed, clicking away saves it", function ()
+    local target = useMuleRules({ { item = "*Bolt*", target = "!Bob", }, { item = "*Plans*", target = "DE", }, });
+    local Parts = buildNameRules("autoLoot.nameRules");
+    local Row, Other = Parts.row("*Bolt*"), Parts.row("*Plans*");
+    local function shows(pattern, message)
+        equals(Row.Name:getText(), GL.PackMule:describeNamePattern(pattern), message);
+        equals(Other.Name:getText(), GL.PackMule:describeNamePattern("*Plans*"), message .. ", the other rule");
+    end
+
+    Row:Click();
+    Parts.Name:focus();
+    Frames.type(Parts.Name, "Clo");
+    shows("*Clo*", "while typing");
+    equals(target("*Bolt*"), "!Bob", "not saved yet");
+    equals(target("*Clo*"), nil, "no rule for half a name");
+
+    Frames.type(Parts.Name, "Cloth");
+    Frames.clickAway(Parts.Name);
+    equals(target("*Cloth*"), "!Bob", "saved by clicking away");
+    shows("*Cloth*", "after saving");
+
+    Parts.Name:focus();
+    Frames.type(Parts.Name, "");
+    shows("*Cloth*", "an empty name shows the saved one");
+    Frames.type(Parts.Name, "plans");
+    shows("*plans*", "a taken name shows while typing");
+    Frames.clickAway(Parts.Name);
+    check(Parts.Name.isInvalid, "then it's marked");
+    shows("*Cloth*", "and the list is back to the saved name");
+
+    Parts.Name:focus();
+    Frames.type(Parts.Name, "Silk");
+    check(not Parts.Name.isInvalid, "typing removes the mark");
+    shows("*Silk*", "and the list follows again");
+    Parts.Name:clearFocus();
+
+    typeNames(Parts, "Alice");
+    Frames.clickAway(Parts.Names);
+    equals(target("*Silk*"), "!Alice", "player names are saved by clicking away too");
+end);
+
+test("The list shows players while they're typed", function ()
+    local target = useMuleRules({ { item = "*Bolt*", target = "!Bob", }, { item = "*Plans*", target = "!Carl", }, { item = "*Silk*", target = "!Bob,RR", }, });
+    local Parts = buildNameRules("autoLoot.nameRules");
+    local Row = Parts.row("*Bolt*");
+    local function shows(text, message) equals(Row.Count:getText(), text, message); end
+
+    Row:Click();
+    typeNames(Parts, "Bob, De");
+    shows("First one available: Bob, De", "PackMule, halfway a name");
+    typeNames(Parts, "Bob, Dennis, ME");
+    shows("First one available: Bob, Dennis, ME", "PackMule");
+    equals(Parts.row("*Plans*").Count:getText(), "First one available: Carl", "not on another rule");
+    equals(target("*Bolt*"), "!Bob", "not saved yet");
+    typeNames(Parts, "");
+    shows("First one available: Bob", "without names it shows who gets it now");
+    Parts.Names:clearFocus();
+    shows("First one available: Bob", "also afterwards");
+
+    typeNames(Parts, "Alice");
+    Frames.clickAway(Parts.Names);
+    equals(target("*Bolt*"), "!Alice", "saved");
+    shows("First one available: Alice", "after saving");
+
+    Row = Parts.row("*Silk*");
+    Row:Click();
+    local Custom = Parts.Inputs[5];
+    Custom:focus();
+    Frames.type(Custom, "!Bob,ME,RR");
+    shows("!Bob,ME,RR", "custom");
+    Custom:clearFocus();
+    equals(target("*Silk*"), "!Bob,SELF,RR", "custom saved");
+    shows("!Bob,ME,RR", "custom after saving");
+
+    Stored = { [RULES] = { [100] = "players:!Bob", [200] = "random", }, };
+    Parts = buildRules(RULES);
+    Row = Parts.row("Sword");
+    Row:Click();
+    typeNames(Parts, "Bob, Alice");
+    shows("First one available: Bob, Alice", "Gargul Master Loot");
+    equals(Stored[RULES][100], "players:!Bob", "Gargul Master Loot isn't saved yet");
+    typeNames(Parts, "Bob, , ");
+    Parts.Names:clearFocus();
+    shows("First one available: Bob", "nothing changed in the end");
+end);
+
+test("Clicking in the list while typing does what you clicked, not something for the rule that moved there", function ()
+    local target = useMuleRules({ { item = "*Bolt*", target = "SELF", }, { item = "*Plans*", target = "DE", }, { item = "*Silk*", target = "RR", }, });
+    local Parts = buildNameRules("autoLoot.nameRules");
+    local Plans = Parts.row("*Plans*");
+
+    -- Saving "Zeal" moves Bolt from the first row to the last, so every other rule moves up
+    Parts.row("*Bolt*"):Click();
+    Parts.Name:focus();
+    Frames.type(Parts.Name, "Zeal");
+    check(Plans.List, "a row knows its list");
+    Frames.clickAway(Parts.Name, Plans.List);
+    equals(Plans.Item.name, "*Plans*", "a dropdown that was opened stays with its rule");
+    equals(target("*Zeal*"), nil, "so nothing is saved yet");
+    Frames.clickAway(Parts.Name, Plans.List, function ()
+        equals(Plans.Item.name, "*Plans*", "nothing moved yet");
+        Plans.Remove:Click();
+    end);
+    equals(target("*Plans*"), nil, "the clicked rule is removed");
+    equals(target("*Silk*"), "RR", "the one below it stays");
+    equals(Parts.Name:getText(), "Zeal", "what was typed stays too");
+
+    Frames.clickAway(Parts.Name);
+    equals(target("*Zeal*"), "SELF", "and is saved afterwards");
+
+    Parts.row("*Zeal*"):Click();
+    Parts.Name:focus();
+    Frames.type(Parts.Name, "Aged");
+    local Silk = Parts.row("*Silk*");
+    Frames.clickAway(Parts.Name, Silk.List, function () Silk:Click(); end);
+    equals(target("*Aged*"), "SELF", "saved when another rule is picked");
+    equals(Parts.Name:getText(), "Silk", "the clicked rule is picked");
+end);
+
+test("A name rule can't become an item rule", function ()
+    local target = useMuleRules({ { item = "Bolt", target = "SELF", }, });
+    local Parts = buildNameRules("autoLoot.nameRules");
+
+    Parts.row("Bolt"):Click();
+    Parts.rename("17966");
+    equals(target("Bolt"), "SELF", "still a name rule");
+    equals(Parts.Name:getText(), "Bolt", "the name is back");
+end);
+
+test("Custom text is saved to its own rule when another one is picked", function ()
+    local target = useMuleRules({ { item = "*Bolt*", target = "!Bob,RR", }, { item = "*Plans*", target = "!Carl,RR", }, { item = "*Silk*", target = "SELF", }, });
+    local Parts = buildNameRules("autoLoot.nameRules");
+    local Custom = Parts.Inputs[5];
+
+    Parts.row("*Bolt*"):Click();
+    Custom:focus();
+    Frames.type(Custom, "!Alice,RR");
+    Parts.row("*Plans*"):Click();
+    equals(target("*Bolt*"), "!Alice,RR", "saved");
+    equals(target("*Plans*"), "!Carl,RR", "the other one is unchanged");
+    equals(Custom:getText(), "!Carl,RR", "and shown");
+
+    Custom:focus();
+    Frames.type(Custom, "!Dave,RR");
+    Parts.row("*Silk*"):Click();
+    equals(target("*Plans*"), "!Dave,RR", "also when the next rule isn't custom");
+    equals(target("*Silk*"), "SELF", "which stays what it is");
+end);
+
+test("Two rules that become one don't select the rule below them", function ()
+    local target = useMuleRules({ { item = "100", target = "SELF", }, { item = "101", target = "DE", }, { item = "300", target = "!Alice", }, });
+    Items[300] = "Trinket";
+    local Parts = buildNameRules("autoLoot.itemRules");
+
+    for _, Made in ipairs(Widgets) do
+        local Row = Made.Widget:GetParent();
+        if (Row and Row.Remove and Row.Item and Row.Item.itemID == 101) then
+            Row.Selects[1]:choose("SELF");
+            break;
+        end
+    end
+
+    equals(target("101"), "SELF", "changed");
+    check(Parts.row("Sword").selected, "the changed rule is selected");
+    check(not Parts.row("Trinket").selected, "the one below it isn't");
+    check(not Parts.Inputs[3]:IsVisible(), "and its players aren't shown");
+    Items[300] = nil;
+end);
+
+test("An item that doesn't exist says so", function ()
+    useMuleRules({ { item = "133655", target = "SELF", }, { item = "100", target = "SELF", }, });
+    local Parts = buildNameRules("autoLoot.itemRules");
+    check(Parts.says("Unknown item ID: 133655"), "an icon ID instead of an item ID");
+    check(Parts.says("Sword"), "a real item");
+end);
+
+test("A new rule still asks for its players after its name was changed", function ()
+    local target = useMuleRules({ { item = "*Bolt*", target = "SELF", }, });
+    local Parts = buildNameRules("autoLoot.nameRules");
+
+    Parts.row("*Bolt*").Selects[1]:choose("players");
+    Parts.rename("Cloth");
+    check(Parts.Names:IsVisible(), "names still shown");
+    equals(Parts.row("*Cloth*").Selects[1]:getValue(), "players", "the dropdown");
+
+    typeNames(Parts, "Bob");
+    submit(Parts);
+    equals(target("*Cloth*"), "!Bob", "saved");
+end);
+
+test("The name of an Auto roll name rule can be changed", function ()
+    local Rules = { { name = "*Bolt*", action = "greed", appliesTo = "both", }, };
+    GL.AutoRoll = {
+        nameRules = function () return Rules; end,
+        renameNameRule = function (_, name, newName)
+            equals(name, "*Bolt*", "the old name");
+            Rules[1].name = newName;
+            for _, Row in ipairs(Built) do Row:refresh(); end
+            return true;
+        end,
+    };
+
+    local Parts = buildNameRules("autoRoll.nameRules");
+    Parts.row("*Bolt*"):Click();
+    check(Parts.Name:IsVisible(), "shown after a click");
+    Parts.rename("Cloth");
+    equals(Rules[1].name, "*Cloth*", "renamed");
+    check(Parts.Name:IsVisible(), "still selected");
+end);
+
+test("Without rules there's only the row to add one", function ()
+    local function onlyAdds(id, message)
+        local Parts = build(id);
+        check(Parts.Inputs[1]:IsVisible() and not Parts.Inputs[2]:IsVisible() and not Parts.says("Your rules (0)"), message);
+
+        return Parts;
+    end
+
+    GL.AutoRoll = { nameRules = function () return {}; end, itemRules = function () return {}; end, };
+    Stored = { [RULES] = {}, };
+    useMuleRules({});
+    onlyAdds("autoLoot.itemRules", "PackMule items");
+    onlyAdds("autoRoll.itemRules", "Auto roll items");
+    onlyAdds("autoRoll.nameRules", "Auto roll names");
+    onlyAdds(RULES, "Gargul Master Loot items");
+
+    local Parts = onlyAdds("autoLoot.nameRules", "PackMule names");
+    GL.PackMule:setNameTarget("*Bolt*", "SELF");
+    check(Parts.says("Your rules (1)") and Parts.Inputs[2]:IsVisible(), "the rest shows with the first rule");
+
+    Frames.type(Parts.Inputs[2], "zzz");
+    check(Parts.says("No name rules match your filter") and Parts.Inputs[2]:IsVisible(), "and stays when nothing matches the filter");
+    GL.PackMule:clearRules(true);
+    check(not Parts.says("No name rules match your filter") and not Parts.Inputs[2]:IsVisible(), "until the last one is gone");
+    Frames.type(Parts.Inputs[2], "");
 end);
 
 test("Check an item says what happens and what decided it", function ()

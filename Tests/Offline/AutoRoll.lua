@@ -265,6 +265,31 @@ test("Name rules that only differ in outer spaces are different rules", function
     check(not PackMule:setNameTarget("* *", "SELF"), "only spaces is refused");
 end);
 
+test("A name rule can get another name, it keeps its place and what it does", function ()
+    AutoRoll:setNameRule("*Bolt*", "greed", GROUP);
+    AutoRoll:setNameRule("*Linen*", "pass", BOTH);
+    check(AutoRoll:renameNameRule("*bolt*", "Formula*"), "Auto roll renames it");
+
+    local First = AutoRoll:nameRules()[1];
+    equals(#AutoRoll:nameRules(), 2, "no extra rule");
+    equals(("%s %s %s"):format(First.name, First.action, First.appliesTo), "Formula* greed group", "still the first one");
+    check(AutoRoll:renameNameRule("Formula*", "FORMULA*"), "only other capitals is fine");
+    check(not AutoRoll:renameNameRule("FORMULA*", "*linen*"), "a name that's taken is refused");
+    equals(AutoRoll:nameRules()[1].name, "FORMULA*", "and changes nothing");
+    check(not AutoRoll:renameNameRule("*Gone*", "*New*"), "a rule that's gone doesn't come back");
+    equals(#AutoRoll:nameRules(), 2, "still two rules");
+
+    local PackMule = GL.PackMule;
+    PackMule:setNameTarget("*Bolt*", "!Bob");
+    PackMule:setNameTarget("*Linen*", "DE");
+    check(PackMule:renameNameRule("*bolt*", "Formula*"), "PackMule renames it");
+    equals(#MuleData.Rules, 2, "no extra PackMule rule");
+    equals(MuleData.Rules[1].item .. " " .. MuleData.Rules[1].target, "Formula* !Bob", "still the first PackMule rule");
+    check(not PackMule:renameNameRule("Formula*", "*linen*"), "PackMule refuses a name that's taken");
+    check(not PackMule:renameNameRule("*Gone*", "*New*"), "PackMule doesn't bring back a rule that's gone");
+    equals(#MuleData.Rules, 2, "still two PackMule rules");
+end);
+
 --- Who PackMule's rules give an item to when master looting
 local function muleTarget(itemID)
     local Rule = GL.PackMule:ruleForItem(details(itemID), itemID);

@@ -243,6 +243,27 @@ test("Dependent settings follow their parents, inverted ones included", function
     Stored["GDKP.disableQueues"], Stored["GDKP.addDropsToQueue"] = nil, nil;
 end);
 
+test("PackMule's rules are hidden until it's on, searching for them leads to the switch", function ()
+    local Switch = Window:findSetting("PackMule.enabledForMasterLoot");
+    local RuleIDs = { "autoLoot.profile", "autoLoot.quality.4", "autoLoot.itemRules", "autoLoot.nameRules", };
+
+    for _, id in ipairs(RuleIDs) do
+        local Setting = Window:findSetting(id);
+        check(not Rows:isAvailable(Setting), id .. " hidden while it's off");
+        equals(Rows:reachable(Setting), Switch, id .. " leads to the switch");
+        check(table.concat(Setting.watch, " "):find(Switch.id, 1, true), id .. " shows right after turning it on");
+    end
+    check(Rows:isAvailable(Switch) and Rows:isAvailable(Window:findSetting("autoLoot.checker")), "the switch and the item check stay");
+
+    Stored[Switch.id] = true;
+    for _, id in ipairs(RuleIDs) do
+        local Setting = Window:findSetting(id);
+        check(Rows:isAvailable(Setting), id .. " shown while it's on");
+        equals(Rows:reachable(Setting), Setting, id .. " can be opened");
+    end
+    Stored[Switch.id] = nil;
+end);
+
 test("Back to default compares like the control shows it", function ()
     local Precision = Window:findSetting("GDKP.precision");
     local Minimize = Window:findSetting("GDKP.minimizeAuctioneerOnAward");

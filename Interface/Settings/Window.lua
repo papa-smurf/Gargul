@@ -573,7 +573,7 @@ function SettingsWindow:resetPage(Page)
     end
 end
 
---- Show a page, scrolled to (and highlighting) a setting when given
+--- Show a page, scrolled to (and highlighting) a setting when given, or what turns it on when it's hidden
 ---
 ---@param pageID string
 ---@param settingID? string
@@ -598,6 +598,9 @@ function SettingsWindow:showPage(pageID, settingID)
     self.Page:scrollToTop();
 
     if (settingID) then
+        local Setting = self:findSetting(settingID);
+        settingID = Setting and SettingsWindow.Rows:reachable(Setting).id or settingID;
+
         for _, Row in ipairs(View.Rows) do
             if (Row.Setting.id == settingID) then
                 self.Page:reveal(Row);

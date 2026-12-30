@@ -295,6 +295,33 @@ function AutoRoll:setNameRule(name, action, appliesTo)
     return true;
 end
 
+--- Change the name of a name rule, it keeps its place and action
+---
+---@param name string
+---@param newName string
+---@return boolean False when another rule already has that name
+function AutoRoll:renameNameRule(name, newName)
+    local Data = self:data();
+    local Renamed;
+
+    for _, Rule in ipairs(Data.Names or {}) do
+        if (GL.PackMule:isSamePattern(Rule.name, name)) then
+            Renamed = Rule;
+        elseif (GL.PackMule:isSamePattern(Rule.name, newName)) then
+            return false;
+        end
+    end
+
+    if (not Renamed) then
+        return false;
+    end
+
+    Renamed.name = newName;
+    self:save(Data);
+
+    return true;
+end
+
 ---@param name string
 ---@return nil
 function AutoRoll:removeNameRule(name)

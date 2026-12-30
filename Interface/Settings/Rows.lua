@@ -275,6 +275,24 @@ function Rows:isAvailable(Setting)
     return not Parent or (self:value(Parent) and self:isAvailable(Parent)) and true or false;
 end
 
+--- The setting itself, or the closest parent you can see while it's hidden
+---
+---@param Setting table
+---@return table
+function Rows:reachable(Setting)
+    while (Setting.parent and not self:isAvailable(Setting)) do
+        local Parent = SettingsWindow:findSetting(Setting.parent);
+
+        if (not Parent) then
+            break;
+        end
+
+        Setting = Parent;
+    end
+
+    return Setting;
+end
+
 ---@param Setting table
 ---@param value any
 ---@return string

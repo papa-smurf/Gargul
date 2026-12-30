@@ -19,17 +19,20 @@ local SettingsWindow = GL.Interface.SettingsWindow;
         names = true,                        -- Optional, name rules (is / contains / starts with / ends with) instead of items
         Selects = { { key = "action", options = function () return { { value, text, }, } end, default = value, tooltip, }, },
         entries = function (RuleList) end,   -- Every rule: { key, name, Values = { [select key] = value, }, ... }, see itemEntries
-        add = function (value, Values) end,  -- value is a list of item IDs or a name pattern, return true to select a new item rule
-        change = function (Entry, key, value) end,
+        add = function (value, Values) end,  -- value is a list of item IDs or a name pattern, return true to select a new rule that needs more
+        change = function (Entry, key, value) end, -- Return true when the rule needs more, false when it no longer does
+        rename = function (Entry, pattern) end, -- names only: return false when another rule has that name. selectKey (or key) is the name in lower case
         remove = function (Entry) end,
         clear = function () end,
-        clearQuestion = L["..."], emptyText = L["..."], noMatchText = L["..."],
-        onSelect = function (Entry) end,     -- Optional, clicking a row selects it
+        clearQuestion = L["..."], noMatchText = L["..."],
+        onSelect = function (Entry, needsMore) end, -- Optional, clicking a row selects it. needsMore is what add or change returned
+        pending = function (Entry) return value end, -- Optional, what the dropdown shows while the rule needs more
+        typed = function () return text end, -- Optional, replaces the selected rule's detail while its players are typed
         afterList = function (Box, RuleList) end, -- Optional, add widgets below the list (e.g. an editor for the selected rule)
         detail = function (Entry) return text end, -- Optional, muted text next to the dropdowns
     });
 
-    RuleList.selectedRule(build) returns the onSelect and afterList that show an editor for the selected rule.
+    RuleList.selectedRule(build) returns the onSelect, typed and afterList that show an editor for the selected rule.
 
     build = function (Parent, Row) return Rules:build(Parent, Row); end,
 ]]
@@ -199,17 +202,21 @@ function RuleList:addItem(itemID)
         self:clearFilter();
 
         if (needsMore) then
-            self:selectItem(itemID);
+            self:selectAdded(itemID);
         end
     end);
 end
 
----@param itemID number
+--- Select a rule that was just added and needs more, like player names
+---
+---@param value number|string Item ID or name pattern
 ---@return nil
-function RuleList:selectItem(itemID)
+function RuleList:selectAdded(value)
     for _, Entry in ipairs(self.Config.entries(self)) do
-        if (GL:inTable(Entry.itemIDs, itemID)) then
-            self:select(Entry);
+        if (GL:inTable(Entry.itemIDs or {}, value)
+            or (self.Config.names and GL.PackMule:isSamePattern(Entry.name, value))
+        ) then
+            self:select(Entry, true);
             return;
         end
     end
@@ -225,8 +232,12 @@ function RuleList:addName()
     end
 
     self.NameInput:invalid(false):text("");
-    self.Config.add(pattern, self.New);
+    local needsMore = self.Config.add(pattern, self.New);
     self:clearFilter();
+
+    if (needsMore) then
+        self:selectAdded(pattern);
+    end
 end
 
 ---@return nil
@@ -235,6 +246,110 @@ function RuleList:clearFilter()
 
     if (self.Filter) then
         self.Filter:text("");
+    end
+end
+
+--- How a name rule compares its text with an item's name
+---
+---@param Parent table
+---@return table
+local function matchSelect(Parent)
+    return UI.Select(Parent):width(UI:theme().Settings.numberWidth * 1.5):options({
+        { value = "exact", text = L["Is exactly"], },
+        { value = "contains", text = L["Contains"], },
+        { value = "starts", text = L["Starts with"], },
+        { value = "ends", text = L["Ends with"], },
+    });
+end
+
+--- Below a list of name rules: the name of the selected one
+---
+---@param Box table
+---@return nil
+function RuleList:buildNameEditor(Box)
+    local Line = UI.Row(Box):gap("sm"):shown(false);
+    UI.Text(Line):text(L["Name"]):font("bold");
+
+    -- The list shows what's typed, afterwards it shows what's saved
+    local function save()
+        self:saveName();
+        self.List:refresh();
+    end
+
+    local Match = matchSelect(Line):onChange(save);
+    local Input = UI.Input(Line):grow():blurOnClickAway(Match, self.List):onBlur(save);
+    Input:onChange(function ()
+        Input:invalid(false);
+        self.List:refresh();
+    end):onSubmit(function ()
+        Input:clearFocus();
+    end);
+
+    self.NameEditor = { Line = Line, Match = Match, Input = Input, };
+end
+
+--- Show the name of the selected rule, what's being typed for it stays
+---
+---@param Entry table|nil
+---@return nil
+function RuleList:showName(Entry)
+    local Editor = self.NameEditor;
+    if (not Editor) then
+        return;
+    end
+
+    local isSame = Entry and Editor.Entry and (Entry.selectKey or Entry.key) == (Editor.Entry.selectKey or Editor.Entry.key);
+
+    -- Set first: hiding the box saves it, a removed rule shouldn't come back
+    Editor.Entry = Entry;
+    Editor.Line:shown(Entry ~= nil);
+
+    if (Entry and not (isSame and (Editor.Input.hasFocus or Editor.Input.isInvalid))) then
+        local match, text = GL.PackMule:parseNamePattern(Entry.name);
+
+        Editor.Match:value(match);
+        Editor.Input:invalid(false):text(text);
+    end
+end
+
+--- The name that's being typed for the selected rule
+---
+---@return string|nil
+function RuleList:typedName()
+    local Editor = self.NameEditor;
+
+    if (Editor and Editor.Input.hasFocus and not Editor.Input.isInvalid) then
+        return GL.PackMule:namePattern(Editor.Match:getValue(), Editor.Input:getText());
+    end
+end
+
+---@return nil
+function RuleList:saveName()
+    local Editor = self.NameEditor;
+    local Entry = Editor.Entry;
+
+    if (not Entry) then
+        return;
+    end
+
+    local pattern = GL.PackMule:namePattern(Editor.Match:getValue(), Editor.Input:getText());
+    Editor.Input:invalid(false);
+
+    -- Nothing changed, nothing left or an item instead of a name (that would become an item rule): put the name back
+    if (not pattern or pattern == Entry.name or GL.PackMule:ruleItemID({ item = pattern, })) then
+        self:showName(Entry);
+        return;
+    end
+
+    -- Set first: renaming refreshes the list, it's still the same rule
+    local key = Entry.selectKey or Entry.key;
+    Entry.selectKey = strlower(pattern);
+    self.selectedKey = Entry.selectKey;
+
+    if (not self.Config.rename(Entry, pattern)) then
+        Entry.selectKey, self.selectedKey = key, key;
+        Editor.Input:invalid(true);
+        GL:warning(L["There's already a rule for this name"]);
     end
 end
 
@@ -277,10 +392,12 @@ function RuleList:buildRow(Row)
     Row.Remove:point("RIGHT", Row, "RIGHT", "-sm", 0);
 
     Row.Selects = self:buildSelects(Row, function (key, value)
-        self.Config.change(Row.Item, key, value);
+        local Entry = Row.Item;
+        local needsMore = self.Config.change(Entry, key, value);
 
-        if (self.Config.onSelect) then
-            self:select(Row.Item);
+        -- Look it up again: it has other values now, and the row can show another rule when two became one
+        if (self:canSelect()) then
+            self:select(self:find(Entry.selectKey or Entry.key, Entry.itemID), needsMore);
         end
     end);
 
@@ -306,15 +423,22 @@ end
 ---@param Entry table
 ---@return nil
 function RuleList:fillRow(Row, Entry)
-    local detail = self.Config.detail and self.Config.detail(Entry);
+    Row.selected = self.selectedKey ~= nil and (Entry.selectKey or Entry.key) == self.selectedKey;
+
+    local typed = Row.selected and self.Config.typed and self.Config.typed();
+    local detail = typed or (self.Config.detail and self.Config.detail(Entry));
+    local pending = self.Config.pending and self.Config.pending(Entry);
 
     if (self.Config.names) then
-        Row.Name:text(GL.PackMule:describeNamePattern(Entry.name));
+        Row.Name:text(GL.PackMule:describeNamePattern(Row.selected and self:typedName() or Entry.name));
         Row.Count:text(detail or "");
     else
+        -- The game knows every item right away, only the name has to load
+        local exists = Entry.name or select(2, GL.GetItemInfoInstant(Entry.itemID));
+
         Row.Icon:item(Entry.link or Entry.itemID);
-        Row.Name:text(Entry.name or ("#" .. Entry.itemID));
-        Row.Name:color(UI:qualityColor(Entry.quality) or "text");
+        Row.Name:text(Entry.name or (exists and ("#" .. Entry.itemID) or L["Unknown item ID: %s"]:format(Entry.itemID)));
+        Row.Name:color(exists and (UI:qualityColor(Entry.quality) or "text") or "danger");
         Row.Count:text(detail or (#Entry.itemIDs > 1 and L["%d items"]:format(#Entry.itemIDs)) or "");
     end
 
@@ -323,47 +447,81 @@ function RuleList:fillRow(Row, Entry)
             Select:options(Select.Config.options(Entry));
         end
 
-        Select:value(Entry.Values[Select.key]);
+        Select:value(pending or Entry.Values[Select.key]);
     end
+end
 
-    Row.selected = self.selectedKey ~= nil and (Entry.selectKey or Entry.key) == self.selectedKey;
+--- Whether a selected rule has something to edit below the list
+---@return boolean
+function RuleList:canSelect()
+    return (self.Config.onSelect or self.Config.rename) ~= nil;
 end
 
 ---@param Entry table|nil
+---@param needsMore? boolean What add or change returned
 ---@return nil
-function RuleList:select(Entry)
-    self.selectedKey = Entry and (Entry.selectKey or Entry.key);
+function RuleList:select(Entry, needsMore)
+    local key = Entry and (Entry.selectKey or Entry.key);
+
+    -- A name that's still being typed belongs to the rule that was selected before
+    if (self.NameEditor and self.NameEditor.Input.hasFocus and key ~= self.selectedKey) then
+        self.NameEditor.Input:clearFocus();
+    end
+
+    self.selectedKey = key;
     self.selectedItemID = Entry and Entry.itemID;
 
+    self:showSelected(Entry, needsMore);
+
+    -- Last, the dropdowns show what the editor is waiting for
     if (self.List) then
         self.List:refresh();
     end
-
-    self.Config.onSelect(Entry);
 end
 
---- The selected entry as it is now, nil once it's gone
----@return table|nil
-function RuleList:selected()
-    if (not self.selectedKey) then
-        return nil;
-    end
+---@param Entry table|nil
+---@param needsMore? boolean
+---@return nil
+function RuleList:showSelected(Entry, needsMore)
+    self:showName(Entry);
 
+    if (self.Config.onSelect) then
+        self.Config.onSelect(Entry, needsMore);
+    end
+end
+
+--- An entry as it is now, nil once it's gone
+---
+---@param key string Its selectKey or key
+---@param itemID? number
+---@return table|nil
+function RuleList:find(key, itemID)
     local Entries = self.Config.entries(self);
 
     for _, Entry in ipairs(Entries) do
-        if ((Entry.selectKey or Entry.key) == self.selectedKey) then
+        if ((Entry.selectKey or Entry.key) == key) then
             return Entry;
         end
     end
 
     -- It got the same values as another item with its name, they're one entry now
     for _, Entry in ipairs(Entries) do
-        if (self.selectedItemID and GL:inTable(Entry.itemIDs or {}, self.selectedItemID)) then
-            self.selectedKey = Entry.selectKey;
+        if (itemID and GL:inTable(Entry.itemIDs or {}, itemID)) then
             return Entry;
         end
     end
+end
+
+--- The selected entry as it is now, nil once it's gone
+---@return table|nil
+function RuleList:selected()
+    local Entry = self.selectedKey and self:find(self.selectedKey, self.selectedItemID) or nil;
+
+    if (Entry) then
+        self.selectedKey = Entry.selectKey or Entry.key;
+    end
+
+    return Entry;
 end
 
 ---@return nil
@@ -396,12 +554,7 @@ function RuleList:build(Parent, SettingRow)
     end
 
     if (self.Config.names) then
-        UI.Select(AddRow):width(Style.numberWidth * 1.5):options({
-            { value = "exact", text = L["Is exactly"], },
-            { value = "contains", text = L["Contains"], },
-            { value = "starts", text = L["Starts with"], },
-            { value = "ends", text = L["Ends with"], },
-        }):value(self.match):onChange(function (_, match)
+        matchSelect(AddRow):value(self.match):onChange(function (_, match)
             self.match = match;
         end);
 
@@ -427,7 +580,7 @@ function RuleList:build(Parent, SettingRow)
         self.filter = text;
         Box.refresh();
     end);
-    local ClearAll = UI.Button(Top):text(L["Clear all"]):onClick(function ()
+    UI.Button(Top):text(L["Clear all"]):onClick(function ()
         local question = self.Config.clearQuestion;
 
         GL.Interface.Dialogs.PopupDialog:open({
@@ -449,13 +602,20 @@ function RuleList:build(Parent, SettingRow)
         end);
     self.List = List;
 
-    if (self.Config.onSelect) then
+    if (self:canSelect()) then
         List:onRowClick(function (_, Entry)
             self:select(Entry);
         end);
     end
 
-    local Empty = UI.Text(Box):size("sm"):color("muted"):fitHeight();
+    local NoMatch = UI.Text(Box):text(self.Config.noMatchText or L["No item rules match your filter"]):size("sm"):color("muted"):fitHeight();
+
+    if (self.Config.rename) then
+        List:rowTooltip(function (Row)
+            UI:showTooltip(Row, L["Click to change this rule"]);
+        end);
+        self:buildNameEditor(Box);
+    end
 
     if (self.Config.afterList) then
         self.Config.afterList(Box, self);
@@ -478,22 +638,13 @@ function RuleList:build(Parent, SettingRow)
         local Entries, total = self:entries();
         local Selected = self:selected();
 
+        Top:shown(total > 0);
         Count:text(L["Your rules (%d)"]:format(total));
-        ClearAll:enabled(total > 0);
         List:items(Entries);
         List:shown(#Entries > 0);
+        NoMatch:shown(total > 0 and #Entries == 0);
 
-        if (#Entries > 0) then
-            Empty:shown(false);
-        elseif (total > 0) then
-            Empty:text(self.Config.noMatchText or L["No item rules match your filter"]):shown(true);
-        else
-            Empty:text(self.Config.emptyText or L["No item rules yet. Drop an item here or add one above."]):shown(true);
-        end
-
-        if (self.Config.onSelect) then
-            self.Config.onSelect(Selected);
-        end
+        self:showSelected(Selected);
     end
 
     SettingRow.fill = Box.refresh;
@@ -561,7 +712,7 @@ end
 
 --[[ SPECIFIC PLAYERS ]]
 
---- Names as players type them, "Me" and "Disenchanter" stand for SELF and DE
+--- Names as players type them, ME and DISENCHANTER stand for SELF and DE
 ---
 ---@param Names table
 ---@return string
@@ -569,26 +720,25 @@ local function namesText(Names)
     local Shown = {};
 
     for _, name in ipairs(Names) do
-        table.insert(Shown, (name == GL.PackMule.SELF and L["Me"]) or (name == GL.PackMule.DE and L["Disenchanter"]) or name);
+        table.insert(Shown, GL.PackMule:playerLabel(name));
     end
 
     return table.concat(Shown, ", ");
 end
 
 ---@param text string
+---@param asTyped? boolean Only for showing them, "De" can still become "Dennis"
 ---@return table
-local function parseNames(text)
-    local PackMule = GL.PackMule;
+local function parseNames(text, asTyped)
     local Names = {};
 
     for _, part in ipairs(GL:explode(text or "", ",")) do
-        local name = strtrim((part:gsub("!", "")));
-        local placeholder = PackMule:placeholder(name);
+        local name = GL.PackMule:typedName(strtrim((part:gsub("!", ""))));
+        local placeholder = GL.PackMule:placeholder(name);
 
-        if (GL:iEquals(name, L["Me"]) or placeholder == PackMule.SELF) then
-            name = PackMule.SELF;
-        elseif (GL:iEquals(name, L["Disenchanter"]) or placeholder == PackMule.DE) then
-            name = PackMule.DE;
+        -- A player called De or Random: saved rules are read in any case, the realm makes it a name
+        if (placeholder and name ~= placeholder and not asTyped) then
+            name = GL:addRealm(name);
         end
 
         if (name ~= "") then
@@ -603,13 +753,28 @@ end
 ---
 ---@param Parent table
 ---@param onSave function (target) A PackMule target, nil without names
----@return table { Row, setTarget = function (target), focus = function (), isTyping = function (), save = function (), }
-function RuleList.players(Parent, onSave)
-    local Players = { Row = UI.Row(Parent):gap("sm"), };
+---@param List? table The UI.List with the rule they're for, it shows what's typed and saves it when another rule is clicked
+---@return table { Row, setTarget = function (target), focus = function (), isTyping = function (), typed = function (), save = function (), }
+function RuleList.players(Parent, onSave, List)
+    local Players = { Row = UI.Stack(Parent):gap("xs"), };
+    local Line = UI.Row(Players.Row):gap("sm");
 
-    local Names = UI.Input(Players.Row):placeholder(L["Player names, separated by commas. Me and Disenchanter work too"]):grow();
+    -- Not a placeholder, you need it most while typing
+    local Hint = UI.Text(Players.Row):size("sm"):color("muted"):fitHeight();
+    local applyStyle = Hint.applyStyle;
+    Hint.applyStyle = function (Text, Theme)
+        local function word(name)
+            return ("|c%s%s|r"):format(UI:hex(UI:color("accent")), GL.PackMule:playerLabel(name));
+        end
+
+        applyStyle(Text, Theme);
+        Text:text(L["Player names, separated by commas. %s is you, %s is your disenchanter"]:format(word(GL.PackMule.SELF), word(GL.PackMule.DE)));
+    end;
+    Hint:restyle();
+
+    local Names = UI.Input(Line):grow():blurOnClickAway(List);
     Names.EditBox:SetMaxLetters(0); -- Room for a long list, names can have a realm
-    local Mode = UI.Select(Players.Row):width(UI:theme().Settings.controlWidth):options({
+    local Mode = UI.Select(Line):width(UI:theme().Settings.controlWidth):options({
         { value = "first", text = L["First one available"], },
         { value = "random", text = L["Random one"], },
     }):value("first"):tooltip(L["First one available: the first player in the list who's in the group gets it. Random one: a random player from the list who's in the group gets it"]);
@@ -618,18 +783,27 @@ function RuleList.players(Parent, onSave)
         onSave(GL.PackMule:playersTarget(parseNames(Names:getText()), Mode:getValue()));
     end
 
-    Names:onBlur(save):onSubmit(function ()
+    local function refreshList()
+        if (List) then
+            List:refresh();
+        end
+    end
+
+    Names:onChange(refreshList):onBlur(function ()
+        save();
+        refreshList();
+    end):onSubmit(function ()
         Names:clearFocus();
     end);
     Mode:onChange(save);
 
     ---@param target string|nil Nothing to empty the names
     function Players.setTarget(target)
-        local List, mode = GL.PackMule:targetPlayers(target);
+        local Saved, mode = GL.PackMule:targetPlayers(target);
 
-        Names:text(namesText(List));
+        Names:text(namesText(Saved));
 
-        if (#List > 0) then
+        if (#Saved > 0) then
             Mode:value(mode);
         end
     end
@@ -641,6 +815,15 @@ function RuleList.players(Parent, onSave)
     ---@return boolean
     function Players.isTyping()
         return Names.hasFocus == true;
+    end
+
+    --- Who gets it according to what's being typed, for people
+    ---
+    ---@return string|nil
+    function Players.typed()
+        local Typed = Players.isTyping() and parseNames(Names:getText(), true) or {};
+
+        return #Typed > 0 and GL.PackMule:describePlayers(Typed, Mode:getValue()) or nil;
     end
 
     --- Save names that are still being typed
@@ -657,24 +840,28 @@ end
 
 --- Below a rule list: who gets the selected rule's items, only shown when the rule needs more than its dropdown
 ---
----@param build function (Panel, Line, selected) Adds the widgets, selected() is the selected entry. Returns
----     { refresh = function (Entry, isNew) return needsPanel end, save = function () end, }
----@return table Config fields for RuleList.new: afterList and onSelect
+---@param build function (Panel, Line, selected, List) Adds the widgets, selected() is the selected entry and
+---     List the UI.List it's in. Returns
+---     { refresh = function (Entry, isNew, needsMore) return needsPanel end, save = function () end, typed = function () return text end, }
+---@return table Config fields for RuleList.new: afterList, onSelect and typed
 function RuleList.selectedRule(build)
     local Editor, Selected, Panel, Title;
 
     return {
-        afterList = function (Box)
+        typed = function ()
+            return Editor and Editor.typed();
+        end,
+        afterList = function (Box, Rules)
             Panel = UI.Stack(Box):gap("xs");
             local Line = UI.Row(Panel):gap("sm");
             Title = UI.Text(Line):font("bold"):grow();
 
             Editor = build(Panel, Line, function ()
                 return Selected;
-            end);
+            end, Rules.List);
             Panel:shown(false);
         end,
-        onSelect = function (Entry)
+        onSelect = function (Entry, needsMore)
             local isNew = not (Selected and Entry and (Selected.selectKey or Selected.key) == (Entry.selectKey or Entry.key));
 
             if (not Panel or not Entry) then
@@ -693,11 +880,11 @@ function RuleList.selectedRule(build)
             end
 
             Selected = Entry;
-            Title:text(L["Who gets %s"]:format(Entry.itemID and (Entry.name or ("#" .. Entry.itemID)) or GL.PackMule:describeNamePattern(Entry.name)));
+            Title:text(Entry.itemID and L["Who gets %s"]:format(Entry.name or ("#" .. Entry.itemID)) or L["Who gets the item"]);
 
             -- Shown first, a hidden input can't take the keyboard
             Panel:shown(true);
-            Panel:shown(Editor.refresh(Entry, isNew) and true or false);
+            Panel:shown(Editor.refresh(Entry, isNew, needsMore) and true or false);
         end,
     };
 end
