@@ -383,6 +383,28 @@ function Widget:invalidate()
     return self;
 end
 
+--- Refresh the font again a frame later, right away isn't always enough after a cold start. Call it after a font change
+--- and on show: hidden widgets wait until they show, widgets made in a visible window never get an OnShow
+---
+---@return nil
+function Widget:refreshFontSoon()
+    self.needsFontRefresh = true;
+
+    if (self.fontRefreshPending or not self:IsVisible()) then
+        return;
+    end
+
+    self.fontRefreshPending = true;
+    C_Timer.After(0, function ()
+        self.fontRefreshPending = false;
+
+        if (self:IsVisible()) then
+            self.needsFontRefresh = false;
+            self:refreshFont();
+        end
+    end);
+end
+
 --- The size this widget wants to be when a container lays it out
 ---
 ---@return number, number

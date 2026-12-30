@@ -58,8 +58,6 @@ function Button:refreshFont()
     end
 end
 
---- Refresh the font once more on the first show, the immediate refresh isn't always enough after a cold start
----
 ---@return nil
 function Button:handleShow()
     -- The scale can be different from when the bars were placed
@@ -67,14 +65,9 @@ function Button:handleShow()
         self:restyle();
     end
 
-    if (self.fontRefreshedOnShow) then
-        return;
+    if (self.needsFontRefresh) then
+        self:refreshFontSoon();
     end
-
-    self.fontRefreshedOnShow = true;
-    C_Timer.After(0, function ()
-        self:refreshFont();
-    end);
 end
 
 ---@param enabled boolean
@@ -324,6 +317,7 @@ function Button:applyStyle(Theme)
 
         UI:applyFont(self.Label, fontKey, sizeKey);
         self:refreshFont();
+        self:refreshFontSoon();
 
         if (self.GlyphBox) then
             local inset = Style.restoreInset;

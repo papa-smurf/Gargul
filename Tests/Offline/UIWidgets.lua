@@ -588,6 +588,51 @@ test("Lines can be dragged into another order", function ()
     check(not Table.Dragged and Stored == nil, "hiding stops the drag");
 end);
 
+test("Fonts are refreshed a frame later, also for buttons made in a visible window", function ()
+    local Timers = {};
+    local after = C_Timer.After;
+    C_Timer.After = function (_, fn) table.insert(Timers, fn); end;
+
+    local function nextFrame()
+        local Due = Timers;
+        Timers = {};
+        for _, fn in ipairs(Due) do fn(); end
+    end
+
+    local function count(Widget)
+        local original = Widget.refreshFont;
+        Widget.refreshes = 0;
+        Widget.refreshFont = function (Self)
+            Self.refreshes = Self.refreshes + 1;
+            original(Self);
+        end;
+
+        return Widget;
+    end
+
+    local Button, Help = count(UI.Button(Window):text("MS"):variant("primary")), count(UI.Help(Window));
+    nextFrame();
+    equals(Button.refreshes, 1, "the button, without an OnShow");
+    equals(Button:getText(), "MS", "keeps its label");
+    equals(Help.refreshes, 1, "the help badge");
+
+    run(Button, "OnShow");
+    nextFrame();
+    equals(Button.refreshes, 1, "only once");
+
+    local Host = newFrame("Frame", UIParent);
+    Host:Hide();
+    local Hidden = count(UI.Button(Host):text("OS"));
+    nextFrame();
+    equals(Hidden.refreshes, 0, "hidden buttons wait");
+    Host:Show();
+    run(Hidden, "OnShow");
+    nextFrame();
+    equals(Hidden.refreshes, 1, "until they show");
+
+    C_Timer.After = after;
+end);
+
 test("Drawn glyphs keep all their bars on every spot of the screen", function ()
     local Handle = UI.Button(UIParent):variant("handle"):glyph("menu");
     local scale;

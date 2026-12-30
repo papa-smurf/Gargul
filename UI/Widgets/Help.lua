@@ -66,6 +66,7 @@ function Help:applyStyle(Theme)
         -- Regular: bold at this size stayed blank after a cold start on Obsidian
         UI:applyFont(self.Label, "regular", Style.textSize);
         self:refreshFont();
+        self:refreshFontSoon();
     end
 end
 
@@ -97,16 +98,10 @@ function UI.Help(Parent)
     UI:enableWidgetScripts(Frame);
     Frame:restyle();
 
-    -- The immediate refresh isn't always enough after a cold start
     Frame:HookScript("OnShow", function ()
-        if (Frame.fontRefreshedOnShow) then
-            return;
+        if (Frame.needsFontRefresh) then
+            Frame:refreshFontSoon();
         end
-
-        Frame.fontRefreshedOnShow = true;
-        C_Timer.After(0, function ()
-            Frame:refreshFont();
-        end);
     end);
 
     return Frame;
