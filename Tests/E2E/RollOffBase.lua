@@ -518,7 +518,24 @@ function RollOffBase:stepClickAward()
     if (not self.isRunning) then return; end
 
     self:log("Clicking Award...");
+
+    -- Shift inverts this setting, match it so a held Shift can't skip the dialog
+    local shiftDown = IsShiftKeyDown() and true or false;
+    GL.Settings:set("AwardingLoot.skipAwardConfirmationDialog", shiftDown, true);
+
+    local selected = ML:selectedRoll();
+    local awardsBefore = #self.Awards;
     if (not self:clickWidget(ML.AwardButton, "Award button")) then return; end
+
+    -- The dialog opens during the click, this tells why when it didn't
+    if (not GL.Interface.Dialogs.AwardDialog:isOpen()) then
+        Gargul:xd({
+            event = "Tests.E2E.RollOff:stepClickAward",
+            selected = selected and selected.displayName or false,
+            shiftDown = shiftDown,
+            awardedWithoutDialog = #self.Awards > awardsBefore,
+        });
+    end
 
     self:success("Award clicked");
     self:next();

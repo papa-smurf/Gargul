@@ -483,8 +483,9 @@ end
 
 --[[ STEPS ]]
 
+---@param Cases? table Defaults to every case of this run
 ---@return table
-function Base:collectCacheIDs()
+function Base:collectCacheIDs(Cases)
     local Seen, IDs = {}, {};
     local function add(itemID)
         itemID = math.floor(tonumber(itemID) or 0);
@@ -494,7 +495,7 @@ function Base:collectCacheIDs()
         end
     end
 
-    for _, Case in ipairs(self:activeCases()) do
+    for _, Case in ipairs(Cases or self:activeCases()) do
         for _, Item in ipairs(Case.items or {}) do
             if (not Item.money and not Item.name and not Item.link and not Item.allowSynthetic) then
                 add(Item.id or Item.itemID);
@@ -507,6 +508,35 @@ function Base:collectCacheIDs()
     end
 
     return IDs;
+end
+
+--- GetItemInfo also asks the client to load whatever it doesn't have yet, so polling this is enough
+---
+---@param itemIDs? table
+---@return table
+function Base:missingItemData(itemIDs)
+    local Missing = {};
+    for _, itemID in ipairs(itemIDs or {}) do
+        if (not Loot:itemHasRealData(itemID)) then
+            table.insert(Missing, itemID);
+        end
+    end
+
+    return Missing;
+end
+
+--- Retry the current step until the items have data, fails the run when they never load
+---
+---@param Missing table
+---@return nil
+function Base:waitForItemData(Missing)
+    self.retryCount = self.retryCount + 1;
+    if (self.retryCount >= CACHE_RETRIES) then
+        self:fail(("Items never loaded: %s"):format(table.concat(Missing, ", ")));
+        return;
+    end
+
+    self:retry(.25);
 end
 
 ---@return nil
@@ -542,27 +572,15 @@ function Base:stepSetup()
         end
     end
 
-    local Missing = {};
-    for _, itemID in ipairs(self.cacheIDs or {}) do
-        if (not Loot:itemHasRealData(itemID)) then
-            table.insert(Missing, itemID);
-        end
-    end
-
-    if (#Missing == 0) then
-        self.retryCount = 0;
-        self:success("Harness installed");
-        self:next(.2);
+    local Missing = self:missingItemData(self.cacheIDs);
+    if (#Missing > 0) then
+        self:waitForItemData(Missing);
         return;
     end
 
-    self.retryCount = self.retryCount + 1;
-    if (self.retryCount >= CACHE_RETRIES) then
-        self:fail(("Items never loaded: %s"):format(table.concat(Missing, ", ")));
-        return;
-    end
-
-    self:retry(.25);
+    self.retryCount = 0;
+    self:success("Harness installed");
+    self:next(.2);
 end
 
 ---@return nil
@@ -893,6 +911,14 @@ function Base:runCase()
             self:next(0);
             return;
         end
+
+        -- Item data that was there during setup can be gone again by the time a case runs
+        local Missing = self:missingItemData(self:collectCacheIDs({ Case, }));
+        if (#Missing > 0) then
+            self:waitForItemData(Missing);
+            return;
+        end
+        self.retryCount = 0;
 
         State = { Case = Case, startedAt = GetTime(), };
         self.CaseState = State;

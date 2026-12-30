@@ -1388,6 +1388,53 @@ do
     check(Host.deletedPoints, "nothing usable is left");
 end
 
+-- Awarding finds the winner's own roll, its range tells which bonus they used
+do
+    local Host = raid();
+    local GL = Host.GL;
+    local used;
+
+    _G.IsShiftKeyDown = function () return false; end;
+    GL.BoostedRolls = {
+        importedFromSoftres = function () return true; end,
+        itemBonusOnWin = function () return 0; end,
+        payForAward = function () end,
+        consumeOnWin = function (_, player, itemID, _, low, high)
+            used = ("%s %s %s-%s"):format(player, itemID, tostring(low), tostring(high));
+            return {};
+        end,
+    };
+    GL.AwardedLoot = { addWinner = function () end, };
+    GL.LootCouncil = { awardDetails = function () end, endSession = function () end, };
+    GL.MasterLooterUI = { closeReopenMasterLooterUIButton = function () end, };
+    GL.Interface.Dialogs.AwardDialog = {
+        open = function (_, Dialog) Dialog.OnYes(); end,
+        offSpec = function () return false; end,
+        plusOne = function () return false; end,
+        boostedRollCost = function () end,
+        usesItemBoost = function () return false; end,
+    };
+
+    -- Players from our own realm are stored without it
+    GL.RollOff = { CurrentRollOff = { Rolls = {
+        { player = "Bob", classification = "BR", min = 6, max = 105, },
+        { player = "Zoe-Other", classification = "BR", min = 26, max = 125, },
+        { player = "Eve", classification = "MS", min = 1, max = 100, },
+    }, }, };
+    loadFunction("Classes/RollOff.lua", "function RollOff:award", GL, "local L, RollOff = Gargul_L, GL.RollOff; ");
+
+    local function award(winner)
+        used = nil;
+        GL.RollOff:award(winner, itemLink(100), { "BR", false, false, false, false, });
+
+        return used;
+    end
+
+    equals(award("Bob"), "Bob-Realm 100 6-105", "a winner from our own realm");
+    equals(award("Zoe-Other"), "Zoe-Other 100 26-125", "a winner from another realm");
+    equals(award("Eve"), "Eve-Realm 100 nil-nil", "someone without a boosted roll");
+end
+
 --[[ CSV ]]
 
 do
