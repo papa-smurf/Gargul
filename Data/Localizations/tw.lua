@@ -2117,6 +2117,7 @@ L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago a
 L["Your bid was lowered to %sg to match the auction's increment"] = "你的出價已降至 %sg，以符合拍賣的加價幅度";
 L["Your custom format"] = "你的自訂格式";
 L["Your custom header"] = "你的自訂標題";
+L["Your Gargul_ItemData folder is outdated, so item search may miss items. Reinstall Gargul to fix this"] = "你的 Gargul_ItemData 資料夾已過期，物品搜尋可能會遺漏物品。重新安裝 Gargul 即可解決";
 L["Your group"] = "你的隊伍";
 L["Your party couldn't be turned into a raid, try inviting again"] = "無法將你的隊伍轉換為團隊，請重新邀請";
 L["Your rules (%d)"] = "你的規則（%d）";

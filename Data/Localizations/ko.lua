@@ -2114,6 +2114,7 @@ L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago a
 L["Your bid was lowered to %sg to match the auction's increment"] = "경매의 입찰 단위에 맞춰 입찰가가 %sg로 낮춰졌습니다";
 L["Your custom format"] = "사용자 정의 형식";
 L["Your custom header"] = "사용자 정의 헤더";
+L["Your Gargul_ItemData folder is outdated, so item search may miss items. Reinstall Gargul to fix this"] = "Gargul_ItemData 폴더가 오래되어 아이템 검색에서 일부 아이템이 누락될 수 있습니다. Gargul을 다시 설치하면 해결됩니다";
 L["Your group"] = "내 파티";
 L["Your party couldn't be turned into a raid, try inviting again"] = "파티를 공격대로 전환하지 못했습니다. 다시 초대해 보세요";
 L["Your rules (%d)"] = "내 규칙 (%d)";

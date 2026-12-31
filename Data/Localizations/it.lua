@@ -2114,6 +2114,7 @@ L["Your Gargul is too outdated to work with others. Update via CurseForge/Wago a
 L["Your bid was lowered to %sg to match the auction's increment"] = "La tua offerta è stata abbassata a %sg per rispettare il rilancio dell'asta";
 L["Your custom format"] = "Il tuo formato personalizzato";
 L["Your custom header"] = "La tua intestazione personalizzata";
+L["Your Gargul_ItemData folder is outdated, so item search may miss items. Reinstall Gargul to fix this"] = "La tua cartella Gargul_ItemData non è aggiornata, quindi la ricerca potrebbe non trovare alcuni oggetti. Reinstalla Gargul per risolvere";
 L["Your group"] = "Il tuo gruppo";
 L["Your party couldn't be turned into a raid, try inviting again"] = "Impossibile trasformare il tuo gruppo in un raid, prova a invitare di nuovo";
 L["Your rules (%d)"] = "Le tue regole (%d)";
