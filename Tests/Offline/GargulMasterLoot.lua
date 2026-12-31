@@ -2826,6 +2826,156 @@ test("After a reload an open roll still goes to its specific players", function 
     Monitor:stop();
 end);
 
+--- Everything in memory is gone after a reload, only the saved data is left
+local function reloadWithLateAwards(ActiveRollTimes)
+    Monitor.RecentAwards = {};
+    reloadMasterLooter(ActiveRollTimes);
+    Monitor:resumeLateAwards();
+end
+
+test("A roll that starts during a boss fight can go to anyone near us whose Gargul should hold it", function ()
+    withLockdown(function (setLocked)
+        setAction("uncommon", "assign");
+        activeMasterLooterSession({ "A", "B", "Away", "Silent", "Declined", });
+        Invisible = { Away = true, };
+        Mode.Members[Mode.identity("Silent")].heartbeatViolation = true;
+        Mode.Members[Mode.identity("Declined")].status = "declined";
+        setLocked(true);
+        startRoll(217, { need = true, greed = true, });
+
+        local Roll = Monitor.OpenRolls["217"];
+        local Names = {};
+        for _, Candidate in ipairs(Monitor:candidates(Roll)) do
+            table.insert(Names, Candidate.name);
+        end
+        equals(table.concat(Names, ","), "Leader,A,B", "candidates");
+
+        Monitor:assign(Roll, Mode.identity("B"));
+        advance(20);
+        equals(winners(), "", "assigned during the fight");
+        setLocked(false);
+        advance(1);
+        equals(winners(), "B", "winner");
+        equals(last("RollOnLoot")[2], 0, "our roll");
+        Monitor:stop();
+    end);
+end);
+
+test("Outside of boss fights players still have to report the roll, a late report brings their bag space", function ()
+    withLockdown(function (setLocked)
+        setAction("uncommon", "assign");
+        activeMasterLooterSession({ "A", });
+        startRoll(218, { need = true, greed = true, });
+        equals(#Monitor:candidates(Monitor.OpenRolls["218"]), 1, "candidates without a report");
+        Monitor:stop();
+
+        activeMasterLooterSession({ "A", });
+        setLocked(true);
+        startRoll(219, { need = true, greed = true, });
+        setLocked(false);
+        reportRoll("A", 219, false);
+        equals(Monitor:candidates(Monitor.OpenRolls["219"])[2].bagSpace, false, "bag space");
+        Monitor:stop();
+    end);
+end);
+
+test("Specific players get a roll that started during a boss fight, also when it ends right away", function ()
+    withLockdown(function (setLocked)
+        setPlayers("uncommon", "!A,!B");
+        activeMasterLooterSession({ "A", "B", });
+        setLocked(true);
+        startRoll(220, { need = true, greed = true, });
+        setLocked(false);
+        advance(1);
+        equals(winners(), "", "assigned before their Gargul holds the roll");
+        advance(3);
+        equals(winners(), "A", "winner");
+        Monitor:stop();
+    end);
+end);
+
+test("A pick made during a boss fight survives a reload", function ()
+    withLockdown(function (setLocked)
+        local Roll = rollDuringBossFight(221, setLocked);
+        Monitor:assign(Roll, Mode.identity("B"), "random", 3);
+        local opened = count("AssignOpen");
+
+        reloadMasterLooter({ [221] = 40, });
+        equals(#Monitor:pendingAssignments(), 0, "waiting for the master looter");
+        equals(count("AssignOpen"), opened, "assign window");
+        advance(10);
+        equals(winners(), "", "assigned during the fight");
+
+        setLocked(false);
+        advance(1);
+        equals(winners(), "B", "winner");
+        assert(last("ChatMessage")[1]:find("picked at random out of 3 players", 1, true), "chat: " .. last("ChatMessage")[1]);
+        Monitor:stop();
+
+        -- The fight ends while we reload
+        Monitor:assign(rollDuringBossFight(222, setLocked), Mode.identity("A"));
+        setLocked(false);
+        reloadMasterLooter({ [222] = 40, });
+        equals(winners(), "B", "assigned while the group isn't known yet");
+        advance(4);
+        equals(winners(), "B,A", "winner");
+        Monitor:stop();
+    end);
+end);
+
+test("A pick made before a reload still counts when the fight outlasts the roll", function ()
+    withLockdown(function (setLocked)
+        Monitor:assign(rollDuringBossFight(223, setLocked), Mode.identity("A"));
+        reloadWithLateAwards({ [223] = 5, }); -- Past the deadline already
+        advance(1);
+        equals(last("RollOnLoot")[2], 1, "our roll");
+        assert(not hasMessage("warning", "didn't assign"), "told off for not assigning");
+
+        advance(30);
+        equals(count("Award"), 0, "awards during the fight");
+        setLocked(false);
+        advance(2);
+        equals(count("Award"), 1, "awards");
+        equals(last("Award")[1].winner, "A-Realm", "awarded to");
+        Monitor:stop();
+    end);
+end);
+
+test("An award that's still due survives a reload and the end of the session, and stays with our character", function ()
+    withLockdown(function (setLocked)
+        Monitor:assign(rollDuringBossFight(224, setLocked), Mode.identity("A"));
+        advance(51);
+        equals(#GL.DB.GargulMasterLoot.LateAwards, 1, "late awards");
+
+        reloadWithLateAwards({ [224] = 9, });
+        equals(count("RollOnLoot"), 1, "our rolls");
+        equals(Monitor:claimAward(25, "Leader"), true, "receiving it awards it to us");
+        Mode:finish("test");
+        advance(60);
+        equals(count("Award"), 0, "awards during the fight");
+
+        -- Another character doesn't touch it
+        local fqn = GL.User.fqn;
+        GL.User.fqn = "Alt-Realm";
+        setLocked(false);
+        advance(5);
+        Monitor:resumeLateAwards();
+        advance(20);
+        equals(count("Award"), 0, "awards on another character");
+        equals(#GL.DB.GargulMasterLoot.LateAwards, 1, "late awards kept");
+        GL.User.fqn = fqn;
+
+        Monitor:resumeLateAwards();
+        advance(9);
+        equals(count("Award"), 0, "awards before our bags are known");
+        advance(20);
+        equals(count("Award"), 1, "awards");
+        equals(last("Award")[1].winner, "A-Realm", "awarded to");
+        assert(last("Award")[1].date < now - 60, "dated when we logged back in");
+        equals(GL.DB.GargulMasterLoot.LateAwards, nil, "late awards left");
+    end);
+end);
+
 test("After a reload we don't skip ourselves while our bags aren't known yet", function ()
     setPlayers("uncommon", "!SELF,!B");
     activeMasterLooterSession({ "A", "B", });
