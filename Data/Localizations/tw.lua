@@ -1231,6 +1231,7 @@ L["Gargul Master Loot session is missing"] = "找不到 Gargul 主拾取場次";
 L["Gargul Master Loot warning"] = "Gargul 主拾取警告";
 L["Gargul Master Loot was not started: %s"] = "Gargul 主拾取未啟動：%s";
 L["Gargul Master Loot: %s %s%s"] = "Gargul 主拾取：%s %s%s";
+L["Gargul Master Loot: %s goes to %s as soon as the boss fight is over, WoW blocks addon messages until then"] = "Gargul 主拾取：首領戰結束後 %s 會立即分給 %s，在此之前 WoW 會封鎖插件訊息";
 L["Gargul Master Loot: asked %d players again"] = "Gargul 主拾取：已再次詢問 %d 位玩家";
 L["Gargul Master Loot: auto roll is off, remember to Need on every item. Everyone else passes, so nobody wins what you don't roll on"] = "Gargul 主拾取：自動擲骰已關閉，記得對每件物品選擇需求。其他人都會放棄，因此你不擲的物品無人能得";
 L["Gargul Master Loot: no answer from %s, their Gargul is probably disabled"] = "Gargul 主拾取：%s 沒有回應，他們的 Gargul 可能已停用";
@@ -1239,6 +1240,7 @@ L["Gargul Master Loot: nobody you picked for %s can receive it (%s), assign it y
 L["Gargul Master Loot: not protected yet: %s"] = "Gargul 主拾取：尚未受保護：%s";
 L["Gargul Master Loot: only %d free bag slots left, make room for the items you'll win"] = "Gargul 主拾取：僅剩 %d 個背包空格，請為將贏得的物品騰出空間";
 L["Gargul Master Loot: roll on %s! Everyone else passes, so nobody wins it unless you roll"] = "Gargul 主拾取：請對 %s 擲骰！其他人都會放棄，因此你不擲就無人能得";
+L["Gargul Master Loot: the boss fight lasted too long to give %s to %s. You win it instead, trade it to them after the fight"] = "Gargul 主拾取：首領戰持續太久，無法將 %s 分給 %s。物品改由你獲得，請在戰鬥結束後交易給對方";
 L["Gargul Master Loot: waiting for everyone to accept..."] = "Gargul 主拾取：等待所有人接受...";
 L["Gargul Master Loot: you passed on %s and so does everyone else, nobody wins it"] = "Gargul 主拾取：你放棄了 %s，其他人也是，無人能得";
 L["Gargul Master Loot: your bags are full! Make room right away or you can't receive the items you win"] = "Gargul 主拾取：你的背包已滿！請立刻騰出空間，否則無法收到你贏得的物品";

@@ -679,6 +679,7 @@ function Monitor:track(rollID, seconds, timeLeft, restored)
         choosing = false, -- True while we wait for those players' Gargul, the master looter doesn't have to assign yet
         settled = false, -- True once everyone had a moment to report the roll
         assignee = nil, -- Identity of whoever the item was assigned to
+        Picked = nil, -- { id, how, poolSize } of a winner we can't tell anyone about until the boss fight is over
         selfRoll = nil, -- What we picked ourselves, if the client tells us
         Eligible = Eligible,
         Persisted = Persisted,
@@ -937,6 +938,7 @@ function Monitor:pendingAssignments()
             and Roll.deadline
             and not Roll.choosing
             and not Roll.assignee
+            and not Roll.Picked
             and not Roll.cancelled
         ) then
             table.insert(Pending, Roll);
@@ -1037,11 +1039,17 @@ function Monitor:assign(Roll, id, how, poolSize)
         return false;
     end
 
+    -- The message would get lost and everyone, the winner included, would pass
+    if (not isSelf and GL.InChatMessagingLockdown()) then
+        self:holdPick(Roll, id, how, poolSize);
+        return true;
+    end
+
     local winner = isSelf and (GL.User.fqn or GL.User.name) or (Entry.fqn or Entry.name);
     local winnerName = isSelf and GL.User.name or Entry.name;
 
     Roll.assignee = id;
-    GL:cancelTimer(Roll.assignTimerID);
+    GL:cancelTimer({ Roll.assignTimerID, Roll.playersTimerID, });
     GL.GroupLoot:releaseRollFrame(Roll.rollID);
 
     GL.CommMessage.new({
@@ -1080,6 +1088,80 @@ function Monitor:assign(Roll, id, how, poolSize)
     self:assignmentsChanged();
 
     return true;
+end
+
+--- Assign the item to this player as soon as the boss fight is over
+---
+---@param Roll table
+---@param id string
+---@param how? string
+---@param poolSize? number
+---@return nil
+function Monitor:holdPick(Roll, id, how, poolSize)
+    Roll.Picked = { id = id, how = how, poolSize = poolSize, };
+
+    GL:message((L["Gargul Master Loot: %s goes to %s as soon as the boss fight is over, WoW blocks addon messages until then"]):format(
+        Roll.itemLink,
+        Mode.Members[id].name or "?"
+    ));
+
+    GL:interval(.5, Roll.playersTimerID, function ()
+        if (GL.InChatMessagingLockdown()) then
+            return;
+        end
+
+        GL:cancelTimer(Roll.playersTimerID);
+        Roll.Picked = nil;
+
+        -- They left the group in the meantime, pick someone else
+        if (not self:assign(Roll, id, how, poolSize)) then
+            self:assignmentsChanged();
+        end
+    end);
+
+    self:assignmentsChanged();
+end
+
+--- The boss fight outlasted the roll and everyone else passes: win the item ourselves and
+--- award it to the player we picked after the fight, so we can trade it to them
+---
+---@param Roll table
+---@param Winner table
+---@param how? string
+---@return nil
+function Monitor:winForPlayer(Roll, Winner, how)
+    local winner = Winner.fqn or Winner.name;
+    local awardTimerID = "GML.Monitor.LateAward." .. Roll.key;
+
+    Roll.assignee = ownIdentity();
+    GL:cancelTimer({ Roll.assignTimerID, Roll.playersTimerID, });
+    GL.GroupLoot:releaseRollFrame(Roll.rollID);
+    self:autoRoll(Roll);
+
+    GL:warning((L["Gargul Master Loot: the boss fight lasted too long to give %s to %s. You win it instead, trade it to them after the fight"]):format(
+        Roll.itemLink,
+        Winner.name or "?"
+    ));
+
+    -- Receiving the item doesn't make it ours
+    self:rememberAward(Roll.itemID, GL.User.fqn or GL.User.name);
+
+    GL:interval(1, awardTimerID, function ()
+        -- Trading needs the item in our bags, so the roll has to be over too
+        if (GL.InChatMessagingLockdown() or self.OpenRolls[Roll.key] == Roll) then
+            return;
+        end
+
+        GL:cancelTimer(awardTimerID);
+        GL.AwardedLoot:addWinner({
+            winner = winner,
+            itemLink = Roll.itemLink,
+            broadcast = true,
+            RollBracket = how == ASSIGNED_AT_RANDOM and { L["Random"], } or nil,
+        });
+    end);
+
+    self:assignmentsChanged();
 end
 
 --- Put the assignment in the award history, so it shows up in /gl ah and exports like any other award
@@ -1171,9 +1253,24 @@ function Monitor:assignmentTimedOut(Roll)
     -- Picked up right before its deadline after a reload, its players still go first
     self:assignToPlayers(Roll, true);
 
-    if (not Roll.assignee) then
-        self:assign(Roll, ownIdentity(), ASSIGNED_ON_TIMEOUT);
+    if (Roll.assignee) then
+        return;
     end
+
+    local Picked = Roll.Picked;
+    local Winner = Picked and Mode.Members[Picked.id];
+
+    if (Winner and GL.InChatMessagingLockdown()) then
+        self:winForPlayer(Roll, Winner, Picked.how);
+        return;
+    end
+
+    -- The boss fight ended just in time
+    if (Winner and self:assign(Roll, Picked.id, Picked.how, Picked.poolSize)) then
+        return;
+    end
+
+    self:assign(Roll, ownIdentity(), ASSIGNED_ON_TIMEOUT);
 end
 
 --- A player's Gargul is holding a roll for our assignment

@@ -1228,6 +1228,7 @@ L["Gargul Master Loot session is missing"] = "Falta la sesión de Gargul Maestro
 L["Gargul Master Loot warning"] = "Advertencia de Gargul Maestro despojador";
 L["Gargul Master Loot was not started: %s"] = "Gargul Maestro despojador no se inició: %s";
 L["Gargul Master Loot: %s %s%s"] = "Gargul Maestro despojador: %s %s%s";
+L["Gargul Master Loot: %s goes to %s as soon as the boss fight is over, WoW blocks addon messages until then"] = "Gargul Maestro despojador: %s será para %s en cuanto acabe el combate contra el jefe, WoW bloquea los mensajes de addons hasta entonces";
 L["Gargul Master Loot: asked %d players again"] = "Gargul Maestro despojador: se volvió a preguntar a %d jugadores";
 L["Gargul Master Loot: auto roll is off, remember to Need on every item. Everyone else passes, so nobody wins what you don't roll on"] = "Gargul Maestro despojador: tirada auto. desactivada, recuerda tirar Necesidad en cada objeto. Los demás pasan, así que nadie gana lo que no tires";
 L["Gargul Master Loot: no answer from %s, their Gargul is probably disabled"] = "Gargul Maestro despojador: sin respuesta de %s, probablemente tienen Gargul desactivado";
@@ -1236,6 +1237,7 @@ L["Gargul Master Loot: nobody you picked for %s can receive it (%s), assign it y
 L["Gargul Master Loot: not protected yet: %s"] = "Gargul Maestro despojador: aún sin protección: %s";
 L["Gargul Master Loot: only %d free bag slots left, make room for the items you'll win"] = "Gargul Maestro despojador: solo quedan %d huecos libres en bolsas, haz sitio para los objetos que ganes";
 L["Gargul Master Loot: roll on %s! Everyone else passes, so nobody wins it unless you roll"] = "Gargul Maestro despojador: ¡tira por %s! Los demás pasan, así que nadie lo gana si no tiras";
+L["Gargul Master Loot: the boss fight lasted too long to give %s to %s. You win it instead, trade it to them after the fight"] = "Gargul Maestro despojador: el combate contra el jefe duró demasiado para dar %s a %s. Lo ganas tú, comércialo con esa persona después del combate";
 L["Gargul Master Loot: waiting for everyone to accept..."] = "Gargul Maestro despojador: esperando a que todos acepten...";
 L["Gargul Master Loot: you passed on %s and so does everyone else, nobody wins it"] = "Gargul Maestro despojador: pasaste en %s y los demás también, nadie lo gana";
 L["Gargul Master Loot: your bags are full! Make room right away or you can't receive the items you win"] = "Gargul Maestro despojador: ¡tus bolsas están llenas! Haz sitio ya o no podrás recibir los objetos que ganes";

@@ -1232,6 +1232,7 @@ L["Gargul Master Loot session is missing"] = "Сессия Gargul Master Loot о
 L["Gargul Master Loot warning"] = "Предупреждение Gargul Master Loot";
 L["Gargul Master Loot was not started: %s"] = "Gargul Master Loot не запущен: %s";
 L["Gargul Master Loot: %s %s%s"] = "Gargul Master Loot: %s %s%s";
+L["Gargul Master Loot: %s goes to %s as soon as the boss fight is over, WoW blocks addon messages until then"] = "Gargul Master Loot: %s достанется игроку %s сразу после боя с боссом, до этого WoW блокирует сообщения аддонов";
 L["Gargul Master Loot: asked %d players again"] = "Gargul Master Loot: повторно спросили игроков: %d";
 L["Gargul Master Loot: auto roll is off, remember to Need on every item. Everyone else passes, so nobody wins what you don't roll on"] = "Gargul Master Loot: авторолл выключен, не забывай жать Нужно на каждый предмет. Остальные пасуют, так что без твоего ролла предмет никто не выиграет";
 L["Gargul Master Loot: no answer from %s, their Gargul is probably disabled"] = "Gargul Master Loot: нет ответа от %s, вероятно, у них отключён Gargul";
@@ -1240,6 +1241,7 @@ L["Gargul Master Loot: nobody you picked for %s can receive it (%s), assign it y
 L["Gargul Master Loot: not protected yet: %s"] = "Gargul Master Loot: ещё не защищены: %s";
 L["Gargul Master Loot: only %d free bag slots left, make room for the items you'll win"] = "Gargul Master Loot: осталось только %d свободных ячеек, освободи место для выигранных предметов";
 L["Gargul Master Loot: roll on %s! Everyone else passes, so nobody wins it unless you roll"] = "Gargul Master Loot: кидай ролл на %s! Остальные пасуют, так что без твоего ролла предмет никто не выиграет";
+L["Gargul Master Loot: the boss fight lasted too long to give %s to %s. You win it instead, trade it to them after the fight"] = "Gargul Master Loot: бой с боссом шёл слишком долго, чтобы отдать %s игроку %s. Предмет выигрываешь ты, передай его через обмен после боя";
 L["Gargul Master Loot: waiting for everyone to accept..."] = "Gargul Master Loot: ждём, пока все согласятся...";
 L["Gargul Master Loot: you passed on %s and so does everyone else, nobody wins it"] = "Gargul Master Loot: ты спасовал на %s, как и все остальные, предмет никто не выиграет";
 L["Gargul Master Loot: your bags are full! Make room right away or you can't receive the items you win"] = "Gargul Master Loot: твои сумки полны! Освободи место немедленно, иначе не сможешь получить выигранное";

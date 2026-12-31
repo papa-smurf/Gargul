@@ -1228,6 +1228,7 @@ L["Gargul Master Loot session is missing"] = "Gargul 전리품 담당자 세션�
 L["Gargul Master Loot warning"] = "Gargul 전리품 담당자 경고";
 L["Gargul Master Loot was not started: %s"] = "Gargul 전리품 담당자를 시작하지 못했습니다: %s";
 L["Gargul Master Loot: %s %s%s"] = "Gargul 전리품 담당자: %s %s%s";
+L["Gargul Master Loot: %s goes to %s as soon as the boss fight is over, WoW blocks addon messages until then"] = "Gargul 전리품 담당자: 우두머리 전투가 끝나는 즉시 %s → %s님. 그때까지 WoW가 애드온 메시지를 차단합니다";
 L["Gargul Master Loot: asked %d players again"] = "Gargul 전리품 담당자: %d명에게 다시 물었습니다";
 L["Gargul Master Loot: auto roll is off, remember to Need on every item. Everyone else passes, so nobody wins what you don't roll on"] = "Gargul 전리품 담당자: 자동 주사위가 꺼져 있습니다. 모든 아이템에 입찰하는 것을 잊지 마세요. 다른 사람은 모두 포기하므로 내가 굴리지 않은 아이템은 아무도 얻지 못합니다";
 L["Gargul Master Loot: no answer from %s, their Gargul is probably disabled"] = "Gargul 전리품 담당자: %s님의 응답이 없습니다. Gargul이 꺼져 있는 것 같습니다";
@@ -1236,6 +1237,7 @@ L["Gargul Master Loot: nobody you picked for %s can receive it (%s), assign it y
 L["Gargul Master Loot: not protected yet: %s"] = "Gargul 전리품 담당자: 아직 보호되지 않음: %s";
 L["Gargul Master Loot: only %d free bag slots left, make room for the items you'll win"] = "Gargul 전리품 담당자: 빈 가방 칸이 %d칸뿐입니다. 획득할 아이템을 위해 공간을 확보하세요";
 L["Gargul Master Loot: roll on %s! Everyone else passes, so nobody wins it unless you roll"] = "Gargul 전리품 담당자: %s 주사위를 굴리세요! 다른 사람은 모두 포기하므로 굴리지 않으면 아무도 얻지 못합니다";
+L["Gargul Master Loot: the boss fight lasted too long to give %s to %s. You win it instead, trade it to them after the fight"] = "Gargul 전리품 담당자: 우두머리 전투가 길어져 %s 아이템을 %s님에게 줄 수 없었습니다. 대신 내가 획득하니 전투 후 거래로 전달하세요";
 L["Gargul Master Loot: waiting for everyone to accept..."] = "Gargul 전리품 담당자: 모두의 수락을 기다리는 중...";
 L["Gargul Master Loot: you passed on %s and so does everyone else, nobody wins it"] = "Gargul 전리품 담당자: %s을(를) 포기했고 다른 사람도 모두 포기해 아무도 얻지 못합니다";
 L["Gargul Master Loot: your bags are full! Make room right away or you can't receive the items you win"] = "Gargul 전리품 담당자: 가방이 가득 찼습니다! 지금 바로 공간을 확보하세요. 그렇지 않으면 획득한 아이템을 받을 수 없습니다";
