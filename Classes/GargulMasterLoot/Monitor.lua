@@ -371,6 +371,8 @@ function Monitor:onHeartbeat(Message)
         return;
     end
 
+    Entry.logoutAt = nil; -- They're back, also when their "loaded" message got lost
+
     if (Entry.heartbeatViolation) then
         Entry.heartbeatViolation = nil;
         GL:message((L["%s is reachable again"]):format(Entry.name));
@@ -427,15 +429,7 @@ function Monitor:onStateChange(Message)
         Entry.heartbeatViolation = nil;
         Mode:resendActionsIfStale(Entry, Message.content.actionsFingerprint, Mode.Session.sessionID);
     elseif (event == "loggingOut") then
-        local logoutAt = GetTime();
-        Entry.logoutAt = logoutAt;
-
-        GL:after(LOGOUT_GRACE, "GML.Monitor.Logout." .. id, function ()
-            if (Entry.logoutAt == logoutAt and Mode.Members[id] == Entry) then
-                Entry.logoutAt = nil;
-                self:violation(Entry, "left", L["logged out or reloaded without coming back (Gargul disabled?)"]);
-            end
-        end);
+        self:awaitReturn(Entry, id);
     elseif (event == "tamper") then
         self:tamper(Entry, cleanText(Message.content.reason, MAXIMUM_REASON_LENGTH) or L["Auto-pass was interrupted"]);
     elseif (event == "skipped") then
@@ -447,6 +441,23 @@ function Monitor:onStateChange(Message)
             Roll.Skipped[id] = cleanText(Message.content.reason, MAXIMUM_REASON_LENGTH) or "?";
         end
     end
+end
+
+--- Warn when a player that logged out doesn't come back in time
+---
+---@param Entry table
+---@param id string
+---@return nil
+function Monitor:awaitReturn(Entry, id)
+    local logoutAt = GetTime();
+    Entry.logoutAt = logoutAt;
+
+    GL:after(LOGOUT_GRACE, "GML.Monitor.Logout." .. id, function ()
+        if (Entry.logoutAt == logoutAt and Mode.Members[id] == Entry) then
+            Entry.logoutAt = nil;
+            self:violation(Entry, "left", L["logged out or reloaded without coming back (Gargul disabled?)"]);
+        end
+    end);
 end
 
 --- A client came back and asked about the session
@@ -483,8 +494,19 @@ function Monitor:tick()
         Online[memberIdentity(Member)] = Member.online ~= false;
     end
 
+    local messagesBlocked = GL.InChatMessagingLockdown();
+
     for id, Entry in pairs(Mode.Members) do
         Entry.online = Online[id] ~= false;
+
+        -- Nobody can reach us during a boss fight, start counting again after it
+        if (messagesBlocked) then
+            Entry.lastSeen = now;
+
+            if (Entry.logoutAt) then
+                self:awaitReturn(Entry, id);
+            end
+        end
 
         if (Entry.status == "accepted"
             and Entry.online

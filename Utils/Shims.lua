@@ -18,6 +18,15 @@ GL.GetAddOnMetadata = GetAddOnMetadata or C_AddOns.GetAddOnMetadata;
 GL.GetNumAddOns = GetNumAddOns or C_AddOns.GetNumAddOns;
 GL.IsAddOnLoaded = IsAddOnLoaded or C_AddOns.IsAddOnLoaded;
 
+-- ChatInfo
+--- Retail and Forever drop every addon message during boss fights
+---@return boolean
+GL.InChatMessagingLockdown = function ()
+    return C_ChatInfo ~= nil
+        and C_ChatInfo.InChatMessagingLockdown ~= nil
+        and C_ChatInfo.InChatMessagingLockdown() == true;
+end;
+
 -- Container
 GL.GetContainerNumSlots = GetContainerNumSlots or C_Container.GetContainerNumSlots;
 GL.GetContainerNumFreeSlots = GetContainerNumFreeSlots or C_Container.GetContainerNumFreeSlots;

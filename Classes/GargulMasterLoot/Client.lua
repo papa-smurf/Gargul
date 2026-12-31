@@ -175,7 +175,8 @@ function Client:integrity()
         return false, L["Gargul Master Loot session is missing"];
     end
 
-    if (OriginalRollOnLoot and RollOnLoot ~= OriginalRollOnLoot) then
+    -- hooksecurefunc swaps the function too, but it stays secure and still rolls
+    if (OriginalRollOnLoot and RollOnLoot ~= OriginalRollOnLoot and not issecurevariable("RollOnLoot")) then
         return false, L["RollOnLoot was replaced"];
     end
 

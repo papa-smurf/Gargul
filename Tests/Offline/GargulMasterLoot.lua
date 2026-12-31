@@ -414,6 +414,7 @@ GL.Interface.GargulMasterLoot.ViolationPopup = ViolationPopupStub;
 local ClientStub = GL.GargulMasterLoot.Client;
 load("Classes/GargulMasterLoot/Client.lua");
 local Client = GL.GargulMasterLoot.Client;
+local realIntegrity = Client.integrity;
 GL.GargulMasterLoot.Client = ClientStub;
 
 local Mode = GL.GargulMasterLoot.Mode;
@@ -1964,6 +1965,112 @@ test("Clients send their fingerprint with heartbeats and after a loading screen"
     equals(Loaded.content.event, "loaded", "event");
     equals(Loaded.content.actionsFingerprint, Mode:actionsFingerprint(), "after a loading screen");
     cleanup();
+end);
+
+--[[ BOSS FIGHTS: ADDON MESSAGES ARE BLOCKED ]]
+
+--- Run func while we can switch the addon message block on and off
+local function withLockdown(func)
+    local locked = false;
+    local original = _G.C_ChatInfo;
+    _G.C_ChatInfo = { InChatMessagingLockdown = function () return locked; end, };
+
+    local ok, err = pcall(func, function (value) locked = value; end);
+    _G.C_ChatInfo = original;
+
+    if (not ok) then
+        error(err, 0);
+    end
+end
+
+test("Nobody is flagged as silent during a boss fight, only those that stay silent after it", function ()
+    withLockdown(function (setLocked)
+        activeMasterLooterSession({ "A", "B", });
+        Monitor:resetClocks();
+
+        setLocked(true);
+        advance(300);
+        equals(count("Violation"), 0, "violations during the fight");
+
+        setLocked(false);
+        advance(20);
+        Monitor:onHeartbeat(response("A-Realm", { sessionID = "s1", ok = true, }));
+        equals(countMessages("message", "is reachable again"), 0, "reachable again messages");
+
+        advance(50);
+        equals(count("Violation"), 1, "violations after the fight");
+        equals(last("Violation")[1].name, "B", "who");
+        equals(last("Violation")[1].kind, "silent", "kind");
+        Monitor:stop();
+    end);
+end);
+
+test("Silent players are still flagged on clients that can't block addon messages", function ()
+    activeMasterLooterSession({ "A", });
+    Monitor:resetClocks();
+    advance(70);
+    equals(count("Violation"), 1, "violations");
+    equals(last("Violation")[1].kind, "silent", "kind");
+    Monitor:stop();
+end);
+
+test("A player who comes back during a boss fight isn't reported as gone", function ()
+    withLockdown(function (setLocked)
+        activeMasterLooterSession({ "A", "B", });
+        Monitor:resetClocks();
+        Monitor:onStateChange(response("A-Realm", { sessionID = "s1", event = "loggingOut", }));
+        Monitor:onStateChange(response("B-Realm", { sessionID = "s1", event = "loggingOut", }));
+
+        -- The fight ends right before we'd stop waiting for them
+        setLocked(true);
+        advance(72);
+        setLocked(false);
+        advance(9);
+        equals(count("Violation"), 0, "violations during and right after the fight");
+
+        -- A's "loaded" message was lost in the fight, the heartbeat has to do
+        for _ = 1, 8 do
+            advance(10);
+            Monitor:onHeartbeat(response("A-Realm", { sessionID = "s1", ok = true, }));
+        end
+
+        local Left = {};
+        for _, Violation in ipairs(callsOf("Violation")) do
+            if (Violation[1].kind == "left") then
+                table.insert(Left, Violation[1].name);
+            end
+        end
+
+        equals(table.concat(Left, ","), "B", "reported as gone");
+        Monitor:stop();
+    end);
+end);
+
+--[[ INTEGRITY ]]
+
+test("Another addon hooking RollOnLoot is fine, replacing it isn't", function ()
+    local cleanup = asOfflineClient({});
+    local stubbed, original = Client.integrity, _G.RollOnLoot;
+    local secure = true;
+    Client.integrity = realIntegrity;
+    _G.issecurevariable = function (name) return name ~= "RollOnLoot" or secure; end;
+    GL.Events.Registry = { EventListeners = { START_LOOT_ROLL = { GMLClientStartLootRollListener = true, }, }, };
+
+    local ok, err = pcall(function ()
+        equals(Client:integrity(), true, "untouched");
+
+        _G.RollOnLoot = function () end;
+        equals(Client:integrity(), true, "hooked");
+
+        secure = false;
+        local intact, reason = Client:integrity();
+        equals(intact, false, "replaced");
+        equals(reason, "RollOnLoot was replaced", "reason");
+    end);
+
+    _G.RollOnLoot, _G.issecurevariable, GL.Events.Registry, Client.integrity = original, nil, nil, stubbed;
+    cleanup();
+    assert(ok, err);
 end);
 
 test("Players on a version older than the minimum show as outdated", function ()
