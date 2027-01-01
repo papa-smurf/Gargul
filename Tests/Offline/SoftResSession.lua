@@ -2131,9 +2131,10 @@ do
     advance(1);
 
     Bob.SoftRes:draw();
-    check(BobUI.Reserve.isVisible and not BobUI.Reserve.ImportButton:IsShown(), "players can't import over a session");
+    check(BobUI.Reserve.isVisible and not BobUI.Reserve.LeaderRow:IsShown(), "players can't import over a session");
     Host.SoftRes:draw();
-    check(HostUI.Reserve.ImportButton:IsShown(), "the leader can, also when it's hidden");
+    check(HostUI.Reserve.LeaderRow:IsShown(), "the leader can, also when it's hidden");
+    check(not HostUI.Reserve.TakeOverButton:IsShown(), "but not take it over");
     HostUI.Reserve.ImportButton:Click();
     check(HostUI.Importer.isVisible and not HostUI.Reserve.isVisible, "with the importer");
     check(HostUI.Importer.StartButton:IsShown(), "or a new session");
@@ -2154,6 +2155,34 @@ do
     advance(1);
     HostUI.Overview:draw();
     check(HostUI.Overview.ImportButton:IsShown() and HostUI.Overview.TakeOverButton:IsShown(), "the overview has both");
+    HostUI.Overview:close();
+
+    -- Taking over from the leader's own reserves
+    reserve(Bob, { 100, });
+    Host.SoftRes:draw();
+    advance(1);
+    check(HostUI.Reserve.LeaderRow:IsShown() and HostUI.Reserve.TakeOverButton:IsShown(), "so does the reserve window");
+    Host.Questions = {};
+    HostUI.Reserve.TakeOverButton:Click();
+    check(#Host.Questions == 1 and not Host.Session:isHost(), "asks first");
+    Host.Questions[1].OnYes();
+    advance(1);
+    check(Host.Session:isHost() and not Eve.Session:isHost(), "the leader runs it");
+    equals(items(Host, "Bob"), "100", "nothing is lost");
+    check(not HostUI.Reserve.isVisible and HostUI.Overview.LockButton:IsShown() and HostUI.Overview.isVisible, "the overview opens");
+
+    -- An assistant isn't bothered with it while reserving
+    local EveUI = addWindows(Eve);
+    Eve.SoftRes:draw();
+    advance(1);
+    check(EveUI.Reserve.isVisible and not EveUI.Reserve.LeaderRow:IsShown() and Eve.Session:canTakeOver(), "only in the overview");
+    EveUI.Reserve:close();
+    for _, Client in ipairs({ Host, Eve, Bob, }) do
+        Client.SoftRes:clear();
+    end
+    Eve.Session:start({ maxReserves = 2, maxPerItem = 1, });
+    advance(1);
+    HostUI.Overview:draw();
 
     -- A new session in its place
     Host.Questions = {};
@@ -2186,6 +2215,114 @@ do
     check(not BobUI.Reserve.isVisible and BobUI.Overview.isVisible, "then he gets the overview");
     check(not BobUI.Overview.ReserveButton:IsShown() and not BobUI.Overview.OpenChip:IsShown(), "which isn't open for him");
     check(BobUI.Overview.ImportButton:IsShown(), "and can be replaced");
+end
+
+--[[ TAKING OVER FROM A HOST WHO'S STILL HERE ]]
+
+do
+    local function start()
+        local Host, Bob, Eve = raid();
+        Eve.Session:start({ maxReserves = 2, maxPerItem = 1, });
+        advance(30);
+
+        return Host, Bob, Eve;
+    end
+
+    local function agree(Clients, name, expected, message)
+        for _, Client in ipairs(Clients) do
+            equals(items(Client, name), expected, ("%s (%s)"):format(message, Client.fqn));
+            equals(Client.Session:current().host, "Host-Realm", ("one host (%s)"):format(Client.fqn));
+        end
+    end
+
+    -- Reserving right before, during and after it
+    for _, offset in ipairs({ 0, .05, .1, .5, 1, 2, 2.9, 3, 3.1, 5, }) do
+        for _, isFirst in ipairs({ true, false, }) do
+            local Host, Bob, Eve = start();
+            local isSaved, Why;
+            local function request()
+                Bob.Session:requestReserves({ 100, }, function (...) isSaved, Why = ...; end);
+            end
+
+            if (isFirst) then
+                request();
+                advance(offset);
+                Host.Session:takeOver();
+            else
+                Host.Session:takeOver();
+                advance(offset);
+                request();
+            end
+            advance(30);
+            check(isSaved or Why.code == "noAnswer", "saved, or told to try again");
+            agree({ Host, Bob, Eve, }, "Bob", isSaved and "100" or "", "what Bob was told");
+        end
+    end
+
+    -- The host is several changes ahead, one of them is newer with the leader
+    local Host, Bob, Eve = start();
+    Eve.Session:edit("Walk", { 104, });
+    advance(5);
+    Eve.Session:edit("Bob", { 100, });
+    Eve.Session:edit("Eve", { 101, });
+    Eve.Session:edit("Walk", {});
+    Host.Session:takeOver();
+    Host.Session:edit("Bob", { 105, });
+    advance(30);
+    agree({ Host, Bob, Eve, }, "Bob", "105", "the newest counts");
+    agree({ Host, Bob, Eve, }, "Eve", "101", "an unsent change isn't lost");
+    agree({ Host, Bob, Eve, }, "Walk", "", "neither is a removal");
+
+    -- Only from the previous host, and not much later
+    Host, Bob, Eve = start();
+    Assists["Bob-Realm"] = true;
+    Eve.Session:edit("Walk", { 104, });
+    advance(5);
+    Host.Session:takeOver();
+    advance(5);
+    local function handOver(Client)
+        Client.GL.CommMessage.new({ action = CommActions.broadcastSoftResChanges, channel = "WHISPER", recipient = "Host-Realm", content = {
+            id = Host.DB.SoftRes.MetaData.id, session = Host.Session:current().id, handover = true, Players = { { name = "walk", }, },
+        }, }):send();
+        advance(1);
+    end
+    handOver(Bob);
+    equals(items(Host, "Walk"), "104", "others can't hand anything over");
+    now = now + 120;
+    handOver(Eve);
+    equals(items(Host, "Walk"), "104", "nor can the previous host much later");
+    now = now - 120;
+    handOver(Eve);
+    equals(items(Host, "Walk"), "", "but right after it they can");
+
+    -- The previous host follows the new one
+    Host.Session:changeRules({ maxReserves = 1, maxPerItem = 1, hideReserves = true, });
+    advance(2);
+    check(Eve.Session:isHidden() and not Eve.Session:canTakeOver(), "hidden for the previous host too");
+    Host.SoftRes:clear();
+    advance(2);
+    equals(Eve.Session:current(), nil, "and closed");
+
+    -- Questions that are still open when the session changes
+    Host, Bob, Eve = start();
+    local HostUI = addWindows(Host);
+    HostUI.Overview:draw();
+    HostUI.Overview.TakeOverButton:Click();
+    Eve.SoftRes:clear();
+    Eve.Session:start({ maxReserves = 2, maxPerItem = 1, });
+    advance(2);
+    Host.Questions[1].OnYes();
+    check(not Host.Session:isHost(), "a new session isn't the one we were asked about");
+
+    Assists["Bob-Realm"] = true;
+    Host.Questions = {};
+    Host.SoftRes:import(encode(Host, sheet()), true);
+    Bob.Session:takeOver();
+    advance(2);
+    Host.Questions[1].OnYes();
+    check(#Host.Questions == 2 and Host.Questions[2].question:find("ends the session of Bob", 1, true), "asks again for another host");
+    Host.Questions[2].OnYes();
+    equals(Host.DB.SoftRes.MetaData.id, "abc123", "then it's imported");
 end
 
 --[[ FORGED SENDERS ]]

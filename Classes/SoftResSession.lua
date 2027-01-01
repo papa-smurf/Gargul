@@ -12,6 +12,7 @@ local CommActions = Constants.Comm.Actions; ---@type CommActions
 local GENERATED_ID_PREFIX = "gargul-"; -- Lists that don't come from softres.it
 local MAX_ITEMS_PER_PLAYER = 40;
 local TAKEN_OVER_TIMEOUT = 5;
+local TAKE_OVER_REVISIONS = 1000; -- More than the previous host can be ahead with changes we didn't get yet
 local REPLACED_KEY = "Utility.ReplacedSoftResSessions";
 local REPLACED_EXPIRES_AFTER = 604800; -- A week
 
@@ -25,6 +26,7 @@ local REPLACED_EXPIRES_AFTER = 604800; -- A week
 ---@field AskedOwn table<string, boolean> Sessions we already asked our own reserves for
 ---@field Searches table<string, table> The last whispered item search per player
 ---@field Offer table|nil Someone else's list, waiting for our answer
+---@field TakenOver table|nil { session, from, at, Changed, } The session we took over, its previous host may still have changes for us
 ---@field ShareCache table|nil
 ---@field QueuedAlerts table<string, table>
 ---@field Internals table What SoftResSharing.lua and SoftResAnnouncements.lua need from here
@@ -34,6 +36,7 @@ local Session = {
     AskedOwn = {},
     Searches = {},
     Offer = nil,
+    TakenOver = nil,
     ShareCache = nil,
     QueuedAlerts = {},
 };
@@ -151,6 +154,7 @@ end
 Session.Internals = {
     MAX_ITEMS_PER_PLAYER = MAX_ITEMS_PER_PLAYER,
     countItems = countItems,
+    sameItems = sameItems,
     toClass = toClass,
     toPositiveInteger = toPositiveInteger,
 };
@@ -292,7 +296,7 @@ function Session:hidesReserves()
     return self:current() ~= nil and self:isHidden();
 end
 
---- Take over from a host who left. A hidden session can't be: only the host knows all reserves
+--- Can we run someone else's session? Not a hidden one: only the host knows all reserves
 ---
 ---@return boolean
 function Session:canTakeOver()
@@ -613,6 +617,10 @@ function Session:store(name, Items, by, viaAddon)
     local key = GL:playerNameKey(name);
     local Before = self:entryFor(key);
     local BeforeItems = Before and GL:cloneTable(Before.Items) or {};
+
+    if (self.TakenOver) then
+        self.TakenOver.Changed[key] = true;
+    end
 
     if (sameItems(BeforeItems, Items)) then
         return false;
@@ -1041,7 +1049,7 @@ function Session:changeRules(Options)
     return true;
 end
 
---- Run the session from now on, e.g. when the host left
+--- Run the session from now on, everyone keeps what they reserved
 ---
 ---@return boolean
 function Session:takeOver()
@@ -1050,9 +1058,11 @@ function Session:takeOver()
     end
 
     local State = self:current();
+    self.TakenOver = { session = State.id, from = State.host, at = GetServerTime(), Changed = {}, };
     State.host = GL.User.fqn;
     State.createdBySelf = true;
 
+    DB.SoftRes.MetaData.revision = self:revision() + TAKE_OVER_REVISIONS;
     self:touch();
     self:applied();
     self:scheduleLock();

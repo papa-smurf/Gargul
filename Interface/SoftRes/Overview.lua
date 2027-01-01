@@ -620,15 +620,8 @@ function Overview:buildSession(Body)
         GL.Interface.SoftRes.Reserve:open();
     end);
     self.TakeOverButton = UI.Button(self.SessionBar):text(L["Take over"]):onClick(function ()
-        GL.Interface.Dialogs.PopupDialog:open({
-            question = (L["Run this session from now on instead of %s?"]):format(GL:formatPlayerName(Session:current().host, { colorize = true, })),
-            OnYes = function ()
-                if (Session:takeOver() and Session:isOpen()) then
-                    GL.ItemDataManager:offerScan();
-                end
-            end,
-        });
-    end):tooltip(L["For when the host left. Players send their reserves to you instead"]);
+        self:askTakeOver();
+    end):tooltip(L["Everyone keeps what they reserved, players send their reserves to you from now on"]);
     self.ImportButton = UI.Button(self.SessionBar):text(L["Import"]):onClick(function ()
         self:close();
         GL.Interface.SoftRes.Importer:draw();
@@ -646,6 +639,35 @@ function Overview:buildSession(Body)
     self.StartButton = UI.Button(self.SessionBar):text(L["Start session"]):onClick(function ()
         GL.Interface.SoftRes.StartSession:open();
     end);
+end
+
+--- Run someone else's session from now on, after a confirmation
+---
+---@param callback? function Called once it's ours
+---@return nil
+function Overview:askTakeOver(callback)
+    local Asked = Session:current();
+    local id, host = Asked.id, Asked.host;
+
+    GL.Interface.Dialogs.PopupDialog:open({
+        question = (L["Run this session from now on instead of %s?"]):format(GL:formatPlayerName(host, { colorize = true, })),
+        OnYes = function ()
+            local State = Session:current();
+
+            -- It can be over by now, or someone else has it
+            if (not State or State.id ~= id or State.host ~= host or not Session:takeOver()) then
+                return;
+            end
+
+            if (callback) then
+                callback();
+            end
+
+            if (Session:isOpen()) then
+                GL.ItemDataManager:offerScan();
+            end
+        end,
+    });
 end
 
 --- The "..." menu in the title bar

@@ -8,6 +8,7 @@ local SoftRes = GL.SoftRes; ---@type SoftRes
 local Session = GL.SoftResSession; ---@type SoftResSession
 local CommActions = GL.Data.Constants.Comm.Actions; ---@type CommActions
 
+local sameItems = Session.Internals.sameItems;
 local toClass = Session.Internals.toClass;
 local toPositiveInteger = Session.Internals.toPositiveInteger;
 
@@ -16,6 +17,7 @@ local MAX_ITEMS_PER_PLAYER = Session.Internals.MAX_ITEMS_PER_PLAYER;
 local SHARE_DELAY = 3;
 local FULL_LIST_DELAY = 20;
 local ANSWER_TIMEOUT = 8;
+local HANDOVER_TIMEOUT = 60;
 
 --- Sharing soft-reserves and sessions with the group, and what we do with those of others
 
@@ -596,7 +598,14 @@ function Session:receiveList(Data, importString, CommMessage)
         local isOurs = self:isHost() and State ~= nil and GL:playerNamesMatch(State.host, GL.User.fqn);
 
         if (not isOurs and (tonumber(Shared.revision) or 0) > self:revision()) then
+            local isTakenOver = self:isHost() and State ~= nil and State.id == self:current().id;
+            local Entries = isTakenOver and self:entriesByKey() or nil;
+
             self:applyList(Data, importString, sender);
+
+            if (Entries) then
+                self:handOver(Entries);
+            end
         end
 
         return true;
@@ -620,6 +629,79 @@ function Session:receiveList(Data, importString, CommMessage)
     end);
 
     return true;
+end
+
+---@return table<string, table>
+function Session:entriesByKey()
+    local Entries = {};
+
+    for _, Entry in pairs(DB:get("SoftRes.SoftReserves") or {}) do
+        local key = GL:playerNameKey(Entry.name);
+        Entries[key] = Entries[key] or self:entryFor(key);
+    end
+
+    return Entries;
+end
+
+--- Someone took over our session: send them what they didn't know about yet, e.g. a reserve we accepted just before
+---
+---@param Before table<string, table> What we had, see entriesByKey
+---@return nil
+function Session:handOver(Before)
+    local After = self:entriesByKey();
+    local Players = {};
+
+    for key, Entry in pairs(Before) do
+        if (not sameItems(Entry.Items, After[key] and After[key].Items)) then
+            table.insert(Players, { name = key, Entry = Entry, });
+        end
+    end
+    for key in pairs(After) do
+        if (not Before[key]) then
+            table.insert(Players, { name = key, });
+        end
+    end
+
+    if (#Players < 1) then
+        return;
+    end
+
+    GL.CommMessage.new({
+        action = CommActions.broadcastSoftResChanges,
+        content = { id = DB:get("SoftRes.MetaData.id"), session = self:current().id, handover = true, Players = Players, },
+        channel = "WHISPER",
+        recipient = self:current().host,
+    }):send();
+end
+
+--- The previous host has changes from before we took over. Whatever changed since then is newer
+---
+---@param Content table
+---@param sender string
+---@return nil
+function Session:receiveHandover(Content, sender)
+    local TakenOver = self.TakenOver;
+
+    if (not TakenOver
+        or not self:isHost()
+        or self:current().id ~= TakenOver.session
+        or Content.session ~= TakenOver.session
+        or not GL:playerNamesMatch(TakenOver.from, sender)
+        or GetServerTime() - TakenOver.at > HANDOVER_TIMEOUT
+    ) then
+        return;
+    end
+
+    for _, Player in pairs(Content.Players) do
+        if (type(Player) == "table" and type(Player.name) == "string" and Player.name ~= "") then
+            local key = GL:playerNameKey(Player.name);
+            local Entry = toEntry(Player.Entry);
+
+            if (not TakenOver.Changed[key]) then
+                self:store(Entry and Entry.name or Player.name, Entry and Entry.Items or {}, sender, true);
+            end
+        end
+    end
 end
 
 --- What we know before something new comes in, to tell what's worth an alert
@@ -744,6 +826,16 @@ function Session:notify(Before, sender)
     end
 end
 
+--- Nobody else decides about our own session, until someone took it over
+---
+---@param sender string
+---@return boolean
+function Session:ignoresStateOf(sender)
+    local State = self:current();
+
+    return self:isHost() or (self:isOwn() and not GL:playerNamesMatch(State.host, sender));
+end
+
 --- The state of a hidden session came in, or one was closed
 ---
 ---@param CommMessage CommMessage
@@ -781,7 +873,7 @@ function Session:receiveState(CommMessage)
     end
 
     if (Content.closed) then
-        if (isSameList and self:current() and not self:isOwn()) then
+        if (isSameList and self:current() and not self:ignoresStateOf(sender)) then
             self:receiveClose(sender);
         end
 
@@ -793,7 +885,7 @@ function Session:receiveState(CommMessage)
         return;
     end
 
-    if (isSameList and (self:isOwn() or (tonumber(Content.revision) or 0) < self:revision())) then
+    if (isSameList and (self:ignoresStateOf(sender) or (tonumber(Content.revision) or 0) < self:revision())) then
         return;
     end
 
@@ -960,6 +1052,11 @@ function Session:receiveChanges(CommMessage)
         return;
     end
 
+    if (Content.handover) then
+        self:receiveHandover(Content, sender);
+        return;
+    end
+
     local State = self:current();
     local previous, revision = tonumber(Content.previous) or 0, tonumber(Content.revision) or 0;
 
@@ -1095,6 +1192,9 @@ function Session:receiveSubmission(CommMessage)
 
     if (self:isHost() and Content.id == id) then
         success, Reason = self:submit(name, Content.Items, true, CommMessage.senderFqn);
+    elseif (self:isOpen() and Content.id == id) then
+        -- Someone just took over and they don't know yet, it's not locked
+        Reason = { code = "noAnswer", value = GL:formatPlayerName(GL.User.fqn), };
     end
 
     CommMessage:respond({

@@ -90,14 +90,23 @@ function Reserve:window()
 
     self.Status = UI.Text(Body):wrap(true);
 
+    -- For whoever outranks the host
+    self.LeaderRow = UI.Row(Body):gap("sm");
+    self.TakeOverButton = UI.Button(self.LeaderRow):text(L["Take over"]):grow(true, 0):onClick(function ()
+        GL.Interface.SoftRes.Overview:askTakeOver(function ()
+            self:close();
+            SoftRes:drawOverview(); -- Has the buttons to run it
+        end);
+    end):tooltip(L["Everyone keeps what they reserved, players send their reserves to you from now on"]);
+    self.ImportButton = UI.Button(self.LeaderRow):text(L["Import"]):grow(true, 0):onClick(function ()
+        self:close();
+        GL.Interface.SoftRes.Importer:draw();
+    end):tooltip(L["Ends this session: import other soft-reserves or start a new session"]);
+
     local Footer = UI.Row(Body):gap("sm");
     self.AllButton = UI.Button(Footer):text(L["All reserves"]):grow(true, 0):onClick(function ()
         SoftRes:drawOverview();
     end);
-    self.ImportButton = UI.Button(Footer):text(L["Import"]):grow(true, 0):onClick(function ()
-        self:close();
-        GL.Interface.SoftRes.Importer:draw();
-    end):tooltip(L["Ends this session: import other soft-reserves or start a new session"]);
     UI.Button(Footer):text(L["Close"]):grow(true, 0):onClick(function ()
         self:close();
     end);
@@ -229,7 +238,8 @@ function Reserve:refresh()
     self.Note:text(State.note or ""):shown(not GL:empty(State.note));
     self.ItemInput:shown(isOpen):enabled(not self.isSaving);
     self.AllButton:shown(not DB:get("SoftRes.MetaData.partial"));
-    self.ImportButton:shown(Session:canReplace());
+    self.LeaderRow:shown(Session:canReplace());
+    self.TakeOverButton:shown(Session:canTakeOver());
     self.List:emptyText(isOpen and L["Nothing reserved yet, add an item above"] or L["You didn't reserve anything"]);
 
     local Rows = {};

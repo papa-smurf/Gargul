@@ -167,7 +167,7 @@ function StartSession:save(isConfirmed)
         GL.Interface.Dialogs.PopupDialog:open({
             question = question,
             OnYes = function ()
-                self:save(true);
+                self:save(Session:replaceQuestion() == question); -- Asks again when it's about something else by now
             end,
         });
 

@@ -902,7 +902,7 @@ function SoftRes:import(data, openOverview, isConfirmed)
         GL.Interface.Dialogs.PopupDialog:open({
             question = question,
             OnYes = function ()
-                self:import(data, openOverview, true);
+                self:import(data, openOverview, Session:replaceQuestion() == question); -- Asks again when it's about something else by now
             end,
         });
 
