@@ -69,16 +69,16 @@ function ItemDataManager:enable()
     return true;
 end
 
---- Load the item data when it's enabled. Is there anything in it to search?
+--- The scanned item data, loaded when it's enabled. Nil when it isn't
 ---
----@return boolean
-function ItemDataManager:isReady()
+---@return table|nil
+function ItemDataManager:scannedItemData()
     if (not self:isLoaded() and self:isEnabled()) then
         self:load();
     end
 
     if (not self:isLoaded()) then
-        return false;
+        return nil;
     end
 
     -- ADDON_LOADED of a load on demand add-on can still be queued
@@ -87,7 +87,34 @@ function ItemDataManager:isReady()
         ItemData:_init();
     end
 
-    return self:countItems() > 0;
+    return ItemData;
+end
+
+--- Is there anything to search, curated loot or scanned items?
+---
+---@return boolean
+function ItemDataManager:isReady()
+    return (GL.LootTables ~= nil and GL.LootTables:hasLoot()) or self:hasScanned();
+end
+
+--- Did the player scan their item data, or is a scan finding items right now?
+---
+---@return boolean
+function ItemDataManager:hasScanned()
+    return self:scannedItemData() ~= nil and self:countItems() > 0;
+end
+
+--- Is a scan running, waiting to resume, or waiting for the reload that enables Gargul_ItemData?
+---
+---@return boolean
+function ItemDataManager:isScanning()
+    if (GL.DB and GL.DB.get and GL.DB:get("Utility.scanItemsAfterReload")) then
+        return true;
+    end
+
+    local ItemData = self:isLoaded() and _G.Gargul_ItemData;
+
+    return ItemData and (ItemData._populating or (ItemData.DB and ItemData.DB.Populating)) and true or false;
 end
 
 --- Register a progress callback for item population
@@ -146,8 +173,9 @@ end
 
 --- Prompt user to enable and populate item search data
 ---
+---@param question? string What the scan is for, item search in general by default
 ---@return nil
-function ItemDataManager:promptSetup()
+function ItemDataManager:promptSetup(question)
     local needsEnable = not self:isEnabled();
 
     -- Its own window: the buttons get their own labels
@@ -156,11 +184,12 @@ function ItemDataManager:promptSetup()
     local Window = self.SetupDialog;
     Window.Yes:text(needsEnable and L["Enable & Reload"] or L["Start Scan"]);
     Window.No:text(L["No Thanks"]);
-    Window:question(L["Enable item search?\n\nThis lets you search for items by name in Gargul's item rules. The first scan takes a few minutes while item data is downloaded. You can keep playing normally during this process, as it will be paused during combat."]);
+    Window:question(question or L["Enable item search?\n\nThis lets you search for items by name in Gargul's item rules. The first scan takes a few minutes while item data is downloaded. You can keep playing normally during this process, as it will be paused during combat."]);
     Window:handlers({
         OnYes = function ()
             if (needsEnable) then
                 self:enable();
+                GL.DB:set("Utility.scanItemsAfterReload", true);
                 GL.ReloadUI();
                 return;
             end
@@ -179,6 +208,21 @@ function ItemDataManager:promptSetup()
         end,
     });
     Window:open();
+end
+
+--- Ask whoever opens soft-reserves to scan, so more of the item names players whisper are recognized.
+--- Once per play session, and only when they never scanned
+---
+---@return boolean Whether the question was asked
+function ItemDataManager:offerScan()
+    if (self._scanOffered or self:hasScanned() or self:isScanning()) then
+        return false;
+    end
+
+    self._scanOffered = true;
+    self:promptSetup(L["Scan your item data?\n\nPlayers can whisper you the names of items they want to reserve. A scan lets Gargul recognize more of those names. It takes a few minutes and pauses during combat, you can keep playing."]);
+
+    return true;
 end
 
 --- Start populating Gargul_ItemData with item links
@@ -236,44 +280,158 @@ function ItemDataManager:stopPopulate()
     _G.Gargul_ItemData:stopPopulate();
 end
 
---- Search for items (async - results delivered via callback)
+--- The name tables to search: curated loot first, then consumables when asked for, then scanned items
+---
+---@param includeConsumables? boolean
+---@return table
+function ItemDataManager:nameSources(includeConsumables)
+    local Sources = {};
+
+    if (GL.LootTables) then
+        table.insert(Sources, GL.LootTables:names());
+    end
+
+    local ItemData = self:isLoaded() and _G.Gargul_ItemData;
+    if (ItemData) then
+        if (not ItemData.DB) then
+            ItemData:_init();
+        end
+
+        if (includeConsumables) then
+            table.insert(Sources, ItemData._consumables or {});
+        end
+        table.insert(Sources, ItemData._items or {});
+    end
+
+    return Sources;
+end
+
+--- A white link for an item the client hasn't loaded yet. The colon after the ID is what GL:getItemIDFromLink reads
+---
+---@param itemID number
+---@param name string
+---@return string
+function ItemDataManager.fallbackLink(itemID, name)
+    return ("|cFFFFFFFF|Hitem:%d::::::::::::::|h[%s]|h|r"):format(itemID, name);
+end
+
+--- Search curated loot and scanned items by name. Results come in through the callback, item links load first
 ---
 ---@param query string
 ---@param maxResults number|nil
----@param callback function Called with (results)
+---@param callback function Called with a list of { itemID, itemLink, itemName, }
 ---@param includeConsumables? boolean Also search consumables below rare
 ---@return nil
 function ItemDataManager:search(query, maxResults, callback, includeConsumables)
     callback = callback or function () end;
+    maxResults = maxResults or 10;
+    query = strtrim(query or "");
 
-    if (not self:isLoaded()) then
+    -- At least two letters, so pasted item IDs don't trigger a search
+    local _, digits = query:gsub("%d", "");
+    if (strlen(query) < 3 or strlen(query) - digits < 2) then
         callback({});
         return;
     end
 
-    _G.Gargul_ItemData:search(query, maxResults, callback, includeConsumables);
+    local find = function ()
+        local queryLower = strlower(query);
+        local Candidates, Seen = {}, {};
+
+        -- Over-collect per source so there's enough to sort before trimming
+        for _, Names in ipairs(self:nameSources(includeConsumables)) do
+            local limit = #Candidates + maxResults * 10;
+
+            for itemID, itemName in pairs(Names) do
+                if (#Candidates >= limit) then
+                    break;
+                end
+
+                if (not Seen[itemID]) then
+                    local itemNameLower = strlower(itemName);
+
+                    if (strfind(itemNameLower, queryLower, 1, true)) then
+                        Seen[itemID] = true;
+                        table.insert(Candidates, {
+                            itemID = itemID,
+                            itemName = itemName,
+                            itemNameLower = itemNameLower,
+                            distance = GL:levenshtein(itemNameLower, queryLower),
+                        });
+                    end
+                end
+            end
+        end
+
+        -- Exact matches first, then the closest names
+        table.sort(Candidates, function (a, b)
+            local aExact, bExact = a.itemNameLower == queryLower, b.itemNameLower == queryLower;
+            if (aExact ~= bExact) then
+                return aExact;
+            end
+
+            if (a.distance ~= b.distance) then
+                return a.distance < b.distance;
+            end
+
+            return a.itemID < b.itemID;
+        end);
+
+        local Trimmed, ItemIDs = {}, {};
+        for index = 1, math.min(#Candidates, maxResults) do
+            table.insert(Trimmed, Candidates[index]);
+            table.insert(ItemIDs, Candidates[index].itemID);
+        end
+
+        if (#ItemIDs == 0) then
+            callback({});
+            return;
+        end
+
+        GL:onItemLoadDo(ItemIDs, function (Details)
+            local LinkByID = {};
+            for _, Item in pairs(Details or {}) do
+                if (type(Item) == "table" and Item.id and Item.link) then
+                    LinkByID[Item.id] = Item.link;
+                end
+            end
+
+            local Results = {};
+            for _, Candidate in ipairs(Trimmed) do
+                table.insert(Results, {
+                    itemID = Candidate.itemID,
+                    itemLink = LinkByID[Candidate.itemID] or self.fallbackLink(Candidate.itemID, Candidate.itemName),
+                    itemName = Candidate.itemName,
+                });
+            end
+
+            callback(Results);
+        end);
+    end;
+
+    -- Curated names load after login, wait for them
+    if (GL.LootTables) then
+        GL.LootTables:whenLoaded(find);
+    else
+        find();
+    end
 end
 
---- Every item ID in the item database with exactly this name, empty when item data isn't loaded
+--- Every item ID in curated loot and the item database with exactly this name
 ---
 ---@param name string
 ---@param includeConsumables? boolean Also look through consumables below rare
 ---@return table
 function ItemDataManager:itemIDsNamed(name, includeConsumables)
-    local itemIDs = {};
-    local ItemData = self:isLoaded() and _G.Gargul_ItemData;
-    if (type(name) ~= "string" or name == "" or not ItemData) then
+    local itemIDs, Seen = {}, {};
+    if (type(name) ~= "string" or name == "") then
         return itemIDs;
     end
 
-    -- ADDON_LOADED of a load on demand add-on can still be queued
-    if (not ItemData.DB) then
-        ItemData:_init();
-    end
-
-    for _, Names in ipairs({ ItemData._items or {}, includeConsumables and ItemData._consumables or {}, }) do
+    for _, Names in ipairs(self:nameSources(includeConsumables)) do
         for itemID, itemName in pairs(Names) do
-            if (itemName == name) then
+            if (itemName == name and not Seen[itemID]) then
+                Seen[itemID] = true;
                 tinsert(itemIDs, itemID);
             end
         end
@@ -386,6 +544,11 @@ function ItemDataManager:_init()
 
     self._initialized = true;
 
+    -- The player enabled item data to scan, that needed a reload. Cleared right away, a flag left behind would
+    -- count as a scan in progress forever
+    local scanAfterReload = GL.DB:get("Utility.scanItemsAfterReload") and true or false;
+    GL.DB:set("Utility.scanItemsAfterReload", nil);
+
     -- If the addon is enabled, load it and check if population needs to resume
     if (not self:isLoaded() and self:isEnabled()) then
         self:load();
@@ -397,20 +560,20 @@ function ItemDataManager:_init()
     end
 
     if (self:isLoaded()) then
+        local shouldPopulate = scanAfterReload;
+
         -- Check the SavedVariable global directly (ADDON_LOADED for the LoD addon
         -- may be queued so ItemData.DB might not be set yet)
         local db = type(GargulItemDataDB) == "table" and GargulItemDataDB;
-        if (not db) then
-            return;
-        end
+        if (db) then
+            -- Game updated: scan to pick up new items
+            _G.Gargul_ItemData:checkForUpdate(db);
+            shouldPopulate = shouldPopulate or db.Populating;
 
-        -- Game updated: scan to pick up new items
-        _G.Gargul_ItemData:checkForUpdate(db);
-        local shouldPopulate = db.Populating;
-
-        -- Scanned before consumables were kept: get those too, this happens once
-        if (not db.ConsumablesScanned and type(db.ItemData) == "string" and db.ItemData ~= "") then
-            shouldPopulate = true;
+            -- Scanned before consumables were kept: get those too, this happens once
+            if (not db.ConsumablesScanned and type(db.ItemData) == "string" and db.ItemData ~= "") then
+                shouldPopulate = true;
+            end
         end
 
         if (shouldPopulate) then

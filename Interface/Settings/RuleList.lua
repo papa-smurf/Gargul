@@ -129,7 +129,7 @@ end
 
 --- The entries matching the filter, sorted by name
 ---
----@return table[], number Entries matching the filter, total number of rules
+---@return table[], number, table[] Entries matching the filter, total number of rules, every entry
 function RuleList:entries()
     local Entries = self.Config.entries(self);
     local filter = strtrim(self.filter or "");
@@ -141,6 +141,8 @@ function RuleList:entries()
 
     filter = GL.SettingsSearch:normalize(filter);
     local Matching = {};
+    local LootTables = GL.LootTables;
+    local byInstance = filter ~= "" and LootTables and LootTables:hasLoot();
 
     for _, Entry in ipairs(Entries) do
         local text = Entry.name;
@@ -153,6 +155,13 @@ function RuleList:entries()
 
         for _, itemID in ipairs(Entry.itemIDs or {}) do
             matches = matches or tostring(itemID):find(filter, 1, true);
+        end
+
+        -- The instance its items drop in, by its translated or English name
+        local Instance = not matches and byInstance and self:instanceOf(Entry);
+        if (Instance) then
+            matches = GL.SettingsSearch:normalize(LootTables:instanceName(Instance)):find(filter, 1, true)
+                or GL.SettingsSearch:normalize(Instance.name):find(filter, 1, true);
         end
 
         if (matches) then
@@ -172,7 +181,155 @@ function RuleList:entries()
         return (a.itemID or 0) < (b.itemID or 0) or ((a.itemID or 0) == (b.itemID or 0) and a.key < b.key);
     end);
 
-    return Matching, #Entries;
+    return Matching, #Entries, Entries;
+end
+
+---@return string
+function RuleList:filterPlaceholder()
+    local byInstance = GL.LootTables and GL.LootTables:hasLoot();
+
+    if (self.Config.names) then
+        return byInstance and L["Filter by name or instance"] or L["Filter by name"];
+    end
+
+    return byInstance and L["Filter by name, ID or instance"] or L["Filter by name or ID"];
+end
+
+--- The curated instance a rule's items drop in, nil when they drop in several or aren't curated
+---
+---@param Entry table
+---@return table|nil
+function RuleList:instanceOf(Entry)
+    local LootTables = GL.LootTables;
+
+    if (not self.Config.names) then
+        -- Items sharing the name that aren't curated, like other difficulties, don't count
+        local Found;
+        for _, itemID in ipairs(Entry.itemIDs or { Entry.itemID, }) do
+            local Instance = LootTables:instanceOf(itemID);
+
+            if (Instance == nil and LootTables:isCurated(itemID)) then
+                return nil;
+            end
+
+            if (Instance) then
+                if (Found and Found ~= Instance) then
+                    return nil;
+                end
+
+                Found = Instance;
+            end
+        end
+
+        return Found;
+    end
+
+    -- Names only match once the curated names loaded, so the cache starts over then
+    local isLoaded = LootTables:isLoaded();
+    if (self.InstanceCacheLoaded ~= isLoaded) then
+        self.InstanceCacheLoaded = isLoaded;
+        self.InstanceByName = {};
+    end
+
+    local pattern = Entry.name;
+    local Cached = self.InstanceByName[pattern];
+    if (Cached ~= nil) then
+        return Cached or nil;
+    end
+
+    local Found;
+    for itemID, itemName in pairs(LootTables:names()) do
+        if (GL.PackMule:lootMatchesSpecificRule(itemName, pattern)) then
+            local Instance = LootTables:instanceOf(itemID);
+
+            if (not Instance or (Found and Found ~= Instance)) then
+                Found = false;
+                break;
+            end
+
+            Found = Instance;
+        end
+    end
+
+    self.InstanceByName[pattern] = Found or false;
+
+    return Found or nil;
+end
+
+--- Headings per instance with 2 rules or more, everything else under Other. No headings when no instance has 2.
+--- Rules are grouped by what they are, the filter only hides them
+---
+---@param Matching table[] Entries matching the filter
+---@param All table[] Every entry
+---@return table[]
+function RuleList:grouped(Matching, All)
+    local LootTables = GL.LootTables;
+    if (not LootTables or not LootTables:hasLoot()) then
+        return Matching;
+    end
+
+    -- Name rules only find their instance once the curated names loaded
+    if (self.Config.names and not LootTables:isLoaded() and not self.awaitingNames) then
+        self.awaitingNames = true;
+        LootTables:whenLoaded(function ()
+            self.awaitingNames = false;
+            self:refresh();
+        end);
+    end
+
+    -- Rules, not rows: an Auto roll item with different actions per loot method shows as two
+    local InstanceOf, Counts, rules = {}, {}, 0;
+    for _, Entry in ipairs(All) do
+        local key = Entry.selectKey or Entry.key;
+
+        if (InstanceOf[key] == nil) then
+            local Instance = self:instanceOf(Entry);
+
+            rules = rules + 1;
+            InstanceOf[key] = Instance or false;
+            if (Instance) then
+                Counts[Instance] = (Counts[Instance] or 0) + 1;
+            end
+        end
+    end
+
+    local Groups, Other, grouped = {}, {}, 0;
+    for Instance, count in pairs(Counts) do
+        if (count >= 2) then
+            Groups[Instance] = {};
+            grouped = grouped + count;
+        end
+    end
+
+    if (grouped == 0) then
+        return Matching;
+    end
+
+    for _, Entry in ipairs(Matching) do
+        local Group = Groups[InstanceOf[Entry.selectKey or Entry.key]];
+        table.insert(Group or Other, Entry);
+    end
+
+    local Shown = {};
+    local function add(key, label, count, Entries, icon)
+        if (#Entries == 0) then
+            return;
+        end
+
+        table.insert(Shown, { isHeading = true, key = key, label = label, count = count, icon = icon, isFirst = #Shown == 0, });
+        for _, Entry in ipairs(Entries) do
+            table.insert(Shown, Entry);
+        end
+    end
+
+    for index, Instance in ipairs(LootTables:instances()) do
+        if (Groups[Instance]) then
+            add("heading:" .. index, LootTables:instanceName(Instance), Counts[Instance], Groups[Instance], Instance.icon);
+        end
+    end
+    add("heading:other", L["Other"], rules - grouped, Other);
+
+    return Shown;
 end
 
 ---@param Select table
@@ -380,6 +537,7 @@ end
 ---@return nil
 function RuleList:buildRow(Row)
     local inputHeight = UI:theme().Input.height;
+    Row.iconSize = inputHeight - 4;
 
     if (not self.Config.names) then
         Row.Icon = UI.ItemIcon(Row):size(inputHeight - 4, inputHeight - 4):interactive();
@@ -408,6 +566,7 @@ function RuleList:buildRow(Row)
     end
 
     Row.Count = UI.Text(Row):size("sm"):color("muted");
+    Row.CountAnchor = Previous;
     Row.Count:point("RIGHT", Previous, "LEFT", "-md", 0);
 
     Row.Name = UI.Text(Row);
@@ -419,10 +578,85 @@ function RuleList:buildRow(Row)
     Row.Name:SetPoint("RIGHT", Row.Count, "LEFT", -UI:space("sm"), 0);
 end
 
+--- Headings can't be hovered, clicked or removed
+---
+---@param Row table
+---@param Entry table
+---@return nil
+function RuleList:showHeading(Row, Entry)
+    local isHeading = Entry.isHeading == true;
+    local icon = isHeading and Entry.icon or nil;
+
+    Row:EnableMouse(not isHeading);
+    Row.Remove:shown(not isHeading);
+    Row.Name:font(isHeading and "bold" or "regular");
+
+    if (icon and not Row.HeadingIcon) then
+        Row.HeadingIcon = UI.ItemIcon(Row):size(Row.iconSize, Row.iconSize):point("LEFT", Row, "LEFT", "md", 0);
+    end
+
+    if (Row.HeadingIcon) then
+        Row.HeadingIcon:shown(icon ~= nil);
+        if (icon) then
+            Row.HeadingIcon:texture(icon);
+        end
+    end
+
+    if (isHeading and not Entry.isFirst and not Row.HeadingLine) then
+        Row.HeadingLine = Row:CreateTexture(nil, "ARTWORK");
+        Row.HeadingLine:SetHeight(1);
+        Row.HeadingLine:SetPoint("TOPLEFT", Row, "TOPLEFT", UI:space("md"), -1);
+        Row.HeadingLine:SetPoint("TOPRIGHT", Row, "TOPRIGHT", -UI:space("md"), -1);
+    end
+
+    if (Row.HeadingLine) then
+        Row.HeadingLine:SetShown(isHeading and not Entry.isFirst);
+        Row.HeadingLine:SetColorTexture(unpack(UI:theme().color.divider));
+    end
+
+    if (Row.Icon) then
+        Row.Icon:shown(not isHeading);
+    end
+
+    local Left = (icon and Row.HeadingIcon) or (not isHeading and Row.Icon) or nil;
+    Row.Name:ClearAllPoints();
+    if (Left) then
+        Row.Name:point("LEFT", Left, "RIGHT", "sm", 0);
+    else
+        Row.Name:point("LEFT", Row, "LEFT", "md", 0);
+    end
+
+    -- A heading's count follows its name, a rule's sits next to its dropdowns
+    Row.Count:ClearAllPoints();
+    if (isHeading) then
+        Row.Count:point("LEFT", Row.Name, "RIGHT", "sm", 0);
+    else
+        Row.Count:point("RIGHT", Row.CountAnchor, "LEFT", "-md", 0);
+        Row.Name:SetPoint("RIGHT", Row.Count, "LEFT", -UI:space("sm"), 0);
+    end
+
+    for _, Select in ipairs(Row.Selects) do
+        Select:shown(not isHeading);
+    end
+
+    if (isHeading) then
+        Row.isHovered = false;
+        Row.selected = false;
+    end
+end
+
 ---@param Row table
 ---@param Entry table
 ---@return nil
 function RuleList:fillRow(Row, Entry)
+    self:showHeading(Row, Entry);
+
+    if (Entry.isHeading) then
+        Row.Name:text(Entry.label):color("text");
+        Row.Count:text(Entry.count == 1 and L["1 rule"] or L["%d rules"]:format(Entry.count));
+        return;
+    end
+
     Row.selected = self.selectedKey ~= nil and (Entry.selectKey or Entry.key) == self.selectedKey;
 
     local typed = Row.selected and self.Config.typed and self.Config.typed();
@@ -576,10 +810,11 @@ function RuleList:build(Parent, SettingRow)
 
     local Top = UI.Row(Box):gap("sm");
     local Count = UI.Text(Top):font("bold"):grow();
-    self.Filter = UI.Input(Top):search():width(Style.controlWidth):placeholder(self.Config.names and L["Filter by name"] or L["Filter by name or ID"]):onChange(function (_, text)
+    self.Filter = UI.Input(Top):search():placeholder(self:filterPlaceholder()):onChange(function (_, text)
         self.filter = text;
         Box.refresh();
     end);
+    self.Filter:width(math.max(Style.controlWidth, self.Filter:placeholderWidth()));
     UI.Button(Top):text(L["Clear all"]):onClick(function ()
         local question = self.Config.clearQuestion;
 
@@ -591,8 +826,13 @@ function RuleList:build(Parent, SettingRow)
         });
     end);
 
+    local rowHeight = UI:theme().Input.height + UI:space("xs");
     local List = UI.List(Box)
-        :rowHeight(UI:theme().Input.height + UI:space("xs"))
+        :rowHeight(rowHeight)
+        :rowHeightFor(function (Entry)
+            -- Room above and below headings, so their icon doesn't run into the rules
+            return Entry.isHeading and rowHeight + UI:space("lg") or nil;
+        end)
         :maxRows(self.Config.maxRows or 10)
         :rowBuilder(function (Row)
             self:buildRow(Row);
@@ -604,7 +844,9 @@ function RuleList:build(Parent, SettingRow)
 
     if (self:canSelect()) then
         List:onRowClick(function (_, Entry)
-            self:select(Entry);
+            if (not Entry.isHeading) then
+                self:select(Entry);
+            end
         end);
     end
 
@@ -635,12 +877,12 @@ function RuleList:build(Parent, SettingRow)
     end;
 
     function Box.refresh()
-        local Entries, total = self:entries();
+        local Entries, total, All = self:entries();
         local Selected = self:selected();
 
         Top:shown(total > 0);
         Count:text(L["Your rules (%d)"]:format(total));
-        List:items(Entries);
+        List:items(self:grouped(Entries, All));
         List:shown(#Entries > 0);
         NoMatch:shown(total > 0 and #Entries == 0);
 

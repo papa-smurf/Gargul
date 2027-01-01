@@ -623,7 +623,9 @@ function Overview:buildSession(Body)
         GL.Interface.Dialogs.PopupDialog:open({
             question = (L["Run this session from now on instead of %s?"]):format(GL:formatPlayerName(Session:current().host, { colorize = true, })),
             OnYes = function ()
-                Session:takeOver();
+                if (Session:takeOver() and Session:isOpen()) then
+                    GL.ItemDataManager:offerScan();
+                end
             end,
         });
     end):tooltip(L["For when the host left. Players send their reserves to you instead"]);

@@ -4,7 +4,7 @@ local _, GL = ...;
 local L = Gargul_L;
 
 --- Everything Gargul adds to item tooltips. Features register a provider and describe
---- their data, this file owns how it looks. See .agents/rules/item-tooltips.mdc
+--- their data, this file owns how it looks.
 ---@class ItemTooltip
 local ItemTooltip = {
     Providers = {},

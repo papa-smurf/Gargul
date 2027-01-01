@@ -81,6 +81,33 @@ test("Dragging the scrollbar scrolls the list", function ()
     equals(List.offset, 20, "stops after letting go");
 end);
 
+test("A list only takes the mouse wheel when it has something to scroll", function ()
+    local List = UI.List(Window):rowBuilder(function () end):rowFiller(function () end):maxRows(10):items(numbers(5));
+    check(not List:IsMouseWheelEnabled(), "everything fits, the page around it scrolls");
+
+    List:items(numbers(30));
+    check(List:IsMouseWheelEnabled(), "more than fits, the list scrolls");
+
+    List:collapsed(true);
+    check(not List:IsMouseWheelEnabled(), "not while collapsed");
+end);
+
+test("Rows can be taller than the rest, a scrolling list keeps room for them", function ()
+    local List = UI.List(Window):rowBuilder(function () end):rowFiller(function () end):rowHeight(20):maxRows(4)
+        :rowHeightFor(function (Item) return Item % 3 == 0 and 32 or nil; end)
+        :items(numbers(4));
+    local padding = UI:theme().List.padding;
+
+    equals(List.Rows[3]:GetHeight(), 32, "a taller row");
+    equals(List.Rows[4]:GetHeight(), 20, "the rest keep their height");
+    equals(List.contentHeight, padding * 2 + 20 * 3 + 32, "the list fits them");
+
+    List:items(numbers(10));
+    equals(List.contentHeight, padding * 2 + 20 * 4 + 12 * 3, "scrolling: room for the 3 taller rows that fit at once");
+    List:scrollBy(-3);
+    equals(List.contentHeight, padding * 2 + 20 * 4 + 12 * 3, "and it stays that high while scrolling");
+end);
+
 test("Clicking next to the thumb jumps there", function ()
     local List = UI.List(Window):rowBuilder(function () end):rowFiller(function () end):maxRows(10):items(numbers(30));
 

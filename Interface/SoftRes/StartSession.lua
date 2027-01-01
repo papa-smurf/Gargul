@@ -151,7 +151,12 @@ function StartSession:save()
 
     -- The session can be gone by now, then there's nothing left to change
     if (self.isChanging) then
-        Session:changeRules(Options);
+        local wasLocked = Session:current() ~= nil and Session:current().locked;
+
+        if (Session:changeRules(Options) and wasLocked) then
+            GL.ItemDataManager:offerScan();
+        end
+
         self:close();
         return;
     end
@@ -171,6 +176,9 @@ function StartSession:save()
     self:close();
     GL.Interface.SoftRes.Importer:close();
     SoftRes:drawOverview();
+
+    -- Players whisper item names, a scan recognizes more of them. The session is open already
+    GL.ItemDataManager:offerScan();
 end
 
 ---@return nil

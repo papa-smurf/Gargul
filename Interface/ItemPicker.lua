@@ -47,6 +47,7 @@ local ItemPicker = {
     _Suggestions = nil,
     _Progress = nil,
     _Active = nil,
+    _Glowing = setmetatable({}, { __mode = "k", }), -- Browse buttons with a glow
 };
 ItemPicker.__index = ItemPicker;
 GL.Interface.ItemPicker = ItemPicker; ---@type ItemPicker
@@ -157,8 +158,8 @@ function ItemPicker:attach(Input, Options)
     local editbox = Input.EditBox;
 
     editbox:SetMaxLetters(0); -- Item links are long
-    editbox:HookScript("OnTextChanged", function ()
-        Picker:onTextChanged();
+    editbox:HookScript("OnTextChanged", function (_, userInput)
+        Picker:onTextChanged(userInput);
     end);
     editbox:HookScript("OnEditFocusGained", function ()
         Picker:activate();
@@ -170,7 +171,42 @@ function ItemPicker:attach(Input, Options)
         Picker:receive(itemLink or tostring(itemID));
     end);
 
+    -- Browse raid > boss > item, not on clients without curated loot (Retail)
+    if (GL.LootTables and GL.LootTables:hasLoot()) then
+        Input:trailingButton(function (Theme)
+            return Theme.ItemSearch.browseButton;
+        end, function ()
+            GL.Interface.LootBrowser:toggle(Picker);
+        end, L["Browse loot by instance and boss"]);
+        ItemPicker:glowBrowseButton(Input.TrailingButton);
+    end
+
     return Picker;
+end
+
+--- The browse button glows until the browser was opened once, it's easy to miss at the end of an input
+---
+---@param Button table
+---@return nil
+function ItemPicker:glowBrowseButton(Button)
+    if (GL.DB:get("Utility.lootBrowserUsed") or ItemPicker._Glowing[Button]) then
+        return;
+    end
+
+    ItemPicker._Glowing[Button] = true;
+    GL:startHighlight(Button, UI:theme().ItemSearch.browseButton.glow, { dots = 8, speed = .04, length = 3, width = 1, offsetX = 1, offsetY = 1, });
+end
+
+--- Remember the browser was found and stop every glow
+---
+---@return nil
+function ItemPicker:browserUsed()
+    GL.DB:set("Utility.lootBrowserUsed", true);
+
+    for Button in pairs(ItemPicker._Glowing) do
+        GL:stopHighlight(Button);
+    end
+    ItemPicker._Glowing = setmetatable({}, { __mode = "k", });
 end
 
 --- Make this the picker that receives shift-clicks, suggestions and arrow keys
@@ -230,6 +266,7 @@ function ItemPicker:release()
     GL:cancelTimer(SEARCH_TIMER_ID);
     ItemPicker:hideSuggestions();
     ItemPicker:hideProgress();
+    GL.Interface.LootBrowser:close(self);
 
     if (ItemPicker._progressCallback) then
         GL.ItemDataManager:offProgress(ItemPicker._progressCallback);
@@ -326,9 +363,15 @@ function ItemPicker:onKeyDown(key)
     end
 end
 
+---@param userInput? boolean The player typed or pasted
 ---@return nil
-function ItemPicker:onTextChanged()
+function ItemPicker:onTextChanged(userInput)
     local text = self:getText();
+
+    -- Typing switches back to searching
+    if (userInput) then
+        GL.Interface.LootBrowser:close(self);
+    end
 
     -- Item links don't need a search
     if (strfind(text, "|H", 1, true)) then
@@ -367,22 +410,19 @@ function ItemPicker.isSearchable(text)
     return strlen(text) - digits >= 2;
 end
 
---- Is item data loaded and filled? Asks the player to set it up (once per play session) when it isn't
+--- Nothing found: offer a scan (once per play session) to players who never scanned and aren't scanning
 ---
----@return boolean
-function ItemPicker:itemDataReady()
+---@return nil
+function ItemPicker:offerScan()
     local Manager = GL.ItemDataManager;
 
-    if (Manager:isReady()) then
-        return true;
+    -- Also not after the soft-reserve question this session (ItemDataManager:offerScan)
+    if (ItemPicker._itemDataPromptShown or Manager._scanOffered or Manager:hasScanned() or Manager:isScanning()) then
+        return;
     end
 
-    if (not ItemPicker._itemDataPromptShown) then
-        ItemPicker._itemDataPromptShown = true;
-        Manager:promptSetup();
-    end
-
-    return false;
+    ItemPicker._itemDataPromptShown, Manager._scanOffered = true, true;
+    Manager:promptSetup();
 end
 
 ---@return nil
@@ -394,11 +434,6 @@ function ItemPicker:search()
         return;
     end
 
-    if (not self:itemDataReady()) then
-        ItemPicker:hideSuggestions();
-        return;
-    end
-
     -- Ask for more than we show, placeholders and duplicate names get dropped
     GL.ItemDataManager:search(text, MAX_RESULTS * 3, function (Results)
         -- The query changed while item info was loading
@@ -406,7 +441,14 @@ function ItemPicker:search()
             return;
         end
 
-        self:showSuggestions(ItemPicker.filterResults(Results));
+        local Matches = ItemPicker.filterResults(Results);
+        if (#Matches == 0) then
+            ItemPicker:hideSuggestions();
+            self:offerScan();
+            return;
+        end
+
+        self:showSuggestions(Matches);
     end, self.Options.includeConsumables);
 end
 
@@ -431,9 +473,11 @@ end
 --- What to show of ItemDataManager:search results: no placeholders and one item per name
 ---
 ---@param Results table
+---@param limit? number MAX_RESULTS by default, false for no limit
 ---@return table
-function ItemPicker.filterResults(Results)
+function ItemPicker.filterResults(Results, limit)
     local Filtered, IndexByName = {}, {};
+    limit = limit == nil and MAX_RESULTS or limit or math.huge;
 
     -- Picking an item covers every item that has it (see ItemDataManager:keysByName)
     local requiresLevel = function (Result)
@@ -452,7 +496,7 @@ function ItemPicker.filterResults(Results)
                 if (not requiresLevel(Filtered[index]) and requiresLevel(Result)) then
                     Filtered[index] = Result;
                 end
-            elseif (#Filtered < MAX_RESULTS) then
+            elseif (#Filtered < limit) then
                 table.insert(Filtered, Result);
 
                 if (name) then
@@ -483,7 +527,7 @@ end
 ---@param globalName string
 ---@param level number
 ---@return table
-local function createPopup(globalName, level)
+function ItemPicker.createPopup(globalName, level)
     local Frame = CreateFrame("Frame", globalName, UIParent);
 
     Frame:Hide();
@@ -503,34 +547,38 @@ end
 ---
 ---@param Row table
 ---@return nil
-local function hoverSuggestion(Row)
-    local Frame = ItemPicker._Suggestions;
+local function hoverItemRow(Row)
+    local Popup = Row.Popup;
 
-    Frame.selectedIndex = Row.itemIndex;
-    Frame.List:refresh();
+    Popup.selectedIndex = Row.itemIndex;
+    Popup.List:refresh();
 
-    Frame.tooltipAnchor = "ANCHOR_RIGHT";
-    UI:plainItemTooltip(Frame, Row.Item.itemLink);
+    if (Row.Item and Row.Item.itemLink) then
+        Popup.tooltipAnchor = "ANCHOR_RIGHT";
+        UI:plainItemTooltip(Popup, Row.Item.itemLink);
+    end
 end
 
+--- An item row: icon, name in its quality color, and a summary. Also used by the loot browser
+---
 ---@param Row table
+---@param Popup table The popup with the List, its selectedIndex is the hovered row
 ---@return nil
-local function buildSuggestion(Row)
+function ItemPicker.buildItemRow(Row, Popup)
     local size = UI:theme().ItemSearch.iconSize;
 
+    Row.Popup = Popup;
     Row.Icon = UI.ItemIcon(Row):size(size, size):point("LEFT", 10, 0);
     Row.Name = UI.Text(Row):point("TOPLEFT", Row.Icon, "TOPRIGHT", 8, 0);
     Row.Name:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
     Row.Summary = UI.Text(Row):size("sm"):color("muted"):point("BOTTOMLEFT", Row.Icon, "BOTTOMRIGHT", 8, 0);
     Row.Summary:SetPoint("RIGHT", Row, "RIGHT", -8, 0);
 
-    Row:HookScript("OnEnter", hoverSuggestion);
+    Row:HookScript("OnEnter", hoverItemRow);
     Row:HookScript("OnLeave", function ()
-        local Frame = ItemPicker._Suggestions;
-
-        Frame.selectedIndex = 0;
-        Frame.List:refresh();
-        UI:hideTooltip(Frame);
+        Popup.selectedIndex = 0;
+        Popup.List:refresh();
+        UI:hideTooltip(Popup);
     end);
 end
 
@@ -538,11 +586,11 @@ end
 ---@param Result table { itemID, itemLink, itemName, }
 ---@param index number
 ---@return nil
-local function fillSuggestion(Row, Result, index)
+function ItemPicker.fillItemRow(Row, Result, index)
     local _, link, quality, level, _, _, _, _, equipLocation = GL.GetItemInfo(Result.itemID);
 
     Row.itemIndex = index;
-    Row.selected = index == ItemPicker._Suggestions.selectedIndex;
+    Row.selected = index == Row.Popup.selectedIndex;
 
     -- Setting the same item again would make its quality border flicker
     if (Row.Icon.shownItemID ~= Result.itemID) then
@@ -568,7 +616,7 @@ function ItemPicker:suggestionsFrame()
     end
 
     local Style = UI:theme().ItemSearch;
-    local Frame = createPopup("GargulItemPickerSuggestions", 100);
+    local Frame = ItemPicker.createPopup("GargulItemPickerSuggestions", 100);
     local inset = UI:space(UI:theme().Menu.padding);
 
     Frame.Results = {};
@@ -576,8 +624,10 @@ function ItemPicker:suggestionsFrame()
     Frame.List = UI.List(Frame)
         :rowHeight(Style.rowHeight)
         :maxRows(Style.rows)
-        :rowBuilder(buildSuggestion)
-        :rowFiller(fillSuggestion)
+        :rowBuilder(function (Row)
+            ItemPicker.buildItemRow(Row, Frame);
+        end)
+        :rowFiller(ItemPicker.fillItemRow)
         :onRowClick(function (_, Result)
             Frame.picker:receive(Result.itemLink);
         end);
@@ -588,7 +638,7 @@ function ItemPicker:suggestionsFrame()
     Frame.List:HookScript("OnMouseWheel", function (List)
         for _, Row in ipairs(List.Rows) do
             if (Row:IsShown() and Row.isHovered) then
-                hoverSuggestion(Row);
+                hoverItemRow(Row);
                 return;
             end
         end
@@ -664,7 +714,7 @@ local function progressFrame()
         return ItemPicker._Progress;
     end
 
-    local Frame = createPopup("GargulItemDataProgressBar", 200);
+    local Frame = ItemPicker.createPopup("GargulItemDataProgressBar", 200);
     Frame:SetHeight(UI:theme().ItemSearch.progressHeight);
 
     Frame.Text = UI.Text(Frame):size("sm"):point("TOPLEFT", 10, -8);

@@ -51,6 +51,9 @@ end
 ---@class UIItemIcon
 local ItemIcon = {};
 
+-- Item icons have a border baked in
+local ICON_COORDS = { .07, .93, .07, .93, };
+
 --- Show an item by link or ID, its quality colors the frame once the item is loaded
 ---
 ---@param itemLinkOrID string|number|nil
@@ -59,6 +62,7 @@ function ItemIcon:item(itemLinkOrID)
     self.itemLink = type(itemLinkOrID) == "string" and itemLinkOrID or nil;
     self.quality = nil;
     self.Icon:SetTexture(UI:itemIcon(itemLinkOrID));
+    self.Icon:SetTexCoord(unpack(ICON_COORDS));
     self:restyle();
 
     -- Also without an item, the previous one can still be loading
@@ -85,11 +89,13 @@ end
 --- Show a plain texture instead of an item (no quality, no tooltip)
 ---
 ---@param texture string|number
+---@param Coords? table { left, right, top, bottom, }, the part of a texture that isn't an icon, e.g. a portrait
 ---@return table
-function ItemIcon:texture(texture)
+function ItemIcon:texture(texture, Coords)
     self.itemToken = (self.itemToken or 0) + 1;
     self.itemLink, self.quality = nil, nil;
     self.Icon:SetTexture(texture);
+    self.Icon:SetTexCoord(unpack(Coords or ICON_COORDS));
 
     return self:restyle();
 end
@@ -165,7 +171,7 @@ function UI.ItemIcon(Parent)
 
     Frame.Surface = UI:surface(Frame, "card");
     Frame.Icon = Frame:CreateTexture(nil, "ARTWORK");
-    Frame.Icon:SetTexCoord(.07, .93, .07, .93);
+    Frame.Icon:SetTexCoord(unpack(ICON_COORDS));
 
     UI:adopt(Frame, Parent, ItemIcon);
     Frame:EnableMouse(false);

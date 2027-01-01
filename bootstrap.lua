@@ -25,6 +25,9 @@ GL.tocVersion = select(4, GetBuildInfo());
 GL.isEra = GL.tocVersion < 20000;
 -- Forever (Camelot): vanilla rules on the modern codebase, so Era behavior but not Era APIs.
 GL.isForever = GL.tocVersion >= 16000 and GL.tocVersion < 17000;
+local seasonOfDiscovery = Enum and Enum.SeasonID and Enum.SeasonID.SeasonOfDiscovery;
+GL.isSoD = GL.isEra and not GL.isForever and seasonOfDiscovery ~= nil and C_Seasons ~= nil and C_Seasons.GetActiveSeason ~= nil
+    and C_Seasons.GetActiveSeason() == seasonOfDiscovery;
 GL.isClassic = not GL.isEra and GL.tocVersion < 90000;
 GL.isRetail = GL.tocVersion >= 90000;
 GL.isMuted = false;

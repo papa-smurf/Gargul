@@ -6,7 +6,8 @@
     UI library with fake frames. Covers picking Specific players, typing names, how one of them is picked, switching
     back, refreshing while typing, resetting, how the setting is described, picking another rule while typing, new
     PackMule item and name rules for specific players, renaming name rules (Auto roll's too), lists without rules and
-    what "Check an item" says about Gargul Master Loot. Not part of the TOC.
+    what "Check an item" says about Gargul Master Loot, and rules grouped by the instance their items drop in. Not part of
+    the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -1008,6 +1009,194 @@ test("Check an item says what happens and what decided it", function ()
     equals(said({ id = 200, quality = 5, }), "Assign: you pick who gets it / Decided by: Legendary items are assigned by hand unless they have an item rule", "legendary");
     equals(said({ id = 300, quality = 4, }), "Assign: you pick who gets it / Decided by: Items that can't be traded are skipped", "untradable");
 end);
+
+--[[ GROUPED BY INSTANCE ]]
+
+local CuratedItems = { [301] = "Core Leggings", [302] = "Core Helm", [303] = "Ony Cloak", [304] = "Ony Ring", [305] = "Lava Core", };
+GL.Data.Loot = {
+    { id = 409, name = "Molten Core", isRaid = true, icon = 136346, Bosses = { { name = "Lucifron", Items = { 301, 302, 305, }, }, }, },
+    { id = 249, name = "Onyxia's Lair", isRaid = true, Bosses = { { name = "Onyxia", Items = { 303, 304, }, }, }, },
+};
+GL.after, GL.cancelTimer = function () end, function () end;
+Frames.load(ROOT, "Classes/LootTables.lua", GL);
+for itemID, name in pairs(CuratedItems) do
+    Items[itemID] = name;
+    GL.LootTables._Names[itemID] = name;
+end
+GL.LootTables._loaded = true;
+
+--- What the list shows, top to bottom: "# heading (rules)" or the rule's name
+local function shown(Parts)
+    local Rows, Seen = {}, {};
+
+    for _, Made in ipairs(Widgets) do
+        local Row = Made.Widget:GetParent();
+        if (Row and Row.Remove and Row.Item and Row:IsShown() and not Seen[Row]) then
+            Seen[Row] = true;
+            table.insert(Rows, Row);
+        end
+    end
+    table.sort(Rows, function (a, b) return a.index < b.index; end);
+
+    local Lines = {};
+    for _, Row in ipairs(Rows) do
+        table.insert(Lines, Row.Item.isHeading and ("# %s (%s)"):format(Row.Item.label, Row.Count:getText()) or Row.Item.name);
+    end
+
+    return table.concat(Lines, " | "), Rows;
+end
+
+--- Give every list the same rules: items for the item lists, name patterns for the name lists
+local function useRules(itemIDs, patterns)
+    local MuleRules, RollItems, RollNames, MasterItems = {}, {}, {}, {};
+
+    for _, itemID in ipairs(itemIDs) do
+        table.insert(MuleRules, { item = tostring(itemID), target = "SELF", });
+        RollItems[itemID] = { gargul = "need", group = "need", };
+        MasterItems[itemID] = "self";
+    end
+    for _, pattern in ipairs(patterns or {}) do
+        table.insert(MuleRules, { item = pattern, target = "SELF", });
+        table.insert(RollNames, { name = pattern, action = "greed", appliesTo = "both", });
+    end
+
+    useMuleRules(MuleRules);
+    GL.AutoRoll = { itemRules = function () return RollItems; end, nameRules = function () return RollNames; end, };
+    Stored = { [RULES] = MasterItems, };
+
+    return RollItems;
+end
+
+local ITEM_LISTS = { "autoLoot.itemRules", "autoRoll.itemRules", RULES, };
+local NAME_LISTS = { "autoLoot.nameRules", "autoRoll.nameRules", };
+
+test("Item rules are grouped by instance in every list", function ()
+    useRules({ 301, 302, 303, 100, });
+
+    for _, id in ipairs(ITEM_LISTS) do
+        equals(shown(build(id)), "# Molten Core (2 rules) | Core Helm | Core Leggings | # Other (2 rules) | Ony Cloak | Sword", id);
+    end
+end);
+
+test("No headings without an instance that has 2 rules", function ()
+    useRules({ 301, 303, 100, });
+
+    for _, id in ipairs(ITEM_LISTS) do
+        equals(shown(build(id)), "Core Leggings | Ony Cloak | Sword", id);
+    end
+end);
+
+test("An Auto roll item shown as two rows is one rule", function ()
+    local RollItems = useRules({ 301, 303, });
+    RollItems[301] = { gargul = "need", group = "greed", };
+
+    local list = shown(build("autoRoll.itemRules"));
+    equals(list, "Core Leggings | Core Leggings | Ony Cloak", "no heading for a single item");
+
+    RollItems[302] = { gargul = "need", group = "need", };
+    equals(shown(build("autoRoll.itemRules")), "# Molten Core (2 rules) | Core Helm | Core Leggings | Core Leggings | # Other (1 rule) | Ony Cloak", "two items do get one");
+end);
+
+test("Items sharing a name from several instances go under Other", function ()
+    Items[306], CuratedItems[306] = "Core Helm", "Core Helm";
+    GL.Data.Loot[2].Bosses[1].Items[3] = 306;
+    GL.LootTables._InstanceOf, GL.LootTables._Names[306] = nil, "Core Helm";
+    useRules({ 301, 302, 305, 306, });
+
+    equals(shown(build(RULES)), "# Molten Core (2 rules) | Core Leggings | Lava Core | # Other (1 rule) | Core Helm", "the helm drops in both");
+
+    Items[306], CuratedItems[306], GL.Data.Loot[2].Bosses[1].Items[3], GL.LootTables._Names[306] = nil, nil, nil, nil;
+    GL.LootTables._InstanceOf = nil;
+end);
+
+test("Name rules are grouped by the items they match", function ()
+    useRules({}, { "*Core*", "Core Leggings", "*Ony*", "*o*", });
+
+    for _, id in ipairs(NAME_LISTS) do
+        equals(shown(build(id)), "# Molten Core (2 rules) | *Core* | Core Leggings | # Other (2 rules) | *o* | *Ony*", id);
+    end
+end);
+
+test("Name rules are grouped once the curated names loaded", function ()
+    useRules({}, { "*Core*", "Core Leggings", "*Ony*", });
+    local Names, Waiting = GL.LootTables._Names, {};
+    GL.LootTables._Names, GL.LootTables._loaded = {}, false;
+    GL.LootTables.whenLoaded = function (_, callback) table.insert(Waiting, callback); end;
+
+    local Parts = build("autoLoot.nameRules");
+    equals(shown(Parts), "*Core* | *Ony* | Core Leggings", "not yet");
+    shown(build("autoLoot.nameRules"));
+    equals(#Waiting, 1, "waits for the names once");
+
+    GL.LootTables._Names, GL.LootTables._loaded = Names, true;
+    Waiting[1]();
+    equals(shown(Parts), "# Molten Core (2 rules) | *Core* | Core Leggings | # Other (1 rule) | *Ony*", "grouped when they're in");
+    GL.LootTables.whenLoaded = nil;
+end);
+
+test("The filter hides rules and empty groups, headings can't be picked or removed", function ()
+    useRules({ 301, 302, 303, 100, });
+    local Parts = build(RULES);
+
+    Frames.type(Parts.Inputs[2], "helm");
+    equals(shown(Parts), "# Molten Core (2 rules) | Core Helm", "only the group with a match");
+    Frames.type(Parts.Inputs[2], "cloak");
+    equals(shown(Parts), "# Other (2 rules) | Ony Cloak", "the cloak stays under Other");
+    Frames.type(Parts.Inputs[2], "");
+
+    local _, Rows = shown(Parts);
+    local Heading = Rows[1];
+    check(Heading.Item.isHeading and not Heading:IsMouseEnabled(), "a heading can't be clicked");
+    check(not Heading.Remove:IsShown() and not Heading.Selects[1]:IsShown() and not Heading.Icon:IsShown(), "or removed and has no dropdown");
+    check(Rows[2]:IsMouseEnabled() and Rows[2].Remove:IsShown() and Rows[2].Icon:IsShown(), "rules can");
+end);
+
+test("Headings show the instance's icon, Other has none", function ()
+    useRules({ 301, 302, 303, 100, }, { "*Core*", "Core Leggings", "*o*", });
+
+    for _, id in ipairs({ RULES, "autoLoot.nameRules", }) do
+        local _, Rows = shown(build(id));
+        local Heading, Other = Rows[1], nil;
+        for _, Row in ipairs(Rows) do
+            if (Row.Item.key == "heading:other") then Other = Row; end
+        end
+
+        check(Heading.HeadingIcon and Heading.HeadingIcon:IsShown() and Heading.HeadingIcon.Icon:GetTexture() == 136346, id .. ": Molten Core's icon");
+        check(Other and not (Other.HeadingIcon and Other.HeadingIcon:IsShown()), id .. ": none for Other");
+        check(not (Rows[2].HeadingIcon and Rows[2].HeadingIcon:IsShown()), id .. ": none on rules");
+        check(not (Heading.HeadingLine and Heading.HeadingLine:IsShown()), id .. ": no line above the first heading");
+        check(Other.HeadingLine and Other.HeadingLine:IsShown(), id .. ": a line above the next one");
+        check(not (Rows[2].HeadingLine and Rows[2].HeadingLine:IsShown()), id .. ": none above rules");
+        check(Heading:GetHeight() > Rows[2]:GetHeight(), id .. ": headings are taller, so they stand apart from the rules");
+    end
+end);
+
+test("The filter finds rules by the instance their items drop in", function ()
+    useRules({ 301, 302, 303, 100, }, { "*Core*", "Core Leggings", "*Ony*", });
+    GL.LootTables.translate = function (_, english) return english == "Molten Core" and "Geschmolzener Kern" or english; end;
+
+    local Parts = build(RULES);
+    local Filter = Parts.Inputs[2];
+    check(Filter.Placeholder:GetText() == "Filter by name, ID or instance", "the placeholder says so");
+    check(Filter:GetWidth() >= Filter:placeholderWidth() and Filter:placeholderWidth() > UI:textWidth(Filter.Placeholder),
+        "the filter is wide enough to show all of it, next to its search icon");
+    Frames.type(Parts.Inputs[2], "kern");
+    equals(shown(Parts), "# Geschmolzener Kern (2 rules) | Core Helm | Core Leggings", "by the translated name");
+    Frames.type(Parts.Inputs[2], "molten");
+    equals(shown(Parts), "# Geschmolzener Kern (2 rules) | Core Helm | Core Leggings", "and the English one");
+    Frames.type(Parts.Inputs[2], "onyx");
+    equals(shown(Parts), "# Other (2 rules) | Ony Cloak", "an instance without its own group");
+    Frames.type(Parts.Inputs[2], "");
+
+    Parts = build("autoLoot.nameRules");
+    Frames.type(Parts.Inputs[2], "kern");
+    equals(shown(Parts), "# Geschmolzener Kern (2 rules) | *Core* | Core Leggings", "name rules too");
+    Frames.type(Parts.Inputs[2], "");
+    GL.LootTables.translate = nil;
+end);
+
+GL.Data.Loot = nil;
+GL.LootTables = nil;
 
 if (failures > 0) then
     print(("%d check(s) failed"):format(failures));

@@ -5,3 +5,5 @@ Data/APIAvailability/dumps/*
 .idea
 .vscode
 .agents/plans
+.agents/local/
+__pycache__/

@@ -230,6 +230,23 @@ function List:rowHeight(height)
     return self:refresh();
 end
 
+--- Rows that need another height than the rest, e.g. group headings with room around them. Scrolling still goes
+--- per row, a scrolling list keeps room for its tallest rows so it doesn't change height while it scrolls
+---
+---@param fn function (Item) returns a height, or nil for the regular one
+---@return table
+function List:rowHeightFor(fn)
+    self.rowHeightFn = fn;
+
+    return self:refresh();
+end
+
+---@param Item any
+---@return number
+function List:heightOf(Item)
+    return (self.rowHeightFn and Item ~= nil and self.rowHeightFn(Item)) or self:currentRowHeight();
+end
+
 --- Rows that never scroll (e.g. the current winner)
 ---
 ---@param count number
@@ -377,6 +394,7 @@ function List:refresh()
     local hasScrollbar = not self.isCollapsed and scrollingItems > self.maxRowsValue;
     local rightInset = hasScrollbar and UI:scrollBarWidth() or 1;
     local visible, LastRow = 0, nil;
+    local y, pinnedHeight = Style.padding, 0;
 
     self.rowRightInset = rightInset;
     self.offset = math.min(self.offset, self:maxOffset());
@@ -394,12 +412,16 @@ function List:refresh()
         local Row = (showRow or self.Rows[slot]) and self:row(slot);
 
         if (showRow) then
-            local y = Style.padding + visible * rowHeight;
+            local height = self:heightOf(Item);
 
             Row:ClearAllPoints();
             Row:SetPoint("TOPLEFT", self, "TOPLEFT", 1, -y);
             Row:SetPoint("TOPRIGHT", self, "TOPRIGHT", isPinned and -1 or -rightInset, -y);
-            Row:SetHeight(rowHeight);
+            Row:SetHeight(height);
+            y = y + height;
+            if (isPinned) then
+                pinnedHeight = pinnedHeight + height;
+            end
             Row.Item = Item;
             Row.selected = false;
             Row.hasControls = false;
@@ -427,12 +449,33 @@ function List:refresh()
     self.Divider:SetShown(showDivider);
 
     if (showDivider) then
-        local y = Style.padding + self.pinnedCount * rowHeight;
-        self.Divider:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -y);
-        self.Divider:SetPoint("TOPRIGHT", self, "TOPRIGHT", -10, -y);
+        local dividerY = Style.padding + pinnedHeight;
+        self.Divider:SetPoint("TOPLEFT", self, "TOPLEFT", 10, -dividerY);
+        self.Divider:SetPoint("TOPRIGHT", self, "TOPRIGHT", -10, -dividerY);
     end
 
-    self:refreshScrollbar(hasScrollbar, visible - self.pinnedCount, scrollingItems);
+    -- Room for the tallest rows that can scroll into view at once
+    local scrollingHeight = y - Style.padding - pinnedHeight;
+    if (hasScrollbar) then
+        scrollingHeight = self.maxRowsValue * rowHeight;
+
+        if (self.rowHeightFn) then
+            local Extra = {};
+            for index = self.pinnedCount + 1, #Items do
+                local extra = self:heightOf(Items[index]) - rowHeight;
+                if (extra > 0) then
+                    table.insert(Extra, extra);
+                end
+            end
+
+            table.sort(Extra, function (a, b) return a > b; end);
+            for index = 1, math.min(#Extra, self.maxRowsValue) do
+                scrollingHeight = scrollingHeight + Extra[index];
+            end
+        end
+    end
+
+    self:refreshScrollbar(hasScrollbar, scrollingHeight, scrollingItems, pinnedHeight);
     self:placeControls(LastRow);
 
     if (self.Empty) then
@@ -445,7 +488,7 @@ function List:refresh()
         end
     end
 
-    local height = visible > 0 and Style.padding * 2 + visible * rowHeight or 0;
+    local height = visible > 0 and Style.padding * 2 + pinnedHeight + scrollingHeight or 0;
     height = math.max(height, self.minHeightValue or 0);
 
     if (visible > 0 and not self.isCollapsed and self.minRowsValue) then
@@ -458,25 +501,28 @@ function List:refresh()
         self:invalidate();
     end
 
+    -- With nothing to scroll the wheel goes to what's behind the list, like the settings page around it
+    self:EnableMouseWheel(self:maxOffset() > 0);
+
     return self;
 end
 
 ---@param shown boolean
----@param visibleRows number
+---@param scrollingHeight number Height of the scrolling part
 ---@param scrollingItems number
+---@param pinnedHeight number
 ---@return nil
-function List:refreshScrollbar(shown, visibleRows, scrollingItems)
+function List:refreshScrollbar(shown, scrollingHeight, scrollingItems, pinnedHeight)
     if (not shown) then
         self.ScrollBar:Hide();
         return;
     end
 
-    local rowHeight = self:currentRowHeight();
-    local top = self:theme().List.padding + self.pinnedCount * rowHeight + 6;
+    local top = self:theme().List.padding + pinnedHeight + 6;
 
     self.ScrollBar:ClearAllPoints();
     self.ScrollBar:SetPoint("TOPRIGHT", self, "TOPRIGHT", 0, -top);
-    self.ScrollBar:SetHeight(visibleRows * rowHeight - 10);
+    self.ScrollBar:SetHeight(scrollingHeight - 10);
     self.ScrollBar:update(self.maxRowsValue, scrollingItems, self.offset / math.max(1, self:maxOffset()));
 end
 

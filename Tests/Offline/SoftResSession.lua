@@ -198,7 +198,7 @@ end
 
 --- A player with their own copy of Gargul
 local function newClient(fqn, Saved)
-    local Client = { Alerts = {}, Messages = {}, Events = {}, Questions = {}, Links = {}, Points = {}, imports = 0, fqn = fqn, };
+    local Client = { Alerts = {}, Messages = {}, Events = {}, Questions = {}, ScanQuestions = {}, Links = {}, Points = {}, imports = 0, fqn = fqn, };
     local GL;
 
     GL = {
@@ -338,7 +338,11 @@ local function newClient(fqn, Saved)
     end
 
     load("Classes/ItemDataManager.lua", GL);
+    Client.realSearch, Client.realIsReady = GL.ItemDataManager.search, GL.ItemDataManager.isReady;
     GL.ItemDataManager.isReady = function () return isItemDataLoaded; end;
+    GL.ItemDataManager.hasScanned = function () return Client.hasScanned == true; end;
+    GL.ItemDataManager.isScanning = function () return Client.isScanning == true; end;
+    GL.ItemDataManager.promptSetup = function (_, question) table.insert(Client.ScanQuestions, question); end;
     GL.ItemDataManager.search = function (_, query, _, callback)
         local Results = {};
 
@@ -1248,6 +1252,21 @@ do
     check(contains(Whispers, "Soft-reserves are locked"), "locked");
     equals(items(Host, "Walk"), "100", "unchanged");
 
+    -- Without scanned item data the real search finds names in the curated loot
+    Host = raid();
+    local Manager = Host.GL.ItemDataManager;
+    Manager.search, Manager.isReady = Host.realSearch, Host.realIsReady;
+    Host.GL.LootTables = {
+        hasLoot = function () return true; end,
+        whenLoaded = function (_, callback) callback(); end,
+        names = function () return { [100] = ITEMS[100][1], [101] = ITEMS[101][1], }; end,
+    };
+    Host.Session:start({ maxReserves = 2, maxPerItem = 1, });
+    advance(1);
+    check(contains(Chat, "whisper me !sr followed by an item name or link"), "curated loot is enough to offer names");
+    say("!sr " .. ITEMS[100][1]:lower());
+    equals(items(Host, "Walk"), "100", "a whispered name is reserved");
+
     -- Amounts
     Host = raid();
     isItemDataLoaded = false;
@@ -1696,6 +1715,9 @@ do
     check(Overview.isVisible, "the overview opens without any reserves");
     check(Overview.LockButton:IsShown() and not Overview.StartButton:IsShown() and not Overview.Warning:IsShown(), "with a lock button");
     check(Overview.SessionText:getText():find("Soft-reserves are open, 9:59 left", 1, true), "and the time left");
+    equals(#Host.ScanQuestions, 1, "the host is asked to scan item data");
+    check(Host.ScanQuestions[1]:find("whisper", 1, true) and Host.Session:isOpen(), "for whispered names, the session is open already");
+    equals(#Bob.ScanQuestions, 0, "players aren't asked");
     advance(60);
     check(Overview.SessionText:getText():find("8:59 left", 1, true), "which counts down");
 
@@ -1714,6 +1736,11 @@ do
     equals(Bob.Session:current().endsAt, endsAt, "with the same timer");
     equals(#Bob.Alerts, 1, "without another alert");
     equals(Chat[#Chat].text, "I changed the soft-reserve rules: 3 per player, max 1 of the same item", "chat knows");
+    Host.GL.ItemDataManager._scanOffered = false;
+    Overview.RulesButton:Click();
+    HostUI.StartSession:save();
+    advance(1);
+    equals(#Host.ScanQuestions, 1, "changing the rules doesn't ask to scan");
     Host.Session:changeRules({ maxReserves = 2, maxPerItem = 1, minutes = 5, });
     advance(1);
     equals(Chat[#Chat].text, "Soft-reserves close in 5 minutes", "a new timer is announced");
@@ -1754,6 +1781,21 @@ do
     HostUI.StartSession:save();
     advance(1);
     check(Bob.Session:isOpen() and Bob.Session:isHidden(), "open again, hidden this time");
+    equals(#Host.ScanQuestions, 2, "unlocking asks to scan");
+    Host.Session:lock();
+    advance(1);
+    Overview.UnlockButton:Click();
+    HostUI.StartSession:save();
+    advance(1);
+    equals(#Host.ScanQuestions, 2, "once per play session");
+    for _, state in ipairs({ "hasScanned", "isScanning", }) do
+        Host.GL.ItemDataManager._scanOffered = false;
+        Host[state] = true;
+        check(not Host.GL.ItemDataManager:offerScan(), ("not asked when %s"):format(state));
+        Host[state] = nil;
+    end
+    equals(#Host.ScanQuestions, 2, "not after a scan or while scanning");
+    Host.GL.ItemDataManager._scanOffered = true;
     equals(Bob.Session:current().maxReserves, 4, "with new rules");
     equals(Bob.Session:secondsLeft(), 0, "without the old timer");
     equals(items(Bob, "Bob"), "101", "Bob keeps his reserves");
@@ -1798,6 +1840,35 @@ do
     Host.SoftRes:clear();
     advance(1);
     check(not Reserve.isVisible, "clearing closes the reserve window");
+end
+
+do
+    local Host, _, Eve = raid();
+    local EveUI = addWindows(Eve);
+
+    -- Taking over an open session asks to scan, a locked one doesn't
+    for _, locked in ipairs({ false, true, }) do
+        Host.isOffline = false;
+        Host.Session:start({ maxReserves = 2, maxPerItem = 1, minutes = 10, });
+        advance(1);
+        if (locked) then
+            Host.Session:lock();
+            advance(1);
+        end
+
+        Host.isOffline = true;
+        Eve.GL.ItemDataManager._scanOffered = false;
+        EveUI.Overview:draw();
+        advance(1);
+        EveUI.Overview.TakeOverButton:Click();
+        Eve.Questions[#Eve.Questions].OnYes();
+        advance(1);
+        check(Eve.Session:isHost(), "Eve took over");
+        equals(#Eve.ScanQuestions, 1, locked and "not asked for a locked session" or "asked to scan for an open session");
+        Host.SoftRes:clear();
+        Eve.SoftRes:clear();
+        advance(1);
+    end
 end
 
 --[[ FORGED SENDERS ]]

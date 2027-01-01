@@ -1,0 +1,239 @@
+{
+    "sources": {
+        "lootreserve": {
+            "reader": "lootreserve",
+            "path": ".agents/local/LootReserve/Data.lua"
+        },
+        "gargulsrforever": {
+            "reader": "gargulsrforever",
+            "path": ".agents/local/GargulInGameSRForever/ForeverLoot.lua"
+        }
+    },
+    "versions": {
+        "era": {
+            "file": "Era",
+            "expansion": 0,
+            "lootreserve": {
+                "season": 0,
+                "forever": false,
+                "phases": [
+                    "1.0",
+                    "1.5"
+                ]
+            },
+            "wago": {
+                "product": "wow_classic_era"
+            },
+            "wowhead": "classic"
+        },
+        "sod": {
+            "file": "SoD",
+            "expansion": 0,
+            "lootreserve": {
+                "season": 2,
+                "forever": false,
+                "phases": [
+                    "1.5"
+                ]
+            },
+            "wago": {
+                "product": "wow_classic_era"
+            },
+            "wowhead": "classic"
+        },
+        "forever": {
+            "file": "Forever",
+            "expansion": 0,
+            "lootreserve": {
+                "season": 0,
+                "forever": true,
+                "phases": [
+                    "1.0"
+                ]
+            },
+            "gargulsrforever": true,
+            "wago": {
+                "product": "wowf"
+            },
+            "wowhead": "forever"
+        },
+        "tbc": {
+            "file": "TBC",
+            "expansion": 1,
+            "lootreserve": {
+                "season": 0,
+                "forever": false,
+                "phases": [
+                    "2.0",
+                    "2.1",
+                    "2.2",
+                    "2.3",
+                    "2.5"
+                ]
+            },
+            "wago": {
+                "product": "wow_anniversary"
+            },
+            "wowhead": "tbc"
+        },
+        "wrath": {
+            "file": "Wrath",
+            "expansion": 2,
+            "lootreserve": {
+                "season": 0,
+                "forever": false,
+                "phases": [
+                    "3.0",
+                    "3.1",
+                    "3.2",
+                    "3.3",
+                    "3.4",
+                    "3.5"
+                ]
+            },
+            "wago": {
+                "product": "wow_classic_titan"
+            },
+            "wowhead": "wotlk"
+        },
+        "cata": {
+            "file": "Cata",
+            "expansion": 3,
+            "lootreserve": {
+                "season": 0,
+                "forever": false,
+                "phases": [
+                    "4.0",
+                    "4.1",
+                    "4.2",
+                    "4.3",
+                    "4.4"
+                ]
+            },
+            "wago": {
+                "product": "wow_classic",
+                "version": "4.4."
+            },
+            "wowhead": "cata"
+        },
+        "mists": {
+            "file": "Mists",
+            "expansion": 4,
+            "lootreserve": {
+                "season": 0,
+                "forever": false,
+                "phases": [
+                    "5.0",
+                    "5.1",
+                    "5.3",
+                    "5.5"
+                ]
+            },
+            "wago": {
+                "product": "wow_classic"
+            },
+            "wowhead": "mop-classic"
+        }
+    },
+    "trashNames": [
+        "^trash\\b"
+    ],
+    "otherNames": [
+        "recipes",
+        "pieces$",
+        "quest rewards",
+        "^tokens$",
+        "^shared$",
+        "core forged",
+        "class books",
+        "scarabs",
+        "madness items",
+        "void-touched",
+        "^bloodied$",
+        "molten heat",
+        "^shadowflame$",
+        "hard mode",
+        "sunmote",
+        "firestone",
+        "timed chests",
+        "tribute chest",
+        "class trinkets",
+        "^boss drop$",
+        "prisoner saved",
+        "^looted$",
+        "^upgraded$",
+        "pvp sets",
+        "pve sets",
+        "^set pieces$"
+    ],
+    "instanceAliases": {
+        "Onyxia": "Onyxia's Lair",
+        "The Eye": "Tempest Keep",
+        "Eye of Eternity": "The Eye of Eternity",
+        "Barrow Deeps": "The Barrow Deeps",
+        "Temple of Ahn'Qiraj": "Ahn'Qiraj Temple"
+    },
+    "instanceIDs": {
+        "Serpentshrine Cavern": 548,
+        "Sunwell Plateau": 580,
+        "Battle for Mount Hyjal": 534,
+        "Temple of Atal'Hakkar": 109,
+        "The Temple Of Atal'Hakkar": 109,
+        "Dire Maul East": 429,
+        "Dire Maul North": 429,
+        "Dire Maul West": 429,
+        "Lower Blackrock Spire": 229,
+        "Upper Blackrock Spire": 229,
+        "Scarlet Monastery - Armory": 189,
+        "Scarlet Monastery - Cathedral": 189,
+        "Scarlet Monastery - Graveyard": 189,
+        "Scarlet Monastery - Library": 189,
+        "The Stockade": 34
+    },
+    "bossAliases": {
+        "Opera Event": "Opera Hall",
+        "Bug Trio": "Silithid Royalty",
+        "Reliquary of the Lost": "Reliquary of Souls",
+        "The Beasts of Northrend": "Northrend Beasts",
+        "The Twin Val'kyr": "Val'kyr Twins",
+        "Blood Prince Council": "Blood Council",
+        "Feng the Accused": "Feng the Accursed",
+        "Solistrazsa": "Solistrasza",
+        "Alexei the Beast Lord": "Beastmaster",
+        "Lilian Voss": "Lillian Voss",
+        "Sylvestris Dusksong": "Sylvestris and Stormwraith"
+    },
+    "names": {
+        "World Bosses": {
+            "deDE": "Weltbosse",
+            "esES": "Jefes del mundo",
+            "frFR": "Boss mondiaux",
+            "itIT": "Boss mondiali",
+            "koKR": "월드 보스",
+            "ptBR": "Chefes Mundiais",
+            "ruRU": "Мировые боссы",
+            "zhCN": "世界首领",
+            "zhTW": "世界首領"
+        }
+    },
+    "icons": {
+        "products": [
+            "wow_classic",
+            "wow_classic_titan"
+        ],
+        "journal": [
+            "wow_classic",
+            "wow"
+        ],
+        "raid": 136351,
+        "dungeon": 136334,
+        "instances": {
+            "Hyjal Summit": 136341
+        },
+        "bosses": {
+            "Mana Devourer": 0
+        },
+        "npcs": {}
+    },
+    "corrections": {}
+}

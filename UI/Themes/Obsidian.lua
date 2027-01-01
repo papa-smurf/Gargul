@@ -634,6 +634,18 @@ UI:registerTheme("Obsidian", {
                 rowHeight = 36,
                 iconSize = 26,
                 progressHeight = 38,
+
+                -- The button inside item inputs that opens the instance > boss > item browser. In full color and with a
+                -- glow until it's used once, a gray icon at the end of the input goes unnoticed
+                browseButton = {
+                    texture = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull",
+                    size = 20,
+                    iconSize = 16,
+                    color = UI:fade(white, .9),
+                    hoverColor = white,
+                    glow = C.accent,
+                },
+                browseRows = 10,
             },
 
             Menu = {

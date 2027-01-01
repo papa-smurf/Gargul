@@ -74,6 +74,22 @@ Data/Localizations/chat.lua
 # Data objects
 Data/Data.lua
 Data/Constants.lua
+Data/Loot/Era.lua
+Data/Loot/SoD.lua
+Data/Loot/Forever.lua
+Data/Loot/TBC.lua
+Data/Loot/Wrath.lua
+Data/Loot/Cata.lua
+Data/Loot/Mists.lua
+Data/Loot/Names/cn.lua
+Data/Loot/Names/de.lua
+Data/Loot/Names/es.lua
+Data/Loot/Names/fr.lua
+Data/Loot/Names/it.lua
+Data/Loot/Names/ko.lua
+Data/Loot/Names/pt.lua
+Data/Loot/Names/ru.lua
+Data/Loot/Names/tw.lua
 Data/DefaultSettings.lua
 Data/ItemLinks.lua
 Data/NormalModeHardModeLinks.lua
@@ -155,6 +171,7 @@ Classes/Exporter.lua
 Classes/LootCouncil.lua
 Classes/RollerUI.lua
 Classes/AutoRoll.lua
+Classes/LootTables.lua
 Classes/ItemDataManager.lua
 Classes/RollOff.lua
 Classes/GroupLoot.lua
@@ -184,6 +201,7 @@ Classes/GargulMasterLoot/Client.lua
 # UI objects
 Interface/Interface.lua
 Interface/ItemPicker.lua
+Interface/LootBrowser.lua
 Interface/GearOverview.lua
 Interface/BagInspector.lua
 Interface/Award/Award.lua

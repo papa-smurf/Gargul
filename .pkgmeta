@@ -3,6 +3,7 @@ ignore:
   - automations
   - build.sh
   - .agents
+  - AGENTS.md
   - Data/APIAvailability
   - Scripts
   - Interface/Tests

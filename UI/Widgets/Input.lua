@@ -34,6 +34,13 @@ function Input:placeholder(value)
     return self;
 end
 
+--- The width that shows the whole placeholder, with the search icon and trailing button
+---
+---@return number
+function Input:placeholderWidth()
+    return UI:textWidth(self.Placeholder) + (self.textInsets or 0);
+end
+
 --- This box searches or filters something, themes with a search icon show it in front of the text
 ---
 ---@return table
@@ -42,6 +49,92 @@ function Input:search()
     self.styledTheme = nil;
 
     return self:restyle();
+end
+
+--- A small icon button inside the right edge, the text and placeholder stop before it. Hidden while disabled
+---
+---@param getStyle fun(Theme: table): table Returns { texture, size, iconSize, } from the theme
+---@param onClick function Called with (Input)
+---@param tooltip? string
+---@return table
+function Input:trailingButton(getStyle, onClick, tooltip)
+    local Button = self.TrailingButton;
+
+    if (not Button) then
+        Button = CreateFrame("Button", nil, self);
+        Button:SetFrameLevel(self.EditBox:GetFrameLevel() + 2);
+        Button.Icon = Button:CreateTexture(nil, "OVERLAY");
+        Button.Icon:SetPoint("CENTER");
+
+        Button:SetScript("OnClick", function ()
+            if (Button.onClick) then
+                Button.onClick(self);
+            end
+        end);
+        Button:SetScript("OnEnter", function ()
+            Button.isHovered = true;
+            self:refreshPlaceholder();
+
+            if (Button.tooltip) then
+                UI:showTooltip(Button, Button.tooltip);
+            end
+        end);
+        Button:SetScript("OnLeave", function ()
+            Button.isHovered = false;
+            self:refreshPlaceholder();
+            UI:hideTooltip(Button);
+        end);
+
+        self.TrailingButton = Button;
+    end
+
+    Button.getStyle = getStyle;
+    Button.onClick = onClick;
+    Button.tooltip = tooltip;
+    self.styledTheme = nil;
+
+    return self:restyle();
+end
+
+--- Show or hide the trailing button, e.g. when there's nothing for it to do
+---
+---@param shown boolean
+---@return table
+function Input:trailingButtonShown(shown)
+    self.trailingHidden = not shown;
+    self.styledTheme = nil;
+
+    return self:restyle();
+end
+
+--- Place the trailing button
+---
+---@param Style table The Input style
+---@return number Padding right of the text
+function Input:applyTrailingButton(Style)
+    local Button = self.TrailingButton;
+    local isShown = Button ~= nil and not self.trailingHidden and self.EditBox:IsEnabled();
+
+    if (Button) then
+        Button:SetShown(isShown);
+    end
+
+    if (not isShown) then
+        return Style.paddingX;
+    end
+
+    -- The icon sits as far from the right edge as the search icon from the left, the button around it is bigger to click
+    local ButtonStyle = Button.getStyle(self:theme());
+    local offset = math.max(0, Style.searchIconX - (ButtonStyle.size - ButtonStyle.iconSize) / 2);
+    Button:SetSize(ButtonStyle.size, ButtonStyle.size);
+    Button:ClearAllPoints();
+    Button:SetPoint("RIGHT", self, "RIGHT", -offset, 0);
+    Button.Icon:SetTexture(ButtonStyle.texture);
+    Button.Icon:SetSize(ButtonStyle.iconSize, ButtonStyle.iconSize);
+    Button.Icon:SetDesaturated(ButtonStyle.desaturated == true);
+    Button.Style = ButtonStyle;
+
+    return offset + ButtonStyle.size + Style.searchIconGap;
 end
 
 --- Called with (Input, text) when the player presses enter
@@ -176,6 +269,11 @@ function Input:enabled(enabled)
         self.EditBox:Disable();
     end
 
+    -- The trailing button hides along with it
+    if (self.TrailingButton) then
+        self.styledTheme = nil;
+    end
+
     return self:restyle();
 end
 
@@ -228,9 +326,16 @@ function Input:refreshPlaceholder()
     local isIdle = not self.hasFocus and self:getText() == "";
     self.Placeholder:SetShown(isIdle);
 
+    local Style = self:theme().Input;
     if (self.Magnifier) then
-        local Style = self:theme().Input;
         self.Magnifier:SetVertexColor(unpack(isIdle and Style.placeholder or Style.text));
+    end
+
+    local Button = self.TrailingButton;
+    if (Button) then
+        local ButtonStyle = Button.Style or {};
+        local Color = Button.isHovered and (ButtonStyle.hoverColor or Style.text) or (ButtonStyle.color or Style.placeholder);
+        Button.Icon:SetVertexColor(unpack(Color));
     end
 end
 
@@ -291,12 +396,14 @@ function Input:applyStyle(Theme)
         self.Surface:shape(Style.radius, Style.texture);
 
         local left = self:applySearchIcon(Style);
-        self.EditBox:SetTextInsets(left, Style.paddingX, 0, 0);
+        local right = self:applyTrailingButton(Style);
+        self.EditBox:SetTextInsets(left, right, 0, 0);
+        self.textInsets = left + right;
         UI:applyFont(self.EditBox, "regular", Style.size);
         UI:applyFont(self.Placeholder, "regular", Style.size);
         self.Placeholder:ClearAllPoints();
         self.Placeholder:SetPoint("LEFT", self, "LEFT", left, 0);
-        self.Placeholder:SetPoint("RIGHT", self, "RIGHT", -Style.paddingX, 0);
+        self.Placeholder:SetPoint("RIGHT", self, "RIGHT", -right, 0);
     end
 
     self.Surface:colors(State.fill, State.ring);
