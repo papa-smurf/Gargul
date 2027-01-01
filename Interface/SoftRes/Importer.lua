@@ -7,6 +7,7 @@ GL.Interface.SoftRes = GL.Interface.SoftRes or {};
 
 local UI = GL.UI; ---@type UI
 local SoftRes = GL.SoftRes; ---@type SoftRes
+local Session = GL.SoftResSession; ---@type SoftResSession
 
 --[[ CONSTANTS ]]
 local GLOBAL_NAME = "GargulUI_SoftResImporter_Window";
@@ -187,6 +188,7 @@ function Importer:draw()
     self.isVisible = true;
     self.Input:text("");
     self:update("");
+    self.StartButton:shown(not Session:current() or Session:canReplace());
     Window:Show();
     self.Input:focus();
     UI:flush();

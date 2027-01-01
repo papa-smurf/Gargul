@@ -117,6 +117,7 @@ assert(loadstring(readFile("Libs/LibDeflate/LibDeflate.lua"), "@LibDeflate"))();
 local Clients = {}; -- By full name
 local Group = {}; -- Full names of everyone in the raid
 local Assists = {}; -- Full names that can broadcast
+local Leader; -- Full name
 local Chat, Whispers, Traffic = {}, {}, {};
 local isItemDataLoaded = true;
 local CommActions = {
@@ -166,6 +167,7 @@ local function deliver(Message, senderFqn)
             if (Client and not Client.isOffline) then
                 Client.receive({
                     action = Message.action,
+                    channel = Message.channel == "WHISPER" and "WHISPER" or "RAID",
                     content = copy(Message.content),
                     senderFqn = senderFqn,
                     Sender = { name = senderFqn:match("^[^%-]+"), fqn = senderFqn, isSelf = senderFqn == fqn, },
@@ -234,6 +236,7 @@ local function newClient(fqn, Saved)
         Player = {
             isMasterLooter = function () return false; end,
             hasAssist = function (_, name) return Assists[inGroup(name) or ""] == true; end,
+            hasLead = function (_, name) return inGroup(name) ~= nil and inGroup(name) == Leader; end,
             classByName = function (_, name, default) return name == "Zoe-Other" and "druid" or default; end,
         },
         Interface = {
@@ -311,6 +314,8 @@ local function newClient(fqn, Saved)
     }, { __index = function (_, key)
         if (key == "isInGroup" or key == "isInRaid") then
             return inGroup(fqn) ~= nil;
+        elseif (key == "isLead") then
+            return Leader == fqn and inGroup(fqn) ~= nil;
         elseif (key == "hasAssist") then
             return Assists[fqn] == true;
         end
@@ -454,6 +459,7 @@ local function raid()
     isItemDataLoaded = true;
     Group = { "Host-Realm", "Bob-Realm", "Eve-Realm", "Walk-Realm", };
     Assists = { ["Host-Realm"] = true, ["Eve-Realm"] = true, };
+    Leader = "Host-Realm";
 
     return newClient("Host-Realm"), newClient("Bob-Realm"), newClient("Eve-Realm");
 end
@@ -936,6 +942,252 @@ do
     Host.Questions[2].OnYes();
     Host.Questions[2].OnClose();
     equals(Host.DB.SoftRes.MetaData.id, "abc123", "yes still works");
+end
+
+--[[ SOMEONE WHO OUTRANKS THE HOST ]]
+
+do
+    local NEW = { metadata = { id = "new", hidden = false, }, };
+
+    -- Host leads the raid, Eve has a session
+    local function start(hideReserves)
+        local Host, Bob, Eve = raid();
+        Eve.Session:start({ maxReserves = 2, maxPerItem = 1, hideReserves = hideReserves, });
+        advance(1);
+        reserve(Bob, { 100, });
+
+        return Host, Bob, Eve;
+    end
+
+    for _, hideReserves in ipairs({ false, true, }) do
+        local Host, Bob, Eve = start(hideReserves);
+        check(Host.Session:canReplace() and not Bob.Session:canReplace() and not Eve.Session:canReplace(), "only the leader can import over it");
+
+        check(not Host.SoftRes:import(encode(Host, sheet(NEW)), true), "asks first");
+        check(Host.Questions[1].question:find("ends the session of Eve", 1, true), "about Eve's session");
+        check(Bob.Session:isOpen() and Eve.Session:isOpen(), "nothing happened yet");
+        Host.Questions[1].OnYes();
+        advance(2);
+        for _, Client in ipairs({ Host, Bob, Eve, }) do
+            equals(Client.DB.SoftRes.MetaData.id, "new", Client.fqn .. " has the leader's list");
+            equals(Client.Session:current(), nil, "without a session");
+        end
+        equals(#Eve.Questions, 0, "Eve isn't asked");
+        check(contains(Eve.Alerts, "Your soft-reserve session was ended"), "she's told");
+        check(contains(Eve.Messages, "Host replaced it"), "by whom");
+        check(not contains(Chat, "I closed the soft-reserve session"), "it's not her who closed it");
+        check(not contains(Host.Alerts, "session was"), "the leader knows");
+    end
+
+    -- A hidden list isn't shared, the session still ends
+    local Host, Bob, Eve = start(true);
+    Host.SoftRes:import(encode(Host, sheet({ metadata = { id = "new", hidden = true, }, })), true, true);
+    advance(2);
+    check(Host.SoftRes:available() and not Bob.SoftRes:available() and not Eve.SoftRes:available(), "gone for everyone else");
+
+    -- Eve was offline: nobody uses her session again, and she finds out
+    for _, isSameSheet in ipairs({ false, true, }) do
+        Host, Bob, Eve = raid();
+        Eve.SoftRes:import(encode(Eve, sheet()), true);
+        Eve.Session:start({ maxReserves = 2, maxPerItem = 1, });
+        advance(1);
+        Eve.isOffline = true;
+        Host.SoftRes:import(encode(Host, sheet(not isSameSheet and NEW or nil)), true, true);
+        advance(2);
+        local id = isSameSheet and "abc123" or "new";
+        equals(Bob.DB.SoftRes.MetaData.id, id, "Bob has the leader's list");
+        Host = relog(Host);
+        Eve.isOffline = false;
+        Eve.Session:edit("Bob", { 105, });
+        Eve.Session:lock();
+        advance(10);
+        for _, Client in ipairs({ Host, Bob, }) do
+            equals(Client.DB.SoftRes.MetaData.id, id, Client.fqn .. " keeps the leader's list");
+            equals(items(Client, "Bob"), "100,101", "as it was");
+            equals(Client.Session:current(), nil, "without her session");
+        end
+        check(not Eve.Session:isHost() and contains(Eve.Alerts, "Your soft-reserve session was ended"), "Eve is told");
+    end
+
+    -- After a reload she asks by herself
+    Host, Bob, Eve = start();
+    Eve.isOffline = true;
+    Host.SoftRes:import(encode(Host, sheet(NEW)), true, true);
+    advance(2);
+    Eve = relog(Eve);
+    advance(10);
+    check(not Eve.Session:isHost() and contains(Eve.Alerts, "Your soft-reserve session was ended"), "told after a reload");
+
+    -- A new session instead of an import, also when Eve is offline
+    for _, hideReserves in ipairs({ false, true, }) do
+        for _, isOffline in ipairs({ false, true, }) do
+            Host, Bob, Eve = start(hideReserves);
+            Eve.isOffline = isOffline;
+            check(not Host.Session:startsWithList(), "it starts empty");
+            check(Host.Session:start({ maxReserves = 1, maxPerItem = 1, hideReserves = hideReserves, }), "the leader starts one");
+            advance(2);
+            local id = Host.DB.SoftRes.MetaData.id;
+            check(id ~= Eve.DB.SoftRes.MetaData.id or not isOffline, "a new list");
+            equals(items(Host, "Bob"), "", "without the old reserves");
+
+            if (isOffline) then
+                Eve.isOffline = false;
+                Eve.Session:edit("Bob", { 105, });
+                Eve.Session:lock();
+                advance(10);
+            end
+
+            check(contains(Eve.Alerts, "Your soft-reserve session was ended") and not Eve.Session:isHost(), "Eve is told");
+            equals(#Host.Questions + #Eve.Questions, 0, "nobody is asked to go back");
+            equals(Host.DB.SoftRes.MetaData.id, id, "the leader keeps it");
+            equals(Bob.DB.SoftRes.MetaData.id, id, "so does Bob");
+            equals(Bob.Session:current().host, "Host-Realm", "he knows the host");
+            check(reserve(Bob, { 101, }), "and can reserve");
+            equals(items(Host, "Bob"), "101", "with the leader");
+        end
+    end
+
+    -- A question about an assistant's list is outdated once the leader's comes in
+    Host, Bob, Eve = start();
+    Assists["Bob-Realm"] = true;
+    Bob.SoftRes:clear();
+    Bob.SoftRes:import(encode(Bob, sheet({ metadata = { id = "other", hidden = false, }, })), true);
+    advance(1);
+    equals(#Eve.Questions, 1, "asked about Bob's");
+    Host.SoftRes:import(encode(Host, sheet(NEW)), true, true);
+    advance(1);
+    equals(Eve.DB.SoftRes.MetaData.id, "new", "the leader's comes in");
+    Eve.Questions[1].OnYes();
+    equals(Eve.DB.SoftRes.MetaData.id, "new", "yes doesn't bring Bob's back");
+
+    -- An assistant can't take the leader's place as the one who ended it
+    Bob.Session:rememberReplaced("ended", "Host-Realm");
+    Bob.Session:rememberReplaced("ended", "Eve-Realm");
+    check(Bob.Session:wasReplaced("list", "ended", "Eve-Realm"), "it stays over");
+
+    -- Without the leader her session counts again
+    Host, Bob, Eve = start();
+    Eve.isOffline = true;
+    Host.SoftRes:import(encode(Host, sheet(NEW)), true, true);
+    advance(2);
+    Eve.isOffline = false;
+    Leader = "Eve-Realm";
+    Group = { "Bob-Realm", "Eve-Realm", };
+    Eve.Session:lock();
+    advance(1);
+    equals(Bob.DB.SoftRes.MetaData.id, Eve.DB.SoftRes.MetaData.id, "Bob follows the new leader");
+
+    -- Cleared first, like in older versions
+    Host, Bob, Eve = start();
+    Host.SoftRes:clear();
+    Host.SoftRes:import(encode(Host, sheet(NEW)), true);
+    advance(2);
+    equals(#Eve.Questions, 0, "still not asked");
+    equals(Eve.DB.SoftRes.MetaData.id, "new", "Eve has the list");
+    check(contains(Eve.Alerts, "Your soft-reserve session was ended"), "and is told");
+
+    -- A whispered list can be an old one
+    Host, Bob, Eve = raid();
+    Host.SoftRes:import(encode(Host, sheet()), true);
+    Eve.DB.SoftRes = {};
+    Scheduled = {};
+    Eve.Session:start({ maxReserves = 2, maxPerItem = 1, });
+    Host.Session:sendList("Eve-Realm");
+    advance(.5);
+    check(Eve.Session:isHost() and #Eve.Questions == 1, "so that one is a question");
+
+    -- The leader's own list isn't replaced without asking
+    Host, Bob, Eve = raid();
+    Host.SoftRes:import(encode(Host, sheet()), true);
+    advance(1);
+    Eve.DB.SoftRes = {};
+    Eve.SoftRes:import(encode(Eve, sheet(NEW)), true);
+    advance(1);
+    equals(#Host.Questions, 1, "the leader is asked");
+    check(Host.Questions[1].question:find("is sharing other soft-reserves. Replace the ones you imported", 1, true), "about his list");
+    equals(Bob.DB.SoftRes.MetaData.id, "new", "Bob has Eve's for now");
+    Host.Questions[1].OnNo();
+    Host.Questions[1].OnClose();
+    advance(1);
+    equals(Host.DB.SoftRes.MetaData.id .. Bob.DB.SoftRes.MetaData.id, "abc123abc123", "no gives everyone the leader's list again");
+
+    -- Equals: asked, like before
+    Host, Bob, Eve = raid();
+    Leader = "Walk-Realm";
+    Host.Session:start({ maxReserves = 2, maxPerItem = 1, });
+    advance(1);
+    check(not Eve.Session:canReplace(), "an assistant can't import over another assistant's session");
+    Eve.SoftRes:clear();
+    Eve.SoftRes:import(encode(Eve, sheet(NEW)), true);
+    advance(1);
+    check(Host.Session:isHost() and #Host.Questions == 1, "the host is asked");
+
+    -- Taking over
+    Host, Bob, Eve = start();
+    Host.Session:takeOver();
+    advance(1);
+    check(Host.Session:isHost() and not Eve.Session:isHost(), "the leader runs it");
+    equals(items(Host, "Bob"), "100", "with what was reserved");
+    check(contains(Eve.Alerts, "Your soft-reserve session was taken over"), "Eve is told");
+    equals(#Bob.Alerts, 1, "it's not news to others");
+end
+
+--[[ A HOST WHO ISN'T HERE ]]
+
+do
+    for _, hideReserves in ipairs({ false, true, }) do
+        for _, NewGroup in ipairs({ {}, { "Bob-Realm", "Eve-Realm", }, }) do
+            local Host, Bob = raid();
+            local opened;
+            Bob.GL.Interface.SoftRes.Importer.draw = function () opened = "importer"; end;
+            Bob.GL.Interface.SoftRes.Overview.draw = function () opened = "overview"; end;
+            Bob.GL.Interface.SoftRes.Reserve.open = function () opened = "reserve"; end;
+            local function draw()
+                opened = nil;
+                Bob.SoftRes:draw();
+                advance(1);
+
+                return opened;
+            end
+
+            Host.Session:start({ maxReserves = 2, maxPerItem = 1, hideReserves = hideReserves, });
+            advance(1);
+            equals(draw(), "reserve", "with the host there you can reserve");
+
+            Group = NewGroup;
+            equals(draw(), hideReserves and "importer" or "overview", "without him you can't");
+            check(not Bob.Session:canReserve() and Bob.Session:canReplace(), "his session can be replaced");
+            equals(Bob.Session:stateText(), "You're not in the host's group", "it says why");
+            Traffic = {};
+            equals(select(2, reserve(Bob, { 100, })), "notInGroup", "reserving is refused");
+            equals(#Traffic, 0, "without asking him");
+
+            -- The host himself isn't bothered
+            check(Host.Session:canReserve() or #NewGroup > 0, "your own session works without a group");
+
+            Group = { "Host-Realm", "Bob-Realm", };
+            equals(draw(), "reserve", "it's back once you're together again");
+        end
+    end
+
+    -- What's left of a hidden session isn't in the way
+    local Host, Bob = raid();
+    Host.Session:start({ maxReserves = 2, maxPerItem = 1, hideReserves = true, });
+    advance(1);
+    reserve(Bob, { 100, });
+    check(not Bob.Session:start({ maxReserves = 1, }), "not while the host is there");
+    Group = {};
+    check(Bob.Session:start({ maxReserves = 1, maxPerItem = 1, }), "you can start your own");
+    check(Bob.Session:isHost() and not Bob.DB.SoftRes.MetaData.partial, "a new one");
+    equals(items(Bob, "Bob"), "", "without the old reserves");
+
+    Host, Bob = raid();
+    Host.Session:start({ maxReserves = 2, maxPerItem = 1, hideReserves = true, });
+    advance(1);
+    Group = {};
+    Bob.SoftRes:import(encode(Bob, sheet()), true);
+    equals(#Bob.Questions, 0, "or import without a question");
+    equals(Bob.DB.SoftRes.MetaData.id, "abc123", "right away");
 end
 
 --[[ LOOT AND ROLLS IN CHAT ]]
@@ -1869,6 +2121,71 @@ do
         Eve.SoftRes:clear();
         advance(1);
     end
+end
+
+-- The import button, and leaving the host's group
+do
+    local Host, Bob, Eve = raid();
+    local HostUI, BobUI = addWindows(Host), addWindows(Bob);
+    Eve.Session:start({ maxReserves = 2, maxPerItem = 1, hideReserves = true, });
+    advance(1);
+
+    Bob.SoftRes:draw();
+    check(BobUI.Reserve.isVisible and not BobUI.Reserve.ImportButton:IsShown(), "players can't import over a session");
+    Host.SoftRes:draw();
+    check(HostUI.Reserve.ImportButton:IsShown(), "the leader can, also when it's hidden");
+    HostUI.Reserve.ImportButton:Click();
+    check(HostUI.Importer.isVisible and not HostUI.Reserve.isVisible, "with the importer");
+    check(HostUI.Importer.StartButton:IsShown(), "or a new session");
+    HostUI.Importer.Input:text(encode(Host, sheet()));
+    HostUI.Importer:import();
+    Host.Questions[1].OnYes();
+    advance(2);
+    check(not HostUI.Importer.isVisible and HostUI.Overview.isVisible, "then the overview opens");
+    check(not HostUI.Overview.ImportButton:IsShown(), "with nothing to replace");
+    check(not BobUI.Reserve.isVisible, "Bob's window closes");
+    equals(items(Bob, "Bob"), "100,101", "he has the list");
+
+    -- A visible one
+    Host.SoftRes:clear();
+    Eve.SoftRes:clear();
+    Bob.SoftRes:clear();
+    Eve.Session:start({ maxReserves = 2, maxPerItem = 1, });
+    advance(1);
+    HostUI.Overview:draw();
+    check(HostUI.Overview.ImportButton:IsShown() and HostUI.Overview.TakeOverButton:IsShown(), "the overview has both");
+
+    -- A new session in its place
+    Host.Questions = {};
+    HostUI.Overview.ImportButton:Click();
+    HostUI.Importer.StartButton:Click();
+    check(HostUI.StartSession.isVisible, "the rules come first");
+    equals(HostUI.StartSession.SaveButton:getText(), "Start session", "for a new one");
+    HostUI.StartSession.MaxReserves:value(1);
+    HostUI.StartSession:save();
+    equals(#Host.Questions, 1, "asks once");
+    check(Host.Questions[1].question:find("ends the session of Eve", 1, true), "about Eve's session");
+    check(Eve.Session:isOpen() and HostUI.StartSession.isVisible, "nothing happened yet");
+    Host.Questions[1].OnYes();
+    advance(2);
+    check(Host.Session:isHost() and not Eve.Session:isHost(), "the leader has a new one");
+    equals(Bob.Session:current().maxReserves, 1, "with his rules");
+    check(not HostUI.StartSession.isVisible and not HostUI.Importer.isVisible and HostUI.Overview.isVisible, "the overview opens");
+    HostUI.Importer:draw();
+    check(not HostUI.Importer.StartButton:IsShown(), "your own session has to be closed first");
+    HostUI.Importer:close();
+
+    Bob.SoftRes:draw();
+    check(BobUI.Reserve.isVisible, "Bob can reserve");
+    Group = {};
+    Bob.GL.Events:fire("GL.GROUP_ROSTER_UPDATE_THROTTLED");
+    advance(1);
+    check(not BobUI.Reserve.isVisible, "until he leaves the group");
+    Bob.SoftRes:draw();
+    advance(1);
+    check(not BobUI.Reserve.isVisible and BobUI.Overview.isVisible, "then he gets the overview");
+    check(not BobUI.Overview.ReserveButton:IsShown() and not BobUI.Overview.OpenChip:IsShown(), "which isn't open for him");
+    check(BobUI.Overview.ImportButton:IsShown(), "and can be replaced");
 end
 
 --[[ FORGED SENDERS ]]

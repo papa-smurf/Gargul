@@ -94,6 +94,10 @@ function Reserve:window()
     self.AllButton = UI.Button(Footer):text(L["All reserves"]):grow(true, 0):onClick(function ()
         SoftRes:drawOverview();
     end);
+    self.ImportButton = UI.Button(Footer):text(L["Import"]):grow(true, 0):onClick(function ()
+        self:close();
+        GL.Interface.SoftRes.Importer:draw();
+    end):tooltip(L["Ends this session: import other soft-reserves or start a new session"]);
     UI.Button(Footer):text(L["Close"]):grow(true, 0):onClick(function ()
         self:close();
     end);
@@ -209,8 +213,8 @@ function Reserve:refresh()
         return;
     end
 
-    -- The session was closed, or replaced by a list without one
-    if (not State) then
+    -- The session was closed or replaced by a list without one, or we're no longer in the host's group
+    if (not State or not Session:isHostHere()) then
         self:close();
         return;
     end
@@ -225,6 +229,7 @@ function Reserve:refresh()
     self.Note:text(State.note or ""):shown(not GL:empty(State.note));
     self.ItemInput:shown(isOpen):enabled(not self.isSaving);
     self.AllButton:shown(not DB:get("SoftRes.MetaData.partial"));
+    self.ImportButton:shown(Session:canReplace());
     self.List:emptyText(isOpen and L["Nothing reserved yet, add an item above"] or L["You didn't reserve anything"]);
 
     local Rows = {};
@@ -255,7 +260,7 @@ end
 
 ---@return nil
 function Reserve:open()
-    if (not Session:current()) then
+    if (not Session:isHostHere()) then
         SoftRes:draw();
         return;
     end
@@ -268,6 +273,7 @@ function Reserve:open()
         for listener, event in pairs({
             SoftResReserveImportedListener = "GL.SOFTRES_IMPORTED",
             SoftResReserveChangedListener = "GL.SOFTRES_CHANGED",
+            SoftResReserveRosterListener = "GL.GROUP_ROSTER_UPDATE_THROTTLED",
         }) do
             GL.Events:register(listener, event, function ()
                 self:load();
@@ -288,6 +294,7 @@ function Reserve:handleHide()
     self.isVisible = false;
     GL.Events:unregister("SoftResReserveImportedListener");
     GL.Events:unregister("SoftResReserveChangedListener");
+    GL.Events:unregister("SoftResReserveRosterListener");
     GL:cancelTimer("SoftResReserveState");
     self.ItemPicker:release();
     UI:hideTooltip();

@@ -429,14 +429,16 @@ end
 
 --- Draw the importer, the reserve window (while players can change their reserves) or the overview
 --- based on the current soft-reserve data
+---
+---@return nil
 function SoftRes:draw()
     -- No data available, show importer
-    if (not self:available()) then
+    if (not self:available() or GL.SoftResSession:isLeftover()) then
         GL.Interface.SoftRes.Importer:draw();
         return;
     end
 
-    if (GL.SoftResSession:isOpen() and not GL.SoftResSession:isHost()) then
+    if (GL.SoftResSession:canReserve() and not GL.SoftResSession:isHost()) then
         GL.Interface.SoftRes.Reserve:open();
         return;
     end
@@ -893,9 +895,12 @@ end
 function SoftRes:import(data, openOverview, isConfirmed)
     openOverview = GL:toboolean(openOverview);
 
-    if (openOverview and not isConfirmed and GL.SoftResSession:hasInGameData()) then
+    local Session = GL.SoftResSession;
+    local State = openOverview and Session:canReplace() and Session:current() or nil; -- Someone else's session
+    local question = openOverview and not isConfirmed and Session:replaceQuestion() or nil;
+    if (question) then
         GL.Interface.Dialogs.PopupDialog:open({
-            question = L["This replaces your current soft-reserves and every change made in-game. Do you want to continue?"],
+            question = question,
             OnYes = function ()
                 self:import(data, openOverview, true);
             end,
@@ -983,6 +988,10 @@ function SoftRes:import(data, openOverview, isConfirmed)
 
         if (reportStatus and unknownItems > 0) then
             GL:warning((L["Items skipped because they don't exist in this version of the game: %s"]):format(unknownItems));
+        end
+
+        if (State) then
+            Session:replace(previousID, State);
         end
 
         -- Only the player who pasted the export is the importer. Receiving the same raid again keeps that
@@ -1827,7 +1836,7 @@ function SoftRes:receiveSoftRes(CommMessage)
 
     local importString = CommMessage.content;
     if (type(importString) == "string" and importString ~= "") then
-        if (GL.SoftResSession:receiveList((self:decodeGargulData(importString)), importString, CommMessage.senderFqn)) then
+        if (GL.SoftResSession:receiveList((self:decodeGargulData(importString)), importString, CommMessage)) then
             return true;
         end
 

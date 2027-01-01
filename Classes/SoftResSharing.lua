@@ -257,6 +257,21 @@ function Session:sendState(recipient)
     }):send();
 end
 
+--- Tell others a session is over because other soft-reserves took its place
+---
+---@param listID string
+---@param sessionID string
+---@param recipient? string The whole group by default
+---@return nil
+function Session:sendReplaced(listID, sessionID, recipient)
+    GL.CommMessage.new({
+        action = CommActions.broadcastSoftResSession,
+        content = { id = listID, session = sessionID, closed = true, replaced = true, },
+        channel = recipient and "WHISPER" or "GROUP",
+        recipient = recipient,
+    }):send();
+end
+
 --- Send the whole list, or just the session when it's hidden
 ---
 ---@return nil
@@ -358,6 +373,7 @@ function Session:shareChanges()
         action = CommActions.broadcastSoftResChanges,
         content = {
             id = DB:get("SoftRes.MetaData.id"),
+            session = self:current() and self:current().id or nil,
             previous = previous,
             revision = self:revision(),
             at = DB:get("SoftRes.MetaData.changedAt"),
@@ -444,42 +460,79 @@ end
 
 --[[ RECEIVING ]]
 
---- Someone else's list would replace a session of our own, or a hidden session the list we imported: ask first
+--- Did we import this list ourselves? Hidden sessions of others don't count
+---
+---@return boolean
+function Session:isOwnImport()
+    return SoftRes:available()
+        and DB:get("SoftRes.MetaData.importedBySelf") == true
+        and not DB:get("SoftRes.MetaData.partial");
+end
+
+--- Our soft-reserves win from those of someone we outrank, so whoever took theirs gets ours back
+---
+---@param sender string
+---@return nil
+function Session:shareAgain(sender)
+    if (self:outranks(GL.User.fqn, sender) and (self:isShared() or self:hidesReserves())) then
+        self:shareAll();
+    end
+end
+
+--- Someone else's list would replace a session of our own, or a list we imported: ask first if we'd lose something
 ---
 ---@param id string
----@param sender string
+---@param CommMessage CommMessage
 ---@param apply function
 ---@param isHidden? boolean We'd only get our own reserves
 ---@return nil
-function Session:offer(id, sender, apply, isHidden)
+function Session:offer(id, CommMessage, apply, isHidden)
+    local sender = CommMessage.senderFqn;
+    local isBroadcast = CommMessage.channel ~= nil and CommMessage.channel ~= "WHISPER";
     local isOwn = self:isOwn();
-    local isOwnImport = SoftRes:available()
-        and DB:get("SoftRes.MetaData.importedBySelf") == true
-        and not DB:get("SoftRes.MetaData.partial");
+    local isOwnImport = self:isOwnImport();
+
+    -- The whole group uses theirs now. Whispers are answers to a request, those can be an old list
+    if (isOwn and isBroadcast and self:outranks(sender, GL.User.fqn)) then
+        self.Offer = nil; -- A question that's still open is about what we just lost
+        self:loseSession(sender);
+        apply();
+        return;
+    end
 
     if ((isOwn or isOwnImport) and self.Declined[id]) then
+        if (isBroadcast) then
+            self:shareAgain(sender);
+        end
+
         return;
     end
 
     -- The full list of a hidden session we were asked about replaces that question
     local isAsked = self.Offer ~= nil and self.Offer.id == id;
-    if (not isOwn and not (isOwnImport and (isHidden or isAsked))) then
+    if (not isOwn and not (isOwnImport and (isHidden or isAsked or self:outranks(GL.User.fqn, sender)))) then
+        self.Offer = nil;
         apply();
         return;
     end
 
     -- Only the latest one matters while we're in combat or haven't answered
     local isWaiting = self.Offer ~= nil;
-    self.Offer = { id = id, sender = sender, apply = apply, };
+    self.Offer = { id = id, sender = sender, apply = apply, isHidden = isHidden, };
 
     if (isWaiting) then
         return;
     end
 
     GL:afterCombatDo(function ()
+        if (not self.Offer) then
+            return;
+        end
+
         local question = self:isOwn()
             and L["%s is sharing other soft-reserves. Replace your own session with those?"]
-            or L["%s started a soft-reserve session. Replace the soft-reserves you imported?"];
+            or self.Offer.isHidden and L["%s started a soft-reserve session. Replace the soft-reserves you imported?"]
+            or L["%s is sharing other soft-reserves. Replace the ones you imported?"];
 
         GL.Interface.Dialogs.PopupDialog:open({
             question = question:format(GL:formatPlayerName(self.Offer.sender, { colorize = true, })),
@@ -492,9 +545,12 @@ function Session:offer(id, sender, apply, isHidden)
                 end
             end,
             OnNo = function ()
-                if (self.Offer) then
-                    self.Declined[self.Offer.id] = true;
-                    self.Offer = nil;
+                local Offer = self.Offer;
+                self.Offer = nil;
+
+                if (Offer) then
+                    self.Declined[Offer.id] = true;
+                    self:shareAgain(Offer.sender);
                 end
             end,
             -- Closed without an answer: ask again next time
@@ -509,9 +565,10 @@ end
 ---
 ---@param Data? table The decoded export, nil when it isn't one
 ---@param importString string
----@param sender string
+---@param CommMessage CommMessage
 ---@return boolean handled
-function Session:receiveList(Data, importString, sender)
+function Session:receiveList(Data, importString, CommMessage)
+    local sender = CommMessage.senderFqn;
     local Metadata = Data and Data.metadata or {};
     local Shared = type(Metadata.gargul) == "table" and Metadata.gargul or nil;
     local id = tostring(Metadata.id or "");
@@ -522,8 +579,13 @@ function Session:receiveList(Data, importString, sender)
             return true;
         end
 
+        local State = toState(Shared.Session);
+        if (State and self:wasReplaced(id, State.id, sender)) then
+            return true;
+        end
+
         if (not isSameList) then
-            self:offer(id, sender, function ()
+            self:offer(id, CommMessage, function ()
                 self:applyList(Data, importString, sender);
             end);
 
@@ -531,7 +593,6 @@ function Session:receiveList(Data, importString, sender)
         end
 
         -- Someone sending us our own session has nothing new
-        local State = toState(Shared.Session);
         local isOurs = self:isHost() and State ~= nil and GL:playerNamesMatch(State.host, GL.User.fqn);
 
         if (not isOurs and (tonumber(Shared.revision) or 0) > self:revision()) then
@@ -550,11 +611,11 @@ function Session:receiveList(Data, importString, sender)
         end
     end
 
-    if (not self:isOwn()) then
+    if (not self:isOwn() and (isSameList or not self:isOwnImport())) then
         return false;
     end
 
-    self:offer(id, sender, function ()
+    self:offer(id, CommMessage, function ()
         SoftRes:import(importString);
     end);
 
@@ -576,6 +637,7 @@ function Session:snapshot()
         importedAt = DB:get("SoftRes.MetaData.importedAt"),
         importedBySelf = DB:get("SoftRes.MetaData.importedBySelf"),
         State = self:current(),
+        isHost = self:isHost(),
         createdBySelf = self:isOwn(),
         isOpen = self:isOpen(),
         lastChange = lastChange,
@@ -665,7 +727,9 @@ function Session:notify(Before, sender)
     local Now = self:snapshot();
     local hasNewChanges = Now.lastChange > (isSameList and Before.lastChange or 0);
 
-    if (isOpen and not (isSameList and Before.isOpen)) then
+    if (isSameList and Before.isHost and State and not self:isHost()) then
+        self:tellHost("showTakenOverAlert", State.host);
+    elseif (isOpen and not (isSameList and Before.isOpen)) then
         self:queueAlert("showOpenedAlert");
     elseif (isNewlyLocked) then
         self:queueAlert("showLockedAlert");
@@ -700,10 +764,19 @@ function Session:receiveState(CommMessage)
 
     -- The previous host is back
     if (Content.resumed) then
-        if (isSameList and self:isHost() and self:revision() > (tonumber(Content.revision) or 0)) then
+        if (not self:wasReplaced(Content.id, Content.session, sender)
+            and isSameList
+            and self:isHost()
+            and self:revision() > (tonumber(Content.revision) or 0)
+        ) then
             self:sendList(sender);
         end
 
+        return;
+    end
+
+    if (Content.closed and Content.replaced and type(Content.session) == "string") then
+        self:receiveReplaced(Content.session, sender);
         return;
     end
 
@@ -716,7 +789,11 @@ function Session:receiveState(CommMessage)
     end
 
     local State = toState(Content.Session);
-    if (not State or (isSameList and (self:isOwn() or (tonumber(Content.revision) or 0) < self:revision()))) then
+    if (not State or self:wasReplaced(Content.id, State.id, sender)) then
+        return;
+    end
+
+    if (isSameList and (self:isOwn() or (tonumber(Content.revision) or 0) < self:revision())) then
         return;
     end
 
@@ -725,7 +802,7 @@ function Session:receiveState(CommMessage)
         return;
     end
 
-    self:offer(Content.id, sender, function ()
+    self:offer(Content.id, CommMessage, function ()
         self:applyState(Content, State, sender);
     end, true);
 end
@@ -814,6 +891,54 @@ function Session:receiveClose(sender)
     self:applied();
 end
 
+--- Someone imported or started something else over the session
+---
+---@param sessionID string
+---@param sender string
+---@return nil
+function Session:receiveReplaced(sessionID, sender)
+    self:rememberReplaced(sessionID, sender);
+
+    local State = self:current();
+    if (not State or State.id ~= sessionID or not self:outranks(sender, State.host)) then
+        return;
+    end
+
+    if (not self:isHost()) then
+        GL:notice((L["%s closed the soft-reserve session"]):format(GL:formatPlayerName(sender, { colorize = true, })));
+    end
+
+    self:loseSession(sender);
+    SoftRes:clear();
+end
+
+--- Someone else's soft-reserves are about to replace our session. Dropped first, so we don't tell the group we closed it
+---
+---@param sender string
+---@return nil
+function Session:loseSession(sender)
+    local wasHost = self:isHost();
+
+    DB.SoftRes.Session = nil;
+
+    if (wasHost) then
+        self:tellHost("showReplacedAlert", sender);
+    end
+end
+
+--- Let the host know they lost their session
+---
+---@param method string
+---@param name string Who has it now
+---@return nil
+function Session:tellHost(method, name)
+    name = GL:formatPlayerName(name, { colorize = true, });
+
+    GL:afterCombatDo(function ()
+        self[method](self, name);
+    end);
+end
+
 --- Someone's reserves changed
 ---
 ---@param CommMessage CommMessage
@@ -828,6 +953,10 @@ function Session:receiveChanges(CommMessage)
         or type(Content.Players) ~= "table"
         or not self:trusts(sender)
     ) then
+        return;
+    end
+
+    if (self:wasReplaced(Content.id, Content.session, sender)) then
         return;
     end
 
@@ -893,6 +1022,11 @@ function Session:requestReserves(Items, callback)
 
     if (not State) then
         callback(false, { code = "locked", });
+        return;
+    end
+
+    if (not self:isHostHere()) then
+        callback(false, { code = "notInGroup", });
         return;
     end
 

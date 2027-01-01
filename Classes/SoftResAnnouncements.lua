@@ -241,7 +241,7 @@ function Session:queueAlert(method, Keys)
         local Alerts = self.QueuedAlerts;
         self.QueuedAlerts = {};
 
-        if (Alerts.showOpenedAlert and self:isOpen()) then
+        if (Alerts.showOpenedAlert and self:canReserve()) then
             self:showOpenedAlert();
         end
 
@@ -281,6 +281,41 @@ function Session:showLockedAlert()
         hint = L["Click to see all reserves"],
         onClick = function ()
             GL.Interface.SoftRes.Overview:openChanges();
+        end,
+    });
+end
+
+--- Our session is gone, someone who outranks us uses other soft-reserves
+---
+---@param name string
+---@return nil
+function Session:showReplacedAlert(name)
+    local title, message = L["Your soft-reserve session was ended"], (L["%s replaced it with other soft-reserves"]):format(name);
+
+    GL:warning(("%s: %s"):format(title, message));
+    GL.Interface.Alerts:fire("GargulAlert", {
+        icon = ICON,
+        title = title,
+        message = message,
+        duration = 15,
+    });
+end
+
+--- Someone else runs our session now
+---
+---@param name string
+---@return nil
+function Session:showTakenOverAlert(name)
+    local title, message = L["Your soft-reserve session was taken over"], (L["%s runs it from now on"]):format(name);
+
+    GL:warning(("%s: %s"):format(title, message));
+    GL.Interface.Alerts:fire("GargulAlert", {
+        icon = ICON,
+        title = title,
+        message = message,
+        hint = L["Click to see all reserves"],
+        onClick = function ()
+            SoftRes:drawOverview();
         end,
     });
 end

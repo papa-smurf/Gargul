@@ -629,6 +629,10 @@ function Overview:buildSession(Body)
             end,
         });
     end):tooltip(L["For when the host left. Players send their reserves to you instead"]);
+    self.ImportButton = UI.Button(self.SessionBar):text(L["Import"]):onClick(function ()
+        self:close();
+        GL.Interface.SoftRes.Importer:draw();
+    end):tooltip(L["Ends this session: import other soft-reserves or start a new session"]);
 
     -- Unlocking asks for the rules too: the timer is over, and they may be why it's opened again
     local changeRules = function ()
@@ -895,7 +899,7 @@ function Overview:refreshHeader()
     self.Title:text(GL:empty(instances) and L["Soft-Reserves"] or instances);
     self.LockedChip:shown(GL:higherThanZero(MetaData.lockedAt));
     self.HiddenChip:shown(Session:isMarkedHidden());
-    self.OpenChip:shown(Session:isOpen());
+    self.OpenChip:shown(Session:canReserve());
     local incomplete = 0;
     for _, Entry in ipairs(self.Entries) do
         if (Entry.srCount > 0 and Entry.srCount < Entry.limit) then
@@ -922,7 +926,7 @@ end
 ---@return nil
 function Overview:refreshSession()
     local State = Session:current();
-    local isOpen, isHost = Session:isOpen(), Session:isHost();
+    local isHost = Session:isHost();
     local canStart = not State and Session:canEdit();
     local changes = #Session:changes();
 
@@ -932,11 +936,12 @@ function Overview:refreshSession()
         or L["Changed in-game after the import, for %s players"]):format(changes));
 
     self.SessionBar:shown(State ~= nil or canStart);
-    self.ReserveButton:shown(isOpen);
+    self.ReserveButton:shown(Session:canReserve());
     self.RulesButton:shown(State ~= nil and isHost and not State.locked);
     self.LockButton:shown(State ~= nil and isHost and not State.locked);
     self.UnlockButton:shown(State ~= nil and isHost and State.locked);
     self.TakeOverButton:shown(Session:canTakeOver());
+    self.ImportButton:shown(Session:canReplace());
     self.StartButton:shown(canStart);
     self:refreshSessionText();
 end
@@ -946,7 +951,7 @@ end
 ---@return nil
 function Overview:refreshSessionText()
     local State = Session:current();
-    local secondsLeft = Session:isOpen() and Session:secondsLeft() or 0;
+    local secondsLeft = Session:canReserve() and Session:secondsLeft() or 0;
 
     self.SessionText:text(State
         and ("%s\n%s"):format(Session:stateText(), (L["Host: %s"]):format(GL:formatPlayerName(State.host, { colorize = true, })))
