@@ -348,6 +348,8 @@ function GL:bugReportContext()
                 season = callIfExists(C_Seasons, "GetActiveSeason"),
                 hardcore = callIfExists(C_GameRules, "IsHardcoreActive"),
                 selfFound = callIfExists(C_GameRules, "IsSelfFoundActive"),
+                gamepadEnabled = callIfExists(C_GamePad, "IsEnabled"),
+                gamepadUI = GL.IsGamepadUI(),
             };
         end),
 

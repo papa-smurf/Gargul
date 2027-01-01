@@ -45,6 +45,7 @@ _G.GetBuildInfo = function () return "1.60.1", "71619", "Dec 21 2026", 16001; en
 _G.GetNumGroupMembers = function () return 0; end;
 _G.GetInstanceInfo = function () return "Eastern Kingdoms", "none", 0, "", 0, 0, false, 0; end;
 _G.C_CVar = { GetCVar = function () return "1"; end, };
+_G.C_GamePad = { IsEnabled = function () return true; end, };
 _G.date = os.date;
 
 local function sameValue(left, right)
@@ -83,6 +84,7 @@ local function newClient(name, Saved)
         GetAddOnMetadata = function () return "9.0.2"; end,
         GetAddOnEnableState = function () return 2; end,
         IsAddOnLoaded = function () return true; end,
+        IsGamepadUI = function () return true; end,
     });
 
     Frames.load(ROOT, "Utils/Misc.lua", GL);
@@ -219,6 +221,20 @@ test("A report holds the shared settings this character uses", function ()
     equals(Report.Settings.RollTracking.Brackets[1][3], 100, "real lists stay lists");
     equals(Report.Settings.UI, nil, "no window settings");
     equals(Reporter.Settings:get("GargulMasterLoot.ItemRules")[19019], "random", "their own settings don't change");
+end);
+
+test("A report says whether they play with a gamepad", function ()
+    local Client = decode(Me.GL, REPORT).Context.Client;
+
+    equals(Client.gamepadEnabled, true, "gamepad support is on");
+    equals(Client.gamepadUI, true, "and so is the game's gamepad interface");
+
+    local GamePad = _G.C_GamePad;
+    _G.C_GamePad = nil;
+    Client = Reporter.GL:bugReportContext().Client;
+    _G.C_GamePad = GamePad;
+    equals(Client.gamepadEnabled, nil, "unknown on a client without gamepad support");
+    equals(Client.build, "71619", "which doesn't break the rest");
 end);
 
 test("Pasting shows what the import does", function ()

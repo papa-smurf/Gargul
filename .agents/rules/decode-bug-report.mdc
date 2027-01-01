@@ -33,7 +33,7 @@ python Scripts/decode_bug_report.py Scripts/bug_report_input.txt --key Settings.
 **Other payload paths:**
 - `Errors` — recent Gargul Lua errors and blocked actions (message, stack, count, firstSeen/lastSeen, version; `source = "BugGrabber"` when read from BugGrabber)
 - `Context.Time` — `generatedAt` (server epoch), `localTime`, `realmTime`; use to place "it happened X ago" on a timeline
-- `Context.Client` — build, locale, region, Classic season ID, hardcore/self-found
+- `Context.Client` — build, locale, region, Classic season ID, hardcore/self-found, `gamepadEnabled` (gamepad support is on), `gamepadUI` (Forever's gamepad interface is on, the one that gets actions blocked). No `gamepadUI` at all means the report is from before it was added, not that they play without one
 - `Context.Group` / `Context.Instance` — group size, loot method, lead/assist/ML, instance and difficulty
 - `Context.Features` — comm trace on, active GDKP session, GML active, SoftRes/TMB metadata, active UI theme
 - `AddonData[name]` — `{ version, enabled, loaded, reason it couldn't load }`
