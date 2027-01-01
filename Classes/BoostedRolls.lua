@@ -569,6 +569,26 @@ function BoostedRolls:minBoostedRoll(points)
     return math.max(1, self:maxBoostedRoll(points) - 99);
 end
 
+--- Turn a regular 1-100 roll into the roll the same player would have made with these points
+---
+---@param roll number
+---@param points number
+---@return number, number, number The roll, the lowest and the highest roll possible
+function BoostedRolls:projectRoll(roll, points)
+    local Systems = GL.Data.Constants.BoostedRollSystems;
+    local system = GL.Settings:get("BoostedRolls.system", Systems.INCREASED_BOTH);
+    local low, high = self:minBoostedRoll(points), self:maxBoostedRoll(points);
+    local projected = roll + high - 100;
+
+    if (system == Systems.FIXED) then
+        projected = high;
+    elseif (system == Systems.INCREASED_MAX) then
+        projected = math.ceil(roll * high / 100);
+    end
+
+    return math.max(low, math.min(high, projected)), low, high;
+end
+
 --- Detect boosted rolls.
 ---
 ---@param low number

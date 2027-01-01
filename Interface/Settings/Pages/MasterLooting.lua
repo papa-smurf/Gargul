@@ -451,6 +451,13 @@ Pages.awarding = {
                     parent = "AwardingLoot.awardMessagesEnabled",
                 },
                 {
+                    id = "AwardingLoot.includeRollDetails",
+                    type = "checkbox",
+                    label = L["Include the winning roll"],
+                    description = L["Roll type, amount and range"],
+                    parent = "AwardingLoot.awardMessagesEnabled",
+                },
+                {
                     id = "PackMule.announceDisenchantedItems",
                     type = "checkbox",
                     label = L["Announce disenchanted items"],

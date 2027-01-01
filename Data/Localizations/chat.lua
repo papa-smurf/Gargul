@@ -152,6 +152,7 @@ L.CHAT = {
 
         --[[ AWARD ]]
         ["Random winner for %s selected (%s)"] = "Zufälliger Gewinner für %s ausgewählt (%s)", -- First %s is item, second %s is player,
+        [" (%s: %s, %s-%s)"] = " (%s: %s, %s-%s)",
         [" (LC votes: %s)"] = " (LC-Stimmen: %s)",
         ["Gargul Master Loot: %s rolled %s on %s instead of passing"] = "Gargul Plündermeister: %s hat %s auf %s gewürfelt, statt zu passen",
         ["Hi ${player}, your ${cut} cut has arrived! - Gargul"] = "Hi ${player}, dein Anteil von ${cut} ist angekommen! - Gargul",
@@ -311,6 +312,7 @@ L.CHAT = {
 
         --[[ AWARD ]]
         ["Random winner for %s selected (%s)"] = "已为 %s 随机选出获胜者 (%s)", -- First %s is item, second %s is player,
+        [" (%s: %s, %s-%s)"] = " (%s: %s, %s-%s)",
         [" (LC votes: %s)"] = " (议会票数：%s)",
         ["Gargul Master Loot: %s rolled %s on %s instead of passing"] = "Gargul 拾取分配：%s 对 %s Roll了 %s，而非放弃",
         ["Hi ${player}, your ${cut} cut has arrived! - Gargul"] = "嗨 ${player}，你的 ${cut} 分成已到账！- Gargul",
@@ -466,6 +468,7 @@ L.CHAT = {
 
         --[[ AWARD ]]
         ["Random winner for %s selected (%s)"] = "Ganador aleatorio de %s elegido (%s)", -- First %s is item, second %s is player,
+        [" (%s: %s, %s-%s)"] = " (%s: %s, %s-%s)",
         [" (LC votes: %s)"] = " (votos del CB: %s)",
         ["Gargul Master Loot: %s rolled %s on %s instead of passing"] = "Gargul Maestro despojador: %s sacó %s en %s en lugar de pasar",
         ["Hi ${player}, your ${cut} cut has arrived! - Gargul"] = "Hola ${player}, ¡tu parte de ${cut} ha llegado! - Gargul",
@@ -624,6 +627,7 @@ L.CHAT = {
 
         --[[ AWARD ]]
         ["Random winner for %s selected (%s)"] = "Gagnant tiré au sort pour %s (%s)", -- First %s is item, second %s is player,
+        [" (%s: %s, %s-%s)"] = " (%s: %s, %s-%s)",
         [" (LC votes: %s)"] = " (votes du conseil : %s)",
         ["Gargul Master Loot: %s rolled %s on %s instead of passing"] = "Gargul Master Loot : %s a roll %s sur %s au lieu de passer",
         ["Hi ${player}, your ${cut} cut has arrived! - Gargul"] = "Salut ${player}, ta part de ${cut} est arrivée ! - Gargul",
@@ -779,6 +783,7 @@ L.CHAT = {
 
         --[[ AWARD ]]
         ["Random winner for %s selected (%s)"] = "Vincitore casuale per %s estratto (%s)", -- First %s is item, second %s is player,
+        [" (%s: %s, %s-%s)"] = " (%s: %s, %s-%s)",
         [" (LC votes: %s)"] = " (voti CdB: %s)",
         ["Gargul Master Loot: %s rolled %s on %s instead of passing"] = "Gargul Master Loot: %s ha tirato %s su %s invece di passare",
         ["Hi ${player}, your ${cut} cut has arrived! - Gargul"] = "Ciao ${player}, la tua quota di ${cut} è arrivata! - Gargul",
@@ -934,6 +939,7 @@ L.CHAT = {
 
         --[[ AWARD ]]
         ["Random winner for %s selected (%s)"] = "%s의 무작위 당첨자가 선택되었습니다 (%s)", -- First %s is item, second %s is player,
+        [" (%s: %s, %s-%s)"] = " (%s: %s, %s-%s)",
         [" (LC votes: %s)"] = " (위원회 투표: %s)",
         ["Gargul Master Loot: %s rolled %s on %s instead of passing"] = "Gargul 전리품 담당자: %s님이 포기하지 않고 %s 주사위를 굴렸습니다: %s",
         ["Hi ${player}, your ${cut} cut has arrived! - Gargul"] = "${player}님, ${cut} 몫이 도착했습니다! - Gargul",
@@ -1089,6 +1095,7 @@ L.CHAT = {
 
         --[[ AWARD ]]
         ["Random winner for %s selected (%s)"] = "Vencedor aleatório de %s sorteado (%s)", -- First %s is item, second %s is player,
+        [" (%s: %s, %s-%s)"] = " (%s: %s, %s-%s)",
         [" (LC votes: %s)"] = " (votos do CS: %s)",
         ["Gargul Master Loot: %s rolled %s on %s instead of passing"] = "Gargul Master Loot: %s rolou %s em %s em vez de passar",
         ["Hi ${player}, your ${cut} cut has arrived! - Gargul"] = "Oi ${player}, sua parte de ${cut} chegou! - Gargul",
@@ -1247,6 +1254,7 @@ L.CHAT = {
 
         --[[ AWARD ]]
         ["Random winner for %s selected (%s)"] = "Случайный победитель на %s: %s", -- First %s is item, second %s is player,
+        [" (%s: %s, %s-%s)"] = " (%s: %s, %s-%s)",
         [" (LC votes: %s)"] = " (голоса СД: %s)",
         ["Gargul Master Loot: %s rolled %s on %s instead of passing"] = "Gargul Master Loot: %s бросил %s на %s вместо паса",
         ["Hi ${player}, your ${cut} cut has arrived! - Gargul"] = "Привет, ${player}, твоя доля ${cut} отправлена! - Gargul",
@@ -1402,6 +1410,7 @@ L.CHAT = {
 
         --[[ AWARD ]]
         ["Random winner for %s selected (%s)"] = "已隨機選出 %s 的得主（%s）", -- First %s is item, second %s is player,
+        [" (%s: %s, %s-%s)"] = " (%s: %s, %s-%s)",
         [" (LC votes: %s)"] = "（議會票數：%s）",
         ["Gargul Master Loot: %s rolled %s on %s instead of passing"] = "Gargul 主拾取：%s 擲出 %s（物品 %s），未選擇放棄",
         ["Hi ${player}, your ${cut} cut has arrived! - Gargul"] = "嗨 ${player}，你的 ${cut} 分成已送達！- Gargul",
