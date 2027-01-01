@@ -7,7 +7,7 @@ local L = Gargul_L;
 
     Rules: { item = "itemID, link or name pattern", target = "...", } or { quality, operator, target, rotation, }.
     Quality rules with the same rotation share one round robin, they used to be one "and higher"/"and lower" rule.
-    Targets are comma separated player names and the fixed words below, a leading ! means "first one available".
+    Targets are comma separated player names, classes (HUNTER) and the fixed words below, a leading ! means "first one available".
     Group loot rolls are Auto roll's job (see AutoRoll.lua)
 ]]
 ---@type GL
@@ -76,6 +76,23 @@ local PLACEHOLDER_WORDS = {
 
 --- What players type for SELF and DE. Only in capitals: character names never are, so "Disenchanter" stays a player
 local TYPED_WORDS = { SELF = "ME", DE = "DISENCHANTER", };
+
+--- Classes in the game's order, with the interface version that added them
+local CLASSES = {
+    { token = "WARRIOR", since = 0, },
+    { token = "PALADIN", since = 0, },
+    { token = "HUNTER", since = 0, },
+    { token = "ROGUE", since = 0, },
+    { token = "PRIEST", since = 0, },
+    { token = "DEATHKNIGHT", since = 30000, },
+    { token = "SHAMAN", since = 0, },
+    { token = "MAGE", since = 0, },
+    { token = "WARLOCK", since = 0, },
+    { token = "MONK", since = 50000, },
+    { token = "DRUID", since = 0, },
+    { token = "DEMONHUNTER", since = 70000, },
+    { token = "EVOKER", since = 100000, },
+};
 
 ---@return nil
 function PackMule:_init()
@@ -589,6 +606,18 @@ function PackMule:lootReady()
                 return;
             end
 
+            ---@param name string
+            ---@return number|nil
+            local function candidateIndex(name)
+                name = GL:formatPlayerName(name);
+
+                for playerIndex = 1, GetNumGroupMembers() do
+                    if (GL:playerNamesMatch(GL:groupMemberIdentity(GetMasterLootCandidate(itemIndex, playerIndex)) or "", name)) then
+                        return playerIndex;
+                    end
+                end
+            end
+
             -- Check if there is a preferred target for this item and if so: hand it out!
             self:getTargetForItem(itemID, function (target)
                 if (not target) then
@@ -597,12 +626,12 @@ function PackMule:lootReady()
                 end
 
                 target = GL:formatPlayerName(target);
-                for playerIndex = 1, GetNumGroupMembers() do
-                    if (GL:playerNamesMatch(GL:groupMemberIdentity(GetMasterLootCandidate(itemIndex, playerIndex)) or "", target)) then
-                        self:giveMasterLoot(itemIndex, playerIndex, itemLink, target);
-                        return;
-                    end
+                local playerIndex = candidateIndex(target);
+                if (playerIndex) then
+                    self:giveMasterLoot(itemIndex, playerIndex, itemLink, target);
                 end
+            end, function (name)
+                return candidateIndex(name) ~= nil;
             end);
         end)();
     end
@@ -660,8 +689,9 @@ end
 ---
 ---@param itemLinkOrId string|number
 ---@param callback function
+---@param isCandidate? function (name) Whether a player can receive the item, players of a class who can't are skipped
 ---@return nil
-function PackMule:getTargetForItem(itemLinkOrId, callback)
+function PackMule:getTargetForItem(itemLinkOrId, callback, isCandidate)
     -- This method has no value without a callback
     if (type(callback) ~= "function") then
         return;
@@ -706,6 +736,7 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
             ruleTarget = ruleTarget:gsub("!", "");
 
             local placeholder = self:placeholder(ruleTarget);
+            local class = self:classToken(ruleTarget);
 
             -- SELF serves as a placeholder for the current player name
             if (placeholder == self.SELF) then
@@ -740,6 +771,28 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
                 -- No need to continue, if a ML sets up RANDOM and something else
                 -- at the same time then he can expect some weird behavior.
                 break;
+
+            -- A class takes one spot in the list, a random one of its players gets it
+            elseif (class) then
+                local Members = {};
+                for _, Player in ipairs(self:classMembers(class)) do
+                    local name = GL:formatPlayerName(Player.fqn);
+
+                    if (not isCandidate or isCandidate(name)) then
+                        table.insert(Members, name);
+                    end
+                end
+
+                ruleTarget = nil;
+
+                if (targetContainsExclamationMark and Members[1]) then
+                    Targets = Members;
+                    break;
+                end
+
+                for _, name in ipairs(Members) do
+                    table.insert(Targets, name);
+                end
             end
 
             -- Group loot actions (from before Auto roll took over group loot) aren't players
@@ -758,6 +811,18 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
                 end
             end
         end
+
+        -- Someone who's on the list by name and by class doesn't get a bigger chance
+        local Unique, Seen = {}, {};
+        for _, target in ipairs(Targets) do
+            local key = strlower(GL:formatPlayerName(target));
+
+            if (not Seen[key]) then
+                Seen[key] = true;
+                table.insert(Unique, target);
+            end
+        end
+        Targets = Unique;
 
         -- Count the number of potential targets
         local numberOfTargets = #Targets;
@@ -871,6 +936,61 @@ function PackMule:placeholder(word)
             end
         end
     end
+end
+
+--- The classes this client has, the way targets hold them
+---
+---@return table
+function PackMule:classes()
+    local Classes = {};
+
+    for _, Class in ipairs(CLASSES) do
+        if ((GL.tocVersion or 0) >= Class.since) then
+            table.insert(Classes, Class.token);
+        end
+    end
+
+    return Classes;
+end
+
+--- The class a word in a target stands for. Only in capitals like ME, so "Hunter" stays a player
+---
+---@param word any
+---@return string|nil
+function PackMule:classToken(word)
+    word = strtrim(tostring(word or ""));
+
+    for _, class in ipairs(self:classes()) do
+        if (word == class) then
+            return class;
+        end
+    end
+end
+
+--- A class the way the game calls it in the player's language
+---
+---@param class string
+---@return string
+function PackMule:className(class)
+    local Names = _G.LOCALIZED_CLASS_NAMES_MALE;
+
+    return Names and Names[class] or class;
+end
+
+--- Group members of a class who are online. Players whose class the game didn't tell yet aren't in any
+---
+---@param class string
+---@return table Entries of GL.User:groupMembers()
+function PackMule:classMembers(class)
+    local Members = {};
+
+    for _, Player in pairs(GL.User:groupMembers()) do
+        if (Player.online and not Player.classUnknown and Player.classFile == class) then
+            table.insert(Members, Player);
+        end
+    end
+
+    return Members;
 end
 
 --- Split an old target into its master loot part and its group loot roll
@@ -1004,7 +1124,7 @@ end
 ---
 ---@param target string|nil
 ---@return string kind SELF, DE, RR, RANDOM, IGNORE, players or custom (empty is IGNORE)
----@return table Names Players (SELF and DE included), for players
+---@return table Names Players (SELF, DE and classes included), for players
 ---@return string|nil mode first or random, for players
 function PackMule:parseTarget(target)
     target = strtrim(tostring(target or ""));
@@ -1133,14 +1253,14 @@ function PackMule:storedTarget(target)
     return swapWords(self, target, self.typedName);
 end
 
----@param Names table Player names, SELF and DE
+---@param Names table Player names, classes, SELF and DE
 ---@param mode string first or random
 ---@return string
 function PackMule:describePlayers(Names, mode)
     local Shown = {};
 
     for _, name in ipairs(Names) do
-        table.insert(Shown, self:playerLabel(name));
+        table.insert(Shown, self:classToken(name) and self:className(name) or self:playerLabel(name));
     end
 
     return (mode == "first" and L["First one available: %s"] or L["Random one: %s"]):format(table.concat(Shown, ", "));

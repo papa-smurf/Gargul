@@ -352,6 +352,7 @@ function User:groupMembers()
             local name, rank, subgroup, level, _, classFile, zone, online, isDead, role, isML = GetRaidRosterInfo(index);
 
             if (name) then
+                local classUnknown = classFile == nil;
                 classFile = classFile or "PRIEST";
                 name = GL:groupMemberIdentity(name);
                 GL.Player:cacheClass(name, classFile); -- We cache player classes wherever we can
@@ -367,6 +368,7 @@ function User:groupMembers()
                     level = level,
                     class = strlower(classFile),
                     classFile = classFile,
+                    classUnknown = classUnknown, -- classFile is a guess then
                     zone = zone,
                     online = online,
                     isDead = isDead,

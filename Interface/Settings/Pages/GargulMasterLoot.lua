@@ -345,7 +345,7 @@ local ItemRules = SettingsWindow.RuleList.new({
 
         return not GL:empty(target) and GL.PackMule:describeTarget(target) or nil;
     end,
-    afterList = ItemEditor.afterList,
+    editor = ItemEditor.editor,
     onSelect = ItemEditor.onSelect,
     typed = ItemEditor.typed,
     clearQuestion = L["Remove all item rules?"],

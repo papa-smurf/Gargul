@@ -211,10 +211,10 @@ end
 
 --[[ BY ITEM AND BY NAME ]]
 
---- Below a rule list: who gets the selected rule's items, when that's a list of players
+--- Under the selected rule: who gets its items, when that's a list of players
 ---
 ---@param setTarget function (Entry, target)
----@return table Config fields: afterList, onSelect, typed and pending
+---@return table Config fields: editor, onSelect, typed and pending
 local function selectedRuleEditor(setTarget)
     local Editor, getSelected;
 
@@ -280,7 +280,7 @@ local function targetDetail(Entry)
     end
 end
 
---- Rule lists share their dropdown, Specific players opens the editor below the list
+--- Rule lists share their dropdown, Specific players opens the editor under the rule
 ---
 ---@return table
 local function targetSelect()
@@ -363,7 +363,7 @@ local ItemRules = RuleList.new({
         PackMule():clearRules(false);
     end,
     detail = targetDetail,
-    afterList = ItemEditor.afterList,
+    editor = ItemEditor.editor,
     onSelect = ItemEditor.onSelect,
     typed = ItemEditor.typed,
     pending = ItemEditor.pending,
@@ -419,7 +419,7 @@ local NameRules = RuleList.new({
         PackMule():clearRules(true);
     end,
     detail = targetDetail,
-    afterList = NameEditor.afterList,
+    editor = NameEditor.editor,
     onSelect = NameEditor.onSelect,
     typed = NameEditor.typed,
     pending = NameEditor.pending,

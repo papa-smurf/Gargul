@@ -349,6 +349,20 @@ function List:reveal(itemIndex, atTop)
     return self:refresh();
 end
 
+--- Whether an item is on one of the rows that show right now
+---
+---@param itemIndex number
+---@return boolean
+function List:isItemShown(itemIndex)
+    if (itemIndex <= self.pinnedCount) then
+        return true;
+    end
+
+    local position = itemIndex - self.pinnedCount;
+
+    return not self.isCollapsed and position > self.offset and position <= self.offset + self.maxRowsValue;
+end
+
 --[[ RENDERING ]]
 
 ---@return number

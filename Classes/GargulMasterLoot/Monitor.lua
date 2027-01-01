@@ -868,6 +868,24 @@ local function targetIdentity(name)
     return not GL:empty(name) and identity(GL:addRealm(name)) or "";
 end
 
+--- The identities behind one entry of a PackMule target: all online players of a class, or one player
+---
+---@param name string
+---@return table
+local function targetIdentities(name)
+    local class = GL.PackMule:classToken(name);
+    if (not class) then
+        return { targetIdentity(name), };
+    end
+
+    local Identities = {};
+    for _, Member in ipairs(GL.PackMule:classMembers(class)) do
+        table.insert(Identities, memberIdentity(Member));
+    end
+
+    return Identities;
+end
+
 --- Who gets an item that goes to specific players. The list decides: players with full bags or without the roll are skipped.
 ---
 ---@param Roll table
@@ -876,7 +894,7 @@ end
 ---@return boolean waiting
 function Monitor:choosePlayer(Roll, final)
     local Names, mode = GL.PackMule:targetPlayers(Roll.players);
-    local Candidates, Pool = {}, {};
+    local Candidates, Pool, InPool = {}, {}, {};
     local waiting = false;
 
     for _, Candidate in ipairs(self:candidates(Roll)) do
@@ -884,15 +902,17 @@ function Monitor:choosePlayer(Roll, final)
     end
 
     for _, name in ipairs(Names) do
-        local id = targetIdentity(name);
-        local Candidate = Candidates[id];
+        for _, id in ipairs(targetIdentities(name)) do
+            local Candidate = Candidates[id];
 
-        if (Candidate) then
-            if (Candidate.bagSpace) then
-                table.insert(Pool, id);
+            if (Candidate) then
+                if (Candidate.bagSpace and not InPool[id]) then
+                    InPool[id] = true;
+                    table.insert(Pool, id);
+                end
+            elseif (not final and self:getsRoll(Mode.Members[id])) then
+                waiting = true;
             end
-        elseif (not final and self:getsRoll(Mode.Members[id])) then
-            waiting = true;
         end
 
         -- Players further down the list only matter when this one can't have it

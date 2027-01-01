@@ -28,11 +28,12 @@ local SettingsWindow = GL.Interface.SettingsWindow;
         onSelect = function (Entry, needsMore) end, -- Optional, clicking a row selects it. needsMore is what add or change returned
         pending = function (Entry) return value end, -- Optional, what the dropdown shows while the rule needs more
         typed = function () return text end, -- Optional, replaces the selected rule's detail while its players are typed
-        afterList = function (Box, RuleList) end, -- Optional, add widgets below the list (e.g. an editor for the selected rule)
+        afterList = function (Box, RuleList) end, -- Optional, add widgets below the list
+        editor = function (Panel, RuleList) end, -- Optional, widgets for the selected rule, shown right under its row
         detail = function (Entry) return text end, -- Optional, muted text next to the dropdowns
     });
 
-    RuleList.selectedRule(build) returns the onSelect, typed and afterList that show an editor for the selected rule.
+    RuleList.selectedRule(build) returns the onSelect, typed and editor that show an editor for the selected rule.
 
     build = function (Parent, Row) return Rules:build(Parent, Row); end,
 ]]
@@ -399,10 +400,16 @@ end
 
 ---@return nil
 function RuleList:clearFilter()
+    local wasFiltered = (self.filter or "") ~= "";
     self.filter = "";
 
     if (self.Filter) then
         self.Filter:text("");
+    end
+
+    -- The text doesn't run the filter's onChange, a rule that's selected next has to be in the list
+    if (wasFiltered) then
+        self:refresh();
     end
 end
 
@@ -419,12 +426,12 @@ local function matchSelect(Parent)
     });
 end
 
---- Below a list of name rules: the name of the selected one
+--- Under the selected name rule: its name
 ---
----@param Box table
+---@param Panel table
 ---@return nil
-function RuleList:buildNameEditor(Box)
-    local Line = UI.Row(Box):gap("sm"):shown(false);
+function RuleList:buildNameEditor(Panel)
+    local Line = UI.Row(Panel):gap("sm"):shown(false);
     UI.Text(Line):text(L["Name"]):font("bold");
 
     -- The list shows what's typed, afterwards it shows what's saved
@@ -578,17 +585,20 @@ function RuleList:buildRow(Row)
     Row.Name:SetPoint("RIGHT", Row.Count, "LEFT", -UI:space("sm"), 0);
 end
 
---- Headings can't be hovered, clicked or removed
+--- Headings can't be hovered, clicked or removed. The editor's row only holds the editor
 ---
 ---@param Row table
 ---@param Entry table
 ---@return nil
 function RuleList:showHeading(Row, Entry)
     local isHeading = Entry.isHeading == true;
+    local isRule = not isHeading and not Entry.isEditor;
     local icon = isHeading and Entry.icon or nil;
 
-    Row:EnableMouse(not isHeading);
-    Row.Remove:shown(not isHeading);
+    Row:EnableMouse(isRule);
+    Row.Remove:shown(isRule);
+    Row.Name:shown(not Entry.isEditor);
+    Row.Count:shown(not Entry.isEditor);
     Row.Name:font(isHeading and "bold" or "regular");
 
     if (icon and not Row.HeadingIcon) then
@@ -615,7 +625,7 @@ function RuleList:showHeading(Row, Entry)
     end
 
     if (Row.Icon) then
-        Row.Icon:shown(not isHeading);
+        Row.Icon:shown(isRule);
     end
 
     local Left = (icon and Row.HeadingIcon) or (not isHeading and Row.Icon) or nil;
@@ -636,10 +646,10 @@ function RuleList:showHeading(Row, Entry)
     end
 
     for _, Select in ipairs(Row.Selects) do
-        Select:shown(not isHeading);
+        Select:shown(isRule);
     end
 
-    if (isHeading) then
+    if (not isRule) then
         Row.isHovered = false;
         Row.selected = false;
     end
@@ -650,6 +660,23 @@ end
 ---@return nil
 function RuleList:fillRow(Row, Entry)
     self:showHeading(Row, Entry);
+
+    -- Rows are reused while scrolling, the editor only stays in its own
+    local Editor = self.Editor;
+    if (Entry.isEditor) then
+        self.editorRow = Row;
+        Editor:SetParent(Row);
+        Editor:SetFrameLevel(Row:GetFrameLevel() + 2);
+        Editor:ClearAllPoints();
+        Editor:SetPoint("TOPLEFT", Row, "TOPLEFT", 0, 0);
+        Editor:Show();
+        self:fitEditor();
+        return;
+    elseif (Editor and Editor:GetParent() == Row) then
+        -- Hiding it while it moves to a row further down would take the keyboard away from what's typed
+        Editor:SetParent(self.List);
+        Editor:SetShown(self:editorIndex() ~= nil and self.List:isItemShown(self:editorIndex()));
+    end
 
     if (Entry.isHeading) then
         Row.Name:text(Entry.label):color("text");
@@ -685,7 +712,7 @@ function RuleList:fillRow(Row, Entry)
     end
 end
 
---- Whether a selected rule has something to edit below the list
+--- Whether a selected rule has something to edit under it
 ---@return boolean
 function RuleList:canSelect()
     return (self.Config.onSelect or self.Config.rename) ~= nil;
@@ -705,11 +732,95 @@ function RuleList:select(Entry, needsMore)
     self.selectedKey = key;
     self.selectedItemID = Entry and Entry.itemID;
 
+    -- Shown first, a hidden input can't take the keyboard. The list puts it under the rule afterwards
+    if (Entry and self.Editor) then
+        self.List:shown(true);
+        self.Editor:SetParent(self.List);
+        self.Editor:Show();
+    end
+
     self:showSelected(Entry, needsMore);
 
     -- Last, the dropdowns show what the editor is waiting for
     if (self.List) then
-        self.List:refresh();
+        self:showItems();
+        self:revealEditor();
+    end
+end
+
+--- Whether the selected rule has anything to edit right now
+---@return boolean
+function RuleList:editorHasContent()
+    for _, Child in ipairs(self.Editor and self.Editor.Children or {}) do
+        if (Child:IsShown()) then
+            return true;
+        end
+    end
+
+    return false;
+end
+
+--- The list's rows with the editor right under the selected rule
+---
+---@param Items table[]
+---@return table[]
+function RuleList:withEditor(Items)
+    if (not self.selectedKey or not self:editorHasContent()) then
+        return Items;
+    end
+
+    local Shown, isPlaced = {}, false;
+    for _, Entry in ipairs(Items) do
+        table.insert(Shown, Entry);
+
+        if (not isPlaced and not Entry.isHeading and (Entry.selectKey or Entry.key) == self.selectedKey) then
+            table.insert(Shown, { isEditor = true, key = "editor", });
+            isPlaced = true;
+        end
+    end
+
+    return Shown;
+end
+
+--- Fill the list, the editor hides when its row isn't there or scrolled away
+---@return nil
+function RuleList:showItems()
+    self.editorRow = nil;
+    self.List:items(self:withEditor(self.Items or {}));
+
+    if (self.Editor and not self.editorRow) then
+        self.Editor:Hide();
+    end
+end
+
+--- Where the editor is in the list, nil when it isn't
+---@return number|nil
+function RuleList:editorIndex()
+    for index, Entry in ipairs(self.List.Items or {}) do
+        if (Entry.isEditor) then
+            return index;
+        end
+    end
+end
+
+--- Scroll the editor of a rule that was just selected into view
+---@return nil
+function RuleList:revealEditor()
+    local index = self:editorIndex();
+
+    if (index) then
+        self.List:reveal(index);
+    end
+end
+
+--- The editor is as wide as the rows, wrapping text needs that for its height
+---@return nil
+function RuleList:fitEditor()
+    local width = math.floor(self.List:GetWidth() - 1 - self.List:rowInset());
+
+    if (width > 0 and width ~= self.Editor.fixedWidth) then
+        self.Editor.fixedWidth = width;
+        self.Editor:invalidate();
     end
 end
 
@@ -830,6 +941,10 @@ function RuleList:build(Parent, SettingRow)
     local List = UI.List(Box)
         :rowHeight(rowHeight)
         :rowHeightFor(function (Entry)
+            if (Entry.isEditor) then
+                return self.editorHeight or rowHeight;
+            end
+
             -- Room above and below headings, so their icon doesn't run into the rules
             return Entry.isHeading and rowHeight + UI:space("lg") or nil;
         end)
@@ -850,14 +965,50 @@ function RuleList:build(Parent, SettingRow)
         end);
     end
 
-    local NoMatch = UI.Text(Box):text(self.Config.noMatchText or L["No item rules match your filter"]):size("sm"):color("muted"):fitHeight();
+    -- The selected rule's editor, the list shows it as a row right under the rule
+    if (self.Config.rename or self.Config.editor) then
+        local Editor = UI.Stack(List):gap("xs"):padding("xs", "md", "sm");
+        Editor:Hide();
+        self.Editor = Editor;
 
-    if (self.Config.rename) then
-        List:rowTooltip(function (Row)
-            UI:showTooltip(Row, L["Click to change this rule"]);
+        Editor:onLayout(function (_, _, height)
+            if (height ~= self.editorHeight) then
+                self.editorHeight = height;
+                List:refresh();
+            end
         end);
-        self:buildNameEditor(Box);
+        List:HookScript("OnSizeChanged", function ()
+            self:fitEditor();
+        end);
+
+        -- A box that scrolls away or closes can't keep the keyboard, leaving it saves what's typed
+        Editor:HookScript("OnHide", function ()
+            local Focused = _G.GetCurrentKeyBoardFocus and _G.GetCurrentKeyBoardFocus();
+            local Frame = Focused;
+
+            while (Frame) do
+                if (Frame == Editor) then
+                    Focused:ClearFocus();
+                    return;
+                end
+
+                Frame = Frame:GetParent();
+            end
+        end);
+
+        if (self.Config.rename) then
+            List:rowTooltip(function (Row)
+                UI:showTooltip(Row, L["Click to change this rule"]);
+            end);
+            self:buildNameEditor(Editor);
+        end
+
+        if (self.Config.editor) then
+            self.Config.editor(Editor, self);
+        end
     end
+
+    local NoMatch = UI.Text(Box):text(self.Config.noMatchText or L["No item rules match your filter"]):size("sm"):color("muted"):fitHeight();
 
     if (self.Config.afterList) then
         self.Config.afterList(Box, self);
@@ -882,11 +1033,12 @@ function RuleList:build(Parent, SettingRow)
 
         Top:shown(total > 0);
         Count:text(L["Your rules (%d)"]:format(total));
-        List:items(self:grouped(Entries, All));
         List:shown(#Entries > 0);
         NoMatch:shown(total > 0 and #Entries == 0);
 
         self:showSelected(Selected);
+        self.Items = self:grouped(Entries, All);
+        self:showItems();
     end
 
     SettingRow.fill = Box.refresh;
@@ -991,6 +1143,29 @@ local function parseNames(text, asTyped)
     return Names;
 end
 
+--- The classes this client has, in the player's language and their class colors
+---
+---@return table
+local function classOptions()
+    local Options = {};
+
+    for _, class in ipairs(GL.PackMule:classes()) do
+        local name = GL.PackMule:className(class);
+
+        table.insert(Options, {
+            value = class,
+            text = ("|c%s%s|r"):format(UI:hex(UI:classColor(class)), name),
+            name = name,
+        });
+    end
+
+    table.sort(Options, function (a, b)
+        return a.name < b.name;
+    end);
+
+    return Options;
+end
+
 --- Player names and how one of them is picked
 ---
 ---@param Parent table
@@ -1010,16 +1185,34 @@ function RuleList.players(Parent, onSave, List)
         end
 
         applyStyle(Text, Theme);
-        Text:text(L["Player names, separated by commas. %s is you, %s is your disenchanter"]:format(word(GL.PackMule.SELF), word(GL.PackMule.DE)));
+        Text:text(L["Player names or classes like %s, separated by commas. %s is you, %s is your disenchanter"]:format(
+            word("HUNTER"),
+            word(GL.PackMule.SELF),
+            word(GL.PackMule.DE)
+        ));
     end;
     Hint:restyle();
 
-    local Names = UI.Input(Line):grow():blurOnClickAway(List);
+    -- The names get the full width, the dropdowns go below them
+    local Names = UI.Input(Players.Row):blurOnClickAway(List);
+    Players.Row:add(Names, 1);
     Names.EditBox:SetMaxLetters(0); -- Room for a long list, names can have a realm
     local Mode = UI.Select(Line):width(UI:theme().Settings.controlWidth):options({
         { value = "first", text = L["First one available"], },
         { value = "random", text = L["Random one"], },
     }):value("first"):tooltip(L["First one available: the first player in the list who's in the group gets it. Random one: a random player from the list who's in the group gets it"]);
+
+    local Classes = UI.Select(Line):width(UI:theme().Settings.controlWidth):multiple(L["Classes"])
+        :tooltip(L["Adds classes to the list. A class takes one spot in it: a random player of that class who's in the group gets it"]);
+    Line:add(Classes, 1);
+
+    -- Class colors follow the theme
+    local applySelectStyle = Classes.applyStyle;
+    Classes.applyStyle = function (Select, Theme)
+        applySelectStyle(Select, Theme);
+        Select:options(classOptions());
+    end;
+    Classes:restyle();
 
     local function save()
         onSave(GL.PackMule:playersTarget(parseNames(Names:getText()), Mode:getValue()));
@@ -1031,7 +1224,25 @@ function RuleList.players(Parent, onSave, List)
         end
     end
 
-    Names:onChange(refreshList):onBlur(function ()
+    --- Tick the classes that are in the names
+    local function showClasses()
+        local Picked = {};
+
+        for _, name in ipairs(parseNames(Names:getText(), true)) do
+            local class = GL.PackMule:classToken(name);
+
+            if (class) then
+                Picked[class] = true;
+            end
+        end
+
+        Classes:value(Picked);
+    end
+
+    Names:onChange(function ()
+        showClasses();
+        refreshList();
+    end):onBlur(function ()
         save();
         refreshList();
     end):onSubmit(function ()
@@ -1039,11 +1250,36 @@ function RuleList.players(Parent, onSave, List)
     end);
     Mode:onChange(save);
 
+    -- Picked classes join the end of the list, unticked ones leave it
+    Classes:onChange(function (_, Picked)
+        local Kept, Listed = {}, {};
+
+        for _, name in ipairs(parseNames(Names:getText())) do
+            local class = GL.PackMule:classToken(name);
+
+            if (not class or Picked[class]) then
+                table.insert(Kept, name);
+                Listed[name] = true;
+            end
+        end
+
+        for _, Option in ipairs(Classes.Options) do
+            if (Picked[Option.value] and not Listed[Option.value]) then
+                table.insert(Kept, Option.value);
+            end
+        end
+
+        Names:text(namesText(Kept));
+        save();
+        refreshList();
+    end);
+
     ---@param target string|nil Nothing to empty the names
     function Players.setTarget(target)
         local Saved, mode = GL.PackMule:targetPlayers(target);
 
         Names:text(namesText(Saved));
+        showClasses();
 
         if (#Saved > 0) then
             Mode:value(mode);
@@ -1080,23 +1316,22 @@ end
 
 --[[ SELECTED RULE ]]
 
---- Below a rule list: who gets the selected rule's items, only shown when the rule needs more than its dropdown
+--- Under the selected rule: who gets its items, only shown when the rule needs more than its dropdown
 ---
 ---@param build function (Panel, Line, selected, List) Adds the widgets, selected() is the selected entry and
----     List the UI.List it's in. Returns
+---     List the UI.List it's in. Line is hidden, the rule's own dropdown is right above the editor. Returns
 ---     { refresh = function (Entry, isNew, needsMore) return needsPanel end, save = function () end, typed = function () return text end, }
----@return table Config fields for RuleList.new: afterList, onSelect and typed
+---@return table Config fields for RuleList.new: editor, onSelect and typed
 function RuleList.selectedRule(build)
-    local Editor, Selected, Panel, Title;
+    local Editor, Selected, Panel;
 
     return {
         typed = function ()
             return Editor and Editor.typed();
         end,
-        afterList = function (Box, Rules)
-            Panel = UI.Stack(Box):gap("xs");
-            local Line = UI.Row(Panel):gap("sm");
-            Title = UI.Text(Line):font("bold"):grow();
+        editor = function (Parent, Rules)
+            Panel = UI.Stack(Parent):gap("xs");
+            local Line = UI.Row(Panel):gap("sm"):shown(false);
 
             Editor = build(Panel, Line, function ()
                 return Selected;
@@ -1122,7 +1357,6 @@ function RuleList.selectedRule(build)
             end
 
             Selected = Entry;
-            Title:text(Entry.itemID and L["Who gets %s"]:format(Entry.name or ("#" .. Entry.itemID)) or L["Who gets the item"]);
 
             -- Shown first, a hidden input can't take the keyboard
             Panel:shown(true);

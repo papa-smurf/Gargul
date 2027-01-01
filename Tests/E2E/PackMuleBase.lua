@@ -167,6 +167,7 @@ function Base:buildPlayer(spec, index)
     local Spec = type(spec) == "table" and spec or { name = spec, };
     local realm = GL.User.realm or "";
     local fqn = Spec.fqn or GL:addRealm(Spec.name, realm, false);
+    local classFile = Spec.classFile or GL.User.classFile or "WARRIOR";
 
     return {
         name = GL:stripRealm(fqn),
@@ -175,8 +176,8 @@ function Base:buildPlayer(spec, index)
         rank = Spec.rank or 0,
         subgroup = 1,
         level = GL.User.level or 80,
-        class = strlower(GL.User.classFile or "WARRIOR"),
-        classFile = GL.User.classFile or "WARRIOR",
+        class = strlower(classFile),
+        classFile = classFile,
         zone = "PackMule E2E",
         online = Spec.online ~= false,
         isDead = false,

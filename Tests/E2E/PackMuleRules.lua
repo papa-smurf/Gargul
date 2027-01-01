@@ -236,6 +236,63 @@ for _, Case in ipairs({
         items = { { id = 25, }, { id = 35, }, },
         expect = { handouts = { [35] = TARGET, }, untouched = { 25, }, },
     },
+    {
+        title = "A class goes to its players who are online and can receive the item",
+        players = {
+            { name = TARGET, classFile = "HUNTER", },
+            { name = BACKUP, classFile = "PRIEST", },
+            { name = "PackMuleHunter", classFile = "HUNTER", online = false, },
+            { name = "PackMuleFarHunter", classFile = "HUNTER", },
+        },
+        arrange = function (_, Loot)
+            Loot.players[1].classFile = "WARLOCK";
+            Loot:setIneligible(25, "PackMuleFarHunter");
+            Loot:setIneligible(35, "PackMuleFarHunter");
+        end,
+        rules = itemRules("HUNTER", 25, 35),
+        items = { { id = 25, }, { id = 35, }, },
+        expect = { handouts = { [25] = TARGET, [35] = TARGET, }, },
+    },
+    {
+        title = "A class nobody can take the item for lets the next one in the list have it",
+        players = { { name = TARGET, classFile = "PRIEST", }, { name = BACKUP, classFile = "MAGE", }, },
+        arrange = function (_, Loot)
+            Loot.players[1].classFile = "WARLOCK";
+        end,
+        rules = {
+            { item = "25", target = ("!HUNTER, !%s"):format(BACKUP), },
+            { item = "35", target = ("!PRIEST, !%s"):format(BACKUP), },
+        },
+        items = { { id = 25, }, { id = 35, }, },
+        expect = { handouts = { [25] = BACKUP, [35] = TARGET, }, },
+    },
+    {
+        title = "A player on the list by name and by class gets one chance",
+        players = { { name = TARGET, classFile = "HUNTER", }, { name = BACKUP, classFile = "HUNTER", }, },
+        arrange = function (_, Loot, State)
+            Loot.players[1].classFile = "WARLOCK";
+            GL.Tests.Fakes.Env:set("math", setmetatable({
+                random = function (total, ...)
+                    if (select("#", ...) > 0) then
+                        return math.random(total, ...);
+                    end
+
+                    State.randomTotal = total;
+                    return 1;
+                end,
+            }, { __index = math, }));
+        end,
+        rules = itemRules(("%s, HUNTER"):format(TARGET), 25),
+        items = { { id = 25, }, },
+        expect = { handouts = { [25] = TARGET, }, },
+        check = function (_, _, State)
+            GL.Tests.Fakes.Env:clear("math");
+
+            if (State.randomTotal ~= 2) then
+                return ("expected a pick from 2 players, got %s"):format(tostring(State.randomTotal));
+            end
+        end,
+    },
 
     --[[ FILTERS ]]
     {
