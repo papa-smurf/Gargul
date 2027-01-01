@@ -13,6 +13,7 @@ local Constants = GL.Data.Constants; ---@type Data
 local GLOBAL_NAME = "GargulUI_AwardHistory_Window";
 local POSITION_IDENTIFIER = "Gargul.Interface.Award.Overview.Window";
 local REFRESH_TIMER = "AwardHistoryRefresh";
+local SAME_RAID_SECONDS = 6 * 60 * 60; -- Raids that go past midnight are spread over two dates
 local WEEKDAYS = { "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", };
 local REFRESH_EVENTS = {
     { "AwardHistoryAwardedListener", "GL.ITEM_AWARDED", },
@@ -72,6 +73,17 @@ end
 ---@return string
 local function playerName(name, class)
     return ("|c%s%s|r"):format(UI:hex(UI:classColor(class)), GL:disambiguateName(name or ""));
+end
+
+--- A name with its realm. Without one they're from the same realm as whoever awarded the item
+---
+---@param name string
+---@param awardedBy? string
+---@return string
+local function fullName(name, awardedBy)
+    local realm = not GL.isForever and (GL:getRealmFromName(awardedBy or "") or GL.User.realm) or nil;
+
+    return (GL:addRealm(name, realm));
 end
 
 --- In a group only the master looter, lead or assist may change awards
@@ -781,6 +793,73 @@ end
 
 --[[ CHANGING AWARDS ]]
 
+--- Who an award can go to instead: the group and everyone who rolled on or won something that raid
+---
+---@param Entry table
+---@param tooOld boolean It can't be traded anymore, otherwise players who left the group are gray
+---@return UIPlayerGridPlayer[]
+function Overview:candidates(Entry, tooOld)
+    local Players, PlayerByName = {}, {};
+    local winnerKey = GL:playerNameKey(fullName(Entry.Award.awardedTo or "", Entry.Award.awardedBy));
+
+    local function add(name, class, inGroup)
+        local key = GL:playerNameKey(name);
+
+        if (key == "" or key == winnerKey) then
+            return;
+        end
+
+        local Player = PlayerByName[key];
+        if (not Player) then
+            local hasLeft = not inGroup and not tooOld and GL.User.isInGroup;
+
+            Player = {
+                id = name,
+                name = name,
+                inGroup = inGroup,
+                inactive = hasLeft,
+                note = hasLeft and L["Not in the raid"] or nil,
+            };
+            PlayerByName[key] = Player;
+            table.insert(Players, Player);
+        end
+
+        Player.classFile = Player.classFile or class and strupper(class);
+    end
+
+    for _, Member in pairs(GL.User:groupMembers()) do
+        add(Member.fqn, Member.classFile, true);
+    end
+
+    local Awards = {};
+    for _, Other in ipairs(self.Entries) do
+        if (Other.day == Entry.day
+            or math.abs(Other.Award.timestamp - Entry.Award.timestamp) <= SAME_RAID_SECONDS
+        ) then
+            table.insert(Awards, Other);
+        end
+    end
+
+    -- Rolls first, they're the most reliable about someone's class
+    for _, Other in ipairs(Awards) do
+        for _, Roll in pairs(Other.Award.Rolls or {}) do
+            if (not GL:empty(Roll.player)) then
+                add(fullName(Roll.player, Other.Award.awardedBy), Roll.class, false);
+            end
+        end
+    end
+
+    for _, Other in ipairs(Awards) do
+        if (not Other.isDisenchanted and not GL:empty(Other.Award.awardedTo)) then
+            add(fullName(Other.Award.awardedTo, Other.Award.awardedBy), classFile(Other.Award.winnerClass), false);
+        end
+    end
+
+    return Players;
+end
+
+--- Give an award to someone else. Names can only be typed when the item can't be handed out in the group anymore
+---
 ---@param Entry table|nil
 ---@return nil
 function Overview:reassign(Entry)
@@ -789,21 +868,37 @@ function Overview:reassign(Entry)
     end
 
     local Award = Entry.Award;
-    local question = (L["Who should %s go to instead?"]):format(Award.itemLink);
+    local tooOld = GL.AwardedLoot:tooOldToTrade(Award);
 
-    GL.Interface.PlayerSelector:draw(question, GL.User:groupMemberNames(), function (name)
+    local function confirm(name, class, inGroup)
         GL.Interface.Dialogs.PopupDialog:open({
-            question = (L["Award %s to %s?"]):format(Award.itemLink, GL:formatPlayerName(name, { colorize = true, })),
+            question = (L["Award %s to %s?"]):format(Award.itemLink, GL:formatPlayerName(name, { colorize = true, class = class, })),
             OnYes = function ()
-                if (type(name) ~= "string") then
-                    return;
-                end
-
-                GL.AwardedLoot:editWinner(Award.checksum or Entry.key, GL:capitalize(strtrim(strlower(GL:stripRealm(name)))));
+                GL.AwardedLoot:editWinner(Award.checksum or Entry.key, name, nil, {
+                    classFile = class,
+                    localOnly = tooOld,
+                    trade = inGroup,
+                });
                 GL.Interface.PlayerSelector:close();
             end,
         });
-    end);
+    end
+
+    local function confirmTyped(name)
+        -- Realms are stored without spaces, on Forever it's what separates the first and last name
+        name = GL.isForever and name or gsub(name, "%s", "");
+        confirm(GL:formatPlayerName(fullName(name), { includeRealm = "always", }), nil, false);
+    end
+
+    GL.Interface.PlayerSelector:open({
+        description = (L["Who should %s go to instead?"]):format(Award.itemLink),
+        Players = self:candidates(Entry, tooOld),
+        onPick = function (Player)
+            confirm(Player.name, Player.classFile, Player.inGroup);
+        end,
+        onOther = (tooOld or not GL.User.isInGroup) and confirmTyped or nil,
+        otherText = L["Award to %s"],
+    });
 end
 
 ---@param Entry table|nil

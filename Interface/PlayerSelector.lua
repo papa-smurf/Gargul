@@ -83,7 +83,6 @@ function PlayerSelector:draw(description, PlayerNames, callback)
         onPick = function (Player)
             if (callback) then
                 callback(GL:formatPlayerName(Player.name));
-                raiseDialogs();
             end
         end,
     });
@@ -149,6 +148,7 @@ function PlayerSelector:pickOther()
 
     if (name) then
         self.Details.onOther(name);
+        raiseDialogs();
     end
 end
 
@@ -175,6 +175,7 @@ function PlayerSelector:window()
         :onPick(function (Player)
             if (self.Details) then
                 self.Details.onPick(Player);
+                raiseDialogs();
             end
         end)
         :attachSearch(self.Search);

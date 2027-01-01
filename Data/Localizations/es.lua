@@ -964,6 +964,7 @@ L["Award %s to %s for %s?"] = "¿Adjudicar %s a %s por %s?";
 L["Award %s to %s?"] = "¿Adjudicar %s a %s?";
 L["Award history"] = "Historial de adjudicaciones";
 L["Award loot"] = "Adjudicar botín";
+L["Award to %s"] = "Adjudicar a %s";
 L["Awarded To"] = "Adjudicado a";
 L["Awarded loot history"] = "Historial de botín adjudicado";
 L["BOE"] = "BOE";

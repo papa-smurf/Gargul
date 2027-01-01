@@ -354,12 +354,30 @@ function AwardedLoot:appendPlusOnes(message, winner, displayName)
     return message .. (L.CHAT[" %s now has +%s"]):format(displayName, plusOnes);
 end
 
+--- Check whether an item was awarded too long ago to still be traded (4 hours on Forever, 2 elsewhere)
+---
+---@param AwardEntry table
+---@return boolean
+function AwardedLoot:tooOldToTrade(AwardEntry)
+    return (tonumber(AwardEntry.timestamp) or 0) < GetServerTime() - Constants.tradeTimeInMinutes * 60;
+end
+
+---@class EditWinnerOptions
+---@field classFile? string The new winner's class, looked up when left out
+---@field localOnly? boolean Only correct who won it: no announcement, broadcast or trade, and who awarded it and whether it was given stay
+---@field trade? boolean Try to trade the new winner, true by default
+
 --- Edit the winner of an item
 ---
 ---@param checksum string
+---@param winner string
+---@param announce? boolean Follows the settings by default
+---@param Options? EditWinnerOptions
 ---@return nil
-function AwardedLoot:editWinner(checksum, winner, announce)
+function AwardedLoot:editWinner(checksum, winner, announce, Options)
     GL:debug("AwardedLoot:editWinner");
+
+    Options = Options or {};
 
     local AwardEntry = DB:get("AwardHistory." .. checksum);
     if (not AwardEntry) then
@@ -381,9 +399,10 @@ function AwardedLoot:editWinner(checksum, winner, announce)
     end
 
     AwardEntry.BRBoost = nil; -- Given back above, the new winner didn't use theirs
-    AwardEntry.received = false;
+    AwardEntry.received = Options.localOnly and AwardEntry.received or false;
     AwardEntry.awardedTo = winner;
-    AwardEntry.awardedBy = GL.User.fqn;
+    AwardEntry.awardedBy = Options.localOnly and AwardEntry.awardedBy or GL.User.fqn;
+    AwardEntry.winnerClass = Constants.UnitClasses[strupper(Options.classFile or GL.Player:classByName(winner, false) or "")];
 
     -- If we awarded to ourselves then we should already have the item
     if (GL:playerNamesMatch(winner, GL.User.fqn)) then
@@ -391,6 +410,11 @@ function AwardedLoot:editWinner(checksum, winner, announce)
     end
 
     GL.DB.AwardHistory[checksum] = AwardEntry;
+
+    if (Options.localOnly) then
+        Events:fire("GL.ITEM_AWARD_EDITED", AwardEntry);
+        return;
+    end
 
     -- If announce is not provided then take the settings value
     if (announce == nil) then
@@ -455,7 +479,8 @@ function AwardedLoot:editWinner(checksum, winner, announce)
     self:queueEditMutation(AwardEntry);
 
     -- The loot window is not active and the auto assign setting is enabled
-    if (not GL.DroppedLoot.lootWindowIsOpened
+    if (Options.trade ~= false
+        and not GL.DroppedLoot.lootWindowIsOpened
         and GL.Settings:get("AwardingLoot.autoTradeAfterAwardingAnItem")
         and (GL.Settings:get("AwardingLoot.autoTradeInCombat") or
             not UnitAffectingCombat("player")

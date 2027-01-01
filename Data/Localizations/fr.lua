@@ -967,6 +967,7 @@ L["Award %s to %s for %s?"] = "Attribuer %s à %s pour %s ?";
 L["Award %s to %s?"] = "Attribuer %s à %s ?";
 L["Award history"] = "Historique des attributions";
 L["Award loot"] = "Attribuer le butin";
+L["Award to %s"] = "Attribuer à %s";
 L["Awarded To"] = "Attribué à";
 L["Awarded loot history"] = "Historique attributions";
 L["BOE"] = "LqE";

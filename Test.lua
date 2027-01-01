@@ -6655,7 +6655,7 @@ do
             GL:success(("Award history preview: %s would be taken from %s"):format(Award.itemLink, tostring(Award.awardedTo)));
             GL.Events:fire("GL.ITEM_UNAWARDED", Award);
         end);
-        stub(GL.AwardedLoot, "editWinner", function (_, checksum, winner)
+        stub(GL.AwardedLoot, "editWinner", function (_, checksum, winner, _, Options)
             local Award = GL.DB.AwardHistory[checksum];
 
             if (not Award) then
@@ -6663,7 +6663,7 @@ do
             end
 
             Award.awardedTo = winner;
-            Award.winnerClass = nil;
+            Award.winnerClass = Constants.UnitClasses[Options and Options.classFile or ""];
             GL:success(("Award history preview: %s would go to %s"):format(Award.itemLink, tostring(winner)));
             GL.Events:fire("GL.ITEM_AWARD_EDITED", Award);
         end);

@@ -55,6 +55,7 @@ Tests/
     PackMuleRules.lua -- Every case of the PackMule Rules E2E, outside the game (not in the TOC)
     SoftResSession.lua -- In-game soft-reserves: sessions, changes, sharing, whispers and windows, outside the game (not in the TOC)
     TradeReceived.lua -- Traded items are marked as received, outside the game (not in the TOC)
+    AwardHistory.lua -- Giving an award to someone else, outside the game (not in the TOC)
     TradeTime.lua -- Reading the trade time left from tooltips in every locale, outside the game (not in the TOC)
     BugReportImport.lua -- Importing settings from a /gl bug output and going back, outside the game (not in the TOC)
 ```
@@ -81,6 +82,7 @@ Tests/
 - **Tests/Offline/GDKPMailCuts.lua** – Loads the real mail cuts window with a fake mailbox and clock. Covers collecting or sending other mail in between, late answers, "Mail All" and unlocking the session halfway.
 - **Tests/Offline/SoftResSession.lua** – Gives every simulated player their own copy of the real SoftRes and session code, and passes their messages around with a fake clock. Covers the rules, hidden sessions, changes to imported lists, late joiners, two people editing at once, taking over, a host who lost assist, players from other realms, forged senders, whispers, loot and roll messages, the CSV, the softres.it export (also from `/gl export` once the list is cleared), what older versions read and the real windows on fake frames.
 - **Tests/Offline/TradeReceived.lua** – Loads the real event, trade window, award and player name code with a fake trade window. Covers partner names the game drops or shortens, trades wiped right before they complete, swapped items, trades that fell through, how old an award can be and the disenchanter.
+- **Tests/Offline/AwardHistory.lua** – Loads the real award history, player selector, award and player name code with fake frames. Covers who an award can go to instead (the group, who left, who rolled or won something that raid, typed names), realms, classes and Forever's last names, and that changing an item that's too old to trade isn't announced, broadcast or traded.
 - **Tests/Offline/TradeTime.lua** – Loads the real tooltip reading code with the game's own texts. Covers the trade time left in every locale, also when the client doesn't pick the singular or plural itself (Forever), and items without trade time.
 - **Tests/Offline/BugReportImport.lua** – Makes a real `/gl bug` output for one simulated player and imports it for another. Covers what a report holds, the preview, which settings, rules and scales change, going back (also after a reload or on another character), older reports and broken ones.
 - **Tests/Offline/UIWidgets.lua** – Loads the real UI library with fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long lists and picking several options), color swatches, the editable table, what windows share (Escape, saved scale, menu button) and the error on a settings page. The fake frames are in `Tests/Offline/Fakes/Frames.lua`, use those for other tests that need real widgets (`Frames.hideUI()` and `showUI()` are Alt-Z, set `Frames.onError` to expect an error).
@@ -113,6 +115,7 @@ Scripts\bin\lua5.1.exe Tests\Offline\AutoRoll.lua          # Windows, Auto roll 
 Scripts\bin\lua5.1.exe Tests\Offline\PackMuleRules.lua     # Windows, PackMule rules
 Scripts\bin\lua5.1.exe Tests\Offline\SoftResSession.lua    # Windows, in-game soft-reserves
 Scripts\bin\lua5.1.exe Tests\Offline\TradeReceived.lua     # Windows, traded items marked as received
+Scripts\bin\lua5.1.exe Tests\Offline\AwardHistory.lua      # Windows, giving an award to someone else
 Scripts\bin\lua5.1.exe Tests\Offline\TradeTime.lua         # Windows, trade time left in tooltips
 Scripts\bin\lua5.1.exe Tests\Offline\BugReportImport.lua   # Windows, settings from a bug report
 ```

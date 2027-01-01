@@ -964,6 +964,7 @@ L["Award %s to %s for %s?"] = "%s을(를) %s에게 %s에 분배할까요?";
 L["Award %s to %s?"] = "%s을(를) %s에게 분배할까요?";
 L["Award history"] = "분배 기록";
 L["Award loot"] = "전리품 분배";
+L["Award to %s"] = "%s에게 분배";
 L["Awarded To"] = "분배 대상";
 L["Awarded loot history"] = "전리품 분배 기록";
 L["BOE"] = "BOE";

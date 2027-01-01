@@ -967,6 +967,7 @@ L["Award %s to %s for %s?"] = "要將 %s 分配給 %s，價格 %s 嗎？";
 L["Award %s to %s?"] = "要將 %s 分配給 %s 嗎？";
 L["Award history"] = "分配紀錄";
 L["Award loot"] = "分配戰利品";
+L["Award to %s"] = "分配給 %s";
 L["Awarded To"] = "分配給";
 L["Awarded loot history"] = "戰利品分配紀錄";
 L["BOE"] = "裝綁";
