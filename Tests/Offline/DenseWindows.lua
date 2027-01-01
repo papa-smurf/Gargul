@@ -54,7 +54,7 @@ local GL = Frames.start(ROOT, {
         end,
         set = function (_, key, value) Stored[key] = value; end,
     },
-    Data = { Constants = {}, },
+    Data = { Constants = { tradeTimeInMinutes = 240, }, }, -- Forever
     DB = { get = nothing, },
     Events = { register = nothing, unregister = nothing, },
     Exporter = {},
@@ -102,7 +102,7 @@ local Windows = {
     {
         name = "Bid window",
         Obsidian = 172,
-        Azeroth = 184,
+        Blizzard = 184,
         open = function ()
             Bidder:hide();
             Bidder:show(30, ITEM);
@@ -110,11 +110,11 @@ local Windows = {
             return Bidder.Window;
         end,
     },
-    { name = "Raider queue", Obsidian = 148, Azeroth = 156, open = function () return BidderQueue:open(); end, },
+    { name = "Raider queue", Obsidian = 148, Blizzard = 156, open = function () return BidderQueue:open(); end, },
     {
         name = "Trade timers",
         Obsidian = 188,
-        Azeroth = 196,
+        Blizzard = 196,
         open = function ()
             TradeTimers:refreshNow();
 
@@ -124,7 +124,7 @@ local Windows = {
 };
 
 test("They stay small in every theme, full and minimized", function ()
-    for _, theme in ipairs({ "Azeroth", "Obsidian", }) do
+    for _, theme in ipairs({ "Blizzard", "Obsidian", }) do
         UI:activateTheme(theme);
 
         for _, Entry in ipairs(Windows) do
@@ -206,6 +206,43 @@ test("Hovering a trade timer doesn't shift its time", function ()
     Row:showActions(true);
     Row:showActions(false);
     equals(offset, -UI:resolvedTheme("Obsidian", "dense").space.md, "the same spot as before");
+end);
+
+test("Minimized trade timers only show the item that expires first, without a scrollbar", function ()
+    local maximum = Stored["LootTradeTimers.maximumNumberOfBars"];
+    Stored["LootTradeTimers.maximumNumberOfBars"] = 3;
+    TradeTimers:refreshNow();
+
+    local List, Window = TradeTimers.List, TradeTimers.Window;
+    check(List.ScrollBar:IsShown(), "more items than fit in full");
+
+    List:scrollBy(-2);
+    Window:compact(true);
+    equals(List.Rows[1].Item.Details.itemGUID, "item1", "the first item, also after scrolling");
+    check(not List.ScrollBar:IsShown(), "no scrollbar");
+    equals(TradeTimers.MoreCount:getText(), "+4", "how many more there are");
+
+    List:scrollBy(-1);
+    equals(List.Rows[1].Item.Details.itemGUID, "item1", "doesn't scroll");
+
+    Window:compact(false);
+    check(List.ScrollBar:IsShown(), "back in full");
+    Stored["LootTradeTimers.maximumNumberOfBars"] = maximum;
+    TradeTimers:refreshNow();
+end);
+
+test("Fresh loot on Forever shows its 4 hours", function ()
+    local Original = TradeState;
+    TradeState = { fresh = { itemGUID = "fresh", itemLink = ITEM, secondsRemaining = 14280, measuredAt = 0, }, };
+    TradeTimers:refreshNow();
+
+    local Row = TradeTimers.List.Rows[1];
+    equals(Row.Item and Row.Item.Details.itemGUID, "fresh", "not hidden for having too much time left");
+    equals(Row.Time:getText(), "3:58:00", "the time left");
+    equals(Row.Item and Row.Item.duration, 14400, "the bar counts down from 4 hours");
+
+    TradeState = Original;
+    TradeTimers:refreshNow();
 end);
 
 test("They stay minimized after a reload", function ()

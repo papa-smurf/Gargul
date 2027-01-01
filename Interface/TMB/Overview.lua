@@ -379,7 +379,7 @@ function Overview:window()
     self.holderHeight = holderHeight;
 
     local Left = UI.Stack(Main):gap("sm"):width(Style.listWidth);
-    self.Search = UI.Input(Left, "GargulUI_TMBOverview_Search"):placeholder(L["Type player name here"]);
+    self.Search = UI.Input(Left, "GargulUI_TMBOverview_Search"):search():placeholder(L["Type player name here"]);
     self.Search.EditBox:HookScript("OnTextChanged", function ()
         self.phrase = strlower(strtrim(self.Search:getText()));
 

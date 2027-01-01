@@ -34,6 +34,7 @@ local ROLL_REMINDER_SECONDS = 15; -- Remind the master looter this long before a
 local UNVERIFIED_MINIMUM = 3; -- This many missing passes on one roll, from most of the group, is one warning instead of many
 local LOW_BAG_SPACE = 5;
 local MAXIMUM_REASON_LENGTH = 120;
+local LATE_AWARDS_TIMER_ID = "GML.Monitor.LateAwards";
 local RECENT_AWARD_SECONDS = 300; -- The winner loots an assigned item well within this time
 local ASSIGNED_AT_RANDOM = "random";
 local ASSIGNED_ON_TIMEOUT = "timeout";
@@ -371,6 +372,8 @@ function Monitor:onHeartbeat(Message)
         return;
     end
 
+    Entry.logoutAt = nil; -- They're back, also when their "loaded" message got lost
+
     if (Entry.heartbeatViolation) then
         Entry.heartbeatViolation = nil;
         GL:message((L["%s is reachable again"]):format(Entry.name));
@@ -427,15 +430,7 @@ function Monitor:onStateChange(Message)
         Entry.heartbeatViolation = nil;
         Mode:resendActionsIfStale(Entry, Message.content.actionsFingerprint, Mode.Session.sessionID);
     elseif (event == "loggingOut") then
-        local logoutAt = GetTime();
-        Entry.logoutAt = logoutAt;
-
-        GL:after(LOGOUT_GRACE, "GML.Monitor.Logout." .. id, function ()
-            if (Entry.logoutAt == logoutAt and Mode.Members[id] == Entry) then
-                Entry.logoutAt = nil;
-                self:violation(Entry, "left", L["logged out or reloaded without coming back (Gargul disabled?)"]);
-            end
-        end);
+        self:awaitReturn(Entry, id);
     elseif (event == "tamper") then
         self:tamper(Entry, cleanText(Message.content.reason, MAXIMUM_REASON_LENGTH) or L["Auto-pass was interrupted"]);
     elseif (event == "skipped") then
@@ -447,6 +442,23 @@ function Monitor:onStateChange(Message)
             Roll.Skipped[id] = cleanText(Message.content.reason, MAXIMUM_REASON_LENGTH) or "?";
         end
     end
+end
+
+--- Warn when a player that logged out doesn't come back in time
+---
+---@param Entry table
+---@param id string
+---@return nil
+function Monitor:awaitReturn(Entry, id)
+    local logoutAt = GetTime();
+    Entry.logoutAt = logoutAt;
+
+    GL:after(LOGOUT_GRACE, "GML.Monitor.Logout." .. id, function ()
+        if (Entry.logoutAt == logoutAt and Mode.Members[id] == Entry) then
+            Entry.logoutAt = nil;
+            self:violation(Entry, "left", L["logged out or reloaded without coming back (Gargul disabled?)"]);
+        end
+    end);
 end
 
 --- A client came back and asked about the session
@@ -483,8 +495,19 @@ function Monitor:tick()
         Online[memberIdentity(Member)] = Member.online ~= false;
     end
 
+    local messagesBlocked = GL.InChatMessagingLockdown();
+
     for id, Entry in pairs(Mode.Members) do
         Entry.online = Online[id] ~= false;
+
+        -- Nobody can reach us during a boss fight, start counting again after it
+        if (messagesBlocked) then
+            Entry.lastSeen = now;
+
+            if (Entry.logoutAt) then
+                self:awaitReturn(Entry, id);
+            end
+        end
 
         if (Entry.status == "accepted"
             and Entry.online
@@ -581,7 +604,8 @@ function Monitor:restoreRolls()
     end
 end
 
---- What we keep of a roll through a reload: who holds it for an assignment, and whether we rolled on it already
+--- What we keep of a roll through a reload: who holds it for an assignment, whether we rolled on it already
+--- and who gets it after the boss fight
 ---
 ---@param key string
 ---@param fresh boolean Forget what was kept for this roll ID before
@@ -628,16 +652,23 @@ function Monitor:track(rollID, seconds, timeLeft, restored)
     -- Only those near us get this roll, decide that now: by the time the roll ends people have moved around.
     -- The passes we saw before a reload are gone, so nobody is expected to pass on a restored roll.
     local Eligible = {};
+    local key = tostring(rollID);
+    local Persisted = self:persistedRoll(key, not restored);
     if (not restored) then
+        local messagesBlocked = GL.InChatMessagingLockdown();
+
         for id, Entry in pairs(Mode.Members) do
             if (self:getsRoll(Entry)) then
                 Eligible[id] = true;
+
+                -- Their Gargul holds the roll but can't tell us during a boss fight, so we don't know their bag space either
+                if (messagesBlocked and not Entry.heartbeatViolation) then
+                    Persisted.Received[id] = { bagSpace = true, assumed = true, };
+                end
             end
         end
     end
 
-    local key = tostring(rollID);
-    local Persisted = self:persistedRoll(key, not restored);
     local Roll = {
         key = key,
         rollID = rollID,
@@ -657,6 +688,7 @@ function Monitor:track(rollID, seconds, timeLeft, restored)
         choosing = false, -- True while we wait for those players' Gargul, the master looter doesn't have to assign yet
         settled = false, -- True once everyone had a moment to report the roll
         assignee = nil, -- Identity of whoever the item was assigned to
+        Picked = Persisted.Picked, -- { id, how, poolSize } of a winner we can't tell anyone about until the boss fight is over
         selfRoll = nil, -- What we picked ourselves, if the client tells us
         Eligible = Eligible,
         Persisted = Persisted,
@@ -776,6 +808,12 @@ function Monitor:startAssignment(Roll)
         self:assignmentTimedOut(Roll);
     end);
 
+    -- Picked before a reload. Group data isn't reliable right after it, so don't assign right away
+    if (Roll.Picked) then
+        GL:after(Config.playersSettleSeconds, Roll.playersTimerID, function () self:assignPickedAfterFight(Roll); end);
+        return;
+    end
+
     if (#GL.PackMule:targetPlayers(Roll.players) == 0) then
         GL.Interface.GargulMasterLoot.Assign:open();
         return;
@@ -806,7 +844,7 @@ function Monitor:canAssignYet(Roll)
     end
 
     for id in pairs(Roll.Eligible) do
-        if (not Roll.Received[id]) then
+        if (not Roll.Received[id] or Roll.Received[id].assumed) then
             return false;
         end
     end
@@ -915,6 +953,7 @@ function Monitor:pendingAssignments()
             and Roll.deadline
             and not Roll.choosing
             and not Roll.assignee
+            and not Roll.Picked
             and not Roll.cancelled
         ) then
             table.insert(Pending, Roll);
@@ -1015,11 +1054,17 @@ function Monitor:assign(Roll, id, how, poolSize)
         return false;
     end
 
+    -- The message would get lost and everyone, the winner included, would pass
+    if (not isSelf and GL.InChatMessagingLockdown()) then
+        self:holdPick(Roll, id, how, poolSize);
+        return true;
+    end
+
     local winner = isSelf and (GL.User.fqn or GL.User.name) or (Entry.fqn or Entry.name);
     local winnerName = isSelf and GL.User.name or Entry.name;
 
     Roll.assignee = id;
-    GL:cancelTimer(Roll.assignTimerID);
+    GL:cancelTimer({ Roll.assignTimerID, Roll.playersTimerID, });
     GL.GroupLoot:releaseRollFrame(Roll.rollID);
 
     GL.CommMessage.new({
@@ -1058,6 +1103,157 @@ function Monitor:assign(Roll, id, how, poolSize)
     self:assignmentsChanged();
 
     return true;
+end
+
+--- Assign the item to this player as soon as the boss fight is over
+---
+---@param Roll table
+---@param id string
+---@param how? string
+---@param poolSize? number
+---@return nil
+function Monitor:holdPick(Roll, id, how, poolSize)
+    Roll.Picked = { id = id, how = how, poolSize = poolSize, };
+    Roll.Persisted.Picked = Roll.Picked;
+
+    GL:message((L["Gargul Master Loot: %s goes to %s as soon as the boss fight is over, WoW blocks addon messages until then"]):format(
+        Roll.itemLink,
+        Mode.Members[id].name or "?"
+    ));
+
+    self:assignPickedAfterFight(Roll);
+    self:assignmentsChanged();
+end
+
+---@param Roll table
+---@return nil
+function Monitor:assignPickedAfterFight(Roll)
+    GL:interval(.5, Roll.playersTimerID, function ()
+        if (GL.InChatMessagingLockdown()) then
+            return;
+        end
+
+        local Picked = Roll.Picked;
+
+        GL:cancelTimer(Roll.playersTimerID);
+        Roll.Picked = nil;
+        Roll.Persisted.Picked = nil;
+
+        -- They left the group in the meantime, pick someone else
+        if (not self:assign(Roll, Picked.id, Picked.how, Picked.poolSize)) then
+            self:assignmentsChanged();
+        end
+    end);
+end
+
+--- The boss fight outlasted the roll and everyone else passes: win the item ourselves and
+--- award it to the player we picked after the fight, so we can trade it to them
+---
+---@param Roll table
+---@param Winner table
+---@param how? string
+---@return nil
+function Monitor:winForPlayer(Roll, Winner, how)
+    Roll.assignee = ownIdentity();
+    GL:cancelTimer({ Roll.assignTimerID, Roll.playersTimerID, });
+    GL.GroupLoot:releaseRollFrame(Roll.rollID);
+    self:autoRoll(Roll);
+
+    GL:warning((L["Gargul Master Loot: the boss fight lasted too long to give %s to %s. You win it instead, trade it to them after the fight"]):format(
+        Roll.itemLink,
+        Winner.name or "?"
+    ));
+
+    -- Receiving the item doesn't make it ours
+    self:rememberAward(Roll.itemID, GL.User.fqn or GL.User.name);
+
+    -- Saved outside of the session, the award is due even when that ends or we reload
+    local secondsLeft = Roll.startedAt + Roll.seconds - GetTime() + Config.missingPassGraceSeconds;
+    local LateAwards = self:lateAwards();
+    table.insert(LateAwards, {
+        winner = Winner.fqn or Winner.name,
+        awardedBy = GL.User.fqn,
+        itemID = Roll.itemID,
+        itemLink = Roll.itemLink,
+        random = how == ASSIGNED_AT_RANDOM,
+        dueAt = GetServerTime() + math.ceil(secondsLeft), -- Trading needs the item in our bags, so the roll has to be over
+    });
+    GL.DB.GargulMasterLoot.LateAwards = LateAwards;
+
+    self:awaitLateAwards();
+    self:assignmentsChanged();
+end
+
+--- Items we won for someone else and still have to award to them
+---
+---@return table
+function Monitor:lateAwards()
+    local LateAwards = GL.DB.GargulMasterLoot.LateAwards;
+
+    return type(LateAwards) == "table" and LateAwards or {};
+end
+
+--- Award the items we won for someone else, once the boss fight and their roll are over
+---
+---@return nil
+function Monitor:awaitLateAwards()
+    GL:interval(1, LATE_AWARDS_TIMER_ID, function ()
+        if (GL.InChatMessagingLockdown()) then
+            return;
+        end
+
+        local Due, Waiting = {}, {};
+        local waiting = false;
+
+        for _, Award in ipairs(self:lateAwards()) do
+            local isOurs = Award.awardedBy == GL.User.fqn; -- Saved data is shared with our other characters
+
+            if (isOurs and GetServerTime() >= Award.dueAt) then
+                table.insert(Due, Award);
+            else
+                table.insert(Waiting, Award);
+                waiting = waiting or isOurs;
+            end
+        end
+
+        GL.DB.GargulMasterLoot.LateAwards = #Waiting > 0 and Waiting or nil;
+        if (not waiting) then
+            GL:cancelTimer(LATE_AWARDS_TIMER_ID);
+        end
+
+        for _, Award in ipairs(Due) do
+            GL.AwardedLoot:addWinner({
+                winner = Award.winner,
+                itemLink = Award.itemLink,
+                date = Award.dueAt, -- We may have logged out in between
+                broadcast = true,
+                RollBracket = Award.random and { L["Random"], } or nil,
+            });
+        end
+    end);
+end
+
+--- Continue with the awards that were still due before a reload
+---
+---@return nil
+function Monitor:resumeLateAwards()
+    local resume = false;
+
+    for _, Award in ipairs(self:lateAwards()) do
+        if (Award.awardedBy == GL.User.fqn) then
+            resume = true;
+
+            -- We may still have to receive it, which doesn't make it ours
+            if (GetServerTime() < Award.dueAt) then
+                self:rememberAward(Award.itemID, GL.User.fqn);
+            end
+        end
+    end
+
+    -- Our bags and group aren't known yet right after logging in
+    if (resume) then
+        GL:after(10, LATE_AWARDS_TIMER_ID, function () self:awaitLateAwards(); end);
+    end
 end
 
 --- Put the assignment in the award history, so it shows up in /gl ah and exports like any other award
@@ -1149,9 +1345,24 @@ function Monitor:assignmentTimedOut(Roll)
     -- Picked up right before its deadline after a reload, its players still go first
     self:assignToPlayers(Roll, true);
 
-    if (not Roll.assignee) then
-        self:assign(Roll, ownIdentity(), ASSIGNED_ON_TIMEOUT);
+    if (Roll.assignee) then
+        return;
     end
+
+    local Picked = Roll.Picked;
+    local Winner = Picked and Mode.Members[Picked.id];
+
+    if (Winner and GL.InChatMessagingLockdown()) then
+        self:winForPlayer(Roll, Winner, Picked.how);
+        return;
+    end
+
+    -- The boss fight ended just in time
+    if (Winner and self:assign(Roll, Picked.id, Picked.how, Picked.poolSize)) then
+        return;
+    end
+
+    self:assign(Roll, ownIdentity(), ASSIGNED_ON_TIMEOUT);
 end
 
 --- A player's Gargul is holding a roll for our assignment
@@ -1169,10 +1380,12 @@ function Monitor:onRollReceived(Message)
         return;
     end
 
+    local unreported = function (Candidate) return not Candidate.Received[id] or Candidate.Received[id].assumed; end;
+
     -- Roll IDs should match, but fall back to the oldest copy of the item just in case
     local Roll = self.OpenRolls[tostring(Message.content.rollID)];
-    if (not Roll or Roll.itemID ~= itemID or Roll.Received[id]) then
-        Roll = self:findRoll(itemID, function (Candidate) return not Candidate.Received[id]; end);
+    if (not Roll or Roll.itemID ~= itemID or not unreported(Roll)) then
+        Roll = self:findRoll(itemID, unreported);
     end
 
     if (not Roll) then

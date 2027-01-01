@@ -4,26 +4,24 @@ local _, GL = ...;
 local LCG = LibStub("LibCustomGlowGargul-1.0");
 local Constants = GL.Data.Constants;
 
--- Set up a table of all relevant localized time strings,
--- mapping them to their equivalent time in seconds
--- This allows us to fetch hours/minutes/seconds remaining from item tooltips
-local TimeTable = {}
-local TimeFormats = {
-    [INT_SPELL_DURATION_HOURS] = 60 * 60,
-    [INT_SPELL_DURATION_MIN] = 60,
-    [INT_SPELL_DURATION_SEC] = 1,
+-- The localized hours, minutes and seconds in item tooltips, with a pattern for every word a unit can have (hour, hrs)
+local TimeUnits = {
+    { format = INT_SPELL_DURATION_HOURS, seconds = 60 * 60, },
+    { format = INT_SPELL_DURATION_MIN, seconds = 60, },
+    { format = INT_SPELL_DURATION_SEC, seconds = 1, },
 };
-for pattern, coefficient in pairs(TimeFormats) do
+for _, Unit in ipairs(TimeUnits) do
     local prefix = "";
-    pattern = pattern:gsub("%%d(%s?)", function (s)
+    local words = Unit.format:gsub("%%d(%s?)", function (s)
         prefix = "(%d+)" .. s;
         return "";
     end);
 
-    pattern = pattern:gsub("|4", ""):gsub("[:;]", " ");
+    words = words:gsub("|4", ""):gsub("[:;]", " ");
 
-    for s in pattern:gmatch("(%S+)") do
-        TimeTable[prefix .. s] = coefficient;
+    Unit.Patterns = {};
+    for word in words:gmatch("(%S+)") do
+        table.insert(Unit.Patterns, prefix .. word);
     end
 end
 
@@ -588,11 +586,19 @@ function GL:tradeTimeRemainingFromTooltipLines(Lines)
     -- Extract each unit of time, convert it to seconds, and sum it
     if (timeRemainingLine) then
         local timeRemainingInSeconds = 0;
-        for pattern, coefficient in pairs(TimeTable) do
-            local timeRemainingSegment = timeRemainingLine:match(pattern);
 
-            if timeRemainingSegment then
-                timeRemainingInSeconds = timeRemainingInSeconds + timeRemainingSegment * coefficient;
+        -- Forever doesn't pick the singular or plural for us: "3 |4hour:hrs; 58 min"
+        timeRemainingLine = timeRemainingLine:gsub("|4([^:;]*)[^;]*;", "%1");
+
+        for _, Unit in ipairs(TimeUnits) do
+            for _, pattern in ipairs(Unit.Patterns) do
+                local amount = timeRemainingLine:match(pattern);
+
+                -- Only count a unit once, "3 Stunden" matches both Stunde and Stunden
+                if (amount) then
+                    timeRemainingInSeconds = timeRemainingInSeconds + amount * Unit.seconds;
+                    break;
+                end
             end
         end
 
@@ -675,7 +681,7 @@ function GL:inventoryItemTradeTimeRemaining(bag, slot)
 
     -- General purpose test mode is enabled
     if (GL.TradeTime and GL.TradeTime.testEnabled) then
-        return math.random(5000, 7200);
+        return math.random(5000, Constants.tradeTimeInMinutes * 60);
     end
 
     -- Test mode is enabled for specific items
@@ -684,7 +690,7 @@ function GL:inventoryItemTradeTimeRemaining(bag, slot)
         itemID = tonumber(itemID);
 
         if (itemID and GL:inTable(GL.TradeTime.TestItems or {}, itemID)) then
-            return math.random(5000, 7200);
+            return math.random(5000, Constants.tradeTimeInMinutes * 60);
         end
     end
 

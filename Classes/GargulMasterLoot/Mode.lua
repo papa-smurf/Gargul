@@ -188,6 +188,8 @@ function Mode:_init()
         GL:after(10, RESUME_TIMER_ID, function () self:resume(); end);
     end
 
+    GL.GargulMasterLoot.Monitor:resumeLateAwards();
+
     local validate = function ()
         -- GetLootMethod can lag behind its event, give it a moment
         GL:after(1, VALIDATE_TIMER_ID, function () self:validate(); end);

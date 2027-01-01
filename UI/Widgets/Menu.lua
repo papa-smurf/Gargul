@@ -28,7 +28,7 @@ function Item:applyStyle(Theme)
         self.tooltipOffset = -Style.tooltipGap;
     end
 
-    UI:styleRow(self);
+    UI:styleRow(self, false, Style.rowHoverArt);
 end
 
 ---@param mouseButton string

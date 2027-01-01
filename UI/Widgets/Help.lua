@@ -13,14 +13,51 @@ function Help:refreshFont()
     end
 end
 
+--- A picture instead of our own "?" badge, lit up while hovered
+---
+---@param icon string|nil
+---@param Coords table|nil
+---@return nil
+function Help:showIcon(icon, Coords)
+    self.Surface:shown(not icon);
+    self.Label:SetShown(not icon);
+
+    if (icon and not self.Icon) then
+        self.Icon = self:CreateTexture(nil, "ARTWORK");
+        self.Icon:SetAllPoints(self);
+        self.Glow = self:CreateTexture(nil, "OVERLAY");
+        self.Glow:SetAllPoints(self);
+        self.Glow:SetBlendMode("ADD");
+        self.Glow:SetAlpha(.3);
+    end
+
+    if (not self.Icon) then
+        return;
+    end
+
+    self.Icon:SetShown(icon ~= nil);
+    self.Glow:SetShown(icon ~= nil and self.isHovered or false);
+
+    if (icon) then
+        for _, Texture in ipairs({ self.Icon, self.Glow, }) do
+            Texture:SetTexture(icon);
+            Texture:SetTexCoord(unpack(Coords or { 0, 1, 0, 1, }));
+        end
+    end
+end
+
 ---@param Theme table
 ---@return nil
 function Help:applyStyle(Theme)
     local Style = Theme.Help;
     local State = self.isHovered and Style.hover or Style.normal;
 
-    self.Surface:colors(State.fill, State.ring);
-    self.Label:SetTextColor(unpack(State.text));
+    self:showIcon(Style.icon, Style.iconCoords);
+
+    if (not Style.icon) then
+        self.Surface:colors(State.fill, State.ring);
+        self.Label:SetTextColor(unpack(State.text));
+    end
 
     -- Textures and fonts only change with the theme, hovering only recolors
     if (self.styledTheme ~= Theme) then
@@ -29,6 +66,7 @@ function Help:applyStyle(Theme)
         -- Regular: bold at this size stayed blank after a cold start on Obsidian
         UI:applyFont(self.Label, "regular", Style.textSize);
         self:refreshFont();
+        self:refreshFontSoon();
     end
 end
 
@@ -39,7 +77,7 @@ function Help:naturalSize()
     return self.fixedWidth or size, self.fixedHeight or size;
 end
 
---- A small "?" badge that explains something on hover: UI.Help(Parent):tooltip("What this does")
+--- A small "?" badge (or the theme's own icon) that explains something on hover: UI.Help(Parent):tooltip("What this does")
 ---
 ---@param Parent Frame
 ---@return table
@@ -60,16 +98,10 @@ function UI.Help(Parent)
     UI:enableWidgetScripts(Frame);
     Frame:restyle();
 
-    -- The immediate refresh isn't always enough after a cold start
     Frame:HookScript("OnShow", function ()
-        if (Frame.fontRefreshedOnShow) then
-            return;
+        if (Frame.needsFontRefresh) then
+            Frame:refreshFontSoon();
         end
-
-        Frame.fontRefreshedOnShow = true;
-        C_Timer.After(0, function ()
-            Frame:refreshFont();
-        end);
     end);
 
     return Frame;

@@ -44,10 +44,11 @@ GL.Interface.TradeTime.Overview = Overview; ---@type TradeTimeOverviewInterface
 
 -- Same identifier as the old window, so players keep its position
 local IDENTIFIER = "Gargul.Interface.TradeTime.Overview.Window";
-local TRADE_DURATION = GL.isForever and 14400 or 7200; -- Loot can be traded for up to 4 hours on Forever
+local TRADE_DURATION = Constants.tradeTimeInMinutes * 60;
 local HINT_INTERVAL = 10;
 local TROPHY_ICON = "Interface/AddOns/Gargul/Assets/Icons/trophy";
 local DISENCHANT_ICON = "Interface/AddOns/Gargul/Assets/Icons/disenchant";
+local BADGE_CROP = .17; -- Both have this much empty room on every side
 local LONGEST_TIME = "0:00:00";
 
 ---@return table<string, string>
@@ -281,7 +282,7 @@ end
 function Overview:describe(Details)
     local Flags = self:itemFlags(Details);
     local secondsRemaining = self:secondsRemaining(Details);
-    local maximumTradeTimeLeft = (tonumber(Settings:get("LootTradeTimers.maximumTradeTimeLeft")) or 120) * 60;
+    local maximumTradeTimeLeft = (tonumber(Settings:get("LootTradeTimers.maximumTradeTimeLeft")) or Constants.tradeTimeInMinutes) * 60;
 
     if (secondsRemaining <= 0
         or (not Details.isBoE and secondsRemaining > maximumTradeTimeLeft)
@@ -340,7 +341,8 @@ function Overview:draw()
     local compact = self.Frame.isCompact;
     local maximumNumberOfRows = math.max(1, tonumber(Settings:get("LootTradeTimers.maximumNumberOfBars")) or 5);
 
-    self.List:maxRows(compact and 1 or maximumNumberOfRows):items(self.Items);
+    -- Minimized the list only gets the first item, with more of them it would show a scrollbar
+    self.List:maxRows(compact and 1 or maximumNumberOfRows):items(compact and { self.Items[1], } or self.Items);
     self.MoreCount:text(("+%d"):format(#self.Items - 1)):shown(#self.Items > 1);
 end
 
@@ -436,7 +438,7 @@ function TimerRow:applyStyle(Theme)
     self.Icon:SetPoint("LEFT", self, "LEFT", padding, 0);
     self.Badge:SetSize(Style.badgeSize, Style.badgeSize);
     self.Badge:ClearAllPoints();
-    self.Badge:SetPoint("CENTER", self.Icon, "BOTTOMRIGHT", -Style.badgeSize / 4, Style.badgeSize / 4);
+    self.Badge:SetPoint("BOTTOMRIGHT", self.Icon.Icon, "BOTTOMRIGHT");
 
     self.Name:size(Style.nameSize);
     self.Time:size(Style.timeSize);
@@ -521,6 +523,7 @@ function Overview:buildRow(Row)
 
     Row.Icon = UI.ItemIcon(Row);
     Row.Badge = Row.Icon:CreateTexture(nil, "OVERLAY");
+    Row.Badge:SetTexCoord(BADGE_CROP, 1 - BADGE_CROP, BADGE_CROP, 1 - BADGE_CROP);
     Row.Name = UI.Text(Row);
     Row.Time = UI.Text(Row):justify("RIGHT");
     Row.Chips = UI.Row(Row):gap("xxs");

@@ -40,6 +40,18 @@ function ItemDataManager:isEnabled()
     return enableState == 2;
 end
 
+--- Gargul_ItemData is a separate folder, so an older copy can stay behind when Gargul is updated
+---
+---@return boolean
+function ItemDataManager:isOutdated()
+    return self:isLoaded() and type(_G.Gargul_ItemData.checkForUpdate) ~= "function";
+end
+
+---@return nil
+function ItemDataManager:warnOutdated()
+    GL:warning(L["Your Gargul_ItemData folder is outdated, so item search may miss items. Reinstall Gargul to fix this"]);
+end
+
 --- Enable Gargul_ItemData addon
 ---
 ---@return boolean success
@@ -195,6 +207,11 @@ function ItemDataManager:rescan()
         if (not self:load()) then
             return;
         end
+    end
+
+    if (self:isOutdated()) then
+        self:warnOutdated();
+        return;
     end
 
     local ItemData = _G.Gargul_ItemData;
@@ -372,6 +389,11 @@ function ItemDataManager:_init()
     -- If the addon is enabled, load it and check if population needs to resume
     if (not self:isLoaded() and self:isEnabled()) then
         self:load();
+    end
+
+    if (self:isOutdated()) then
+        GL:after(10, "ItemDataManagerOutdated", function () self:warnOutdated(); end);
+        return;
     end
 
     if (self:isLoaded()) then

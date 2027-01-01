@@ -3,7 +3,8 @@
         Scripts/bin/lua5.1 Tests/Offline/Windows.lua
 
     Draws the real windows against fake frames. Covers hiding the whole interface (Alt-Z, cinematics) and bringing it
-    back, the item boxes of the roll off and award windows, what closing the settings does and which theme tile glows.
+    back, the item boxes of the roll off and award windows, what closing the settings does which theme tile glows and
+    when the login message mentions themes.
     Not part of the TOC.
 ]]
 
@@ -354,6 +355,29 @@ test("The gear panel stays open when the interface was hidden", function ()
 end);
 
 --[[ THEME PICKER ]]
+
+test("The first login tip says where to change the theme", function ()
+    local Messages, lastTip = {}, nil;
+    local message, DB, registerForInit = rawget(GL, "message"), GL.DB, rawget(GL, "registerForInit");
+    GL.message = function (_, text) table.insert(Messages, text); end;
+    GL.registerForInit = nothing;
+    GL.DB = stub({
+        get = function () return lastTip; end,
+        set = function (_, _, index) lastTip = index; end,
+    });
+    GL.Data.Constants.commandHexColor, GL.Data.Constants.addonHexColor = "FFFFFF", "FFFFFF";
+    Frames.load(ROOT, "Classes/WelcomeMessage.lua", GL);
+
+    GL.WelcomeMessage:show();
+    equals(#Messages, 2, "a tip and the guide");
+    check(Messages[1]:find("/gl locale", 1, true), "with the command");
+
+    Messages = {};
+    GL.WelcomeMessage:show();
+    check(not Messages[1]:find("/gl locale", 1, true), "another tip the next time");
+
+    GL.message, GL.DB, GL.registerForInit = message, DB, registerForInit;
+end);
 
 test("Only the active theme's tile glows", function ()
     local Glowing = {};

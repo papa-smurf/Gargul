@@ -511,6 +511,19 @@ do
     equals(ItemData._consumables[106], "Elixir, 50 Charges", "consumables are saved");
     equals(ItemData:countItems(), 23, "the item count leaves consumables out");
 
+    -- An older Gargul_ItemData folder stayed behind: Gargul still loads and says what to do
+    local checkForUpdate = ItemData.checkForUpdate;
+    ItemData.checkForUpdate = nil;
+    GL.ItemDataManager._initialized = false;
+    check(pcall(GL.ItemDataManager._init, GL.ItemDataManager), "an outdated folder doesn't break loading");
+    check(not said("folder is outdated"), "the warning waits for the chat to be there");
+    advance(60);
+    check(said("folder is outdated"), "we hear about it");
+    equals(scans, 0, "and nothing is scanned");
+    check(pcall(GL.ItemDataManager.rescan, GL.ItemDataManager), "/gl rescanitems doesn't break either");
+    equals(search("flask"), "Epic Flask Holder,Rare Flask", "searching still works");
+    ItemData.checkForUpdate = checkForUpdate;
+
     -- A first scan gets both in one go
     ItemData.DB = nil;
     _G.GargulItemDataDB, _G.GargulSkippedItemDB = nil, nil;

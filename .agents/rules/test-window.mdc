@@ -1,12 +1,22 @@
 ---
-description: Adding tests, UI test harnesses or dev tools, and keeping them out of release zips
+description: Adding tests (offline first), UI test harnesses or dev tools, and keeping them out of release zips
 globs: "Test.lua,Tests/**,Interface/Tests/**,Gargul.toc,.pkgmeta"
 alwaysApply: true
 ---
 
 # Test Window
 
-`/gl t` (`Interface/Tests/`) is the one place to find every test: E2E scenarios, UI test harnesses and dev tools.
+`/gl t` (`Interface/Tests/`) is the one place to find every in-game test: E2E scenarios, UI test harnesses and dev tools. Tests that run outside the game live in `Tests/Offline/`.
+
+## Offline first
+
+New features need tests, and those are offline tests (`Tests/Offline/`) unless only the game can prove it. In-game tests cost the user time: they run one by one and he has to be logged in for them.
+
+1. Offline covers more than logic: rules, calculations, imports, saved data, timers (fake clock), messages between players (simulated players), and windows, clicks and typing (`Tests/Offline/Fakes/Frames.lua`). Add to the test that already covers the feature before making a new one.
+2. Only add an E2E scenario or step for what fakes can't prove: how Blizzard's own APIs, events and frames behave, and real chat and comms. Cover the main path once, variations go offline. Add a step to an existing scenario before making a new one.
+3. When you add something in-game, tell the user why it can't be offline and roughly how many seconds it adds.
+4. PackMule-style scenarios with many cases: set `coveredOffline` on the scenario, run every case in `Tests/Offline/` and mark only the few that prove the wiring with `inGame` (see `Tests/E2E/PackMuleRules.lua`).
+5. Run the offline tests yourself, they can run at the same time. Only ask the user to run the E2E scenarios your change touches. The full suite is for releases.
 
 ## Rules
 
@@ -16,4 +26,4 @@ alwaysApply: true
 4. A harness' controls window sits next to the window it tests via `Test:linkHarness(Harness, TestedWindow)`, so dragging either one moves both.
 5. Every alert (`GL.Interface.Alerts:fire`) gets a button in the alerts harness (`Test:themeAlerts()` in `Test.lua`), in the same change that adds the alert. Put the `fire` call in its own `show<Name>Alert` method so the button shows the real alert with fake data instead of a copy. Changed what an alert shows or needs? Update its button too.
 6. E2E scenarios are registered in `E2E_SCENARIOS` in `Interface/Tests/Launcher.lua` (see `Tests/README.md`).
-7. Test code never ships to players. New test files go inside the `#@do-not-package@` block in `Gargul.toc` and under a path `.pkgmeta` ignores (`Test.lua`, `Tests/`, `Interface/Tests/`). Non-test code must not reference `GL.Test`, `GL.Tests` or `GL.Interface.Tests`; anything the tests need from it (like the `/gl tests` command) is registered from the test files. `python3 Scripts/release_check.py` checks all of this, also as the pre-commit hook in `.githooks/` (enable in a fresh clone with `git config core.hooksPath .githooks`).
+7. Test code never ships to players. New test files go under a path `.pkgmeta` ignores (`Test.lua`, `Tests/`, `Interface/Tests/`) and, except for offline tests, inside the `#@do-not-package@` block in `Gargul.toc`. Non-test code must not reference `GL.Test`, `GL.Tests` or `GL.Interface.Tests`; anything the tests need from it (like the `/gl tests` command) is registered from the test files. `python3 Scripts/release_check.py` checks all of this, also as the pre-commit hook in `.githooks/` (enable in a fresh clone with `git config core.hooksPath .githooks`).

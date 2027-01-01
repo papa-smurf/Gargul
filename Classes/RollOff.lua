@@ -932,7 +932,8 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
 
             if (softresBR
                 and GL:iEquals(Roll.classification, rollIdentifier)
-                and GL:playerNamesMatch(Roll.player, player)
+                -- Rolls leave out our own realm, the winner always carries one
+                and GL:playerNamesMatch(GL:addRealm(Roll.player), player)
             ) then
                 low, high = Roll.min, Roll.max;
                 break;

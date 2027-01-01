@@ -17,7 +17,8 @@ local Pages = SettingsWindow.Pages;
 local RuleList = SettingsWindow.RuleList;
 
 local PLAYERS, CUSTOM = "players", "custom";
-local WATCH = { "PackMule.Profiles", "PackMule.activeProfile", };
+local ENABLED = "PackMule.enabledForMasterLoot";
+local WATCH = { "PackMule.Profiles", "PackMule.activeProfile", ENABLED, };
 local QUALITY_KEYS = { [0] = "poor", "common", "uncommon", "rare", "epic", };
 
 ---@return PackMule
@@ -27,10 +28,9 @@ end
 
 --[[ GIVE TO ]]
 
----@param withPlayers? boolean
 ---@param withCustom? boolean
 ---@return table
-local function giveToOptions(withPlayers, withCustom)
+local function giveToOptions(withCustom)
     local Mule = PackMule();
     local Result = {
         { value = Mule.IGNORE, text = L["Leave it"], },
@@ -38,11 +38,8 @@ local function giveToOptions(withPlayers, withCustom)
         { value = Mule.DE, text = L["Disenchanter"], },
         { value = Mule.RANDOM, text = L["Random player"], },
         { value = Mule.RR, text = L["Round robin"], },
+        { value = PLAYERS, text = L["Specific players"], },
     };
-
-    if (withPlayers) then
-        table.insert(Result, { value = PLAYERS, text = L["Specific players"], });
-    end
 
     if (withCustom) then
         table.insert(Result, { value = CUSTOM, text = L["Custom"], });
@@ -55,14 +52,14 @@ end
 ---
 ---@param Parent table
 ---@param Line table
----@param Binding table { get = function () return target end, set = function (target) end, leave = target for Leave it, }
----@return table { Players, refresh = function (isNew), force, save, }
+---@param Binding table { get = function () return target end, set = function (target) end, leave = target for Leave it, List = the rule's UI.List, }
+---@return table { Players, refresh = function (isNew), force, focus, save, typed, }
 local function targetEditor(Parent, Line, Binding)
     local Style = UI:theme().Settings;
     local Editor = {};
     local Players, PlayersInput, CustomInput, profileID;
 
-    local Select = UI.Select(Line):width(Style.controlWidth):options(giveToOptions(true)):onChange(function (_, value)
+    local Select = UI.Select(Line):width(Style.controlWidth):options(giveToOptions()):onChange(function (_, value)
         if (value == PLAYERS or value == CUSTOM) then
             Editor.force(value);
             PlayersInput.focus();
@@ -80,19 +77,28 @@ local function targetEditor(Parent, Line, Binding)
             Editor.forced = nil;
             Binding.set(target);
         end
-    end);
+    end, Binding.List);
 
-    CustomInput = UI.Input(Players):placeholder(L["Player names and placeholders, separated by commas"]);
+    CustomInput = UI.Input(Players):blurOnClickAway(Binding.List);
+    local CustomHint = UI.Text(Players):text(L["Player names and placeholders, separated by commas"]):size("sm"):color("muted"):fitHeight();
+
+    local function refreshList()
+        if (Binding.List) then
+            Binding.List:refresh();
+        end
+    end
 
     local function saveCustom()
-        local target = strtrim(CustomInput:getText());
+        local target = PackMule():storedTarget(strtrim(CustomInput:getText()));
 
         if (Editor.shown == CUSTOM and target ~= "") then
             Binding.set(target);
         end
+
+        refreshList();
     end
 
-    CustomInput:onSubmit(saveCustom):onBlur(saveCustom);
+    CustomInput:onChange(refreshList):onSubmit(saveCustom):onBlur(saveCustom);
 
     ---@param kind string players or custom
     function Editor.force(kind)
@@ -115,22 +121,45 @@ local function targetEditor(Parent, Line, Binding)
         end
 
         Editor.shown = Editor.forced or kind;
-        Select:options(giveToOptions(true, kind == CUSTOM)):value(Editor.shown);
+        Select:options(giveToOptions(kind == CUSTOM)):value(Editor.shown);
         Players:shown(Editor.shown == PLAYERS or Editor.shown == CUSTOM);
         PlayersInput.Row:shown(Editor.shown == PLAYERS);
         CustomInput:shown(Editor.shown == CUSTOM);
+        CustomHint:shown(Editor.shown == CUSTOM);
 
         if (Editor.shown == PLAYERS and (replace or not PlayersInput.isTyping())) then
             PlayersInput.setTarget(kind == PLAYERS and target or nil);
         end
 
         if (kind == CUSTOM and (replace or not CustomInput.hasFocus)) then
-            CustomInput:text(target);
+            CustomInput:text(PackMule():typedTarget(target));
         end
     end
 
+    --- Who gets it according to what's being typed, for people
+    ---
+    ---@return string|nil
+    function Editor.typed()
+        if (Editor.shown == CUSTOM and CustomInput.hasFocus) then
+            local text = strtrim(CustomInput:getText());
+
+            return text ~= "" and text or nil;
+        end
+
+        return Editor.shown == PLAYERS and PlayersInput.typed() or nil;
+    end
+
     Editor.Players = Players;
-    Editor.save = PlayersInput.save;
+    Editor.focus = PlayersInput.focus;
+
+    --- Save what's still being typed
+    function Editor.save()
+        PlayersInput.save();
+
+        if (CustomInput.hasFocus) then
+            CustomInput:clearFocus();
+        end
+    end
 
     return Editor;
 end
@@ -145,6 +174,7 @@ local function qualityRow(quality)
         type = "custom",
         label = _G["ITEM_QUALITY" .. quality .. "_DESC"] or QUALITY_KEYS[quality],
         keywords = L["quality"],
+        parent = ENABLED,
         watch = WATCH,
         showIf = quality < 2 and function ()
             return GL.isEra;
@@ -184,10 +214,13 @@ end
 --- Below a rule list: who gets the selected rule's items, when that's a list of players
 ---
 ---@param setTarget function (Entry, target)
----@return table Config fields: afterList and onSelect
+---@return table Config fields: afterList, onSelect, typed and pending
 local function selectedRuleEditor(setTarget)
-    return RuleList.selectedRule(function (Panel, Line, selected)
-        local Editor = targetEditor(Panel, Line, {
+    local Editor, getSelected;
+
+    local Config = RuleList.selectedRule(function (Panel, Line, selected, List)
+        getSelected = selected;
+        Editor = targetEditor(Panel, Line, {
             get = function ()
                 return selected() and selected().Values.raw;
             end,
@@ -197,26 +230,40 @@ local function selectedRuleEditor(setTarget)
                 end
             end,
             leave = PackMule().IGNORE,
+            List = List,
         });
 
         return {
             save = Editor.save,
-            refresh = function (Entry, isNew)
-                if (isNew) then
-                    Editor.forced = nil;
-                end
-
-                if (Entry.forcePlayers) then
-                    Entry.forcePlayers = nil;
-                    Editor.forced = PLAYERS;
+            typed = Editor.typed,
+            refresh = function (_, isNew, needsPlayers)
+                if (isNew or needsPlayers ~= nil) then
+                    Editor.forced = needsPlayers and PLAYERS or nil;
                 end
 
                 Editor.refresh(isNew);
+
+                -- Just picked, the names are next
+                if (needsPlayers) then
+                    Editor.focus();
+                end
 
                 return Editor.shown == PLAYERS or Editor.shown == CUSTOM;
             end,
         };
     end);
+
+    --- Specific players, for the selected rule while it has no names yet
+    ---
+    ---@param Entry table
+    ---@return string|nil
+    function Config.pending(Entry)
+        local Selected = getSelected and getSelected();
+
+        return Selected and Selected.selectKey == Entry.selectKey and Editor.forced or nil;
+    end
+
+    return Config;
 end
 
 ---@param target string
@@ -241,13 +288,41 @@ local function targetSelect()
         key = "target",
         dynamicOptions = true,
         options = function (Entry)
-            return giveToOptions(Entry ~= nil, Entry ~= nil and Entry.Values.target == CUSTOM);
+            return giveToOptions(Entry ~= nil and Entry.Values.target == CUSTOM);
         end,
         default = function ()
             return PackMule().SELF;
         end,
         tooltip = L["Who gets the item"],
     };
+end
+
+--- What a new rule for specific players gets until it has names: the target it already had, or else nobody
+---
+---@param itemIDs table
+---@return string
+local function currentItemTarget(itemIDs)
+    for _, Item in ipairs((PackMule():itemAndNameRules())) do
+        if (GL:inTable(itemIDs, Item.itemID)) then
+            return Item.Rule.target;
+        end
+    end
+
+    return PackMule().IGNORE;
+end
+
+--- The same for a name rule
+---
+---@param pattern string
+---@return string
+local function currentNameTarget(pattern)
+    for _, Rule in ipairs(select(2, PackMule():itemAndNameRules())) do
+        if (PackMule():isSamePattern(Rule.item, pattern)) then
+            return Rule.target;
+        end
+    end
+
+    return PackMule().IGNORE;
 end
 
 local ItemEditor = selectedRuleEditor(function (Entry, target)
@@ -269,15 +344,17 @@ local ItemRules = RuleList.new({
         end);
     end,
     add = function (itemIDs, Values)
-        PackMule():setItemTarget(itemIDs, Values.target);
+        local needsPlayers = Values.target == PLAYERS;
+        PackMule():setItemTarget(itemIDs, needsPlayers and currentItemTarget(itemIDs) or Values.target);
+
+        return needsPlayers;
     end,
     change = function (Entry, _, target)
-        if (target == PLAYERS or target == CUSTOM) then
-            Entry.forcePlayers = target == PLAYERS;
-            return;
+        if (target ~= PLAYERS and target ~= CUSTOM) then
+            PackMule():setItemTarget(Entry.itemIDs, target);
         end
 
-        PackMule():setItemTarget(Entry.itemIDs, target);
+        return target == PLAYERS;
     end,
     remove = function (Entry)
         PackMule():removeItemRules(Entry.itemIDs);
@@ -288,6 +365,8 @@ local ItemRules = RuleList.new({
     detail = targetDetail,
     afterList = ItemEditor.afterList,
     onSelect = ItemEditor.onSelect,
+    typed = ItemEditor.typed,
+    pending = ItemEditor.pending,
     clearQuestion = function ()
         return RuleList.sharedWarning(L["Remove all item rules?"]);
     end,
@@ -318,15 +397,20 @@ local NameRules = RuleList.new({
         return Entries;
     end,
     add = function (pattern, Values)
-        PackMule():setNameTarget(pattern, Values.target);
+        local needsPlayers = Values.target == PLAYERS;
+        PackMule():setNameTarget(pattern, needsPlayers and currentNameTarget(pattern) or Values.target);
+
+        return needsPlayers;
     end,
     change = function (Entry, _, target)
-        if (target == PLAYERS or target == CUSTOM) then
-            Entry.forcePlayers = target == PLAYERS;
-            return;
+        if (target ~= PLAYERS and target ~= CUSTOM) then
+            PackMule():setNameTarget(Entry.name, target);
         end
 
-        PackMule():setNameTarget(Entry.name, target);
+        return target == PLAYERS;
+    end,
+    rename = function (Entry, pattern)
+        return PackMule():renameNameRule(Entry.name, pattern);
     end,
     remove = function (Entry)
         PackMule():removeNameRule(Entry.name);
@@ -337,10 +421,11 @@ local NameRules = RuleList.new({
     detail = targetDetail,
     afterList = NameEditor.afterList,
     onSelect = NameEditor.onSelect,
+    typed = NameEditor.typed,
+    pending = NameEditor.pending,
     clearQuestion = function ()
         return RuleList.sharedWarning(L["Remove all name rules?"]);
     end,
-    emptyText = L["No name rules yet. Add one above."],
     noMatchText = L["No name rules match your filter"],
 });
 
@@ -352,7 +437,7 @@ local function explain(Details)
     local Lines = {};
     local Rule, reason = PackMule():ruleForItem(Details, Details.id);
 
-    if (not Settings:get("PackMule.enabledForMasterLoot")) then
+    if (not Settings:get(ENABLED)) then
         table.insert(Lines, L["PackMule is off, so nothing happens until you turn it on"]);
     end
 
@@ -380,10 +465,10 @@ Pages.autoLoot = {
             title = L["PackMule (master loot)"],
             Settings = {
                 {
-                    id = "PackMule.enabledForMasterLoot",
+                    id = ENABLED,
                     type = "checkbox",
-                    label = L["Give items away automatically"],
-                    description = L["Only while you're the master looter. Hold Shift while looting to skip the rules for that loot window"],
+                    label = L["Enable master loot rules"],
+                    description = L["Turn this on to set up and use your rules. They only work while you're the master looter. Hold Shift while looting to skip them for that loot window"],
                     keywords = L["packmule enable"],
                 },
             },
@@ -398,6 +483,7 @@ Pages.autoLoot = {
                     label = L["Rules profile"],
                     description = L["Keep sets of rules for different characters or raids"],
                     keywords = L["profile create copy rename delete"],
+                    parent = ENABLED,
                     watch = WATCH,
                     build = function (Parent, Row)
                         return RuleList.profile(Parent, Row, GL.Profiles.NAMESPACE_PACKMULE);
@@ -419,6 +505,7 @@ Pages.autoLoot = {
                     label = L["Item rules"],
                     description = L["Rules go by item name: every item with that name goes to the same place. Pick Specific players to name who gets it"],
                     keywords = L["packmule item"],
+                    parent = ENABLED,
                     watch = WATCH,
                     build = function (Parent, Row)
                         return ItemRules:build(Parent, Row);
@@ -435,6 +522,7 @@ Pages.autoLoot = {
                     label = L["Name rules"],
                     description = L["For items you don't want to add one by one, like every item that contains \"Formula\""],
                     keywords = L["packmule wildcard contains starts ends"],
+                    parent = ENABLED,
                     watch = WATCH,
                     build = function (Parent, Row)
                         return NameRules:build(Parent, Row);

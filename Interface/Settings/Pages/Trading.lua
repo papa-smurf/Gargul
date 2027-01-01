@@ -80,7 +80,7 @@ Pages.tradeTimers = {
                     keywords = L["minutes"],
                     parent = "LootTradeTimers.enabled",
                     min = 1,
-                    max = GL.isForever and 240 or 120,
+                    max = GL.Data.Constants.tradeTimeInMinutes,
                     step = 1,
                     format = Format.minutes,
                     onChange = refreshBars,
@@ -279,6 +279,13 @@ local function customFormat()
     return Settings:get("ExportingLoot.format") == GL.Data.Constants.ExportFormats.Custom;
 end
 
+--- softres.it always gets the whole raid
+---
+---@return boolean
+local function usesIncludes()
+    return Settings:get("ExportingLoot.format") ~= GL.Data.Constants.ExportFormats.Softres;
+end
+
 ---@return string
 local function placeholders()
     local Lines = {
@@ -322,7 +329,7 @@ Pages.exporting = {
                     id = "ExportingLoot.format",
                     type = "select",
                     label = L["Export format"],
-                    keywords = L["tmb dft rrobin json custom"],
+                    keywords = L["tmb dft rrobin softres json custom"],
                     options = function ()
                         local Formats = GL.Data.Constants.ExportFormats;
 
@@ -332,6 +339,7 @@ Pages.exporting = {
                             { value = Formats.DFTUS, text = L["DFT-Fight-Club (US date format)"], },
                             { value = Formats.DFTEU, text = L["DFT-Fight-Club (EU date format)"], },
                             { value = Formats.RRobin, text = L["RRobin"], },
+                            { value = Formats.Softres, text = L["Softres.it"], },
                             { value = Formats.Custom, text = L["Custom (create your own format)"], },
                             { value = Formats.JSON, text = L["Detailed (JSON)"], },
                         };
@@ -362,6 +370,7 @@ Pages.exporting = {
                     label = L["Name for disenchanted items"],
                     description = L["Disenchanted items are exported as won by this name. Hyphens aren't allowed"],
                     keywords = L["disenchanter"],
+                    showIf = usesIncludes,
                     parse = function (text)
                         text = strtrim(text or "");
 
@@ -382,18 +391,21 @@ Pages.exporting = {
                     id = "ExportingLoot.includeDisenchantedItems",
                     type = "checkbox",
                     label = L["Include disenchanted items"],
+                    showIf = usesIncludes,
                     onChange = refreshExport,
                 },
                 {
                     id = "ExportingLoot.includeOffspecItems",
                     type = "checkbox",
                     label = L["Include offspec items"],
+                    showIf = usesIncludes,
                     onChange = refreshExport,
                 },
                 {
                     id = "ExportingLoot.includeBonusRollItems",
                     type = "checkbox",
                     label = L["Include items won with bonus roll"],
+                    showIf = usesIncludes,
                     onChange = refreshExport,
                 },
                 {

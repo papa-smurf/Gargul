@@ -119,9 +119,9 @@ end
 local function styleThemeTile(Tile, Theme)
     local Style = Theme.Window;
 
-    Tile.Surface:shape(Style.radius, Style.texture);
+    Tile.Surface:shape(Style.radius, Style.plainTexture or Style.texture);
     Tile.Surface:colors(Style.fill, Style.ring);
-    Tile:padding(Style.inset + UI:space("md"));
+    Tile:padding(Style.inset + UI:space("sm"));
     updateTileGlow(Tile);
 end
 

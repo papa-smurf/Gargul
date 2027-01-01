@@ -169,7 +169,7 @@ function PlayerSelector:window()
 
     local Body = Window.Body;
     self.Description = UI.Text(Body):size("lg"):justify("CENTER"):fitHeight(true):linkTooltips();
-    self.Search = UI.Input(Body, "GargulUI_PlayerSelector_Search"):placeholder(L["Type player name here"]);
+    self.Search = UI.Input(Body, "GargulUI_PlayerSelector_Search"):search():placeholder(L["Type player name here"]);
 
     self.Grid = UI.PlayerGrid(Body)
         :onPick(function (Player)

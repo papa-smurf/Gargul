@@ -92,7 +92,7 @@ function Methods:SetEnabled(enabled) self.isDisabled = not enabled; end
 function Methods:Enable() self.isDisabled = false; end
 function Methods:Disable() self.isDisabled = true; end
 function Methods:IsEnabled() return not self.isDisabled; end
-function Methods:IsMouseOver() return true; end
+function Methods:IsMouseOver() return not Frames.isMouseAway; end
 function Methods:Raise() end
 function Methods:Click() run(self, "OnClick", "LeftButton"); end
 function Methods:SetVerticalScroll(value) self.scroll = value; run(self, "OnVerticalScroll", value); end
@@ -123,6 +123,7 @@ _G.GetLocale = function () return "enUS"; end;
 _G.PlaySound = function () end;
 _G.GetTime = function () return 0; end;
 _G.GetCursorPosition = function () return 0, Frames.cursorY; end;
+_G.IsMouseButtonDown = function () return Frames.isMouseDown == true; end;
 _G.SetCursor = function (cursor) Frames.cursor = cursor; end;
 _G.ResetCursor = function () Frames.cursor = nil; end;
 -- Errors the add-on reports instead of raising still fail the test, set Frames.onError to expect one
@@ -180,6 +181,35 @@ function Frames.type(Input, text)
     run(Input.EditBox, "OnTextChanged", true);
 end
 
+--- Press and release the mouse while a UI.Input has focus
+---
+---@param Input table
+---@param Target? table What's under the mouse, nothing by default
+---@param onClick? function What the click does, between press and release like in the game
+---@return nil
+function Frames.clickAway(Input, Target, onClick)
+    Frames.isMouseAway = true;
+
+    if (Target) then
+        Target.IsMouseOver = function () return true; end;
+    end
+
+    Frames.isMouseDown = true;
+    run(Input.EditBox, "OnUpdate", 0);
+
+    if (onClick) then
+        onClick();
+    end
+
+    Frames.isMouseDown = false;
+    run(Input.EditBox, "OnUpdate", 0);
+    Frames.isMouseAway = false;
+
+    if (Target) then
+        Target.IsMouseOver = nil;
+    end
+end
+
 --- Load an add-on file the way the game does
 ---
 ---@param root string
@@ -200,11 +230,13 @@ end
 ---@return table GL
 function Frames.start(root, GL)
     GL = GL or {};
+    GL.tocVersion = GL.tocVersion or 120107;
     GL.Settings = GL.Settings or { get = function (_, _, default) return default; end, set = function () end, };
     GL.empty = function (_, value) return value == nil or value == "" or (type(value) == "table" and not next(value)); end;
 
     for _, path in ipairs({
-        "UI/UI.lua", "UI/Theme.lua", "UI/Themes/Obsidian.lua", "UI/Themes/Azeroth.lua", "UI/Layout.lua",
+        "UI/UI.lua", "UI/Theme.lua", "UI/Themes/Obsidian.lua", "UI/Themes/Blizzard.lua",
+        "UI/Layout.lua",
         "UI/Widgets/Text.lua", "UI/Widgets/Button.lua", "UI/Widgets/Checkbox.lua", "UI/Widgets/Input.lua",
         "UI/Widgets/Select.lua", "UI/Widgets/Tabs.lua", "UI/Widgets/Slider.lua",
         "UI/Widgets/ColorSwatch.lua", "UI/Widgets/Help.lua",
@@ -213,6 +245,9 @@ function Frames.start(root, GL)
     }) do
         Frames.load(root, path, GL);
     end
+
+    -- The tests expect the sizes of the theme that the others build on
+    GL.UI:activateTheme("Obsidian");
 
     return GL;
 end

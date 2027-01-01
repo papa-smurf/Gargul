@@ -1,6 +1,6 @@
 # Gargul Test Suite
 
-This directory contains automated tests for Gargul.
+This directory contains automated tests for Gargul. New tests go in `Tests/Offline/`, which needs no game: logic, timers, messages between simulated players, and windows and clicks on fake frames. E2E scenarios are only for what fakes can't prove: Blizzard's own APIs, events and frames, and real chat and comms. While working on something, run the offline tests and the scenarios that touch it, and the full E2E suite before a release.
 
 ## Directory structure
 
@@ -51,8 +51,10 @@ Tests/
     SettingsSearch.lua -- /gl settings definitions, search and case folding, outside the game (not in the TOC)
     SettingsPlayers.lua -- Settings that give items to specific players, outside the game (not in the TOC)
     AutoRoll.lua -- Auto roll rules: which rule decides, where it applies and group loot, outside the game (not in the TOC)
+    PackMuleRules.lua -- Every case of the PackMule Rules E2E, outside the game (not in the TOC)
     SoftResSession.lua -- In-game soft-reserves: sessions, changes, sharing, whispers and windows, outside the game (not in the TOC)
     TradeReceived.lua -- Traded items are marked as received, outside the game (not in the TOC)
+    TradeTime.lua -- Reading the trade time left from tooltips in every locale, outside the game (not in the TOC)
 ```
 
 - **Tests/Base.lua** – Loaded first (TOC). Provides `GL.Tests.Assert` (assert, assertEquals, isNil) and `GL.Tests.log(message)` for any test type.
@@ -63,10 +65,11 @@ Tests/
 - **Tests/E2E/PackMuleBase.lua** – Builds Setup, one Runner step per case, and Cleanup from a `CASES` table. Saves and restores every touched setting, the PackMule rules and the active Auto roll profile's rules, resets PackMule and harness state between cases, and asserts both what should happen and what shouldn't (no extra handouts, errors, messages or rolls).
 - **Tests/E2E/PackMule*.lua** and **Tests/E2E/AutoRollGroupLoot.lua** – The PackMule scenarios, see [PackMule scenarios](#packmule-scenarios).
 - **Tests/Offline/AutoRoll.lua** – Loads the real Auto roll, PackMule and ItemDataManager code. Covers which rule decides (item, name, quality), Do nothing, Gargul rolls versus group loot, items sharing a name, name rules with spaces or special characters, the group loot safety checks and the roll values sent to the game. For PackMule: overlapping name rules, items sharing a name and rules sharing a round robin.
+- **Tests/Offline/PackMuleRules.lua** – Runs every case in `Tests/E2E/PackMuleRules.lua` with the same step runner and fake loot window as the game, the real PackMule, DroppedLoot, User, Events and Timers code and a fake clock. Every case gets its own run, so one failure doesn't hide the rest, and Lua errors in event listeners fail the test.
 - **Tests/E2E/GDKPAuction.lua** – GDKP single-item auction E2E (create session, open Auctioneer via item, start auction, bid minimum, assert award, cleanup).
 - **Tests/E2E/GDKPMultiAuction.lua** – GDKP MultiAuction E2E (create session, open MultiAuction, fill items, version check, expired countdown bar, terminate, cleanup).
-- **Tests/Offline/GargulMasterLoot.lua** – Loads the real Gargul Master Loot, GroupLoot, Shims, Timers and version comparison code with stubbed WoW APIs and a fake clock. Covers what the E2E suite stubs out: hiding roll frames, the loot method switch and its timeouts, guild checks, the opt-in dialog's guild checkbox and `GL.SetLootMethod` in combat. Also covers one session per group, coverage fingerprints, cross-realm names, missing pass grouping, auto roll reminders, bag space, cleaned up text, removing players, status lines, the violation popup, item rules (precedence, the cap and how they reach everyone in the session), qualities and items that go to specific players and what decides an item's action.
-- **Tests/Offline/BagInspector.lua** – Loads the real bag check, ItemDataManager and Gargul_ItemData with a simulated raid and a fake clock. Covers answering older versions, asking only about new items, late and missing answers, players who join, items sharing a name, lists, needed amounts, splitting the chat report, the one-time scan for consumables and item scans after a game update (new, slow, renamed and changed items, logging out early or halfway).
+- **Tests/Offline/GargulMasterLoot.lua** – Loads the real Gargul Master Loot, GroupLoot, Shims, Timers and version comparison code with stubbed WoW APIs and a fake clock. Covers what the E2E suite stubs out: hiding roll frames, the loot method switch and its timeouts, guild checks, the opt-in dialog's guild checkbox and `GL.SetLootMethod` in combat. Also covers one session per group, coverage fingerprints, cross-realm names, missing pass grouping, boss fights that block addon messages (silent players, items assigned or rolled during one and reloading halfway), other addons hooking RollOnLoot, auto roll reminders, bag space, cleaned up text, removing players, status lines, the violation popup, item rules (precedence, the cap and how they reach everyone in the session), qualities and items that go to specific players and what decides an item's action.
+- **Tests/Offline/BagInspector.lua** – Loads the real bag check, ItemDataManager and Gargul_ItemData with a simulated raid and a fake clock. Covers answering older versions, asking only about new items, late and missing answers, players who join, items sharing a name, lists, needed amounts, splitting the chat report, the one-time scan for consumables, an outdated Gargul_ItemData folder and item scans after a game update (new, slow, renamed and changed items, logging out early or halfway).
 - **Tests/Offline/SettingsPlayers.lua** – Loads PackMule and the real Gargul Master Loot and PackMule quality rows and item rule lists with fake frames. Covers picking Specific players, typing and saving names, switching back, resetting, picking or removing a rule while typing, how shared settings describe them and what "Check an item" says for Gargul Master Loot.
 - **Tests/Offline/BoostedRollButton.lua** – Loads the real boosted roll and roll bracket settings with fake frames, and the part of RollOff that adds the button. Covers dragging the boosted roll button between the roll brackets, what gets saved, broken positions, older versions and the extra Softres buttons.
 - **Tests/Offline/GDKPMutators.lua** – Loads the real default mutators editor with fake frames. Covers that a mutator is never lost while its name or numbers are invalid, and that player names in "Apply to" survive.
@@ -74,9 +77,11 @@ Tests/
 - **Tests/Offline/GDKPAuctions.lua** – Loads the real auctioneer and multi-auction classes with a fake client. Covers when the auctioneer window closes after an item and multi-auctions without an increment, also from older versions.
 - **Tests/Offline/GDKPRowInputs.lua** – Loads the real multi-auction, setup and queue rows with fake frames. Covers that what's typed for one item never ends up on another when the rows shift.
 - **Tests/Offline/GDKPMailCuts.lua** – Loads the real mail cuts window with a fake mailbox and clock. Covers collecting or sending other mail in between, late answers, "Mail All" and unlocking the session halfway.
-- **Tests/Offline/SoftResSession.lua** – Gives every simulated player their own copy of the real SoftRes and session code, and passes their messages around with a fake clock. Covers the rules, hidden sessions, changes to imported lists, late joiners, two people editing at once, taking over, a host who lost assist, players from other realms, forged senders, whispers, loot and roll messages, the CSV, what older versions read and the real windows on fake frames.
-- **Tests/Offline/TradeReceived.lua** – Loads the real event, trade window, award and player name code with a fake trade window. Covers partner names the game drops or shortens, trades wiped right before they complete, swapped items, trades that fell through and the disenchanter.
+- **Tests/Offline/SoftResSession.lua** – Gives every simulated player their own copy of the real SoftRes and session code, and passes their messages around with a fake clock. Covers the rules, hidden sessions, changes to imported lists, late joiners, two people editing at once, taking over, a host who lost assist, players from other realms, forged senders, whispers, loot and roll messages, the CSV, the softres.it export (also from `/gl export` once the list is cleared), what older versions read and the real windows on fake frames.
+- **Tests/Offline/TradeReceived.lua** – Loads the real event, trade window, award and player name code with a fake trade window. Covers partner names the game drops or shortens, trades wiped right before they complete, swapped items, trades that fell through, how old an award can be and the disenchanter.
+- **Tests/Offline/TradeTime.lua** – Loads the real tooltip reading code with the game's own texts. Covers the trade time left in every locale, also when the client doesn't pick the singular or plural itself (Forever), and items without trade time.
 - **Tests/Offline/UIWidgets.lua** – Loads the real UI library with fake frames. Covers dragging scrollbars, tabs, dropdowns (refilling, long lists and picking several options), color swatches, the editable table, what windows share (Escape, saved scale, menu button) and the error on a settings page. The fake frames are in `Tests/Offline/Fakes/Frames.lua`, use those for other tests that need real widgets (`Frames.hideUI()` and `showUI()` are Alt-Z, set `Frames.onError` to expect an error).
+- **Tests/Offline/ThemeOverview.lua** – Loads the real `Test.lua` and UI library with fake frames and stand-in windows. Covers that the theme overview in `/gl t` never overlaps or leaves the screen, its 5 minute timers, hidden controls and what comes back on close.
 - **Tests/Offline/Windows.lua** – Draws the real windows with fake frames. Covers hiding the whole interface (Alt-Z, cinematics) and bringing it back, the item boxes of the roll off and award windows, what closing the settings does, which theme tile glows and player lists on Forever.
 
 ## Quick start
@@ -102,8 +107,10 @@ Scripts\bin\lua5.1.exe Tests\Offline\SettingsSearch.lua    # Windows, settings w
 Scripts\bin\lua5.1.exe Tests\Offline\SettingsPlayers.lua   # Windows, settings with specific players
 Scripts\bin\lua5.1.exe Tests\Offline\BoostedRollButton.lua # Windows, spot of the boosted roll button
 Scripts\bin\lua5.1.exe Tests\Offline\AutoRoll.lua          # Windows, Auto roll rules
+Scripts\bin\lua5.1.exe Tests\Offline\PackMuleRules.lua     # Windows, PackMule rules
 Scripts\bin\lua5.1.exe Tests\Offline\SoftResSession.lua    # Windows, in-game soft-reserves
 Scripts\bin\lua5.1.exe Tests\Offline\TradeReceived.lua     # Windows, traded items marked as received
+Scripts\bin\lua5.1.exe Tests\Offline\TradeTime.lua         # Windows, trade time left in tooltips
 ```
 
 ### E2E tests (Launcher)
@@ -187,7 +194,7 @@ Since patch 12.1.7 (Forever 1.60.1) trial accounts can't send or receive addon m
 Every PackMule scenario runs Setup (install harness, save settings, warm item cache), one step per case, then Cleanup (restore settings and shimmed APIs).
 
 - **PackMule Handout & Errors** – multi-page windows, slow successes, every error category, batching, retries reported once, delayed errors matched in order, silent failures, unrelated UI errors, closing with pending handouts or errors.
-- **PackMule Rules** – item ID, name and wildcard rules, every quality operator, priorities, `IGNORE`, any-of and `!` targets, `SELF`/`DE`/`RR`/`RANDOM`, ineligible and absent players, BoP, legendary, (un)tradable lists, recipes, disabled/Shift/not master looter, locked slots, gold, timer lifecycle and window changes.
+- **PackMule Rules** – item ID, name and wildcard rules, every quality operator, priorities, `IGNORE`, any-of and `!` targets, `SELF`/`DE`/`RR`/`RANDOM`, ineligible and absent players, BoP, legendary, (un)tradable lists, recipes, disabled/Shift/not master looter, locked slots, gold, timer lifecycle and window changes. All of it runs offline, the game only runs the cases marked with `inGame`. To run everything in the game: `/run Gargul.Tests.E2E.PackMuleRules.allCases = true` and start it again.
 - **PackMule Forever Names** (Forever only) – multi-word names, comma separation, placeholders, hyphenated and first-name-only candidates, ambiguous first names.
 - **PackMule Award** – `addWinner` auto-assign (and marking the award received), auto-assign off, items outside the window, non-candidate winners, disenchant, failed handouts.
 - **Auto Roll Group Loot** – Need/Greed/Pass quality rules, item and name rules beating them, Do nothing, Gargul-only rules, off and master-loot guards, BoP assist rules, pet/recipe/quest filters, item rule bypass, PackMule's roll confirmation, solo and group container auto loot, turning off after leaving the group. Cases set Auto roll rules with `autoRoll` (the active profile's data).
@@ -210,13 +217,17 @@ Add a table to the scenario's `CASES`. The field reference lives at the top of `
 
 Anything not listed in `expect` fails the case: unexpected handouts, loot errors, error/warning messages and group-loot rolls. Use `arrange` to shape the harness (fail a handout, lock a slot, mark a player ineligible) and `check` for custom assertions.
 
+PackMule Rules has `coveredOffline` set: new cases only run in `Tests/Offline/PackMuleRules.lua`. Add `inGame = true` when a case proves something the offline test can't, every one of them adds at least 1.5 seconds to the suite.
+
 ## Adding a new E2E scenario
+
+Check first whether an offline test or an extra step in an existing scenario can cover it, every scenario makes the suite longer.
 
 1. Add **Tests/E2E/YourScenario.lua**.
 2. Set `GL.Tests.E2E.YourScenario` and metatable `__index = GL.Tests.E2E.Base`.
 3. Define `scenarioName = "YourScenario"`, `E2E_STEPS`, and implement `stop()`, `start(skipRunnerOpen)`, and step functions (`step1_...`, etc.).
 4. Implement `getStepTitles()` for the Launcher (return step title strings from your steps table).
-5. Register in **Interface/Tests/Launcher.lua**: add `{ key = "YourScenario", label = "Your Label" }` to `E2E_SCENARIOS`.
+5. Register in **Interface/Tests/Launcher.lua**: add `{ key = "YourScenario", label = "Your Label" }` to `E2E_SCENARIOS`. The next scenario starts half a second after yours finishes, add `delayAfter` (seconds) when it still cleans up after that.
 
 ## Shared assertions (Tests/Base.lua)
 

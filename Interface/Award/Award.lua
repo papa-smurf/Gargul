@@ -163,7 +163,7 @@ function Award:window()
     --[[
         PLAYERS
     ]]
-    self.Search = UI.Input(Body, "GargulUI_Award_Search"):placeholder(L["Type player name here"]);
+    self.Search = UI.Input(Body, "GargulUI_Award_Search"):search():placeholder(L["Type player name here"]);
 
     self.Grid = UI.PlayerGrid(Body)
         :onPick(function (Player)

@@ -30,6 +30,8 @@ function SettingsMigrations:run()
     self:migratePackMuleTargets();
     self:splitPackMuleRules();
     self:movePackMuleRulesToProfiles();
+    self:forgetRemovedThemes();
+    self:extendForeverTradeTimes();
 end
 
 --- PackMule targets used to be space separated too, rewrite those rules once with commas
@@ -366,4 +368,51 @@ function SettingsMigrations:movePackMuleRulesToProfiles()
     end
 
     DB.Settings._PackMuleProfiles = true;
+end
+
+--[[ THEMES ]]
+
+--- Azeroth is gone and Retail became Blizzard, the default. Without a saved theme players get that one. The
+--- login tips start over, the first one tells where to pick another theme
+---@return nil
+function SettingsMigrations:forgetRemovedThemes()
+    if (DB.Settings._RemovedThemesForgotten) then
+        return;
+    end
+
+    local theme = GL:tableGet(DB.Settings, "UI.theme");
+    if (theme == "Azeroth" or theme == "Retail") then
+        GL:tableSet(DB.Settings, "UI.theme", nil);
+    end
+
+    GL:tableSet(DB, "Utility.lastWelcomeTip", nil);
+
+    DB.Settings._RemovedThemesForgotten = true;
+end
+
+--[[ TRADE TIMERS ]]
+
+--- Forever items can be traded for 4 hours. The old maximum of 2 would hide them for the first half, and raid BoEs
+--- would disappear before the rest
+---@return nil
+function SettingsMigrations:extendForeverTradeTimes()
+    if (not GL.isForever or DB.Settings._ForeverTradeTimersExtended) then
+        return;
+    end
+
+    local OldDefaults = {
+        ["LootTradeTimers.maximumTradeTimeLeft"] = 120,
+        ["LootTradeTimers.Broadcast.maximumTradeTimeLeft"] = 120,
+        ["LootTradeTimers.raidBoEDuration"] = 180,
+    };
+
+    for _, Profile in pairs(DB.SettingsProfiles.Profiles) do
+        for key, oldDefault in pairs(OldDefaults) do
+            if (GL:tableGet(Profile.data or {}, key) == oldDefault) then
+                GL:tableSet(Profile.data, key, GL.Data.Constants.tradeTimeInMinutes);
+            end
+        end
+    end
+
+    DB.Settings._ForeverTradeTimersExtended = true;
 end

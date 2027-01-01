@@ -4,7 +4,7 @@
 
     Loads the real SoftRes and session files (Classes/SoftRes*.lua) once per simulated player and passes their messages
     around with a fake clock. Covers the rules, hidden sessions, imported lists, late joiners, players taking over,
-    whispers, the CSV and what the windows show (with fake frames). Not part of the TOC.
+    whispers, the CSV, the softres.it export and what the windows show (with fake frames). Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -377,7 +377,7 @@ end
 
 --- Log out and back in
 local function relog(Client)
-    local Saved = copy({ SoftRes = Client.DB.SoftRes, AwardHistory = Client.DB.AwardHistory, });
+    local Saved = copy({ SoftRes = Client.DB.SoftRes, AwardHistory = Client.DB.AwardHistory, Utility = Client.DB.Utility, });
     Client = newClient(Client.fqn, Saved);
     Client.SoftRes:_init();
     Client.Session:_init();
@@ -1388,6 +1388,53 @@ do
     check(Host.deletedPoints, "nothing usable is left");
 end
 
+-- Awarding finds the winner's own roll, its range tells which bonus they used
+do
+    local Host = raid();
+    local GL = Host.GL;
+    local used;
+
+    _G.IsShiftKeyDown = function () return false; end;
+    GL.BoostedRolls = {
+        importedFromSoftres = function () return true; end,
+        itemBonusOnWin = function () return 0; end,
+        payForAward = function () end,
+        consumeOnWin = function (_, player, itemID, _, low, high)
+            used = ("%s %s %s-%s"):format(player, itemID, tostring(low), tostring(high));
+            return {};
+        end,
+    };
+    GL.AwardedLoot = { addWinner = function () end, };
+    GL.LootCouncil = { awardDetails = function () end, endSession = function () end, };
+    GL.MasterLooterUI = { closeReopenMasterLooterUIButton = function () end, };
+    GL.Interface.Dialogs.AwardDialog = {
+        open = function (_, Dialog) Dialog.OnYes(); end,
+        offSpec = function () return false; end,
+        plusOne = function () return false; end,
+        boostedRollCost = function () end,
+        usesItemBoost = function () return false; end,
+    };
+
+    -- Players from our own realm are stored without it
+    GL.RollOff = { CurrentRollOff = { Rolls = {
+        { player = "Bob", classification = "BR", min = 6, max = 105, },
+        { player = "Zoe-Other", classification = "BR", min = 26, max = 125, },
+        { player = "Eve", classification = "MS", min = 1, max = 100, },
+    }, }, };
+    loadFunction("Classes/RollOff.lua", "function RollOff:award", GL, "local L, RollOff = Gargul_L, GL.RollOff; ");
+
+    local function award(winner)
+        used = nil;
+        GL.RollOff:award(winner, itemLink(100), { "BR", false, false, false, false, });
+
+        return used;
+    end
+
+    equals(award("Bob"), "Bob-Realm 100 6-105", "a winner from our own realm");
+    equals(award("Zoe-Other"), "Zoe-Other 100 26-125", "a winner from another realm");
+    equals(award("Eve"), "Eve-Realm 100 nil-nil", "someone without a boosted roll");
+end
+
 --[[ CSV ]]
 
 do
@@ -1413,6 +1460,138 @@ do
     equals(Lines[2], "Bob,priest,100,Sword of Testing,2,1,4,", "won with bonus");
     equals(Lines[3], "Bob,priest,101,Helm of Testing,1,1,0,added", "added, won the other one with that name");
     equals(Lines[4], "Bob,priest,103,\"Ring, \"\"Quoted\"\"\",0,0,0,removed", "removed, with quotes");
+end
+
+--[[ SOFTRES.IT EXPORT ]]
+
+-- The game's own encoders
+_G.Enum = _G.Enum or {};
+_G.Enum.CompressionMethod, _G.Enum.Base64Variant = { Zlib = 1, }, { Standard = 0, };
+
+--- A client that awarded loot during two softres.it raids and one of its own
+local function exporter()
+    local Client = raid();
+    local GL = Client.GL;
+    local Values = { ["ExportingLoot.format"] = 8, };
+
+    _G.C_EncodingUtil = {
+        SerializeJSON = function (Data) return GL.JSON:encode(Data); end,
+        CompressString = function (text) return (LibStub("LibDeflate"):CompressZlib(text)); end,
+        EncodeBase64 = function (text) return GL.Base64.encode(text); end,
+    };
+    GL.Data.Constants.ExportFormats = { TMB = 1, DFTUS = 2, DFTEU = 3, Custom = 4, TMBWithRealm = 5, JSON = 6, RRobin = 7, Softres = 8, };
+    GL.Settings.get = function (_, key, default)
+        if (Values[key] ~= nil) then
+            return Values[key];
+        end
+
+        return default;
+    end;
+    GL.Settings.set = function (_, key, value) Values[key] = value; end;
+    GL.Interface.Dialogs.HyperlinkDialog = { open = function (_, Dialog) Client.hyperlink = Dialog.hyperlink; end, };
+    load("Classes/Exporter.lua", GL);
+
+    local function award(key, id, timestamp, softresID, Extra)
+        local Award = { checksum = key, itemID = id, itemLink = itemLink(id), awardedTo = "Bob-Realm", awardedBy = "Host-Realm", timestamp = timestamp, softresID = softresID, received = true, };
+        for field, value in pairs(Extra or {}) do
+            Award[field] = value;
+        end
+        Client.DB.AwardHistory[key] = Award;
+    end
+
+    -- Noon, so no timezone moves them to another day
+    local first = os.time({ year = 2026, month = 12, day = 1, hour = 12, });
+    award("a", 100, first, "abc123", { Rolls = { { amount = 5, player = "Bob", time = first, }, }, });
+    award("b", 101, first + 86400, "abc123", { OS = true, });
+    award("c", 104, first + 86400, "other");
+    award("d", 105, first + 86400, "gargul-1");
+    award("e", 103, first + 172800, nil);
+
+    local Days = {};
+    for index = 0, 2 do
+        Days[index + 1] = os.date("%Y-%m-%d", first + index * 86400);
+    end
+
+    return Client, Days, Values;
+end
+
+local function decode(Client, text)
+    return Client.GL.JSON:decode((LibStub("LibDeflate"):DecompressZlib(Client.GL.Base64.decode(text))));
+end
+
+local function export(Client, Dates)
+    local result, amount;
+    Client.GL.Exporter:exportString(Dates, function (text, count) result, amount = text, count; end);
+
+    return result ~= "" and decode(Client, result) or nil, amount;
+end
+
+do
+    local Host, Days, Values = exporter();
+    local GL = Host.GL;
+
+    -- "bobb" is Bob
+    Values["SoftRes.fixPlayerNames"] = true;
+    local Data = sheet();
+    Data.softreserves[1].name = "bobb";
+    Host.SoftRes:import(encode(Host, Data), false);
+    equals(Host.DB.SoftRes.MetaData.playerMap.bobb, "bob", "the name is fixed on import");
+
+    Host.SoftRes:exportSession();
+    local FromSession = decode(Host, Host.hyperlink);
+    equals(FromSession.ID, "abc123", "/gl sr exports its raid");
+    equals(#FromSession.data, 2, "with everything awarded in it");
+    equals(FromSession.playerMap.bobb, "bob", "and the fixed name");
+
+    Host.SoftRes:clear();
+    local Cleared, amount = export(Host, { [Days[1]] = true, });
+    equals(Cleared.ID, "abc123", "/gl export still knows the raid");
+    equals(amount, 2, "all of it, also what's on another date or for offspec");
+    equals(Cleared.data[1].itemID .. "/" .. Cleared.data[2].itemID, "100/101", "oldest first");
+    equals(Cleared.data[1].rolls[1].amount, 5, "with the rolls");
+    equals(Cleared.checksum, FromSession.checksum, "the same export");
+    equals(Cleared.playerMap.bobb, "bob", "the fixed name survives a clear");
+
+    -- More than one raid on a date
+    local Raid, Raids = GL.Exporter:pickedSoftresRaid({ [Days[2]] = true, });
+    equals(#Raids, 2, "raids we made up an ID for aren't listed");
+    equals(Raid.id, "abc123", "the first one is picked");
+    GL.Exporter.softresID = "other";
+    equals(export(Host, { [Days[2]] = true, }).ID, "other", "until you pick another");
+    equals(GL.Exporter:exportCount({ [Days[2]] = true, }), 1, "the button counts that one");
+    equals(export(Host, { [Days[1]] = true, }).ID, "abc123", "a raid that isn't on the date is ignored");
+    equals(select(2, export(Host, { [Days[3]] = true, })), 0, "nothing without a softres.it raid");
+
+    -- Importing it again without the group, or another raid
+    Values["SoftRes.fixPlayerNames"] = false;
+    Host.SoftRes:import(encode(Host, Data), false);
+    equals(export(Host, { [Days[1]] = true, }).playerMap.bobb, "bob", "importing it again without fixes keeps them");
+    Host = relog(Host);
+    equals(Host.SoftRes:playerMapFor("abc123").bobb, "bob", "also after a relog");
+
+    -- With only part of the group there
+    Host.DB.SoftRes.MetaData.playerMap = { evee = "eve", };
+    Host.SoftRes:rememberPlayerMap();
+    Host.SoftRes:clear();
+    equals(Host.SoftRes:playerMapFor("abc123").bobb, "bob", "fixing other names keeps the earlier ones");
+    equals(Host.SoftRes:playerMapFor("abc123").evee, "eve", "and adds the new ones");
+
+    -- Raids that can't be exported anymore are forgotten
+    Host.DB.AwardHistory = {};
+    Host.DB.SoftRes.MetaData = { id = "new", playerMap = { evee = "eve", }, };
+    Host.SoftRes:rememberPlayerMap();
+    equals(Host.SoftRes:playerMapFor("abc123").bobb, nil, "forgotten with its awards");
+    equals(Host.SoftRes:playerMapFor("new").evee, "eve", "the new one isn't");
+end
+
+-- A list imported before this existed only has its fixes in the list itself
+do
+    local Host = exporter();
+    Host.SoftRes:import(encode(Host, sheet()), false);
+    Host.DB.SoftRes.MetaData.playerMap = { bobb = "bob", };
+    Host = relog(Host);
+    Host.SoftRes:clear();
+    equals(Host.SoftRes:playerMapFor("abc123").bobb, "bob", "remembered at login");
 end
 
 --[[ WINDOWS ]]
@@ -1458,6 +1637,46 @@ local function addWindows(Client)
     end;
 
     return GL.Interface.SoftRes;
+end
+
+-- The export next to the award history
+do
+    local Host, Days, Values = exporter();
+    addWindows(Host);
+    local GL = Host.GL;
+    local refreshed = 0;
+
+    GL.Settings.set = function (_, key, value) Values[key] = value; end;
+    GL.Interface.Award = { Overview = {
+        Selected = { [Days[2]] = true, },
+        Window = GL.UI.Window("History"),
+        refreshFooter = function () refreshed = refreshed + 1; end,
+    }, };
+    load("Interface/Award/Export.lua", GL);
+    local Export = GL.Interface.Award.Export;
+
+    Export:open();
+    check(Export.Softres:IsShown(), "pick a raid");
+    check(not Export.IncludeOptions:IsShown(), "without options that do nothing");
+    equals(#Export.SoftresRaid.Options, 2, "both raids of that date");
+    equals(Export.SoftresRaid.Options[1].text, ("%s - %s  ·  abc123"):format(Days[1], Days[2]), "with the dates it took");
+    equals(Export.SoftresRaid:getValue(), "abc123", "one is picked");
+    equals(decode(Host, Export.Output:getText()).ID, "abc123", "and exported");
+
+    Export.SoftresRaid:choose("other");
+    equals(decode(Host, Export.Output:getText()).ID, "other", "picking another exports that one");
+    equals(refreshed, 1, "and updates the export button");
+
+    GL.Interface.Award.Overview.Selected = { [Days[3]] = true, };
+    Export:refresh();
+    check(not Export.Softres:IsShown(), "nothing to pick");
+    equals(Export.Output:getText(), "", "or to export");
+
+    Values["ExportingLoot.format"] = 6;
+    Export:refreshControls();
+    Export:refresh();
+    check(Export.IncludeOptions:IsShown() and not Export.Softres:IsShown(), "other formats have their options back");
+    check(Export.Output:getText() ~= "", "and their export");
 end
 
 do

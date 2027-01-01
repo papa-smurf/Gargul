@@ -18,6 +18,10 @@ assert(GL.Tests.E2E and GL.Tests.E2E.Base and type(GL.Tests.E2E.Base.startWith) 
 ---     afterOpen/poll/check return a failure message, ready returns true or false plus what it's waiting for
 ---   expect = { handouts, untouched, remaining, removed, errors, messages, rolls, }
 ---   allowMessages, allowExtraHandouts, settle, timeout, pollInterval, leaveOpen
+---   inGame: keep running this case in the game when the scenario is coveredOffline
+---
+--- Scenarios with coveredOffline = true run every case in Tests/Offline and only the inGame ones in the game.
+--- Set allCases = true on the scenario to run everything in the game too.
 ---@class PackMuleE2EBase : E2EBase
 local Base = {};
 setmetatable(Base, { __index = GL.Tests.E2E.Base, });
@@ -78,10 +82,27 @@ function Base:extend(Definition)
     return setmetatable(Definition, { __index = Base, });
 end
 
+--- The cases this run goes through
+---@return table
+function Base:activeCases()
+    if (not self.coveredOffline or self.allCases) then
+        return self.CASES or {};
+    end
+
+    local Cases = {};
+    for _, Case in ipairs(self.CASES or {}) do
+        if (Case.inGame) then
+            table.insert(Cases, Case);
+        end
+    end
+
+    return Cases;
+end
+
 ---@return table
 function Base:buildSteps()
     local Steps = { { title = "Setup", fn = "stepSetup", }, };
-    for _, Case in ipairs(self.CASES or {}) do
+    for _, Case in ipairs(self:activeCases()) do
         table.insert(Steps, { title = Case.title, fn = "stepCase", Case = Case, });
     end
     table.insert(Steps, { title = "Cleanup", fn = "stepCleanup", });
@@ -462,8 +483,9 @@ end
 
 --[[ STEPS ]]
 
+---@param Cases? table Defaults to every case of this run
 ---@return table
-function Base:collectCacheIDs()
+function Base:collectCacheIDs(Cases)
     local Seen, IDs = {}, {};
     local function add(itemID)
         itemID = math.floor(tonumber(itemID) or 0);
@@ -473,7 +495,7 @@ function Base:collectCacheIDs()
         end
     end
 
-    for _, Case in ipairs(self.CASES or {}) do
+    for _, Case in ipairs(Cases or self:activeCases()) do
         for _, Item in ipairs(Case.items or {}) do
             if (not Item.money and not Item.name and not Item.link and not Item.allowSynthetic) then
                 add(Item.id or Item.itemID);
@@ -486,6 +508,35 @@ function Base:collectCacheIDs()
     end
 
     return IDs;
+end
+
+--- GetItemInfo also asks the client to load whatever it doesn't have yet, so polling this is enough
+---
+---@param itemIDs? table
+---@return table
+function Base:missingItemData(itemIDs)
+    local Missing = {};
+    for _, itemID in ipairs(itemIDs or {}) do
+        if (not Loot:itemHasRealData(itemID)) then
+            table.insert(Missing, itemID);
+        end
+    end
+
+    return Missing;
+end
+
+--- Retry the current step until the items have data, fails the run when they never load
+---
+---@param Missing table
+---@return nil
+function Base:waitForItemData(Missing)
+    self.retryCount = self.retryCount + 1;
+    if (self.retryCount >= CACHE_RETRIES) then
+        self:fail(("Items never loaded: %s"):format(table.concat(Missing, ", ")));
+        return;
+    end
+
+    self:retry(.25);
 end
 
 ---@return nil
@@ -521,27 +572,15 @@ function Base:stepSetup()
         end
     end
 
-    local Missing = {};
-    for _, itemID in ipairs(self.cacheIDs or {}) do
-        if (not Loot:itemHasRealData(itemID)) then
-            table.insert(Missing, itemID);
-        end
-    end
-
-    if (#Missing == 0) then
-        self.retryCount = 0;
-        self:success("Harness installed");
-        self:next(.2);
+    local Missing = self:missingItemData(self.cacheIDs);
+    if (#Missing > 0) then
+        self:waitForItemData(Missing);
         return;
     end
 
-    self.retryCount = self.retryCount + 1;
-    if (self.retryCount >= CACHE_RETRIES) then
-        self:fail(("Items never loaded: %s"):format(table.concat(Missing, ", ")));
-        return;
-    end
-
-    self:retry(.25);
+    self.retryCount = 0;
+    self:success("Harness installed");
+    self:next(.2);
 end
 
 ---@return nil
@@ -872,6 +911,14 @@ function Base:runCase()
             self:next(0);
             return;
         end
+
+        -- Item data that was there during setup can be gone again by the time a case runs
+        local Missing = self:missingItemData(self:collectCacheIDs({ Case, }));
+        if (#Missing > 0) then
+            self:waitForItemData(Missing);
+            return;
+        end
+        self.retryCount = 0;
 
         State = { Case = Case, startedAt = GetTime(), };
         self.CaseState = State;

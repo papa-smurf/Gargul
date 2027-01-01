@@ -267,7 +267,7 @@ function Overview:window()
 
     local Right = UI.Stack(Main):gap("sm"):grow(true, 0);
     local Toolbar = UI.Row(Right):gap("xs");
-    self.Search = UI.Input(Toolbar, "GargulUI_GDKPOverview_Search"):placeholder(L["Search by item name or player name"]):grow();
+    self.Search = UI.Input(Toolbar, "GargulUI_GDKPOverview_Search"):search():placeholder(L["Search by item name or player name"]):grow();
     self.Search.EditBox:HookScript("OnTextChanged", function ()
         local phrase = strlower(strtrim(self.Search:getText()));
 

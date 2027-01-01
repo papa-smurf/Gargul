@@ -74,6 +74,9 @@ local PLACEHOLDER_WORDS = {
     NEED = { "NEED", "BESOIN", "需求", },
 };
 
+--- What players type for SELF and DE. Only in capitals: character names never are, so "Disenchanter" stays a player
+local TYPED_WORDS = { SELF = "ME", DE = "DISENCHANTER", };
+
 ---@return nil
 function PackMule:_init()
     -- No need to initialize this class twice
@@ -1082,6 +1085,67 @@ function PackMule:targetPlayers(target)
     return Names, mode or "first";
 end
 
+--- A name in a list of players, the way it's typed
+---
+---@param name string Player name, SELF or DE
+---@return string
+function PackMule:playerLabel(name)
+    return TYPED_WORDS[name] or name;
+end
+
+--- SELF or DE for the words players type, anything else stays what it is
+---
+---@param word string
+---@return string
+function PackMule:typedName(word)
+    for placeholder, typed in pairs(TYPED_WORDS) do
+        if (word == typed) then
+            return placeholder;
+        end
+    end
+
+    return word;
+end
+
+---@param PackMule table
+---@param target string
+---@param swap function
+---@return string
+local function swapWords(PackMule, target, swap)
+    return (target:gsub("[^,!%s]+", function (word)
+        return swap(PackMule, word);
+    end));
+end
+
+--- A stored target the way players type it, with ME instead of SELF
+---
+---@param target string
+---@return string
+function PackMule:typedTarget(target)
+    return swapWords(self, target, self.playerLabel);
+end
+
+--- A typed target the way rules store it, with SELF instead of ME
+---
+---@param target string
+---@return string
+function PackMule:storedTarget(target)
+    return swapWords(self, target, self.typedName);
+end
+
+---@param Names table Player names, SELF and DE
+---@param mode string first or random
+---@return string
+function PackMule:describePlayers(Names, mode)
+    local Shown = {};
+
+    for _, name in ipairs(Names) do
+        table.insert(Shown, self:playerLabel(name));
+    end
+
+    return (mode == "first" and L["First one available: %s"] or L["Random one: %s"]):format(table.concat(Shown, ", "));
+end
+
 --- What a target means, for people
 ---
 ---@param target string|nil
@@ -1101,15 +1165,10 @@ function PackMule:describeTarget(target)
     end
 
     if (kind == "players") then
-        local Shown = {};
-        for _, name in ipairs(Names) do
-            table.insert(Shown, Labels[name] or name);
-        end
-
-        return (mode == "first" and L["First one available: %s"] or L["Random one: %s"]):format(table.concat(Shown, ", "));
+        return self:describePlayers(Names, mode);
     end
 
-    return strtrim(tostring(target or ""));
+    return self:typedTarget(strtrim(tostring(target or "")));
 end
 
 --- Name rules are stored with asterisks: *text* contains, text* starts with, *text ends with
@@ -1445,6 +1504,35 @@ function PackMule:setNameTarget(pattern, target)
     end
 
     table.insert(Rules, { item = pattern, target = target, });
+    self:saveRules(Rules);
+
+    return true;
+end
+
+--- Change the name of a name rule, it keeps its place and target
+---
+---@param pattern string
+---@param newPattern string
+---@return boolean False when another rule already has that name
+function PackMule:renameNameRule(pattern, newPattern)
+    local Rules = self:activeRules();
+    local Renamed;
+
+    for _, Rule in ipairs(Rules) do
+        if (not Rule.operator and not self:ruleItemID(Rule)) then
+            if (self:isSamePattern(Rule.item, pattern)) then
+                Renamed = Rule;
+            elseif (self:isSamePattern(Rule.item, newPattern)) then
+                return false;
+            end
+        end
+    end
+
+    if (not Renamed) then
+        return false;
+    end
+
+    Renamed.item = newPattern;
     self:saveRules(Rules);
 
     return true;

@@ -60,6 +60,7 @@ local CASES = {
     --[[ RULE TYPES ]]
     {
         title = "Item-ID rule hands out the matching item",
+        inGame = true,
         rules = itemRules(TARGET, 25),
         items = { { id = 25, }, { id = 35, }, },
         expect = { handouts = { [25] = TARGET, }, untouched = { 35, }, },
@@ -84,6 +85,7 @@ local CASES = {
     },
     {
         title = "Wildcard *Spring* matches names containing Spring",
+        inGame = true,
         rules = { { item = "*Spring*", target = TARGET, }, },
         items = NAMED_ITEMS,
         expect = { handouts = { [159] = TARGET, }, untouched = { 25, 35, 117, }, },
@@ -110,6 +112,7 @@ for _, Operator in ipairs({
 
     table.insert(CASES, {
         title = ("Quality rule %s uncommon"):format(Operator.operator),
+        inGame = Operator.operator == ">=",
         rules = { qualityRule(Operator.operator, 2, TARGET), },
         items = QUALITY_ITEMS,
         expect = { handouts = Handouts, untouched = Untouched, },
@@ -237,6 +240,7 @@ for _, Case in ipairs({
     --[[ FILTERS ]]
     {
         title = "Bind-on-pickup is skipped in a party",
+        inGame = true,
         user = PARTY,
         rules = { qualityRule(">=", 0, TARGET), },
         items = { boe(25, 2, { bindType = BIND_PICKUP, }), boe(35, 2), },
@@ -313,6 +317,7 @@ for _, Case in ipairs({
     --[[ GOLD ]]
     {
         title = "Gold is looted when lootGold is enabled",
+        inGame = true,
         settings = { ["PackMule.lootGold"] = true, },
         items = { { money = true, name = "12 Silver", }, { id = 25, }, },
         ready = function (_, Loot)
@@ -343,6 +348,7 @@ for _, Case in ipairs({
     --[[ LOOT TIMER ]]
     {
         title = "Loot timer runs while looting and stops on close",
+        inGame = true,
         rules = itemRules(TARGET, 25),
         items = { { id = 25, }, },
         afterOpen = function ()
@@ -411,6 +417,7 @@ end
 local E2E = PackMuleBase:extend({
     scenarioName = "PackMuleRules",
     label = "PackMule Rules E2E",
+    coveredOffline = true, -- Tests/Offline/PackMuleRules.lua
     CASES = CASES,
 });
 GL.Tests.E2E.PackMuleRules = E2E; ---@type PackMuleRulesE2E

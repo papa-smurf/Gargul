@@ -403,7 +403,7 @@ function TestsWindow:build()
     self.LogTitle = UI.Text(self.LogPanel):size("sm"):color("muted");
     self.Log = UI.TextArea(self.LogPanel):height(UI:theme().Windows.testsLogHeight);
 
-    self.Search = UI.Input(Body, "GargulUI_Tests_Search"):placeholder("Search UI harnesses and dev tools");
+    self.Search = UI.Input(Body, "GargulUI_Tests_Search"):search():placeholder("Search UI harnesses and dev tools");
     self.Search.EditBox:HookScript("OnTextChanged", function ()
         self.Entries:items(self:entryItems());
     end);

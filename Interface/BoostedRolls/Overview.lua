@@ -485,7 +485,7 @@ function Overview:buildPlayerColumn(Main)
     self.holderHeight = holderHeight;
 
     local Left = UI.Stack(Main):gap("sm"):width(Style.listWidth);
-    self.Search = UI.Input(Left, "GargulUI_BoostedRolls_Search"):placeholder(L["Type player name here"]);
+    self.Search = UI.Input(Left, "GargulUI_BoostedRolls_Search"):search():placeholder(L["Type player name here"]);
     self.Search.EditBox:HookScript("OnTextChanged", function ()
         self.phrase = strlower(strtrim(self.Search:getText()));
 

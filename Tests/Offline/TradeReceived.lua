@@ -83,7 +83,7 @@ local GL = {
     PackMule = {},
     Profiler = {},
     Exporter = { disenchantedItemIdentifier = "||de||", },
-    Data = { Constants = { Comm = { Actions = {}, }, }, },
+    Data = { Constants = { Comm = { Actions = {}, }, tradeTimeInMinutes = 240, }, }, -- Forever
     Settings = { get = noop, },
     ItemTooltip = { register = noop, },
     DB = { AwardHistory = {}, get = function (self, key) return self[key]; end, },
@@ -324,6 +324,28 @@ test("Forever: two raiders with the same first name", function ()
 
     equals(Traded.received, true, "the trade window knows which one");
     equals(Other.received, false, "the other one still has to get theirs");
+end);
+
+test("Forever: loot can be handed out for 4 hours after it was awarded", function ()
+    openTrade(true);
+    local Late, TooLate = award(ITEM, "Cline Gloomhaunt"), award(OTHER_ITEM, "Cline Gloomhaunt");
+    Late.timestamp, TooLate.timestamp = NOW - 14000, NOW - 18001;
+
+    local Added = {};
+    local addItem = rawget(TradeWindow, "addItem");
+    TradeWindow.addItem = function (_, itemID) table.insert(Added, itemID); end;
+    GL.AwardedLoot:tradeInitiated();
+    TradeWindow.addItem = addItem;
+
+    equals(table.concat(Added, ","), tostring(ITEM), "only what can still be traded goes in the trade window");
+
+    put(ITEM, OTHER_ITEM);
+    accept();
+    close();
+    complete();
+
+    equals(Late.received, true, "received in the last hour");
+    equals(TooLate.received, false, "an old award isn't");
 end);
 
 test("Disenchanted items go to the disenchanter", function ()

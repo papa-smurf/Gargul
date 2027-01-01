@@ -100,6 +100,28 @@ function ProgressBar:resizeFill()
     self.Fill:SetWidth(math.max(width * (self.fraction or 1), height));
 end
 
+--- An optional border just outside the bar
+---
+---@param Style table
+---@return nil
+function ProgressBar:applyRing(Style)
+    if (Style.ring and not self.Ring) then
+        self.Ring = UI:rounded(self, "Ring", Style.radius or "xs", "OVERLAY", 0, { left = -1, right = -1, top = -1, bottom = -1, });
+    end
+
+    if (not self.Ring) then
+        return;
+    end
+
+    self.Ring:shown(Style.ring ~= nil);
+
+    if (Style.ring) then
+        self.Ring.radiusKey = Style.radius or "xs";
+        self.Ring:apply();
+        self.Ring:color(Style.ring);
+    end
+end
+
 ---@param Theme table
 ---@return nil
 function ProgressBar:applyStyle(Theme)
@@ -118,6 +140,7 @@ function ProgressBar:applyStyle(Theme)
         self.Track:apply();
         self.FillBox:apply();
         self.Track:color(Style.track);
+        self:applyRing(Style);
     end
 
     self.currentColor = Color;

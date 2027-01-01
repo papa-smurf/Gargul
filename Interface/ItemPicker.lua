@@ -87,7 +87,8 @@ function ItemPicker.itemIDFromInput(input)
 
     input = strtrim(tostring(input));
     local itemID = tonumber(input) or GL:getItemIDFromLink(input);
-    if (not itemID or itemID < 1 or not GL.GetItemInfoInstant(itemID)) then
+    -- Not the first value, that can be the ID we asked for even when there's no such item
+    if (not itemID or itemID < 1 or not select(2, GL.GetItemInfoInstant(itemID))) then
         return nil;
     end
 

@@ -4,6 +4,9 @@ local L = Gargul_L;
 local _, GL = ...;
 GL.Interface.TradeTime = GL.Interface and GL.Interface.TradeTime or {};
 
+---@type Constants
+local Constants = GL.Data.Constants;
+
 ---@type DB
 local DB = GL.DB;
 
@@ -80,7 +83,7 @@ function Broadcast:send()
     end
 
     local includeTimeLeft = Settings:get("LootTradeTimers.Broadcast.includeTimeLeft");
-    local maximumTradeTime = tonumber(Settings:get("LootTradeTimers.Broadcast.maximumTradeTimeLeft")) or 120;
+    local maximumTradeTime = tonumber(Settings:get("LootTradeTimers.Broadcast.maximumTradeTimeLeft")) or Constants.tradeTimeInMinutes;
 
     -- Max trade time is provided in minutes, we need seconds
     maximumTradeTime = maximumTradeTime * 60;
@@ -214,7 +217,7 @@ function Broadcast:build()
     end);
 
     UI.Slider(field(Body, L["Max trade time left (in minutes)"]))
-        :range(0, GL.isForever and 240 or 120, 1)
+        :range(0, Constants.tradeTimeInMinutes, 1)
         :value(Settings:get("LootTradeTimers.Broadcast.maximumTradeTimeLeft"))
         :onChange(function (_, value)
             Settings:set("LootTradeTimers.Broadcast.maximumTradeTimeLeft", value);

@@ -51,7 +51,7 @@ _G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, })
 
 local Fired = {};
 local GL = {
-    Data = { Constants = {}, },
+    Data = { Constants = { tradeTimeInMinutes = 120, }, },
     Interface = {},
     User = { fqn = "Me-Realm", },
 };
@@ -93,7 +93,7 @@ GL.DB = {
         fontSize = 14,
         testNumber = 14,
         UI = {
-            theme = "Azeroth",
+            theme = "Obsidian",
             RollOff = { timer = 20, },
             Award = { Position = { point = "TOP", }, },
             RaidGroups = { scale = .8, },
@@ -143,6 +143,61 @@ test("Old settings become the Default profile", function ()
     equals(Settings:get("GDKP.SettingsPerItem")["19019"].minimum, 100, "GDKP item prices moved into the profile");
     equals(GL.DB.GDKP.SettingsPerItem, nil, "and left the GDKP data");
     check(GL.DB.GDKP.Ledger ~= nil, "other GDKP data stays");
+end);
+
+test("Players of a removed theme get the default one, once", function ()
+    local SharedSettings = GL.DB.Settings;
+    local original = SharedSettings.UI.theme;
+    local function migrate(theme)
+        SharedSettings._RemovedThemesForgotten = nil;
+        SharedSettings.UI.theme = theme;
+        Migrations:forgetRemovedThemes();
+
+        return SharedSettings.UI.theme;
+    end
+
+    GL:tableSet(GL.DB, "Utility.lastWelcomeTip", 7);
+    equals(migrate("Azeroth"), nil, "Azeroth");
+    equals(GL:tableGet(GL.DB, "Utility.lastWelcomeTip"), nil, "the login tips start over");
+    equals(migrate("Retail"), nil, "Retail, only testers had it");
+    equals(migrate("Obsidian"), "Obsidian", "a theme that still exists stays");
+    equals(migrate(nil), nil, "never picked one");
+
+    SharedSettings.UI.theme = "Azeroth";
+    Migrations:forgetRemovedThemes();
+    equals(SharedSettings.UI.theme, "Azeroth", "only once");
+
+    SharedSettings.UI.theme = original;
+end);
+
+test("Forever's trade timers go from 2 to 4 hours, once", function ()
+    local SharedSettings, Constants = GL.DB.Settings, GL.Data.Constants;
+    local Data = Settings:activeProfile().data;
+    local Original = GL:cloneTable(Data.LootTradeTimers);
+    local function migrate(minutes)
+        Data.LootTradeTimers.maximumTradeTimeLeft = minutes;
+        Migrations:extendForeverTradeTimes();
+
+        return Data.LootTradeTimers.maximumTradeTimeLeft;
+    end
+
+    equals(migrate(120), 120, "other clients keep 2 hours");
+    equals(Data.LootTradeTimers.raidBoEDuration, 180, "and 3 for raid BoEs");
+
+    GL.isForever, Constants.tradeTimeInMinutes = true, 240;
+    equals(migrate(120), 240, "the old maximum");
+    equals(Data.LootTradeTimers.Broadcast.maximumTradeTimeLeft, 240, "broadcasting too");
+    equals(Data.LootTradeTimers.raidBoEDuration, 240, "raid BoEs too");
+    equals(migrate(120), 120, "only once");
+
+    SharedSettings._ForeverTradeTimersExtended = nil;
+    Data.LootTradeTimers.raidBoEDuration = 90;
+    equals(migrate(60), 60, "a lower choice stays");
+    equals(Data.LootTradeTimers.raidBoEDuration, 90, "for raid BoEs too");
+
+    GL.isForever, Constants.tradeTimeInMinutes = nil, 120;
+    SharedSettings._ForeverTradeTimersExtended = nil;
+    Data.LootTradeTimers = Original;
 end);
 
 test("Space separated PackMule targets get commas, once", function ()
@@ -368,7 +423,7 @@ end);
 test("Layout, theme, module profiles and per-character settings are shared", function ()
     local SharedSettings, Data = GL.DB.Settings, GL.DB.SettingsProfiles.Profiles.default.data;
 
-    equals(SharedSettings.UI.theme, "Azeroth", "theme");
+    equals(SharedSettings.UI.theme, "Obsidian", "theme");
     equals(SharedSettings.UI.Award.Position.point, "TOP", "positions");
     equals(SharedSettings.UI.RaidGroups.scale, .8, "scales under UI");
     equals(SharedSettings.Rolling.scale, 1.2, "scales elsewhere");
@@ -416,7 +471,7 @@ test("A new profile starts from the defaults and switches", function ()
     check(id ~= nil, "created");
     equals(Settings:activeProfileID(), id, "switched to it");
     equals(Settings:get("testNumber"), GL.Data.DefaultSettings.testNumber, "defaults");
-    equals(Settings:get("UI.theme"), "Azeroth", "the theme stays");
+    equals(Settings:get("UI.theme"), "Obsidian", "the theme stays");
     equals(Settings:get("Rolling.scale"), 1.2, "scales stay");
     check((Fired["GL.SETTING_CHANGED.testNumber"] or 0) > 0, "changed settings fire their event");
     check((Fired["GL.SETTING_CHANGED.PackMule.Rules"] or 0) > 0, "tables around a changed value fire too");
@@ -468,11 +523,11 @@ end);
 
 test("Replacing a profile's data, e.g. with shared settings", function ()
     Fired = {};
-    Settings:replaceProfileData("default", { testNumber = 18, UI = { theme = "Obsidian", }, });
+    Settings:replaceProfileData("default", { testNumber = 18, UI = { theme = "Blizzard", }, });
 
     equals(Settings:get("testNumber"), 18, "the new data is used right away");
     equals(Settings:get("MasterLooting.doCountdown"), GL.Data.DefaultSettings.MasterLooting.doCountdown, "missing settings are defaults");
-    equals(Settings:get("UI.theme"), "Azeroth", "shared settings in the data are ignored");
+    equals(Settings:get("UI.theme"), "Obsidian", "shared settings in the data are ignored");
     check((Fired["GL.SETTING_CHANGED.testNumber"] or 0) > 0, "changed settings fire their event");
 
     local altID;
@@ -502,12 +557,12 @@ test("Resets only touch what they should", function ()
     Settings:resetToDefault();
     equals(Settings:get("testNumber"), GL.Data.DefaultSettings.testNumber, "the active profile is reset");
     equals(GL.DB.SettingsProfiles.Profiles[altID].data.testNumber, 12, "other profiles stay");
-    equals(Settings:get("UI.theme"), "Azeroth", "shared settings stay");
+    equals(Settings:get("UI.theme"), "Obsidian", "shared settings stay");
     check(GL.DB.Settings.AutoRoll.Profiles.a ~= nil, "Auto roll profiles stay");
 
     Settings:resetUI();
     equals(GL.DB.Settings.UI.Award, nil, "resetting the UI clears shared layout");
-    equals(GL.DB.Settings.UI.theme, "Azeroth", "the theme stays");
+    equals(GL.DB.Settings.UI.theme, "Obsidian", "the theme stays");
     equals(GL.DB.SettingsProfiles.Profiles[altID].data.UI, nil, "and the UI settings in every profile");
 end);
 

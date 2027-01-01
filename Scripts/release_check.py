@@ -8,7 +8,8 @@ Usage:
     python Scripts/release_check.py restore _forever_        # run the FreeFileSync batch to put your dev copy back
 
 Static checks: Lua syntax, test files only listed inside the TOC's #@do-not-package@ block and ignored
-in .pkgmeta, and no shipped code referencing test code (GL.Test, GL.Tests, GL.Interface.Tests).
+in .pkgmeta, no shipped code referencing test code (GL.Test, GL.Tests, GL.Interface.Tests), and the same
+versions in the TOCs' ## Interface and ## Interface-<Client> lines.
 
 build runs the packager the release workflow uses (latest BigWigsMods/packager, same flags and .pkgmeta) on the
 committed HEAD, in a clone on a Linux disk (WSL on Windows: building from /mnt/<drive> is very slow).
@@ -144,6 +145,30 @@ def check_test_isolation():
         raise CheckError("Test code would leak into, or be referenced by, the release")
 
 
+def check_interface_versions():
+    section("Interface versions")
+    problems = []
+
+    # The game only reads "## Interface:", the packager only reads the "## Interface-<Client>:" lines
+    for toc in (TOC, ROOT / "Gargul_ItemData" / "Gargul_ItemData.toc"):
+        lines = re.findall(r"^## Interface(-\w+)?:(.*)$", toc.read_text(encoding="utf-8"), re.MULTILINE)
+        versions = {client: re.findall(r"\d+", value) for client, value in lines}
+        for client, numbers in versions.items():
+            missing = [number for number in numbers if number not in versions.get("", [])]
+            if missing:
+                problems.append(f"{toc.name}: {', '.join(missing)} is in ## Interface{client} but not in ## Interface, the dev copy won't load there")
+
+        listed = {number for client, numbers in versions.items() if client for number in numbers}
+        # Retail (12xxxx) has no line of its own
+        extra = [number for number in versions.get("", []) if len(number) < 6 and number not in listed]
+        if extra:
+            problems.append(f"{toc.name}: {', '.join(extra)} is in ## Interface but not in its ## Interface-<Client> line")
+
+    print("\n".join(problems) or "OK")
+    if problems:
+        raise CheckError("The Interface lines don't match")
+
+
 def shipped_code():
     for directory, subdirectories, files in os.walk(ROOT):
         relative = Path(directory).relative_to(ROOT).as_posix()
@@ -160,6 +185,7 @@ def shipped_code():
 def run_checks():
     check_lua()
     check_test_isolation()
+    check_interface_versions()
 
 
 # --- build ---

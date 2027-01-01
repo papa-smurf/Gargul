@@ -16,6 +16,7 @@ local List = {};
 ---@return nil
 function UI:rowBackground(Row, markerLeft, Insets)
     Row.Background = self:surface(Row, self:theme().List.rowRadius, { noRing = true, Insets = Insets, });
+    Row.BackgroundInsets = Insets or {};
 
     if (markerLeft) then
         Row.Marker = Row:CreateTexture(nil, "ARTWORK");
@@ -24,12 +25,36 @@ function UI:rowBackground(Row, markerLeft, Insets)
     end
 end
 
+--- The game's own row highlight, when the theme and the client have it
+---
+---@param Row table
+---@param name string|nil
+---@return boolean
+local function applyRowArt(Row, name)
+    local isShown = UI:atlasInfo(name) ~= nil;
+
+    if (isShown and not Row.BackgroundArt) then
+        local Insets = Row.BackgroundInsets;
+
+        Row.BackgroundArt = Row:CreateTexture(nil, "BACKGROUND", nil, 2);
+        Row.BackgroundArt:SetPoint("TOPLEFT", Row, "TOPLEFT", Insets.left or 0, -(Insets.top or 0));
+        Row.BackgroundArt:SetPoint("BOTTOMRIGHT", Row, "BOTTOMRIGHT", -(Insets.right or 0), Insets.bottom or 0);
+    end
+
+    if (Row.BackgroundArt) then
+        Row.BackgroundArt:SetShown(isShown);
+    end
+
+    return isShown and UI:setAtlas(Row.BackgroundArt, name);
+end
+
 --- Color a row with a rowBackground after it's hovered, picked or the theme changed
 ---
 ---@param Row table
 ---@param isPicked? boolean
+---@param hoverArt? string Instead of the list's own rowHoverArt
 ---@return nil
-function UI:styleRow(Row, isPicked)
+function UI:styleRow(Row, isPicked, hoverArt)
     local Style = self:theme().List;
 
     -- Textures only change with the theme
@@ -42,7 +67,11 @@ function UI:styleRow(Row, isPicked)
         end
     end
 
-    Row.Background:colors((Row.isHovered and Style.rowHover) or (isPicked and Style.rowSelected) or Style.rowClear);
+    -- A picked row keeps its art while hovered
+    local art = (isPicked and Style.rowSelectedArt) or (Row.isHovered and (hoverArt or Style.rowHoverArt)) or nil;
+    local hasArt = applyRowArt(Row, art);
+
+    Row.Background:colors((hasArt and Style.rowClear) or (Row.isHovered and Style.rowHover) or (isPicked and Style.rowSelected) or Style.rowClear);
 
     if (Row.Marker) then
         Row.Marker:SetShown(isPicked and true or false);

@@ -34,6 +34,16 @@ function Input:placeholder(value)
     return self;
 end
 
+--- This box searches or filters something, themes with a search icon show it in front of the text
+---
+---@return table
+function Input:search()
+    self.isSearch = true;
+    self.styledTheme = nil;
+
+    return self:restyle();
+end
+
 --- Called with (Input, text) when the player presses enter
 ---
 ---@param handler function|nil
@@ -60,6 +70,55 @@ end
 ---@return table
 function Input:onBlur(handler)
     self.onBlurHandler = handler;
+
+    return self;
+end
+
+--- Lose focus when the player clicks anywhere else, the game only does that for another text box
+---
+---@param ... table Widgets that belong to the text, clicking those keeps the focus (e.g. a UI.Select, or a list that saves by itself)
+---@return table
+function Input:blurOnClickAway(...)
+    local EditBox = self.EditBox;
+    local Keep = { ..., };
+    local wasDown, isAway;
+
+    ---@return boolean
+    local function isMouseAway()
+        if (self:IsMouseOver()) then
+            return false;
+        end
+
+        for _, Widget in ipairs(Keep) do
+            if (Widget.isOpen or (Widget:IsVisible() and Widget:IsMouseOver())) then
+                return false;
+            end
+        end
+
+        return true;
+    end
+
+    -- Not GLOBAL_MOUSE_DOWN, not every client may have it. Waits for the release: saving can move things around,
+    -- whatever was clicked has to get its click first
+    local function checkMouse()
+        local isDown = IsMouseButtonDown("LeftButton");
+        local isPressed, isReleased = isDown and not wasDown, wasDown and not isDown;
+        wasDown = isDown;
+
+        if (isPressed) then
+            isAway = isMouseAway();
+        elseif (isReleased and isAway) then
+            self:clearFocus();
+        end
+    end
+
+    EditBox:HookScript("OnEditFocusGained", function ()
+        wasDown, isAway = IsMouseButtonDown("LeftButton"), false;
+        EditBox:SetScript("OnUpdate", checkMouse);
+    end);
+    EditBox:HookScript("OnEditFocusLost", function ()
+        EditBox:SetScript("OnUpdate", nil);
+    end);
 
     return self;
 end
@@ -166,7 +225,41 @@ end
 
 ---@return nil
 function Input:refreshPlaceholder()
-    self.Placeholder:SetShown(not self.hasFocus and self:getText() == "");
+    local isIdle = not self.hasFocus and self:getText() == "";
+    self.Placeholder:SetShown(isIdle);
+
+    if (self.Magnifier) then
+        local Style = self:theme().Input;
+        self.Magnifier:SetVertexColor(unpack(isIdle and Style.placeholder or Style.text));
+    end
+end
+
+--- Show the search icon, when the theme and the client have it
+---
+---@param Style table
+---@return number Where the text starts
+function Input:applySearchIcon(Style)
+    local isShown = self.isSearch and UI:atlasInfo(Style.searchIcon) ~= nil;
+
+    if (isShown and not self.Magnifier) then
+        self.Magnifier = self:CreateTexture(nil, "OVERLAY");
+    end
+
+    if (self.Magnifier) then
+        self.Magnifier:SetShown(isShown);
+    end
+
+    if (not isShown) then
+        return Style.paddingX;
+    end
+
+    UI:setAtlas(self.Magnifier, Style.searchIcon);
+    self.Magnifier:SetSize(Style.searchIconSize, Style.searchIconSize);
+    self.Magnifier:ClearAllPoints();
+    self.Magnifier:SetPoint("LEFT", self, "LEFT", Style.searchIconX, 0);
+    self:refreshPlaceholder();
+
+    return Style.searchIconX + Style.searchIconSize + Style.searchIconGap;
 end
 
 ---@return string
@@ -196,11 +289,13 @@ function Input:applyStyle(Theme)
     if (self.styledTheme ~= Theme) then
         self.styledTheme = Theme;
         self.Surface:shape(Style.radius, Style.texture);
-        self.EditBox:SetTextInsets(Style.paddingX, Style.paddingX, 0, 0);
+
+        local left = self:applySearchIcon(Style);
+        self.EditBox:SetTextInsets(left, Style.paddingX, 0, 0);
         UI:applyFont(self.EditBox, "regular", Style.size);
         UI:applyFont(self.Placeholder, "regular", Style.size);
         self.Placeholder:ClearAllPoints();
-        self.Placeholder:SetPoint("LEFT", self, "LEFT", Style.paddingX, 0);
+        self.Placeholder:SetPoint("LEFT", self, "LEFT", left, 0);
         self.Placeholder:SetPoint("RIGHT", self, "RIGHT", -Style.paddingX, 0);
     end
 

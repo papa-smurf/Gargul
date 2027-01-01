@@ -19,7 +19,7 @@ UI:registerTheme("Obsidian", {
         shadow = { color = { 0, 0, 0, .35, }, x = 0, y = -1, },
     },
 
-    size = { xs = 10, sm = 11, md = 12, lg = 13, xl = 14, glyph = 16, },
+    size = { xs = 10, sm = 11, md = 12, lg = 13, xl = 14, title = 14, glyph = 16, },
     space = { xxs = 2, xs = 4, sm = 6, md = 8, lg = 12, xl = 16, },
 
     -- Every radius needs a RoundedFill/RoundedRing texture pair, see Scripts/generate_theme_textures.py
@@ -93,6 +93,8 @@ UI:registerTheme("Obsidian", {
                 iconSize = 22,
                 actionSize = 22, -- Title bar buttons
                 compactActionSize = 18, -- The same while minimized
+                actionsRight = "md", -- Between those buttons and the edge
+                titleAlign = "left", -- Or center (along with the icon), when it fits
                 padding = "lg",
                 gap = "lg",
                 compactPadding = "md",
@@ -122,7 +124,7 @@ UI:registerTheme("Obsidian", {
 
                 awardWidth = 480,
                 importWidth = 380,
-                localeWidth = 580,
+                localeWidth = 580, -- Fits a preview per theme
                 onboardingWidth = 580,
                 onboardingSlideHeight = 450,
                 playerSelectorWidth = 480,
@@ -226,6 +228,12 @@ UI:registerTheme("Obsidian", {
                 },
             },
 
+            -- The button variants of UI.Tabs
+            Tabs = {
+                selected = "primary",
+                default = "default",
+            },
+
             EditTable = {
                 handleWidth = 16,
                 draggedAlpha = .6,
@@ -259,6 +267,10 @@ UI:registerTheme("Obsidian", {
                 text = C.text,
                 disabledText = C.disabled,
                 placeholder = C.dim,
+                searchIcon = "common-search-magnifyingglass", -- For fields with :search()
+                searchIconSize = 12,
+                searchIconX = 8,
+                searchIconGap = 5,
                 normal = { fill = C.well, ring = UI:fade(white, .10), },
                 hover = { fill = C.well, ring = UI:fade(white, .20), },
                 focus = { fill = C.well, ring = C.accent, },
@@ -437,7 +449,7 @@ UI:registerTheme("Obsidian", {
                 sectionIconSize = 22,
                 sectionGap = "md",
 
-                pageTitleSize = "xl",
+                pageTitleSize = "title",
                 pageTitleColor = C.textHover,
                 pageGap = "lg",
                 cardPadding = "lg",
@@ -445,6 +457,7 @@ UI:registerTheme("Obsidian", {
                 cardTitleSize = "lg",
                 cardTitleColor = C.accent,
                 labelSize = "md",
+                labelColor = C.text,
                 iconSize = 28, -- In front of a setting's label, e.g. the Discord logo
                 glowIconSize = 36, -- An example of a loot highlight, about as big as in the loot window
                 descriptionSize = "sm",
@@ -587,7 +600,7 @@ UI:registerTheme("Obsidian", {
                 hover = { fill = UI:fade(white, .08), ring = C.accent, },
             },
 
-            -- The theme tiles of /gl start and /gl locale. Not the accent color, gold is all over both themes
+            -- The theme tiles of /gl start and /gl locale. Not the accent color, gold is all over the themes
             ThemePicker = {
                 active = C.brand,
                 glow = { dots = 48, speed = .025, length = 7, width = 1, offsetX = 2, offsetY = 2, }, -- See GL:startHighlight
@@ -945,7 +958,7 @@ UI:registerTheme("Obsidian", {
                 broadcastWidth = 300,
                 rowHeight = 36,
                 iconSize = 26,
-                badgeSize = 18,
+                badgeSize = 14,
                 barHeight = 4,
                 nameSize = "md",
                 timeSize = "sm",
@@ -985,7 +998,7 @@ UI:registerTheme("Obsidian", {
                         bidderQueueIconSize = 16,
                     },
 
-                    TradeTimers = { rowHeight = 28, iconSize = 22, badgeSize = 14, },
+                    TradeTimers = { rowHeight = 28, iconSize = 22, badgeSize = 11, },
                 };
             end,
         },

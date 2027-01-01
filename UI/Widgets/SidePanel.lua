@@ -3,6 +3,9 @@ local _, GL = ...;
 
 local UI = GL.UI; ---@type UI
 
+local TITLE_GAP = 6;
+local NO_MASK = "Interface\\Buttons\\WHITE8X8";
+
 ---@class UISidePanel
 local SidePanel = {};
 
@@ -10,6 +13,7 @@ local SidePanel = {};
 ---@return table
 function SidePanel:title(text)
     self.Title:text(text);
+    self:placeTitle();
 
     return self;
 end
@@ -37,26 +41,50 @@ end
 ---@return nil
 function SidePanel:applyStyle(Theme)
     local Style, Window = Theme.SidePanel, Theme.Window;
-    local inset = Window.inset;
+    local inset, top = Window.inset, Window.titleTop or Window.inset;
 
-    self.Surface:shape(Window.radius, Window.texture);
+    self.Surface:shape(Window.radius, Window.buttonlessTexture or Window.texture);
     self.Surface:colors(Window.fill, Window.ring);
 
     self:SetWidth(Style.width);
     self.Logo:SetTexture(Window.icon);
     self.Logo:SetSize(Style.iconSize, Style.iconSize);
-    self.Logo:ClearAllPoints();
-    self.Logo:SetPoint("LEFT", self, "TOPLEFT", inset + UI:space(Style.padding), -(inset + Style.titleHeight / 2));
     self.Title:size(Style.titleSize):color(Window.titleColor);
+    self:placeTitle();
+
+    if (Window.iconMask or self.IconMask) then
+        UI:maskIcon(self, self.Logo, Window.iconMask or NO_MASK);
+    end
+
     self.Divider:SetColorTexture(unpack(Window.divider));
     self.Divider:ClearAllPoints();
-    self.Divider:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -(inset + Style.titleHeight));
-    self.Divider:SetPoint("TOPRIGHT", self, "TOPRIGHT", -inset, -(inset + Style.titleHeight));
+    self.Divider:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -(top + Style.titleHeight));
+    self.Divider:SetPoint("TOPRIGHT", self, "TOPRIGHT", -inset, -(top + Style.titleHeight));
 
     self.Body:ClearAllPoints();
-    self.Body:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -(inset + Style.titleHeight + 1));
+    self.Body:SetPoint("TOPLEFT", self, "TOPLEFT", inset, -(top + Style.titleHeight + 1));
     self.Body:width(Style.width - inset * 2);
     self.Body:padding(Style.padding):gap(Style.gap);
+end
+
+--- The logo with the title behind it, on the left or centered on the panel
+---
+---@return nil
+function SidePanel:placeTitle()
+    local Theme = UI:theme();
+    local Style, Window = Theme.SidePanel, Theme.Window;
+    local left = Window.inset + UI:space(Style.padding);
+    local y = -((Window.titleTop or Window.inset) + Style.titleHeight / 2);
+
+    if (Window.titleAlign == "center") then
+        left = math.max(left, math.floor((Style.width - Style.iconSize - TITLE_GAP - self.Title:naturalSize()) / 2));
+    end
+
+    self.Logo:ClearAllPoints();
+    self.Logo:SetPoint("LEFT", self, "TOPLEFT", left, y);
+    self.Title:ClearAllPoints();
+    self.Title:SetPoint("LEFT", self.Logo, "RIGHT", TITLE_GAP, 0);
+    self.Title:SetPoint("RIGHT", self, "RIGHT", -8, 0);
 end
 
 --- A small themed panel that sticks to a game frame (trade, loot): UI.SidePanel(TradeFrame):title("Gargul").
@@ -75,18 +103,18 @@ function UI.SidePanel(Host, globalName)
     Frame.Divider = Frame:CreateTexture(nil, "ARTWORK");
     Frame.Divider:SetHeight(1);
     Frame.Title = UI.Text(Frame):font("bold");
-    Frame.Title:SetPoint("LEFT", Frame.Logo, "RIGHT", 6, 0);
-    Frame.Title:SetPoint("RIGHT", Frame, "RIGHT", -8, 0);
     Frame.Body = UI.Stack(Frame);
 
     UI:adopt(Frame, nil, SidePanel);
 
     Frame.Body:onLayout(function (_, _, height)
         local Theme = UI:theme();
-        Frame:SetHeight(Theme.SidePanel.titleHeight + 1 + height + Theme.Window.inset * 2);
+        local Window = Theme.Window;
+        Frame:SetHeight((Window.titleTop or Window.inset) + Theme.SidePanel.titleHeight + 1 + height + Window.inset);
     end);
 
     Frame:HookScript("OnShow", function ()
+        Frame:placeTitle();
         Frame.Body:invalidate();
     end);
 

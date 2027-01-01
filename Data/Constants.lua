@@ -238,6 +238,7 @@ GL.Data.Constants = {
     tmbTypeWish = 2,
 
     itemIsNotBound = 18000,
+    tradeTimeInMinutes = GL.isForever and 240 or 120, -- How long BoP items can be traded
 
     ExportFormats = {
         TMB = 1,
@@ -247,6 +248,7 @@ GL.Data.Constants = {
         TMBWithRealm = 5,
         JSON = 6,
         RRobin = 7,
+        Softres = 8,
     },
 
     BoostedRollSystems = {

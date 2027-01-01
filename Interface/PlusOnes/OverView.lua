@@ -242,7 +242,7 @@ function Overview:window()
     self.Updated = UI.Text(Body):size("sm"):color("muted");
     self.BroadcastProgress = UI.Text(Body):size("sm"):color("muted"):shown(false);
 
-    self.Search = UI.Input(Body, "GargulUI_PlusOnes_Search"):placeholder(L["Type player name here"]);
+    self.Search = UI.Input(Body, "GargulUI_PlusOnes_Search"):search():placeholder(L["Type player name here"]);
     self.Search.EditBox:HookScript("OnTextChanged", function ()
         self.phrase = strlower(strtrim(self.Search:getText()));
         self:refreshList();
