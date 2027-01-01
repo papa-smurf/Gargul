@@ -1458,7 +1458,7 @@ test("The Blizzard theme uses the older window frame on clients without the meta
         UI:flush();
         equals(Ring[2].file, "UI-Frame-TopCornerRight", "back for any other button");
 
-        local Panel = UI.SidePanel(UIParent):title("Hi");
+        local Panel = UI.SidePanel():title("Hi");
         equals(spy(Panel.Surface.Ring)[2].file, "UI-Frame-TopLeftCornerNoPortrait", "side panels never have buttons");
 
         local Dense = UI.Window("DenseClassicArtWindow", nil, "dense"):title("Hi"):width(300);
@@ -1470,6 +1470,80 @@ test("The Blizzard theme uses the older window frame on clients without the meta
     withAtlases("UI-Frame-TitleTileBg", function ()
         equals(Ring[1].file, "UI-Frame-Metal-CornerTopLeft", "clients with the metal frame don't need it");
         check(not Border.Header:IsShown(), "that has the background in its border");
+    end);
+end);
+
+--[[ SIDE PANELS ]]
+
+--- Run with the real side panels next to an open game window and a hotkey set
+local function withSidePanels(isGamepadUI, fn)
+    local Old = {
+        Interface = GL.Interface, Settings = GL.Settings, IsGamepadUI = GL.IsGamepadUI,
+        copperToMoneyTexture = GL.copperToMoneyTexture,
+    };
+    local create, OldLootFrame = CreateFrame, _G.LootFrame;
+    local Host = CreateFrame("Frame", nil, UIParent);
+
+    _G.LootFrame = Host;
+    GL.Interface = {};
+    GL.Settings = { get = function () return "ALT_CLICK"; end, set = function () end, };
+    GL.IsGamepadUI = function () return isGamepadUI; end;
+    GL.copperToMoneyTexture = function (_, copper) return tostring(copper); end;
+
+    local ok, message = pcall(function ()
+        for _, path in ipairs({
+            "UI/Widgets/SidePanel.lua", "Interface/ShortcutKeysLegend.lua",
+            "Interface/ReminderToAssignLootUsingGargul.lua", "Interface/GDKP/TradePanel.lua",
+        }) do
+            Frames.load(ROOT, path, GL);
+        end
+
+        fn(Host, GL.Interface);
+    end);
+
+    _G.CreateFrame, _G.LootFrame = create, OldLootFrame;
+    for _, key in ipairs({ "Interface", "Settings", "IsGamepadUI", "copperToMoneyTexture", }) do
+        GL[key] = Old[key];
+    end
+    assert(ok, message);
+end
+
+test("Side panels never create frames inside an open game window, that blocks the gamepad's action bars", function ()
+    withSidePanels(false, function (Host, Interface)
+        local create, inHost = CreateFrame, 0;
+        _G.CreateFrame = function (frameType, name, Parent, ...)
+            local Ancestor = Parent;
+            while (Ancestor) do
+                inHost = inHost + (Ancestor == Host and 1 or 0);
+                Ancestor = Ancestor:GetParent();
+            end
+
+            return create(frameType, name, Parent, ...);
+        end;
+
+        -- Twice, the second time they're already attached
+        for _ = 1, 2 do
+            Interface.ShortcutKeysLegend:draw();
+            Interface.ReminderToAssignLootUsingGargul:draw(Host);
+            Interface.GDKP.TradePanel:open({ balance = 50000, copyable = true, }, Host);
+        end
+
+        equals(inHost, 0, "frames created inside the game window");
+        for name, Panel in pairs({
+            legend = Interface.ShortcutKeysLegend.Panel,
+            reminder = Interface.ReminderToAssignLootUsingGargul.Panel,
+            trade = Interface.GDKP.TradePanel.Panel,
+        }) do
+            equals(Panel:GetParent(), Host, name .. " is attached to the window");
+            check(Panel:IsShown(), name .. " is shown");
+        end
+    end);
+end);
+
+test("The item hotkeys don't show next to the loot window with the gamepad interface on", function ()
+    withSidePanels(true, function (_, Interface)
+        Interface.ShortcutKeysLegend:draw();
+        equals(Interface.ShortcutKeysLegend.Panel, nil, "legend");
     end);
 end);
 

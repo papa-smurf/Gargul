@@ -441,7 +441,7 @@ Quality actions (`GargulMasterLoot.QualityActions.<key>`) and item rules (`Gargu
 
 ## Side panel contracts
 
-`UI.SidePanel(Host, globalName?)` (`UI/Widgets/SidePanel.lua`) is a themed panel stuck to a game frame: `title`, `dock(Host, offsetY?)`, `open`, widgets go in `Panel.Body`. It's a child of the host and stays closed once the host closes. Style: `Theme.SidePanel`, surface from `Theme.Window`.
+`UI.SidePanel(globalName?)` (`UI/Widgets/SidePanel.lua`) is a themed panel stuck to a game frame: `title`, `dock(Host, offsetY?)`, `open`, widgets go in `Panel.Body`. `dock` makes it a child of the host, it stays closed once the host closes. Add all widgets before `dock`: on Forever's gamepad interface (`GL.IsGamepadUI()`), creating frames inside an open game window gets the action bars blocked. Style: `Theme.SidePanel`, surface from `Theme.Window`.
 - `GL.Interface.GDKP.TradePanel` (`Interface/GDKP/TradePanel.lua`, global `GargulUI_GDKPTrade_Window`): `open(Details, Host?)`, `close`. `GDKPSession:tradeInitiated` fills it.
 - `GL.Interface.ShortcutKeysLegend` (`draw(Host?)`, `close`) and `GL.Interface.ReminderToAssignLootUsingGargul` (`draw(Host?)`, `close`), right-click turns them off.
 - `GL.TradeWindow:createGoldWarning(Parent?)` builds the gold warning boxes (`message(text)` after showing it, grows with the text), style `Theme.TradeGold`.

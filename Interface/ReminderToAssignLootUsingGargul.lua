@@ -11,14 +11,13 @@ local ReminderToAssignLootUsingGargul = {
 };
 GL.Interface.ReminderToAssignLootUsingGargul = ReminderToAssignLootUsingGargul; ---@type ReminderToAssignLootUsingGargulInterface
 
----@param Host Frame
 ---@return table
-function ReminderToAssignLootUsingGargul:build(Host)
+function ReminderToAssignLootUsingGargul:build()
     if (self.Panel) then
         return self.Panel;
     end
 
-    local Panel = UI.SidePanel(Host):title("Gargul");
+    local Panel = UI.SidePanel():title("Gargul");
     self.Panel = Panel;
 
     UI.Text(Panel.Body):text(L["Don't forget to use Gargul instead if you wish to export loot later"]):wrap(true):justify("CENTER");
@@ -39,7 +38,7 @@ end
 function ReminderToAssignLootUsingGargul:draw(Host)
     Host = Host or MasterLooterFrame;
 
-    self:build(Host):dock(Host):open();
+    self:build():dock(Host):open();
 end
 
 ---@return nil

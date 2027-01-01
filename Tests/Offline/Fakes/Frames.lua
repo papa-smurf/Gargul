@@ -99,6 +99,7 @@ function Methods:SetVerticalScroll(value) self.scroll = value; run(self, "OnVert
 function Methods:GetVerticalScroll() return self.scroll; end
 function Methods:GetVerticalScrollRange() return self.range; end
 function Methods:SetMaxLetters(letters) self.maxLetters = letters; end
+function Methods:HighlightText() end
 function Methods:IsOwned() return false; end
 function Methods:SetFocus()
     if (not self.focused) then self.focused = true; run(self, "OnEditFocusGained"); end

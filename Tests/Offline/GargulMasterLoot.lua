@@ -3167,5 +3167,42 @@ test("Violations close together share one popup and one sound", function ()
     equals(count("PlaySound"), 2, "sounds after a while");
 end);
 
+--[[ UNIT MENU ]]
+
+test("Your portrait's menu offers Gargul Master Loot, but not with the gamepad interface on", function ()
+    local OldMenu, OldStyle, OldEnum = _G.Menu, _G.C_InputInterfaceStyle, _G.Enum;
+    local OldLockdown = _G.InCombatLockdown;
+    local modify;
+    local style, buttons, dividers = 0, 0, 0;
+    local Root = {
+        CreateDivider = function () dividers = dividers + 1; end,
+        CreateButton = function () buttons = buttons + 1; return {}; end,
+    };
+
+    local ok, message = pcall(function ()
+        _G.Menu = { ModifyMenu = function (_, callback) modify = callback; end, };
+        _G.InCombatLockdown = function () return false; end;
+        load("Interface/GargulMasterLoot/UnitMenu.lua");
+        GL.Interface.GargulMasterLoot.UnitMenu:_init();
+
+        _G.C_InputInterfaceStyle = nil;
+        modify(nil, Root);
+        equals(buttons, 1, "buttons on clients without a gamepad interface");
+
+        _G.Enum = setmetatable({ InputDeviceInterfaceType = { Gamepad = 1, }, }, { __index = OldEnum, });
+        _G.C_InputInterfaceStyle = { GetCurrentStyle = function () return style; end, };
+        modify(nil, Root);
+        equals(buttons, 2, "buttons with mouse and keyboard");
+
+        style = 1;
+        modify(nil, Root);
+        equals(buttons, 2, "buttons with the gamepad interface");
+        equals(dividers, 2, "dividers with the gamepad interface");
+    end);
+
+    _G.Menu, _G.C_InputInterfaceStyle, _G.Enum, _G.InCombatLockdown = OldMenu, OldStyle, OldEnum, OldLockdown;
+    assert(ok, message);
+end);
+
 print(("\n%d passed, %d failed"):format(passed, failed));
 os.exit(failed == 0 and 0 or 1);

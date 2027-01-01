@@ -4,12 +4,13 @@ local L = Gargul_L;
     Adds "Gargul Master Loot" to the right click menu of your own portrait / unit frame
     (the same menu that holds Blizzard's loot method options).
 
-    Retail (and anything else that has it) uses the modern Menu API, which is taint safe by design.
+    Retail (and anything else that has it) uses the modern Menu API, which is taint safe except on Forever's
+    gamepad interface, so there we leave the menu alone.
     Older clients use Blizzard's dropdown. Adding a real dropdown button from add-on code taints the
     shared dropdown state and breaks protected entries like Set Focus, so instead we attach our own
     button below the list (the same trick LibDropDownExtension uses).
 
-    There's always /gl gml as a fallback.
+    The Gargul Master Loot settings have the same button, and there's /gl gml.
 ]]
 ---@type GL
 local _, GL = ...;
@@ -70,6 +71,11 @@ function UnitMenu:_init()
 
     if (type(Menu) == "table" and type(Menu.ModifyMenu) == "function") then
         Menu.ModifyMenu("MENU_UNIT_SELF", function (_, rootDescription)
+            -- Our entry can get the gamepad's action bars blocked, the settings have the same button
+            if (GL.IsGamepadUI()) then
+                return;
+            end
+
             local label, action, tooltip = self:entry();
             if (not label) then
                 return;

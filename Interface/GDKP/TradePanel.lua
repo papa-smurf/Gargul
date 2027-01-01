@@ -30,7 +30,7 @@ function TradePanel:build()
         return self.Panel;
     end
 
-    local Panel = UI.SidePanel(_G.TradeFrame, "GargulUI_GDKPTrade_Window"):title(L["GDKP Session"]);
+    local Panel = UI.SidePanel("GargulUI_GDKPTrade_Window"):title(L["GDKP Session"]);
     local Body = Panel.Body;
     self.Panel = Panel;
 

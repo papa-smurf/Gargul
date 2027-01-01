@@ -27,6 +27,17 @@ GL.InChatMessagingLockdown = function ()
         and C_ChatInfo.InChatMessagingLockdown() == true;
 end;
 
+-- InputInterfaceStyle
+--- The game's gamepad interface is on. It blocks the action bars when add-ons touch the windows and menus it navigates
+---@return boolean
+GL.IsGamepadUI = function ()
+    local gamepad = Enum and Enum.InputDeviceInterfaceType and Enum.InputDeviceInterfaceType.Gamepad;
+
+    return gamepad ~= nil
+        and C_InputInterfaceStyle ~= nil
+        and C_InputInterfaceStyle.GetCurrentStyle() == gamepad;
+end;
+
 -- Container
 GL.GetContainerNumSlots = GetContainerNumSlots or C_Container.GetContainerNumSlots;
 GL.GetContainerNumFreeSlots = GetContainerNumFreeSlots or C_Container.GetContainerNumFreeSlots;

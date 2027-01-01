@@ -28,14 +28,13 @@ local HOTKEYS = {
     CTRL_ALT_SHIFT_CLICK = L["Control + Alt + Shift + Click"],
 };
 
----@param Host Frame
 ---@return table
-function ShortcutKeysLegend:build(Host)
+function ShortcutKeysLegend:build()
     if (self.Panel) then
         return self.Panel;
     end
 
-    local Panel = UI.SidePanel(Host):title(L["Item hotkeys"]);
+    local Panel = UI.SidePanel():title(L["Item hotkeys"]);
     self.Panel = Panel;
 
     for index in ipairs(ACTIONS) do
@@ -63,6 +62,11 @@ function ShortcutKeysLegend:draw(Host)
     local offsetY = 0;
 
     if (not Host) then
+        -- The hotkeys are mouse clicks, and the gamepad's cursor would land on the legend
+        if (GL.IsGamepadUI()) then
+            return self:close();
+        end
+
         local ElvLootFrame = _G.ElvLootFrame;
         Host = LootFrame;
 
@@ -72,7 +76,7 @@ function ShortcutKeysLegend:draw(Host)
         end
     end
 
-    local Panel = self:build(Host);
+    local Panel = self:build();
     local shown = 0;
 
     for index, Action in ipairs(ACTIONS) do
