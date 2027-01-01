@@ -95,6 +95,7 @@ GL.Data.DefaultSettings = {
         awardBonusLoot = true,
         awardOnReceive = false,
         awardOnReceiveMinimumQuality = 4,
+        includeRollDetails = false,
         notifyOfFailedTradeStart = true,
         skipAwardConfirmationDialog = false,
     },
@@ -216,6 +217,7 @@ GL.Data.DefaultSettings = {
         BadLuckProtection = {
             allowCombined = true,
             allowUnreserved = true,
+            applyToNormalRoll = false,
             importBonusRolls = true,
         },
 
