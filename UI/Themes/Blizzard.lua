@@ -222,6 +222,7 @@ UI:registerTheme("Blizzard", {
                 titleSize = "md",
                 titleColor = C.accent,
                 iconSize = 16,
+                titleY = 2, -- The dark strip in the metal ends above the bottom of the title bar
                 actionSize = 20,
                 actionsRight = hasMetal and 0 or -3, -- ClassicMetal has a slot for the close button
                 divider = C.clear,
@@ -477,7 +478,7 @@ UI:registerTheme("Blizzard", {
             components = function ()
                 return {
                     -- The thin border of the game's popups (also without title buttons), with the title bar below it
-                    Window = { texture = "Diamond", buttonlessTexture = "Diamond", titleTop = 5, titleHeight = 26, iconSize = 14, actionSize = 18, actionsRight = 0, },
+                    Window = { texture = "Diamond", buttonlessTexture = "Diamond", titleTop = 5, titleHeight = 26, titleY = 0, iconSize = 14, actionSize = 18, actionsRight = 0, },
                     Bar = { height = 6, },
                 };
             end,

@@ -10,6 +10,16 @@ local Window = {};
 --- Every window that's docked to another one
 local DockedWindows = {};
 
+--- Saves the corner the game picked, that one still fits after a change of resolution
+---
+---@param Target table
+---@return nil
+local function finishDrag(Target)
+    Target:StopMovingOrSizing();
+    UI:savePosition(Target, Target.identifier);
+    UI:pinTopLeft(Target);
+end
+
 ---@param text string
 ---@return table
 function Window:title(text)
@@ -264,8 +274,7 @@ function Window:dragHandle(Handle)
         local Target = Owner:dragTarget();
 
         if (Target) then
-            Target:StopMovingOrSizing();
-            UI:savePosition(Target, Target.identifier);
+            finishDrag(Target);
         end
     end);
     Handle:HookScript("OnMouseUp", function (_, mouseButton)
@@ -345,8 +354,7 @@ function Window:dock(Host, fixed)
         local Target = self:dockHost();
 
         if (Target) then
-            Target:StopMovingOrSizing();
-            UI:savePosition(Target, Target.identifier);
+            finishDrag(Target);
         end
     end or nil);
 
@@ -526,12 +534,30 @@ function Window:fitToBody(bodyHeight)
     self:placeDocked();
 end
 
+--- How far the icon and the title go above the middle of the title bar. Both end up on whole screen pixels and the icon
+--- follows the title, so they line up the same way in every window
+---
+---@param Style table
+---@return number icon
+---@return number title
+function Window:titleOffsets(Style)
+    local top = Style.titleTop or Style.inset;
+    local middle = top + (Style.titleHeight - top) / 2;
+    local textHeight = self.Title:GetStringHeight();
+
+    local textMiddle = UI:snap(self, middle - Style.titleY - textHeight / 2) + textHeight / 2;
+    local iconMiddle = UI:snap(self, textMiddle - Style.iconSize / 2) + Style.iconSize / 2;
+
+    return middle - iconMiddle, middle - textMiddle;
+end
+
 --- The icon, the title and what's behind it, up to the buttons
 ---
 ---@param Style table
 ---@return nil
 function Window:placeTitle(Style)
     local gap = UI:space("md");
+    local iconY, titleY = self:titleOffsets(Style);
 
     self.Icon:SetSize(Style.iconSize, Style.iconSize);
     self.Icon:ClearAllPoints();
@@ -540,26 +566,28 @@ function Window:placeTitle(Style)
 
     self.Title:ClearAllPoints();
 
-    if (Style.titleAlign == "center" and self:centerTitle(Style)) then
+    if (Style.titleAlign == "center" and self:centerTitle(Style, iconY, titleY)) then
         return;
     end
 
-    self.Icon:SetPoint("LEFT", self.TitleBar, "LEFT", UI:space("lg"), 0);
-    self.Title:SetPoint("LEFT", self.Icon, "RIGHT", gap, 0);
+    self.Icon:SetPoint("LEFT", self.TitleBar, "LEFT", UI:space("lg"), iconY);
+    self.Title:SetPoint("LEFT", self.Icon, "RIGHT", gap, titleY - iconY);
 
     if (self.Subtitle) then
         self.Subtitle:ClearAllPoints();
         self.Subtitle:SetPoint("LEFT", self.Title, "RIGHT", gap, 0);
     end
 
-    (self.Subtitle or self.Title):SetPoint("RIGHT", self.Actions, "LEFT", -gap, 0);
+    (self.Subtitle or self.Title):SetPoint("RIGHT", self.Actions, "LEFT", -gap, titleY);
 end
 
 --- Center the icon and the title together on the window, false when they don't fit next to the buttons that way
 ---
 ---@param Style table
+---@param iconY number
+---@param titleY number
 ---@return boolean
-function Window:centerTitle(Style)
+function Window:centerTitle(Style, iconY, titleY)
     local gap = UI:space("sm");
     local buttons = UI:space(Style.actionsRight) + self.Actions:GetWidth() + UI:space("md");
     local room = (self.normalWidth or Style.width) - Style.inset * 2 - math.max(UI:space("lg"), buttons) * 2;
@@ -569,21 +597,19 @@ function Window:centerTitle(Style)
         return false;
     end
 
-    self.Icon:SetPoint("LEFT", self.TitleBar, "CENTER", -math.floor(width / 2), 0);
-    self.Title:SetPoint("LEFT", self.Icon, "RIGHT", gap, 0);
+    self.Icon:SetPoint("LEFT", self.TitleBar, "CENTER", -math.floor(width / 2), iconY);
+    self.Title:SetPoint("LEFT", self.Icon, "RIGHT", gap, titleY - iconY);
 
     return true;
 end
 
---- A centered title depends on its text, the buttons and the width of the window
+--- The title's place depends on its text, the buttons, the scale and the width of the window
 ---
 ---@return nil
 function Window:refreshTitle()
     local Theme = self:theme();
 
-    if (Theme.Window.titleAlign == "center") then
-        UI:withTheme(Theme, self.placeTitle, self, Theme.Window);
-    end
+    UI:withTheme(Theme, self.placeTitle, self, Theme.Window);
 end
 
 --- The frame around the window: minimized ones have no title bar, and it may need room for the title buttons
@@ -667,12 +693,6 @@ local function handleMouseUp(self, mouseButton)
     if (mouseButton == "RightButton" and self.closesOnRightClick) then
         self:close();
     end
-end
-
----@return nil
-local function handleDragStop(self)
-    self:StopMovingOrSizing();
-    UI:savePosition(self, self.identifier);
 end
 
 --- Wrapped text measured while hidden (or before its font loaded) can come out too small, so lay out
@@ -841,7 +861,7 @@ function UI.Window(identifier, globalName, density)
     Frame:EnableMouse(true);
     Frame:RegisterForDrag("LeftButton");
     Frame:SetScript("OnDragStart", Frame.StartMoving);
-    Frame:SetScript("OnDragStop", handleDragStop);
+    Frame:SetScript("OnDragStop", finishDrag);
     Frame:SetScript("OnMouseUp", handleMouseUp);
     Frame:HookScript("OnShow", handleShow);
 

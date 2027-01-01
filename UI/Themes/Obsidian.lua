@@ -91,6 +91,7 @@ UI:registerTheme("Obsidian", {
                 width = 380, -- Unless a window sets its own
                 titleHeight = 38,
                 iconSize = 22,
+                titleY = 0, -- Moves the title and the icon up from the middle of the title bar
                 actionSize = 22, -- Title bar buttons
                 compactActionSize = 18, -- The same while minimized
                 actionsRight = "md", -- Between those buttons and the edge

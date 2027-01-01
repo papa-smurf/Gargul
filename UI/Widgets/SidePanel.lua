@@ -82,7 +82,7 @@ function SidePanel:placeTitle()
     end
 
     self.Logo:ClearAllPoints();
-    self.Logo:SetPoint("LEFT", self, "TOPLEFT", left, y);
+    self.Logo:SetPoint("LEFT", self, "TOPLEFT", left, y + Window.titleY);
     self.Title:ClearAllPoints();
     self.Title:SetPoint("LEFT", self.Logo, "RIGHT", TITLE_GAP, 0);
     self.Title:SetPoint("RIGHT", self, "RIGHT", -8, 0);

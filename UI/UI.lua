@@ -1258,7 +1258,19 @@ function UI:restorePosition(Frame, identifier)
     );
 end
 
---- Anchor a frame by its top left corner so height changes grow it downwards instead of from the center
+--- Round a distance to whole screen pixels
+---
+---@param Frame Frame
+---@param value number
+---@return number
+function UI:snap(Frame, value)
+    local pixel = self:pixel(Frame);
+
+    return math.floor(value / pixel + .5) * pixel;
+end
+
+--- Anchor a frame by its top left corner so height changes grow it downwards instead of from the center. On whole screen
+--- pixels, or texts and textures in it each round their own way
 ---
 ---@param Frame Frame
 ---@return nil
@@ -1266,6 +1278,7 @@ function UI:pinTopLeft(Frame)
     local left, top = Frame:GetLeft(), Frame:GetTop();
 
     if (left and top) then
+        left, top = self:snap(Frame, left), self:snap(Frame, top);
         Frame:ClearAllPoints();
         Frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top);
     end

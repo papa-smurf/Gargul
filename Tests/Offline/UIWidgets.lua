@@ -1769,6 +1769,71 @@ test("The icon and title are centered together, or on the left when they don't f
     equals(place(), "LEFT LEFT", "Obsidian never centers it");
 end);
 
+test("The title and icon line up the same way at every scale and position", function ()
+    local Owner = UI.Window("TitlePixelsWindow"):width(300);
+    local scale = 1;
+    local iconY, titleY, top, pinnedTop;
+    Owner.Icon.SetPoint = function (_, _, _, _, _, y) iconY = y; end;
+    Owner.Title.SetPoint = function (_, point, _, _, _, y)
+        if (point == "LEFT") then
+            titleY = y;
+        end
+    end;
+    Owner.GetEffectiveScale = function () return scale; end;
+    Owner.GetTop = function () return top; end;
+    Owner.SetPoint = function (_, _, _, _, _, y) pinnedTop = y; end;
+    _G.GetPhysicalScreenSize = function () return 2560, 1440; end;
+
+    UI:activateTheme("Blizzard");
+    local Style = UI:theme().Window;
+    local middle = Style.titleTop + (Style.titleHeight - Style.titleTop) / 2;
+
+    for _, value in ipairs({ .5, .64, .8, 1, 1.13, }) do
+        scale = value;
+        local pixel = UI:pixel(Owner);
+
+        local function isWhole(distance)
+            return math.abs(distance / pixel - math.floor(distance / pixel + .5)) < .0001;
+        end
+
+        for _, title in ipairs({ "Short", ("Long "):rep(12), }) do
+            Owner:title(title);
+
+            local textMiddle, iconMiddle = middle - iconY - titleY, middle - iconY;
+            check(isWhole(textMiddle - Owner.Title:GetStringHeight() / 2), "the title starts on a whole pixel");
+            check(isWhole(iconMiddle - Style.iconSize / 2), "so does the icon");
+            check(math.abs(textMiddle - iconMiddle) <= pixel / 2 + .0001, "the icon stays next to the title");
+            check(math.abs(middle - Style.titleY - textMiddle) <= pixel / 2 + .0001, "as high as the theme wants it");
+        end
+
+        for _, position in ipairs({ 500.2, 500.7, }) do
+            top = position;
+            UI:pinTopLeft(Owner);
+            check(isWhole(pinnedTop), "and the window itself");
+        end
+    end
+
+    _G.GetPhysicalScreenSize = nil;
+    UI:activateTheme("Obsidian");
+end);
+
+test("A dragged window saves the corner the game picked", function ()
+    local Owner = UI.Window("DraggedWindow");
+    local point = "RIGHT";
+    Owner.StopMovingOrSizing = function () end;
+    Owner.GetPoint = function () return point, UIParent, point, -20, 0; end;
+    Owner.SetPoint = function (_, newPoint) point = newPoint; end;
+
+    local Saved = {};
+    local set = GL.Settings.set;
+    GL.Settings.set = function (_, key, value) Saved[key] = value; end;
+    run(Owner, "OnDragStop");
+    GL.Settings.set = set;
+
+    equals(Saved["UI.DraggedWindow.Position.point"], "RIGHT", "saved");
+    equals(point, "TOPLEFT", "and then put on whole pixels");
+end);
+
 if (failures > 0) then
     print(("%d check(s) failed"):format(failures));
     os.exit(1);
