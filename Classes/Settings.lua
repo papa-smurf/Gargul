@@ -572,6 +572,31 @@ function Settings:isShared(keyString)
     return isShared(keyString);
 end
 
+--- The shared settings this character uses, for bug reports: its Auto roll and PackMule rules, overrides and window scales
+---
+---@return table { Rules = { [namespace] = { name, data, }, }, Overrides, Scales = { [path] = scale, }, }
+function Settings:sharedInUse()
+    local Profiles = GL.Profiles;
+    local Result = { Rules = {}, Overrides = Overrides or {}, Scales = {}, };
+
+    for _, namespace in ipairs({ Profiles.NAMESPACE_AUTOROLL, Profiles.NAMESPACE_PACKMULE, }) do
+        Result.Rules[namespace] = Profiles:getActiveProfile(namespace);
+    end
+
+    for path, value in pairs(GL:tableFlatten(Shared)) do
+        -- Rules can be for an item like "Dragonscale"
+        if (type(value) == "number"
+            and strfind(path, "[Ss]cale$")
+            and not strfind(path, ".Profiles.", 1, true)
+            and not strfind(path, "^PerCharacter%.")
+        ) then
+            Result.Scales[path] = value;
+        end
+    end
+
+    return Result;
+end
+
 --- Override the addon's default settings with the user's custom settings
 function Settings:overrideDefaultsWithUserSettings()
     -- Reset the currently active settings table

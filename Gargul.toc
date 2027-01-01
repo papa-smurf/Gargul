@@ -296,6 +296,7 @@ Tests/Fakes/VirtualGroup.lua
 Tests/Fakes/Loot.lua
 Tests/Fakes/GroupLoot.lua
 Tests/Tools/WhisperCalibration.lua
+Tests/Tools/BugReportImport.lua
 Tests/E2E/Base.lua
 Tests/E2E/PackMuleBase.lua
 Tests/E2E/PackMule.lua

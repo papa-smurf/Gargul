@@ -297,6 +297,24 @@ local function bugReportSection(fn)
     return result;
 end
 
+--- Copy a table with its item ID keys as text: JSON pads lists with gaps, a rule for item 19019 would add 19018 nulls
+---
+---@param Table table
+---@return table
+local function withoutGaps(Table)
+    local Copy = {};
+    local isList = GL:count(Table) == #Table;
+
+    for key, value in pairs(Table) do
+        -- A key that exists as number and as text can only be there once
+        if (isList or type(key) ~= "number" or Table[tostring(key)] == nil) then
+            Copy[isList and key or tostring(key)] = type(value) == "table" and withoutGaps(value) or value;
+        end
+    end
+
+    return Copy;
+end
+
 ---@param Namespace any
 ---@param method string
 ---@return any
@@ -457,7 +475,7 @@ function GL:bugReport()
         return oldest;
     end)();
 
-    local Settings = GL:cloneTable(GL.Settings:all());
+    local Settings = withoutGaps(GL.Settings:all());
     Settings.UI = nil;
 
     local Payload = {
@@ -466,6 +484,7 @@ function GL:bugReport()
         Errors = bugReportSection(function () return GL.ErrorLog:recent(); end),
         LoadDetails = GL.DB.LoadDetails,
         Settings = Settings,
+        SharedSettings = bugReportSection(function () return withoutGaps(GL.Settings:sharedInUse()); end),
         ScriptErrors = C_CVar.GetCVar("scriptErrors"),
         dataSince = oldestTimestamp,
         guid = GL.User.id,

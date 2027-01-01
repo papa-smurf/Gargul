@@ -155,6 +155,7 @@ local function withValidTypes(Data, Defaults, prefix)
 
     return Data;
 end
+SettingsShare.withValidTypes = withValidTypes;
 
 ---@param value any
 ---@return any

@@ -40,6 +40,20 @@ python Scripts/decode_bug_report.py Scripts/bug_report_input.txt --key Settings.
 
 **Common settings paths:**
 - `Settings.AutoRoll.enabled` — Auto Roll on/off
-- `Settings.AutoRoll` — Full Auto Roll config (Profiles, ActiveProfileByChar, enabled)
+- `Settings.AutoRoll` — Auto Roll config of the active settings profile (enabled, activeProfile), not the rules
 - `Settings.Rolling` — Roll UI settings (closeAfterRoll, etc.)
-- `Settings.PackMule` — PackMule config
+- `Settings.PackMule` — PackMule config, not the rules
+
+**Shared settings** (not in reports from before they were added):
+- `SharedSettings.Rules.AutoRoll` / `SharedSettings.Rules.PackMule` — `{ name, data }` of the rules that were active
+- `SharedSettings.Overrides` — settings that only count for this character
+- `SharedSettings.Scales` — window scales by setting path
+- Item IDs are text keys (`"19019"`). Older reports pad them with nulls instead: position N in the list is item N
+
+Reports from v8 and older have their rules in `Settings.PackMule.Rules` and `Settings.AutoRoll.Profiles`, and window scales between the other settings. The import below leaves those out.
+
+`Settings.UI` is never in a report.
+
+## Using someone's settings in the game
+
+When the user wants their own settings to match a report ("import settings from this /gl bug"), don't edit SavedVariables. Point them to `/gl t` → Dev tools → Import bug report. It shows what differs and puts the settings in a new profile. Close on that tool removes it and brings their own settings back. Code: `Tests/Tools/BugReportImport.lua`.
