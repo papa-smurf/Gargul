@@ -55,6 +55,7 @@ Tests/
     PackMuleRules.lua -- Every case of the PackMule Rules E2E, outside the game (not in the TOC)
     SoftResSession.lua -- In-game soft-reserves: sessions, changes, sharing, whispers and windows, outside the game (not in the TOC)
     TradeReceived.lua -- Traded items are marked as received, outside the game (not in the TOC)
+    SecretNames.lua -- Looking up raid members the game keeps secret in instances, outside the game (not in the TOC)
     AwardHistory.lua -- Giving an award to someone else, outside the game (not in the TOC)
     TradeTime.lua -- Reading the trade time left from tooltips in every locale, outside the game (not in the TOC)
     BugReportImport.lua -- Importing settings from a /gl bug output and going back, outside the game (not in the TOC)
@@ -84,6 +85,7 @@ Tests/
 - **Tests/Offline/SoftResSession.lua** – Gives every simulated player their own copy of the real SoftRes and session code, and passes their messages around with a fake clock. Covers the rules, hidden sessions, changes to imported lists, late joiners, two people editing at once, taking over, a host who lost assist, players from other realms, forged senders, whispers, loot and roll messages, the CSV, the softres.it export (also from `/gl export` once the list is cleared), what older versions read, the real windows on fake frames, when the host is asked to scan their item data (start, unlock, take over) and whispered names found in the curated loot alone.
 - **Tests/Offline/LootTables.lua** – Loads the real `Data/Loot` files, LootTables, ItemDataManager, ItemPicker and loot browser with fake frames. Covers which loot file each client loads, instance and boss order, translated names, loading item names in batches (unknown items, retries, combat), which instance an item belongs to, searching curated and scanned items, when the scan question shows, the scan after Enable & Reload, the browse button and the raid > boss > item browser (raids or dungeons first when there are both, instance icons and boss portraits, picking, going back, starting at the current instance, closing it).
 - **Tests/Offline/TradeReceived.lua** – Loads the real event, trade window, award and player name code with a fake trade window. Covers partner names the game drops or shortens, trades wiped right before they complete, swapped items, trades that fell through, how old an award can be and the disenchanter.
+- **Tests/Offline/SecretNames.lua** – Loads the real player name, color and Player code in a raid instance on Forever, where the game returns secret values for a player's name. Covers the sender of a message, recognizing yourself, class colors, raid units that are secret too and clients without secret values.
 - **Tests/Offline/AwardHistory.lua** – Loads the real award history, player selector, award and player name code with fake frames. Covers who an award can go to instead (the group, who left, who rolled or won something that raid, typed names), realms, classes and Forever's last names, and that changing an item that's too old to trade isn't announced, broadcast or traded.
 - **Tests/Offline/TradeTime.lua** – Loads the real tooltip reading code with the game's own texts. Covers the trade time left in every locale, also when the client doesn't pick the singular or plural itself (Forever), and items without trade time.
 - **Tests/Offline/BugReportImport.lua** – Makes a real `/gl bug` output for one simulated player and imports it for another. Covers what a report holds, the preview, which settings, rules and scales change, going back (also after a reload or on another character), older reports and broken ones.
@@ -117,6 +119,7 @@ Scripts\bin\lua5.1.exe Tests\Offline\AutoRoll.lua          # Windows, Auto roll 
 Scripts\bin\lua5.1.exe Tests\Offline\PackMuleRules.lua     # Windows, PackMule rules
 Scripts\bin\lua5.1.exe Tests\Offline\SoftResSession.lua    # Windows, in-game soft-reserves
 Scripts\bin\lua5.1.exe Tests\Offline\TradeReceived.lua     # Windows, traded items marked as received
+Scripts\bin\lua5.1.exe Tests\Offline\SecretNames.lua       # Windows, secret player lookups in instances
 Scripts\bin\lua5.1.exe Tests\Offline\AwardHistory.lua      # Windows, giving an award to someone else
 Scripts\bin\lua5.1.exe Tests\Offline\TradeTime.lua         # Windows, trade time left in tooltips
 Scripts\bin\lua5.1.exe Tests\Offline\BugReportImport.lua   # Windows, settings from a bug report

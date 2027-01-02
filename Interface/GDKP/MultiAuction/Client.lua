@@ -144,7 +144,7 @@ end
 ---@return string
 local function playerName(player)
     local name = GL:disambiguateName(player);
-    local class = UnitClassBase(name) or UnitClassBase((GL:stripRealm(name)));
+    local class = GL:unitValueByName(UnitClassBase, name) or GL:unitValueByName(UnitClassBase, (GL:stripRealm(name)));
 
     return ("|c%s%s|r"):format(UI:hex(UI:classColor(class)), name);
 end

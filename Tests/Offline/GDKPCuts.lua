@@ -84,6 +84,7 @@ function GL:stripRealm(name) return name:match("^([^-]+)-?(.*)$"); end
 function GL:formatPlayerName(name) return name or ""; end
 function GL:disambiguateName(name) return name or ""; end
 function GL:playerNamesMatch(a, b) return strlower(a or "") == strlower(b or ""); end
+function GL:unitValueByName(unitFunction, name) return unitFunction(name); end
 function GL:warning() end
 function GL:error() end
 function GL.GDKP:playerGUID(player, realm) return strlower(GL:addRealm(player, realm)); end

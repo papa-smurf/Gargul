@@ -460,8 +460,8 @@ function Pot:getPlayerRoles(Player)
         tinsert(PlayerRoles, strupper(Player.class));
     end
 
-    local classRole = UnitGroupRolesAssigned(nameFormatted);
-    for _, role in ipairs(RoleNames[classRole] or {}) do
+    local classRole = GL:unitValueByName(UnitGroupRolesAssigned, nameFormatted);
+    for _, role in ipairs(classRole and RoleNames[classRole] or {}) do
         tinsert(PlayerRoles, role);
     end
 

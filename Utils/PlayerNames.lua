@@ -104,6 +104,67 @@ function GL:unitPlayerName(playerName)
     return storedName;
 end
 
+--- Is this a value the game doesn't let addons read? Comparing or changing one is a Lua error.
+---
+---@param value any
+---@return boolean
+function GL:isSecret(value)
+    return type(issecretvalue) == "function" and issecretvalue(value) == true;
+end
+
+--- The unit ("player", "raid3", "party1") of someone in our group
+---
+---@param playerName string
+---@return string?
+function GL:groupUnit(playerName)
+    local fqn = self:addRealm(playerName, nil, false);
+    local function isPlayer(unit)
+        local name, realm = UnitName(unit);
+
+        return name and not self:isSecret(name) and not self:isSecret(realm)
+            and self:playerNamesMatch(self:addRealm(name, realm, false), fqn);
+    end
+
+    if (isPlayer("player")) then
+        return "player";
+    end
+
+    local unitPrefix = IsInRaid() and "raid" or "party";
+    for index = 1, GetNumGroupMembers() do
+        if (isPlayer(unitPrefix .. index)) then
+            return unitPrefix .. index;
+        end
+    end
+
+    return nil;
+end
+
+--- Call a function like UnitGUID or UnitClassBase with a player's name. In instances the game can return a secret value
+--- for a name, even for group members. Their unit isn't restricted, so try that before giving up.
+---
+---@param unitFunction function
+---@param playerName string
+---@return any nil if the game keeps it secret
+function GL:unitValueByName(unitFunction, playerName)
+    local value = unitFunction(playerName);
+
+    if (not self:isSecret(value)) then
+        return value;
+    end
+
+    local unit = self:groupUnit(playerName);
+    if (not unit) then
+        return nil;
+    end
+
+    value = unitFunction(unit);
+    if (self:isSecret(value)) then
+        return nil;
+    end
+
+    return value;
+end
+
 --- A unit's name, including the last name on Forever
 ---
 ---@param unit string
@@ -111,7 +172,7 @@ end
 function GL:playerNameFromUnit(unit)
     local firstName, lastName = UnitName(unit);
 
-    if (not firstName or firstName == "") then
+    if (not firstName or self:isSecret(firstName) or self:isSecret(lastName) or firstName == "") then
         return nil;
     end
 
@@ -127,7 +188,7 @@ end
 ---@param GUID string
 ---@return string?
 function GL:playerNameFromGUID(GUID)
-    if (type(GUID) ~= "string" or GUID == "") then
+    if (type(GUID) ~= "string" or self:isSecret(GUID) or GUID == "") then
         return nil;
     end
 
@@ -140,8 +201,9 @@ function GL:playerNameFromGUID(GUID)
         local unitPrefix = IsInRaid() and "raid" or "party";
         for index = 1, GetNumGroupMembers() do
             local unit = unitPrefix .. index;
+            local unitGUID = UnitGUID(unit);
 
-            if (UnitGUID(unit) == GUID) then
+            if (not self:isSecret(unitGUID) and unitGUID == GUID) then
                 return self:playerNameFromUnit(unit);
             end
         end
@@ -252,7 +314,7 @@ function GL:formatPlayerName(name, Options)
         name = capitalizeWords(self:storedPlayerName(combineFirstAndLastName(name, realmOverride)));
 
         if (colorize) then
-            class = class or UnitClassBase(name);
+            class = class or self:unitValueByName(UnitClassBase, name);
         end
     else
         local realm;
@@ -274,11 +336,11 @@ function GL:formatPlayerName(name, Options)
         end
 
         if (colorize) then
-            class = class or UnitClassBase(name);
+            class = class or self:unitValueByName(UnitClassBase, name);
 
             -- UnitClassBase doesn't work on FQNs on the same realm
             if (not class and realm and self:iEquals(realm, GL.User.realm)) then
-                class = UnitClassBase(nameWithoutRealm);
+                class = self:unitValueByName(UnitClassBase, nameWithoutRealm);
             end
         end
 
@@ -375,7 +437,7 @@ function GL:addRealm(name, realm, fromGroup)
         and GL.User:unitInGroup(name)
     ) then
         if (GL:nameIsUnique(name)) then
-            local playerID = UnitGUID(name);
+            local playerID = self:unitValueByName(UnitGUID, name);
 
             if (playerID) then
                 realm = select(7, GetPlayerInfoByGUID(playerID));
@@ -473,7 +535,7 @@ end
 ---@param default? string Default class if not found (default: "PRIEST")
 ---@return string
 function GL:playerClassByName(name, default)
-    local class = UnitClassBase(self:storedPlayerName(name));
+    local class = self:unitValueByName(UnitClassBase, self:storedPlayerName(name));
 
     if (class) then
         return class;
@@ -483,7 +545,7 @@ function GL:playerClassByName(name, default)
     local nameWithoutRealm, realm = GL:stripRealm(name);
 
     if (realm and GL:iEquals(realm, GL.User.realm)) then
-        class = UnitClassBase(nameWithoutRealm);
+        class = self:unitValueByName(UnitClassBase, nameWithoutRealm);
     end
 
     if (class) then

@@ -26,7 +26,7 @@ end
 ---@param GUID string
 ---@return boolean|Player
 function Player.fromID(GUID)
-    if (type(GUID) ~= "string") then
+    if (type(GUID) ~= "string" or GL:isSecret(GUID)) then
         return false;
     end
 
@@ -90,7 +90,7 @@ function Player:fromName(name)
     end
 
     name = GL:formatPlayerName(name);
-    local playerID = UnitGUID(name);
+    local playerID = GL:unitValueByName(UnitGUID, name);
 
     if (not playerID) then
         return false;
@@ -257,7 +257,7 @@ function Player:classByName(playerName, default)
     end
 
     -- Attempt to fetch the player class
-    local classFile = UnitClassBase(playerName);
+    local classFile = GL:unitValueByName(UnitClassBase, playerName);
 
     -- Player names can be stored for the entire session since
     -- it's impossible for them to change during runtime
