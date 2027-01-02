@@ -32,6 +32,40 @@ function Select:multiple(emptyText)
     return self:refreshLabel();
 end
 
+--- Put an input at the top of the menu for values that aren't an option, like player names. Needs multiple().
+--- The set from value and getValue holds them as well
+---
+---@param placeholder string
+---@param parse fun(text: string): table The set of values in what's typed, options in there get ticked
+---@return table
+function Select:customValues(placeholder, parse)
+    self.customPlaceholder = placeholder;
+    self.parseCustomValues = parse;
+
+    return self:refreshLabel();
+end
+
+--- The picked values that aren't an option
+---
+---@return string
+function Select:customText()
+    local IsOption, Values = {}, {};
+
+    for _, Option in ipairs(self.Options) do
+        IsOption[Option.value] = true;
+    end
+
+    for value in pairs(self.selected) do
+        if (not IsOption[value]) then
+            table.insert(Values, value);
+        end
+    end
+
+    table.sort(Values);
+
+    return table.concat(Values, ", ");
+end
+
 ---@param value any
 ---@return table
 function Select:value(value)
@@ -46,6 +80,7 @@ function Select:value(value)
     end
 
     self.selected = value;
+    self:refreshCustomInput();
 
     return self:refreshLabel();
 end
@@ -101,6 +136,10 @@ function Select:refreshLabel()
         end
     end
 
+    if (self.parseCustomValues and self:customText() ~= "") then
+        table.insert(Texts, self:customText());
+    end
+
     self.Label:SetText(Texts[1] and table.concat(Texts, ", ") or self.emptyText or "");
 
     return self;
@@ -110,8 +149,12 @@ end
 ---@return nil
 function Select:choose(value)
     if (self.isMultiple) then
-        self.selected[value] = not self.selected[value] or nil;
+        -- What's typed can have this option too, the click still does what its checkbox showed
+        local isPicked = not self.selected[value] or nil;
+        self:saveCustomValues();
+        self.selected[value] = isPicked;
         self:refreshLabel();
+        self:refreshChecks();
     else
         self:value(value);
     end
@@ -119,6 +162,73 @@ function Select:choose(value)
     if (self.onChangeHandler) then
         self.onChangeHandler(self, self.selected);
     end
+end
+
+--[[ CUSTOM VALUES ]]
+
+---@return nil
+function Select:refreshCustomInput()
+    if (self.CustomInput) then
+        self.CustomInput:text(self:customText());
+    end
+end
+
+---@return nil
+function Select:refreshChecks()
+    for index, Item in ipairs(self.Items or {}) do
+        local Option = self.Options[index];
+
+        if (Item.Checkbox and Option) then
+            Item.Checkbox:checked(self:isSelected(Option.value));
+        end
+    end
+end
+
+--- Replace the values that aren't an option with what's typed
+---
+---@return nil
+function Select:saveCustomValues()
+    local Input = self.CustomInput;
+
+    if (not Input or Input:getText() == self:customText()) then
+        return;
+    end
+
+    local Picked = self.parseCustomValues(Input:getText());
+    for _, Option in ipairs(self.Options) do
+        if (self:isSelected(Option.value)) then
+            Picked[Option.value] = true;
+        end
+    end
+
+    local hasChanged = false;
+    for _, Values in ipairs({ Picked, self.selected, }) do
+        for value in pairs(Values) do
+            hasChanged = hasChanged or Picked[value] ~= self.selected[value];
+        end
+    end
+
+    self:value(Picked);
+    self:refreshChecks();
+
+    if (hasChanged and self.onChangeHandler) then
+        self.onChangeHandler(self, self.selected);
+    end
+end
+
+---@return nil
+function Select:buildCustomInput()
+    local Row = self.Popup:row();
+
+    self.CustomInput = UI.Input(Row):height(UI:theme().Menu.itemHeight):grow():placeholder(self.customPlaceholder);
+    self.CustomInput:onBlur(function ()
+        self:saveCustomValues();
+    end):onSubmit(function (Input)
+        Input:clearFocus();
+    end);
+
+    self.Popup:divider();
+    self:refreshCustomInput();
 end
 
 --[[ MENU ]]
@@ -138,6 +248,11 @@ function Select:menu()
     end);
     Popup:HookScript("OnHide", function ()
         self.isOpen = false;
+        self:saveCustomValues();
+
+        if (self.CustomInput) then
+            self.CustomInput:clearFocus();
+        end
 
         if (self.isHovered) then
             self:dispatchLeave();
@@ -145,6 +260,10 @@ function Select:menu()
 
         self:restyle();
     end);
+
+    if (self.parseCustomValues) then
+        self:buildCustomInput();
+    end
 
     return Popup;
 end
@@ -254,8 +373,15 @@ function Select:fillMenu()
         self.List:shown(scrolls);
     end
 
-    -- As wide as the select
-    Popup.MinWidth:width(self:GetWidth() - UI:space(UI:theme().Menu.padding) * 2);
+    -- Other options can change what belongs in the input
+    if (self.CustomInput and not self.CustomInput.hasFocus) then
+        self:refreshCustomInput();
+    end
+
+    -- As wide as the select, or wider when the input's placeholder doesn't fit
+    local MenuStyle = UI:theme().Menu;
+    local inputWidth = self.CustomInput and self.CustomInput:placeholderWidth() + UI:space(MenuStyle.itemPaddingX) * 2 or 0;
+    Popup.MinWidth:width(math.max(self:GetWidth() - UI:space(MenuStyle.padding) * 2, inputWidth));
 end
 
 --- Scroll the picked option into view

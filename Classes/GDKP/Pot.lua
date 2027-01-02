@@ -19,33 +19,12 @@ local GDKPSession = GDKP.Session;
 local GDKPAuction = GDKP.Auction;
 
 ---@class GDKPPot
-GDKP.Pot = {
-    ValidAutoApplyPlaceholders = {
-        "SELF",
-        "RL",
-        "ML",
-        "ASSIST",
-        "TANK",
-        "HEALER",
-        "DPS",
-        "DRUID",
-        "HUNTER",
-        "MAGE",
-        "PALADIN",
-        "PRIEST",
-        "ROGUE",
-        "SHAMAN",
-        "WARLOCK",
-        "WARRIOR",
-        "DEATHKNIGHT",
-        "DEMONHUNTER",
-        "EVOKER",
-        "MONK",
-    },
-};
+GDKP.Pot = {};
 
 ---@type GDKPPot
 local Pot = GDKP.Pot;
+
+local AUTO_APPLY_ROLES = { "SELF", "RL", "ML", "ASSIST", "TANK", "HEALER", "DPS", };
 
 ---@param sessionID string
 ---@param gold number
@@ -426,6 +405,80 @@ function Pot:calculateCuts(sessionID)
     return Session, totalToDistribute, totalDistributed;
 end
 
+--- The roles and classes "Auto apply to" can have, only classes this client has
+---
+---@return string[]
+function Pot:autoApplyKeywords()
+    local Keywords, Classes = {}, GL.PackMule:classes();
+    table.sort(Classes);
+
+    for _, List in ipairs({ AUTO_APPLY_ROLES, Classes, }) do
+        for _, keyword in ipairs(List) do
+            table.insert(Keywords, keyword);
+        end
+    end
+
+    return Keywords;
+end
+
+--- Split "Auto apply to" into keywords, player names and other words
+---
+---@param autoApplyTo string|nil
+---@param isTyped? boolean The player is typing it, "Hunter" can still become a name
+---@return table Set
+function Pot:parseAutoApplyTo(autoApplyTo, isTyped)
+    local Keywords = self:autoApplyKeywords();
+    local Words = {};
+
+    for _, word in ipairs(GL:explode(tostring(autoApplyTo or ""), ",")) do
+        local upper = strupper(word);
+
+        -- Written like a name, e.g. a player called Hunter. Keywords are read in any case, the realm makes it a name
+        if (isTyped and GL:inTable(Keywords, word) and word ~= upper and word ~= strlower(word)) then
+            word = GL:addRealm(word);
+        end
+
+        if (GL:inTable(Keywords, word)) then
+            word = upper;
+        elseif (Constants.UnitClasses[word]) then
+            word = ""; -- A class this client doesn't have
+        end
+
+        if (word ~= "") then
+            Words[word] = true;
+        end
+    end
+
+    return Words;
+end
+
+---@param Words table Set of keywords, player names and other words
+---@return string Keywords first, in the order of autoApplyKeywords
+function Pot:joinAutoApplyTo(Words)
+    local List, Others, IsKeyword = {}, {}, {};
+
+    for _, keyword in ipairs(self:autoApplyKeywords()) do
+        IsKeyword[keyword] = true;
+
+        if (Words[keyword]) then
+            table.insert(List, keyword);
+        end
+    end
+
+    for word, isPicked in pairs(Words) do
+        if (isPicked and not IsKeyword[word]) then
+            table.insert(Others, word);
+        end
+    end
+
+    table.sort(Others);
+    for _, word in ipairs(Others) do
+        table.insert(List, word);
+    end
+
+    return table.concat(List, ",");
+end
+
 --- Whether a mutator goes to someone automatically
 ---
 ---@param autoApplyTo string|nil Comma separated roles, classes and player names
@@ -433,8 +486,11 @@ end
 ---@return boolean
 function Pot:appliesToRoles(autoApplyTo, PlayerRoles)
     for _, word in ipairs(GL:explode(autoApplyTo or "", ",") or {}) do
-        if (word ~= "" and GL:inTable(PlayerRoles, word)) then
-            return true;
+        for _, role in ipairs(word ~= "" and PlayerRoles or {}) do
+            -- Roles can be names, those have two spellings on Forever
+            if (GL:playerNamesMatch(word, role)) then
+                return true;
+            end
         end
     end
 
@@ -487,7 +543,10 @@ function Pot:getPlayerRoles(Player)
         tinsert(PlayerRoles, "ML");
     end
 
-    tinsert(PlayerRoles, strupper(GL:disambiguateName(Player.fqn)));
+    -- With and without the realm, without one it's the player on our own realm when two share a name
+    tinsert(PlayerRoles, Player.fqn);
+    tinsert(PlayerRoles, nameFormatted);
+    tinsert(PlayerRoles, GL:disambiguateName(Player.fqn));
 
     if (GL:playerNamesMatch(Player.fqn, GL.User.fqn)) then
         tinsert(PlayerRoles, "SELF");

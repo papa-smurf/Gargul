@@ -24,6 +24,8 @@ local UI = GL.UI; ---@type UI
         hint = L["..."],                      -- input: what it should be, shown on hover while it's wrong
         options = { { value, text, }, },      -- select
         multiple = true, emptyText = L["..."], -- select, see UI.Select
+        customPlaceholder = L["..."],         -- select with multiple: adds an input for values that aren't an option
+        parseCustom = function (text) end,    -- Goes with customPlaceholder: the set of values in what's typed
     }
 
     An entry that's edited somewhere else can only be dragged. It shows a text and a button instead of the columns
@@ -89,6 +91,10 @@ function Controls.select.build(Table, Line, Column)
 
     if (Column.multiple) then
         Select:multiple(Column.emptyText);
+    end
+
+    if (Column.parseCustom) then
+        Select:customValues(Column.customPlaceholder, Column.parseCustom);
     end
 
     return Select:options(Column.options):onChange(function ()

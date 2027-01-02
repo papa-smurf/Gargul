@@ -318,6 +318,91 @@ test("Several options can be picked", function ()
     check(not Select:getValue().c, "unpicked again");
 end);
 
+--- A dropdown with an input for names, its words become the set as they are
+local function nameSelect(onChange)
+    return UI.Select(Window):multiple("Nobody"):customValues("Names", function (text)
+        local Picked = {};
+        for word in text:gmatch("[^,%s]+") do
+            Picked[word] = true;
+        end
+
+        return Picked;
+    end):options(options("a", "b")):onChange(onChange);
+end
+
+test("An input at the top of a dropdown takes values that aren't an option", function ()
+    local changes, Picked = 0, nil;
+    local Select = nameSelect(function (_, value) changes, Picked = changes + 1, value; end):value({ a = true, Zed = true, });
+    equals(Select.Label:GetText(), "Option a, Zed", "the label, options first");
+
+    Select:toggle();
+    local Input = Select.CustomInput;
+    equals(Select.Popup.Body.Children[2], Input.LayoutParent, "above the options");
+    equals(Input:getText(), "Zed", "what was picked");
+
+    Input:focus();
+    Frames.type(Input, "Zed, Bob");
+    equals(changes, 0, "not while typing");
+    run(Input.EditBox, "OnEnterPressed");
+    check(not Input.hasFocus and Select.isOpen, "enter leaves the input, the menu stays open");
+    check(Picked.a and Picked.Zed and Picked.Bob, "the set has all of them");
+    equals(Input:getText(), "Bob, Zed", "tidied up");
+
+    Input:focus();
+    Frames.type(Input, "Zed,Bob");
+    Input:clearFocus();
+    equals(changes, 1, "the same names don't count as a change");
+
+    Input:focus();
+    Frames.type(Input, "b");
+    Input:clearFocus();
+    check(Picked.b and not Picked.Bob, "a typed option");
+    check(Select.Items[2].Checkbox:isChecked(), "gets ticked");
+    equals(Input:getText(), "", "and leaves the input");
+end);
+
+test("Names still being typed aren't lost", function ()
+    local Picked;
+    local Select = nameSelect(function (_, value) Picked = value; end);
+
+    Select:toggle();
+    Select.CustomInput:focus();
+    Frames.type(Select.CustomInput, "Bob");
+    run(Select.Items[1], "OnMouseUp", "LeftButton");
+    check(Picked.a and Picked.Bob, "saved when an option is ticked");
+
+    Frames.type(Select.CustomInput, "Bob, Ann");
+    run(Select.Popup.Catcher, "OnClick");
+    check(Picked.a and Picked.Bob and Picked.Ann, "saved when the menu closes");
+    check(not Select.CustomInput.hasFocus, "without keeping the keyboard");
+
+    Select:value({});
+    equals(Select.CustomInput:getText(), "", "a new value empties the input");
+    equals(Select.Label:GetText(), "Nobody", "and the label");
+end);
+
+test("Ticking an option that's also being typed ticks it", function ()
+    local Select = nameSelect();
+
+    Select:toggle();
+    Select.CustomInput:focus();
+    Frames.type(Select.CustomInput, "b");
+    run(Select.Items[2], "OnMouseUp", "LeftButton");
+
+    check(Select:getValue().b, "picked");
+    check(Select.Items[2].Checkbox:isChecked(), "and ticked");
+end);
+
+test("Values survive when their option goes away", function ()
+    local Select = nameSelect():value({ a = true, b = true, });
+
+    Select:toggle();
+    Select:options(options("a"));
+    equals(Select.CustomInput:getText(), "b", "moved to the input");
+    Select:toggle();
+    check(Select:getValue().b, "still picked after closing");
+end);
+
 test("Cut-off labels show in full while the menu is open", function ()
     local isOver = true;
     local Select = UI.Select(Window):multiple("Nobody"):options(options("a", "b")):value({ a = true, b = true, });

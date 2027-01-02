@@ -34,7 +34,7 @@ end
 --- The mutator fields, shared by the create and edit mutator panels
 ---
 ---@param Parent table
----@param save function Called when enter is pressed in any of the fields
+---@param save function Called when enter is pressed in any of the text fields
 ---@return table { Name, Percentage, Flat, AutoApplyTo }
 function CreateMutator:buildFields(Parent, save)
     local Fields = UI.Stack(Parent):gap("xs");
@@ -49,22 +49,18 @@ function CreateMutator:buildFields(Parent, save)
     UI.FieldLabel(Fields, L["Flat gold rate [example: 250]"]);
     Inputs.Flat = UI.Input(Fields):onSubmit(save);
 
-    UI.FieldLabel(Fields, L["Auto apply to"], function (Owner)
-        local color = UI:hex(UI:color("accent"));
+    local Keywords = {};
+    for _, keyword in ipairs(GDKPPot:autoApplyKeywords()) do
+        table.insert(Keywords, { value = keyword, text = keyword, });
+    end
 
-        GameTooltip:SetOwner(Owner, "ANCHOR_RIGHT");
-        GameTooltip:SetText(L["You can automatically apply this mutator to raiders using keywords:"], 1, 1, 1, 1, true);
-
-        for _, placeholder in pairs(GDKPPot.ValidAutoApplyPlaceholders) do
-            GameTooltip:AddLine(("|c%s%s|r"):format(color, placeholder));
-        end
-
-        local example = (L["\nExample:\n|c00967FD2SELF,RL,HEALER"]):gsub("|c%x%x%x%x%x%x%x%x", "|c" .. color);
-        GameTooltip:AddLine(" ");
-        GameTooltip:AddLine(strtrim(example), 1, 1, 1);
-        GameTooltip:Show();
-    end);
-    Inputs.AutoApplyTo = UI.Input(Fields):onSubmit(save);
+    UI.FieldLabel(Fields, L["Auto apply to"], L["Raiders who get this mutator automatically"]);
+    Inputs.AutoApplyTo = UI.Select(Fields)
+        :multiple(L["Nobody"])
+        :customValues(L["Player names, separated by commas"], function (text)
+            return GDKPPot:parseAutoApplyTo(text, true);
+        end)
+        :options(Keywords);
 
     return Inputs;
 end
@@ -99,7 +95,7 @@ function CreateMutator:read(Inputs)
     end
 
     return {
-        autoApplyTo = strtrim(Inputs.AutoApplyTo:getText()),
+        autoApplyTo = GDKPPot:joinAutoApplyTo(Inputs.AutoApplyTo:getValue()),
         flat = flat,
         name = name,
         percentage = percentage,
@@ -177,9 +173,10 @@ function CreateMutator:open(sessionID)
 
     local Window = self:window();
 
-    for _, Input in pairs(self.Fields) do
-        Input:text("");
-    end
+    self.Fields.Name:text("");
+    self.Fields.Percentage:text("");
+    self.Fields.Flat:text("");
+    self.Fields.AutoApplyTo:value({});
     self.StorePermanently:checked(false);
 
     self.sessionID = sessionID;

@@ -100,7 +100,7 @@ function EditMutator:open(sessionID, mutator)
     self.Fields.Name:text(Mutator.name or mutator);
     self.Fields.Percentage:text(Mutator.percentage or "");
     self.Fields.Flat:text(Mutator.flat or "");
-    self.Fields.AutoApplyTo:text(Mutator.autoApplyTo or "");
+    self.Fields.AutoApplyTo:value(GDKPPot:parseAutoApplyTo(Mutator.autoApplyTo));
 
     self.sessionID = sessionID;
     self.originalMutatorName = mutator;

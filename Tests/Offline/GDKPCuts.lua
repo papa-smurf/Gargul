@@ -35,6 +35,7 @@ _G.strsub, _G.strlen, _G.tinsert, _G.tremove = string.sub, string.len, table.ins
 _G.strtrim = function (value) return (value:gsub("^%s+", ""):gsub("%s+$", "")); end;
 _G.strjoin = function (separator, ...) return table.concat({ ... }, separator); end;
 local Roles, Ranks, MasterLooters = {}, {}, {};
+_G.GetRealmName = function () return "Realm"; end;
 _G.UnitGroupRolesAssigned = function (name) return Roles[name] or "NONE"; end;
 _G.Gargul_L = setmetatable({ CHAT = {}, }, { __index = function (_, key) return key; end, });
 
@@ -317,6 +318,60 @@ test("A player added by hand who isn't in the raid only gets what's meant for th
     check(not Mutators.Manual, "not one without auto apply");
     check(not Mutators.Leader, "not the leader's");
     check(Mutators.Bank, "the one with their name");
+end);
+
+--- Whether a typed name gets the mutator, with the real name functions
+---
+---@param typed string
+---@param fqn string
+---@param Group string[] Everyone in the group
+---@param isForever? boolean
+local function nameApplies(typed, fqn, Group, isForever)
+    local Real = setmetatable({ isForever = isForever, User = { realm = "Realm", fqn = "Me-Realm", }, }, { __index = GL, });
+    Real.User.groupMembers = function () return {}; end;
+    -- Without realms, like the real one
+    Real.User.groupMemberNames = function ()
+        local Names = {};
+        for _, name in ipairs(Group) do
+            table.insert(Names, (name:gsub("%-.*$", "")));
+        end
+
+        return Names;
+    end;
+    Real.GDKP = { Session = {}, Auction = {}, };
+
+    for _, path in ipairs({ "Utils/Strings.lua", "Utils/PlayerNames.lua", "Classes/GDKP/Pot.lua", }) do
+        assert(loadstring(readFile(path), "@" .. path))("Gargul", Real);
+    end
+    Real.unitValueByName = function () end;
+    Real.iEquals = function (_, left, right) return strlower(left or "") == strlower(right or ""); end;
+
+    return Real.GDKP.Pot:appliesToRoles(typed, Real.GDKP.Pot:getPlayerRoles({ fqn = fqn, class = "mage", }));
+end
+
+test("Typed names work with and without their realm", function ()
+    local Group = { "Bob-Realm", "Ann-Other", };
+    check(nameApplies("bob", "Bob-Realm", Group), "our realm, without");
+    check(nameApplies("Bob-Realm", "Bob-Realm", Group), "our realm, with");
+    check(nameApplies("RL, Ann", "Ann-Other", Group), "another realm, without");
+    check(nameApplies("Ann-Other", "Ann-Other", Group), "another realm, with");
+    check(not nameApplies("Ann-Realm", "Ann-Other", Group), "the wrong realm");
+    check(not nameApplies("Bo", "Bob-Realm", Group), "part of a name");
+end);
+
+test("Two raiders with the same name: without a realm it's the one on ours", function ()
+    local Group = { "Bob-Realm", "Bob-Other", };
+    check(nameApplies("Bob", "Bob-Realm", Group), "ours");
+    check(not nameApplies("Bob", "Bob-Other", Group), "not the other one");
+    check(nameApplies("Bob-Other", "Bob-Other", Group), "unless the realm is typed");
+end);
+
+test("Both spellings of a Forever name work", function ()
+    local Group = { "Cline Gloomhaunt", };
+    check(nameApplies("cline gloomhaunt", "Cline Gloomhaunt", Group, true), "with a space");
+    check(nameApplies("DPS, Cline-Gloomhaunt", "Cline Gloomhaunt", Group, true), "with a dash");
+    check(not nameApplies("Cline Otherlast", "Cline Gloomhaunt", Group, true), "another last name");
+    check(nameApplies("mage", "Cline Gloomhaunt", Group, true), "keywords still work");
 end);
 
 test("New mutators leave a locked session alone", function ()

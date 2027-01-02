@@ -2,8 +2,8 @@
     Offline tests for the default mutators editor, run outside the game with the bundled Lua 5.1:
         Scripts/bin/lua5.1 Tests/Offline/GDKPMutators.lua
 
-    Loads the real Interface/Settings/Pages/GDKPMutators.lua against fake frames. Covers that a mutator is
-    never lost while a line is invalid and that player names in 'Apply to' survive. Not part of the TOC.
+    Loads the real default mutators page, create and edit panels and Pot.lua against fake frames. Covers that a
+    mutator is never lost while a line is invalid and what 'Apply to' can hold. Not part of the TOC.
 ]]
 
 local ROOT = arg[1] or (arg[0]:match("^(.*)[/\\]Tests[/\\]Offline[/\\]") or ".");
@@ -24,10 +24,20 @@ end
 
 local Frames = dofile(ROOT .. "/Tests/Offline/Fakes/Frames.lua");
 
-local Stored = {};
+_G.strupper, _G.strlower, _G.strlen, _G.tinsert = string.upper, string.lower, string.len, table.insert;
+
+local Stored, Session = {}, nil;
 local GL = Frames.start(ROOT, {
-    Interface = {},
-    GDKP = { Pot = { ValidAutoApplyPlaceholders = { "TANK", "HEALER", "DPS", }, }, },
+    Interface = { GDKP = { Overview = {}, Distribute = { Overview = { isVisible = true, }, }, }, },
+    Data = { Constants = { GDKP = {}, UnitClasses = { DRUID = {}, HUNTER = {}, WARRIOR = {}, MONK = {}, }, }, },
+    PackMule = { classes = function () return { "WARRIOR", "HUNTER", "DRUID", }; end, },
+    Events = { fire = function () end, },
+    GDKP = {
+        Session = {
+            byID = function () return Session; end,
+            store = function () return true; end,
+        },
+    },
     Settings = {
         get = function (_, key, default)
             if (key == "GDKP.Mutators") then
@@ -43,8 +53,16 @@ local GL = Frames.start(ROOT, {
         end,
     },
     warning = function () end,
+    error = function (_, message) error(message); end,
+    addRealm = function (_, name) return name .. "-Realm"; end,
 });
 Frames.load(ROOT, "Utils/Tables.lua", GL);
+Frames.load(ROOT, "Utils/Strings.lua", GL);
+Frames.load(ROOT, "Classes/GDKP/Pot.lua", GL);
+GL.GDKP.Pot.calculateCuts = function () end;
+GL.Interface.GDKP.Overview.panel = function (_, identifier, globalName) return GL.UI.Window(identifier, globalName); end;
+Frames.load(ROOT, "Interface/GDKP/Distribute/CreateMutator.lua", GL);
+Frames.load(ROOT, "Interface/GDKP/Distribute/EditMutator.lua", GL);
 Frames.load(ROOT, "Interface/Settings/Pages/GDKPMutators.lua", GL);
 
 local Mutators = GL.Interface.SettingsWindow.Mutators;
@@ -195,14 +213,25 @@ test("Names lose their dots and roles are stored in a fixed order", function ()
     equals(Stored.Maintanks.autoApplyTo, "TANK,HEALER", "both roles");
 end);
 
---- Start with one mutator that applies to more than the dropdown knows
+--- Start with one mutator that applies to more than the dropdown has options for
 local function startWith(autoApplyTo)
     start({ "Tanks", "Other", });
     Stored.Tanks.autoApplyTo = autoApplyTo;
     Mutators:refresh();
 end
 
-test("Editing a mutator keeps the names and words the dropdown doesn't know", function ()
+--- Type in the input at the top of a dropdown and leave it
+local function typeNames(Select, text)
+    if (not Select.isOpen) then
+        Select:toggle();
+    end
+
+    Select.CustomInput:focus();
+    Frames.type(Select.CustomInput, text);
+    Select.CustomInput:clearFocus();
+end
+
+test("Editing a mutator keeps the names and words that aren't an option", function ()
     startWith("tank, Cline Gloomhaunt,LEAD , DAMAGER");
     typeInto(1, "flat", "20"); -- Line 1 is "Other"
 
@@ -210,30 +239,88 @@ test("Editing a mutator keeps the names and words the dropdown doesn't know", fu
     equals(Stored.Other.autoApplyTo, "TANK", "the other one didn't get them");
 end);
 
-test("Names and unknown words can be seen, kept and unticked", function ()
+test("Names and other words are in the input and can be removed", function ()
     startWith("TANK,Cline Gloomhaunt,LEAD");
     local Roles = control(2, "Roles");
 
-    local Shown = {};
-    for _, Option in ipairs(Roles.Options) do
-        Shown[Option.value] = Option.text;
-    end
-    equals(Shown["Cline Gloomhaunt"], "Cline Gloomhaunt", "the name is an option");
-    equals(Shown.LEAD, "LEAD", "so is the word");
+    Roles:toggle();
+    equals(Roles.CustomInput:getText(), "Cline Gloomhaunt, LEAD", "the input");
+    equals(Roles.Label:GetText(), "TANK, Cline Gloomhaunt, LEAD", "the label");
 
     Roles:choose("HEALER");
-    equals(Stored.Tanks.autoApplyTo, "TANK,HEALER,Cline Gloomhaunt,LEAD", "kept when another option is picked");
+    equals(Stored.Tanks.autoApplyTo, "TANK,HEALER,Cline Gloomhaunt,LEAD", "kept when an option is picked");
 
-    Roles:choose("Cline Gloomhaunt");
-    equals(Stored.Tanks.autoApplyTo, "TANK,HEALER,LEAD", "gone once unticked");
+    typeNames(Roles, "LEAD");
+    equals(Stored.Tanks.autoApplyTo, "TANK,HEALER,LEAD", "gone once removed");
+end);
+
+test("Typed names are stored", function ()
+    start({ "Tanks", });
+    local Roles = control(1, "Roles");
+
+    typeNames(Roles, " Bob,Ann-Realm ,, Cline Gloomhaunt");
+    equals(Stored.Tanks.autoApplyTo, "TANK,Ann-Realm,Bob,Cline Gloomhaunt", "next to the role");
 
     Mutators:refresh();
-    Mutators:refresh();
-    local seen = 0;
-    for _, Option in ipairs(control(2, "Roles").Options) do
-        seen = seen + (Option.value == "LEAD" and 1 or 0);
+    equals(Roles.CustomInput:getText(), "Ann-Realm, Bob, Cline Gloomhaunt", "and shown again");
+end);
+
+test("Typed keywords tick their box, unless they're written like a name", function ()
+    start({ "Tanks", });
+    local Roles = control(1, "Roles");
+
+    typeNames(Roles, "HEALER, dps, Hunter");
+    equals(Stored.Tanks.autoApplyTo, "TANK,HEALER,DPS,Hunter-Realm", "stored");
+    equals(Roles.CustomInput:getText(), "Hunter-Realm", "only the name stays in the input");
+end);
+
+test("Without realms a class written like a name is still the class", function ()
+    local addRealm = GL.addRealm;
+    GL.addRealm = function (_, name) return name; end; -- Forever
+    local Words = GL.GDKP.Pot:parseAutoApplyTo("Hunter", true);
+    GL.addRealm = addRealm;
+
+    equals(GL.GDKP.Pot:joinAutoApplyTo(Words), "HUNTER", "the class");
+end);
+
+test("Only classes this client has can be picked", function ()
+    startWith("TANK,MONK,Bob");
+    local Roles = control(2, "Roles");
+    local Values = {};
+
+    for _, Option in ipairs(Roles.Options) do
+        table.insert(Values, Option.value);
     end
-    equals(seen, 1, "options don't pile up");
+    equals(table.concat(Values, ","), "SELF,RL,ML,ASSIST,TANK,HEALER,DPS,DRUID,HUNTER,WARRIOR", "roles, then classes by name");
+
+    Roles:toggle();
+    equals(Roles.CustomInput:getText(), "Bob", "a class from another client isn't shown as a player");
+end);
+
+--[[ CREATE AND EDIT PANELS ]]
+
+test("The create and edit panels have the same dropdown", function ()
+    local Create, Edit = GL.Interface.GDKP.Distribute.CreateMutator, GL.Interface.GDKP.Distribute.EditMutator;
+    Session = { Pot = { Mutators = {}, DistributionDetails = {}, }, };
+
+    Create:open("1");
+    Create.Fields.Name:text("Bonus");
+    Create.Fields.AutoApplyTo:choose("HUNTER");
+    typeNames(Create.Fields.AutoApplyTo, "Bob, Cline Gloomhaunt");
+    Create:save();
+    equals(Session.Pot.Mutators.Bonus and Session.Pot.Mutators.Bonus.autoApplyTo, "HUNTER,Bob,Cline Gloomhaunt", "created");
+
+    Create:open("1");
+    equals(Create.Fields.AutoApplyTo.Label:GetText(), "Nobody", "empty the next time");
+    equals(Create.Fields.AutoApplyTo.CustomInput:getText(), "", "the input too");
+    Create:close();
+
+    Edit:open("1", "Bonus");
+    equals(Edit.Fields.AutoApplyTo.Label:GetText(), "HUNTER, Bob, Cline Gloomhaunt", "shown when editing");
+    typeNames(Edit.Fields.AutoApplyTo, "Bob");
+    Edit.Fields.AutoApplyTo:choose("TANK");
+    Edit:save();
+    equals(Session.Pot.Mutators.Bonus.autoApplyTo, "TANK,HUNTER,Bob", "edited");
 end);
 
 if (failures > 0) then
