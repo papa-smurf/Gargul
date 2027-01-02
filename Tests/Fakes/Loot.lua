@@ -962,7 +962,7 @@ function Loot:ensureNativeLootButtons()
                 button:UnlockHighlight();
                 GameTooltip:Hide();
             end);
-            Button:SetScript("OnMouseUp", function (button, mouseButtonPressed)
+            Button:SetScript("OnMouseUp", function (button)
                 local slot = button.slot;
                 local Item = slot and self.items[slot];
                 if (not Item or not Item.link) then
@@ -970,7 +970,7 @@ function Loot:ensureNativeLootButtons()
                 end
 
                 if (IsModifiedClick and IsModifiedClick()) then
-                    HandleModifiedItemClick(Item.link, mouseButtonPressed);
+                    HandleModifiedItemClick(Item.link);
                     return;
                 end
 

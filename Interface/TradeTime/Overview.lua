@@ -631,7 +631,7 @@ end
 ---@return nil
 function Overview:clickRow(Item, mouseButton)
     if (mouseButton ~= "RightButton") then
-        HandleModifiedItemClick(Item.Details.itemLink, mouseButton);
+        HandleModifiedItemClick(Item.Details.itemLink);
         return;
     end
 

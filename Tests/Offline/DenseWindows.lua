@@ -245,6 +245,20 @@ test("Fresh loot on Forever shows its 4 hours", function ()
     TradeTimers:refreshNow();
 end);
 
+test("Ctrl-clicking a trade timer opens the dressing room", function ()
+    local dressedUp;
+
+    -- Like Blizzard's: the second argument is an item location, not a mouse button
+    _G.HandleModifiedItemClick = function (link, itemLocation)
+        if (not itemLocation or not itemLocation:IsValid()) then
+            dressedUp = link;
+        end
+    end;
+
+    TradeTimers:clickRow({ Details = { itemLink = ITEM, }, }, "LeftButton");
+    equals(dressedUp, ITEM, "the item that was clicked");
+end);
+
 test("They stay minimized after a reload", function ()
     for index, Entry in ipairs(Windows) do
         local Window = Entry.open();
